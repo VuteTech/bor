@@ -8,12 +8,14 @@ copyright: Copyright &copy; 2026 Vute Tech LTD and Bor contributors - AGPL-3.0-o
 
 docs_dir: doc
 exclude_docs: |
+  overrides/
   requirements.txt
   diagrams/
   tools/
 
 theme:
   name: material
+  custom_dir: doc/overrides
   language: en
   features:
     - navigation.tabs
@@ -151,3 +153,11 @@ nav:
       - Writing documentation: development/documentation.md
       - Contributing: development/contributing.md
       - AI-assisted contributions: development/ai-assisted-contributions.md
+
+# Versioned site (mike): one directory per release ("0.11", alias "latest")
+# plus "dev", built from master and labelled "unreleased".
+extra:
+  version:
+    provider: mike
+    default: latest
+    alias: true

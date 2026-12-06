@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{#- Banner on every version except the default ("latest"), including the
+    unreleased "dev" docs built from master. -#}
+{% block outdated %}
+  This is not the documentation of the latest release.
+  <a href="{{ '../' ~ base_url }}">
+    <strong>Go to the latest release.</strong>
+  </a>
+{% endblock %}
