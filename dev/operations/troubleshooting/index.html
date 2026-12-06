@@ -1,0 +1,4154 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="User and administrator documentation for Bor, the Linux desktop policy management system.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.getbor.dev/dev/operations/troubleshooting/">
+      
+      
+        <link rel="prev" href="../backup/">
+      
+      
+        <link rel="next" href="../../security/compliance/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Troubleshooting - Bor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#troubleshooting" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  This is not the documentation of the latest release.
+  <a href="../../..">
+    <strong>Go to the latest release.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Bor Documentation" class="md-header__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Bor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Troubleshooting
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/concepts/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../installation/requirements/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Installation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/server/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../user-guide/web-ui/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  User guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../policy-types/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Policy types
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../monitoring/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../security/compliance/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Security
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/files-and-ports/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Bor Documentation" class="md-nav__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Bor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Installation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/upgrade-uninstall/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading and removing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS and certificates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ldap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LDAP and Active Directory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/kerberos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kerberos enrollment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-factor authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/node-groups/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node groups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/bindings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy bindings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance reports (Enterprise)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/users-and-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Users, groups and roles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/audit-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../policy-types/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy types
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Policy types
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/firefox/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firefox
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/thunderbird/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thunderbird
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/chrome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome and Chromium
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/edge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microsoft Edge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/kconfig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KDE Plasma (KConfig)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GNOME (dconf)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/firewalld/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firewalld
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services and timers (systemd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/selinux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SELinux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/apparmor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AppArmor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software updates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/flatpak/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flatpak
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/packages/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packages and repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/session-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/disk-encryption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disk encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#first-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        First steps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#server-does-not-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server does not start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#login-problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Login problems
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Login problems">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mfa-lockout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MFA lockout
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#browser-certificate-warnings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Browser certificate warnings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent-enrollment-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent enrollment fails
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent-does-not-receive-policies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent does not receive policies
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#policy-shows-non-compliant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Policy shows non-compliant
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-managed-file-keeps-being-restored" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A managed file keeps being restored
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deploy-agent-is-missing-in-the-ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "Deploy agent" is missing in the UI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#apt-dnf-zypper-errors-with-the-bor-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        apt / dnf / zypper errors with the Bor repository
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#collecting-information-for-a-bug-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Collecting information for a bug report
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security and compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardening guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/files-and-ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files and ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Permissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../development/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building and packaging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol and code generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database and migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/adding-a-policy-type/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding a policy type
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/editions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Editions and extensions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and linting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/e2e-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    End-to-end tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_14" id="__nav_10_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dconf
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/ai-assisted-contributions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI-assisted contributions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#first-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        First steps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#server-does-not-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server does not start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#login-problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Login problems
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Login problems">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mfa-lockout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MFA lockout
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#browser-certificate-warnings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Browser certificate warnings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent-enrollment-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent enrollment fails
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent-does-not-receive-policies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent does not receive policies
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#policy-shows-non-compliant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Policy shows non-compliant
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-managed-file-keeps-being-restored" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A managed file keeps being restored
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deploy-agent-is-missing-in-the-ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "Deploy agent" is missing in the UI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#apt-dnf-zypper-errors-with-the-bor-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        apt / dnf / zypper errors with the Bor repository
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#collecting-information-for-a-bug-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Collecting information for a bug report
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h1>
+<p>This page collects common problems with a Bor server and its agents. Each
+section lists symptoms, their causes and fixes, and the commands to diagnose
+them. Messages in <code>code</code> are quoted from the Bor server, the agent, or the
+libraries they use, so you can search for them in the journal.</p>
+<h2 id="first-steps">First steps<a class="headerlink" href="#first-steps" title="Permanent link">&para;</a></h2>
+<p>Most problems show up in one of the two journals:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># on the server</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span>status<span class="w"> </span>bor-server
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-server<span class="w"> </span>-b<span class="w"> </span>--no-pager<span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="c1"># on an endpoint</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span>status<span class="w"> </span>bor-agent
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-agent<span class="w"> </span>-b<span class="w"> </span>--no-pager<span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span>
+</code></pre></div>
+<p>Check which ports are listening on the server (the web port is 443 when
+set as recommended, 8443 by default):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>sudo<span class="w"> </span>ss<span class="w"> </span>-tlnp<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">':(443|8443|8444|9090)\b'</span>
+</code></pre></div>
+<p>And test connectivity from an endpoint (download the CA first from
+<code>https://bor.example.com/agent/ca.crt</code>, or use
+<code>/var/lib/bor/agent/ca.crt</code> on an enrolled endpoint):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>--cacert<span class="w"> </span>ca.crt<span class="w"> </span>https://bor.example.com/api/v1/version
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>openssl<span class="w"> </span>s_client<span class="w"> </span>-connect<span class="w"> </span>bor.example.com:8444<span class="w"> </span>-CAfile<span class="w"> </span>ca.crt<span class="w"> </span>&lt;/dev/null<span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'Verify return code|subject='</span>
+</code></pre></div>
+<p><code>/api/v1/version</code> answers <code>{"version":"..."}</code> without authentication. A
+<code>Verify return code: 0 (ok)</code> on port 8444 means the port is reachable and its
+certificate chains to the Bor CA.</p>
+<h2 id="server-does-not-start">Server does not start<a class="headerlink" href="#server-does-not-start" title="Permanent link">&para;</a></h2>
+<p><code>bor-server</code> logs a line starting with <code>Failed to</code> and exits; systemd restarts
+it every 10 seconds.</p>
+<table>
+<thead>
+<tr>
+<th>Symptom (server log)</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Failed to connect to database: failed to ping database: ... Peer authentication failed for user "bor"</code></td>
+<td>Connecting over the local socket as an OS user that is not <code>bor</code>, or the PostgreSQL role is missing</td>
+<td>Run the service as <code>bor</code> (the unit does), create the role and database (<code>sudo -u postgres psql -c "CREATE ROLE bor LOGIN"</code>, <code>sudo -u postgres createdb -O bor bor</code>)</td>
+</tr>
+<tr>
+<td><code>... password authentication failed for user "bor"</code></td>
+<td>Wrong <code>database.password</code> / <code>DB_PASSWORD</code> for a TCP connection</td>
+<td>Fix the password in <code>server.yaml</code> or <code>server.env</code></td>
+</tr>
+<tr>
+<td><code>... dial unix /var/run/postgresql/.s.PGSQL.5432: connect: no such file or directory</code></td>
+<td>PostgreSQL is not running, or its socket is in a different directory</td>
+<td><code>sudo systemctl enable --now postgresql</code>; set <code>database.host</code> to the real socket directory (for example <code>/tmp</code> on some systems)</td>
+</tr>
+<tr>
+<td><code>... connect: connection refused</code></td>
+<td>PostgreSQL not listening on that host/port</td>
+<td>Check <code>database.host</code> and <code>database.port</code>, and PostgreSQL's <code>listen_addresses</code></td>
+</tr>
+<tr>
+<td><code>... SSL is not enabled on the server</code></td>
+<td><code>sslmode</code> defaults to <code>require</code> for TCP, but PostgreSQL has no TLS</td>
+<td>Enable TLS in PostgreSQL (recommended) or set <code>database.sslmode: "disable"</code> for a local socket or trusted link</td>
+</tr>
+<tr>
+<td><code>... database "bor" does not exist</code></td>
+<td>The package could not create it because PostgreSQL was not running at install time</td>
+<td><code>sudo -u postgres createdb -O bor bor</code></td>
+</tr>
+<tr>
+<td><code>Failed to run database migrations: ...</code></td>
+<td>The <code>bor</code> role lacks privileges on the database, or the schema was modified by hand</td>
+<td>Make <code>bor</code> the database owner; restore from backup if the schema is damaged</td>
+</tr>
+<tr>
+<td><code>Failed to load configuration: failed to parse config file /etc/bor/server.yaml: yaml: line N: ...</code></td>
+<td>YAML syntax error (often tabs or wrong indentation)</td>
+<td>Fix the line; YAML needs spaces</td>
+</tr>
+<tr>
+<td><code>Failed to load configuration: both BOR_TLS_CERT_FILE and BOR_TLS_KEY_FILE must be set, or neither</code> (similar messages exist for the CA and metrics certificate pairs)</td>
+<td>Only one of a certificate/key pair is configured</td>
+<td>Set both or neither</td>
+</tr>
+<tr>
+<td><code>Failed to load configuration: BOR_ACME_ENABLED and BOR_TLS_CERT_FILE/BOR_TLS_KEY_FILE are mutually exclusive</code></td>
+<td>ACME and your own certificate both configured</td>
+<td>Choose one</td>
+</tr>
+<tr>
+<td><code>Failed to load configuration: BOR_ACME_ENABLED requires BOR_ACME_DOMAINS to be set ...</code> or <code>... requires BOR_ACME_EMAIL to be set</code></td>
+<td>Incomplete ACME settings</td>
+<td>Add <code>acme.domains</code> and <code>acme.email</code></td>
+</tr>
+<tr>
+<td><code>JWT_SECRET is too short (N bytes); minimum 32 bytes required</code></td>
+<td><code>jwt_secret</code> / <code>JWT_SECRET</code> shorter than 32 characters</td>
+<td>Use <code>openssl rand -hex 32</code></td>
+</tr>
+<tr>
+<td><code>LDAP_TLS_SKIP_VERIFY=true requires BOR_DEV_MODE=true or BOR_ALLOW_INSECURE_LDAP=true</code></td>
+<td><code>ldap.tls_skip_verify</code> is on</td>
+<td>Configure <code>ldap.tls_ca_file</code> and turn skip-verify off</td>
+</tr>
+<tr>
+<td><code>Failed to load escrow KEK: escrow: KEK file &lt;path&gt; is group- or world-readable (mode 0640); chmod it to 0600</code></td>
+<td>KEK file permissions too open</td>
+<td><code>sudo chown bor /etc/bor/escrow.kek &amp;&amp; sudo chmod 0600 /etc/bor/escrow.kek</code></td>
+</tr>
+<tr>
+<td><code>Failed to load escrow KEK: escrow: KEK file &lt;path&gt; must hold exactly 32 random bytes, raw or base64 ...</code></td>
+<td>Wrong KEK content</td>
+<td>Recreate it, for example <code>openssl rand 32</code> (raw) or <code>openssl rand -base64 32</code></td>
+</tr>
+<tr>
+<td><code>Failed to generate internal CA: failed to create CA autogen dir ...</code> or <code>Failed to ensure server certificate: ...</code> with <code>permission denied</code> / <code>read-only file system</code></td>
+<td><code>ca.autogen_dir</code> or <code>tls.autogen_dir</code> moved outside <code>/var/lib/bor/pki</code>; the unit only allows writes to <code>/var/lib/bor/pki</code> and <code>/var/lib/bor/acme</code></td>
+<td>Keep the defaults, or add the directory with a <code>ReadWritePaths=</code> drop-in (see <a href="../../security/hardening/#built-in-service-hardening">Security hardening</a>)</td>
+</tr>
+<tr>
+<td><code>Failed to load TLS certificate: ...</code></td>
+<td>Your <code>tls.cert_file</code>/<code>tls.key_file</code> is unreadable by <code>bor</code>, not PEM, or the key does not match</td>
+<td>Check ownership (<code>bor</code> must read both) and that they belong together</td>
+</tr>
+<tr>
+<td><code>UI server error: listen tcp :443: bind: address already in use</code></td>
+<td>Another process, often a web server such as Apache httpd or nginx, uses the web port (or 8444 for <code>Agent server error: ...</code>)</td>
+<td><code>sudo ss -tlnp 'sport = :443'</code> (use the port from the message) to find it; stop it or change <code>server.enrollment_port</code>/<code>server.policy_port</code></td>
+</tr>
+<tr>
+<td><code>UI server error: listen tcp ...: bind: permission denied</code></td>
+<td>Port below 1024 without the capability, for example when started by hand</td>
+<td>Start through systemd, which grants <code>CAP_NET_BIND_SERVICE</code></td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">Unreadable server.yaml looks like a database problem</p>
+<p>If the <code>bor</code> user cannot read <code>/etc/bor/server.yaml</code>, the server does not
+complain about the file. It starts with built-in defaults (<code>localhost</code>,
+user and password <code>bor</code>, <code>sslmode: require</code>) and then fails with a
+database error. Check with
+<code>sudo -u bor cat /etc/bor/server.yaml &gt;/dev/null &amp;&amp; echo readable</code>, and
+restore <code>root:bor</code> mode <code>0640</code>.</p>
+</div>
+<p>The metrics listener is the exception: if its port is taken, the server logs
+<code>Metrics server error: listen tcp 127.0.0.1:9090: bind: address already in use</code>
+and keeps running without metrics. Prometheus uses port 9090 by default, so
+change <code>metrics.listen_addr</code> when both run on one host.</p>
+<p>To test configuration changes interactively, stop the service and run the
+binary in the foreground as the service user:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span>stop<span class="w"> </span>bor-server
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>sudo<span class="w"> </span>-u<span class="w"> </span>bor<span class="w"> </span>bor-server
+</code></pre></div>
+<p>Variables from <code>/etc/bor/server.env</code> are not loaded this way; export them
+first if you use that file.</p>
+<h2 id="login-problems">Login problems<a class="headerlink" href="#login-problems" title="Permanent link">&para;</a></h2>
+<p>Rejected sign-ins are logged by the server with the real reason, while the
+browser only sees a generic message:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-server<span class="w"> </span>--since<span class="w"> </span><span class="s2">"15 min ago"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'AuthBegin failed|AuthStep failed|LDAP authentication failed'</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AuthStep failed: invalid username or password</code> for a local user</td>
+<td>Wrong password</td>
+<td>Reset it as an administrator in <strong>Settings -&gt; Users</strong></td>
+</tr>
+<tr>
+<td><code>AuthStep failed: user account is disabled</code></td>
+<td>The account is disabled</td>
+<td>Enable it in <strong>Settings -&gt; Users</strong></td>
+</tr>
+<tr>
+<td>An LDAP user cannot log in, and there is no <code>LDAP authentication failed</code> line</td>
+<td>A <strong>local</strong> account with the same username exists; local accounts are checked first and LDAP is not tried</td>
+<td>Delete or rename the local account</td>
+</tr>
+<tr>
+<td><code>LDAP authentication failed for user &lt;name&gt;: failed to connect to LDAP: ...</code></td>
+<td>Wrong <code>ldap.host</code>/<code>ldap.port</code>, firewall, or TLS failure</td>
+<td>Test with <code>openssl s_client -connect ldap.example.com:636</code> from the server</td>
+</tr>
+<tr>
+<td><code>... failed to bind with service account: ...</code></td>
+<td>Wrong <code>bind_dn</code> or <code>LDAP_BIND_PASSWORD</code></td>
+<td>Test the bind with <code>ldapwhoami</code> or <code>ldapsearch -D</code></td>
+</tr>
+<tr>
+<td><code>... user not found in LDAP</code></td>
+<td><code>base_dn</code> or <code>user_filter</code> does not match the user (for example <code>(uid=%s)</code> against Active Directory)</td>
+<td>Use <code>(sAMAccountName=%s)</code> for AD; check <code>base_dn</code></td>
+</tr>
+<tr>
+<td><code>... invalid LDAP credentials</code></td>
+<td>Wrong user password</td>
+<td>User error, or the account is locked in the directory</td>
+</tr>
+<tr>
+<td><code>... certificate chain verification failed: ...</code> or <code>... StartTLS failed: ...</code></td>
+<td>The directory's certificate is not trusted</td>
+<td>Set <code>ldap.tls_ca_file</code> to the issuing CA</td>
+</tr>
+<tr>
+<td><code>... hostname verification failed: ...</code></td>
+<td><code>ldap.host</code> does not match a name in the directory's certificate</td>
+<td>Use the host name from the certificate</td>
+</tr>
+<tr>
+<td>HTTP 429, <code>rate limit exceeded, try again later</code></td>
+<td>More than 10 authentication requests per minute from one IP address. Behind a reverse proxy, all users share the proxy's address</td>
+<td>Wait a minute; avoid proxies in front of the web port</td>
+</tr>
+<tr>
+<td>Everyone is signed out after every server restart; log shows <code>WARNING: JWT_SECRET not set</code></td>
+<td>No <code>jwt_secret</code> configured, so a random one is generated per start</td>
+<td>Set <code>jwt_secret</code> in <code>server.yaml</code> or <code>JWT_SECRET</code> in <code>server.env</code></td>
+</tr>
+<tr>
+<td>Sign-in refused with "Two-factor authentication is required, but your account has none. Contact your administrator to set it up."</td>
+<td>MFA is required and <strong>Set up MFA while signing in</strong> is set to <strong>Not allowed</strong></td>
+<td>Allow self-enrollment temporarily, or have the user enroll before enforcement</td>
+</tr>
+<tr>
+<td>No account can log in after the database was recreated; log shows <code>Warning: failed to ensure default admin: could not persist the generated initial admin password to /var/lib/bor/initial_admin_password ...</code></td>
+<td>The database is empty, no <code>admin_password</code> is configured, and the generated password could not be written</td>
+<td>Set <code>BOR_ADMIN_PASSWORD</code> in <code>/etc/bor/server.env</code> (or <code>security.admin_password</code>), restart, log in as <code>admin</code>, then remove it again</td>
+</tr>
+</tbody>
+</table>
+<p>See <a href="../../configuration/ldap/">LDAP</a> for the LDAP settings.</p>
+<h3 id="mfa-lockout">MFA lockout<a class="headerlink" href="#mfa-lockout" title="Permanent link">&para;</a></h3>
+<p>If a user (including the last administrator) has lost their authenticator and
+backup codes, remove their MFA enrollment on the server host:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>sudo<span class="w"> </span>-u<span class="w"> </span>bor<span class="w"> </span>bor-server<span class="w"> </span>--reset-mfa<span class="w"> </span>&lt;username&gt;
+</code></pre></div>
+<p>The command reads <code>/etc/bor/server.yaml</code>, connects to the database, deletes the
+user's MFA record and exits; the running service is not affected. On success
+it prints <code>MFA disabled for user "&lt;username&gt;" (id=...)</code>; for an unknown user
+it fails with <code>reset-mfa failed: user "&lt;username&gt;" not found</code>. Run it as <code>bor</code>
+so local peer authentication to PostgreSQL works, and export any variables
+from <code>server.env</code> first if your database settings are there.</p>
+<p>The user can then sign in with their password. If MFA is required for all
+users, they are asked to enroll again (when self-enrollment is allowed). The
+reset is recorded in the Bor audit log as <code>auth.mfa.reset</code>; if that record
+cannot be written, the command fails with <code>write audit record (MFA not
+reset)</code> and nothing changes.</p>
+<p>If <strong>every</strong> user's TOTP codes stopped working at the same time, the secret
+that encrypts TOTP data changed: <code>BOR_MFA_SECRET</code>, or <code>jwt_secret</code> when
+<code>BOR_MFA_SECRET</code> is not set. Restore the previous value from your backup
+rather than resetting everyone.</p>
+<h2 id="browser-certificate-warnings">Browser certificate warnings<a class="headerlink" href="#browser-certificate-warnings" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Your connection is not private" / <code>SEC_ERROR_UNKNOWN_ISSUER</code>; the certificate is issued by <code>Bor Internal CA</code></td>
+<td>By default the UI certificate is signed by Bor's internal CA, which browsers do not know</td>
+<td>Import the CA (<code>https://bor.example.com/agent/ca.crt</code> or <code>/var/lib/bor/pki/ca/ca.crt</code>) into the browser or OS trust store; or use your own certificate or ACME</td>
+</tr>
+<tr>
+<td>Name mismatch (<code>SSL_ERROR_BAD_CERT_DOMAIN</code>, <code>NET::ERR_CERT_COMMON_NAME_INVALID</code>)</td>
+<td>You browse to a name or IP address that is not in the certificate</td>
+<td>Add it to <code>server.hostnames</code> and restart; the server regenerates its certificate with the new names</td>
+</tr>
+<tr>
+<td>Certificate expired</td>
+<td>The generated certificate is valid for one year and is only renewed when the server starts</td>
+<td>Restart <code>bor-server</code></td>
+</tr>
+<tr>
+<td>Security keys (WebAuthn) cannot be registered or used</td>
+<td>The address in the browser does not match <code>webauthn.rpid</code> / <code>webauthn.origins</code></td>
+<td>Browse to the configured name over HTTPS</td>
+</tr>
+</tbody>
+</table>
+<p>Inspect the certificate the server presents:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>openssl<span class="w"> </span>s_client<span class="w"> </span>-connect<span class="w"> </span>bor.example.com:443<span class="w"> </span>-servername<span class="w"> </span>bor.example.com<span class="w"> </span>&lt;/dev/null<span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>openssl<span class="w"> </span>x509<span class="w"> </span>-noout<span class="w"> </span>-subject<span class="w"> </span>-issuer<span class="w"> </span>-dates<span class="w"> </span>-ext<span class="w"> </span>subjectAltName
+</code></pre></div>
+<p>See <a href="../../configuration/tls/">TLS and certificates</a>.</p>
+<h2 id="agent-enrollment-fails">Agent enrollment fails<a class="headerlink" href="#agent-enrollment-fails" title="Permanent link">&para;</a></h2>
+<p>Enrollment runs once, in the foreground, and prints the error before exiting:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>sudo<span class="w"> </span>bor-agent<span class="w"> </span>--token-file<span class="w"> </span>/etc/bor/enroll-token
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Symptom (agent output)</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Agent is not enrolled and no enrollment token was provided.</code></td>
+<td>The service was started before enrollment, or no token was passed</td>
+<td>Enroll first with <code>--token-file</code> or <code>BOR_ENROLLMENT_TOKEN</code></td>
+</tr>
+<tr>
+<td><code>Enrollment failed: enrollment RPC failed: rpc error: code = Unauthenticated desc = enrollment failed: enrollment token expired</code></td>
+<td>The token is older than 5 minutes</td>
+<td>Generate a new one (<strong>Node Groups</strong> -&gt; <strong>Generate token</strong>) and use it right away</td>
+</tr>
+<tr>
+<td><code>... desc = enrollment failed: invalid enrollment token</code></td>
+<td>Token mistyped, already used (tokens are single-use, even by a failed attempt), or from another server</td>
+<td>Generate a new token</td>
+</tr>
+<tr>
+<td><code>... code = Internal desc = enrolled but failed to create node record: a node named "&lt;name&gt;" already exists; delete it before re-enrolling</code></td>
+<td>A node with this name (the host name, or <code>agent.client_id</code>) is already registered; the token is now used up</td>
+<td>Decommission the old node on <strong>Nodes</strong>, or set a unique <code>agent.client_id</code>; then use a new token</td>
+</tr>
+<tr>
+<td><code>... code = ResourceExhausted desc = too many requests, retry in 1m0s</code></td>
+<td>More enrollment calls from this IP address in the last minute than <code>security.enroll_rate_limit</code> allows (default 60), common when many machines enroll from behind one NAT address</td>
+<td>Wait a minute and retry, or raise <code>security.enroll_rate_limit</code> on the server</td>
+</tr>
+<tr>
+<td><code>... code = PermissionDenied desc = node name "&lt;name&gt;" does not match principal "&lt;principal&gt;"</code> (Kerberos)</td>
+<td>The node name (<code>agent.client_id</code> or the host name) does not belong to the machine principal</td>
+<td>Leave <code>agent.client_id</code> unset, or set it to the principal's host name; see <a href="../../configuration/kerberos/#who-can-enroll">Kerberos enrollment</a></td>
+</tr>
+<tr>
+<td><code>... x509: certificate signed by unknown authority</code></td>
+<td>The server uses the internal CA and the endpoint does not trust it</td>
+<td>Install the CA into the system trust store (the <strong>Deploy agent</strong> wizard shows the commands), or set <code>server.insecure_skip_verify: true</code> in <code>/etc/bor/config.yaml</code> for enrollment only</td>
+</tr>
+<tr>
+<td><code>... x509: certificate is valid for &lt;names&gt;, not &lt;address&gt;</code></td>
+<td><code>server.address</code> in the agent configuration is not in the server certificate</td>
+<td>Use a listed name, or add the address to <code>server.hostnames</code> on the server and restart it</td>
+</tr>
+<tr>
+<td><code>... x509: certificate has expired or is not yet valid</code></td>
+<td>The endpoint's clock is wrong (or the server certificate really expired)</td>
+<td>Fix time synchronization (<code>timedatectl</code>), then retry</td>
+</tr>
+<tr>
+<td><code>... connection refused</code> or <code>i/o timeout</code></td>
+<td>Wrong address or port, server down, or a firewall blocks the web port. A common case: the server uses 443 but the agent still has the default <code>enrollment_port: 8443</code> (or the reverse)</td>
+<td>Check <code>server.address</code> and <code>server.enrollment_port</code> in <code>/etc/bor/config.yaml</code> (it must equal the server's <code>server.enrollment_port</code>); test with <code>curl</code> as shown above</td>
+</tr>
+<tr>
+<td>A TLS handshake error such as <code>tls: certificate required</code></td>
+<td><code>enrollment_port</code> points at the mTLS port 8444</td>
+<td>Enrollment goes to the web port (<code>enrollment_port</code>, for example 443), policies to 8444 (<code>policy_port</code>)</td>
+</tr>
+<tr>
+<td><code>Failed to load configuration: failed to read config file /etc/bor/config.yaml: ...</code></td>
+<td>Missing or unreadable configuration</td>
+<td>Reinstall the package or restore the file; run as root</td>
+</tr>
+</tbody>
+</table>
+<p>After a successful enrollment the agent prints
+<code>Enrollment successful. Certificates stored in /var/lib/bor/agent</code> and exits.
+Start the service with <code>sudo systemctl enable --now bor-agent</code>.</p>
+<div class="admonition tip">
+<p class="admonition-title">Clock skew</p>
+<p>Certificates are checked against the local clock on both sides. Make sure
+the server and all endpoints synchronize time (chrony or
+systemd-timesyncd). <code>timedatectl</code> shows <code>System clock synchronized: yes</code>
+when they do.</p>
+</div>
+<h2 id="agent-does-not-receive-policies">Agent does not receive policies<a class="headerlink" href="#agent-does-not-receive-policies" title="Permanent link">&para;</a></h2>
+<p>Work through these checks in order.</p>
+<ol>
+<li><strong>Is the agent running and connected?</strong> <code>sudo journalctl -u bor-agent -f</code>
+   should show <code>Connecting to policy stream (last_known_revision=...)</code>
+   followed by <code>Policy update: ...</code> lines or
+   <code>Received empty snapshot (no policies assigned)</code>. On the server, a line
+   <code>Client &lt;node&gt; entering watch mode at revision &lt;n&gt;</code> confirms the stream.</li>
+<li><strong>Is port 8444 reachable?</strong> Repeated <code>Policy stream disconnected:</code> lines
+   with <code>connection refused</code> or <code>i/o timeout</code> mean the port is blocked or the
+   server is down. Open TCP 8444 from the endpoint network. Port 8444 must not
+   go through a TLS-terminating proxy.</li>
+<li>
+<p><strong>Is the certificate accepted?</strong> Look for these in the agent log:</p>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>certificate has been revoked</code></td>
+<td>Revoked or decommissioned on the server</td>
+<td>Decommission (if not done) and re-enroll</td>
+</tr>
+<tr>
+<td><code>node not found for client_id: &lt;name&gt;</code></td>
+<td>The node record was deleted</td>
+<td>Re-enroll</td>
+</tr>
+<tr>
+<td><code>x509: certificate signed by unknown authority</code></td>
+<td>The server CA changed (new CA after <code>/var/lib/bor/pki</code> was lost)</td>
+<td>Restore the old CA from backup, or re-enroll every agent</td>
+</tr>
+<tr>
+<td><code>certificate is valid for ..., not ...</code></td>
+<td><code>server.address</code> is not in the server certificate</td>
+<td>Add it to <code>server.hostnames</code> on the server</td>
+</tr>
+<tr>
+<td><code>remote error: tls: ...</code> handshake errors, and <code>sudo openssl x509 -in /var/lib/bor/agent/agent.crt -noout -enddate</code> shows a past date</td>
+<td>The agent certificate expired</td>
+<td>Re-enroll; see <a href="../monitoring/">Monitoring</a> for expiry alerts</td>
+</tr>
+<tr>
+<td>An <code>Unimplemented</code> error such as <code>unknown service bor.policy.v1.PolicyService</code></td>
+<td><code>policy_port</code> points at the web port (443 or 8443)</td>
+<td>Set <code>policy_port: 8444</code></td>
+</tr>
+</tbody>
+</table>
+</li>
+<li>
+<p><strong>Is the policy released?</strong> Only policies in the <strong>released</strong> state are
+   sent. A draft is never delivered. Release it on <strong>Policies</strong>.</p>
+</li>
+<li><strong>Is it bound to a group, and is the binding enabled?</strong> On
+   <strong>Policy Bindings</strong>, the policy needs a binding to a node group with the
+   state <strong>Enabled</strong>.</li>
+<li><strong>Is the node in that group?</strong> Open the node on <strong>Nodes</strong> and check its
+   groups. A node joins the group its enrollment token was created for; other
+   memberships are added by hand.</li>
+<li><strong>Does the endpoint support the policy type?</strong> For example, without
+   PackageKit or Flatpak the agent logs
+   <code>Warning: flatpak not installed; Flatpak policies will be INAPPLICABLE on this node</code>
+   and reports the policy as <strong>Inapplicable</strong> instead of applying it.</li>
+</ol>
+<p>Changes to released policies and bindings are pushed to connected agents
+immediately; there is no polling interval to wait for.</p>
+<h2 id="policy-shows-non-compliant">Policy shows non-compliant<a class="headerlink" href="#policy-shows-non-compliant" title="Permanent link">&para;</a></h2>
+<p>After applying a policy the agent checks the result and reports a status per
+policy. Open <strong>Compliance</strong> and read the <strong>Message</strong> column for the node; it
+contains the agent's explanation.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Unknown</strong></td>
+<td>No report yet</td>
+<td>Wait for the agent to connect; check it is online</td>
+</tr>
+<tr>
+<td><strong>Non-Compliant</strong></td>
+<td>The agent applied the policy but the system does not match it</td>
+<td>Read the message; check the agent log for <code>Error syncing ...</code> lines; another tool (configuration management, a package script) may be overwriting the same setting</td>
+</tr>
+<tr>
+<td><strong>Error</strong></td>
+<td>Enforcement or the check itself failed</td>
+<td>Read the message and the agent log; typical causes are missing tools or invalid values</td>
+</tr>
+<tr>
+<td><strong>Inapplicable</strong></td>
+<td>The policy does not apply to this endpoint, for example the software it configures is not installed</td>
+<td>Usually fine; bind the policy to a more specific group if it is noise</td>
+</tr>
+</tbody>
+</table>
+<p>To re-run enforcement on an endpoint, restart the agent:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>bor-agent
+</code></pre></div>
+<p>It reconnects, receives a full snapshot, re-applies all policies and reports
+compliance again. See <a href="../../user-guide/compliance/">Compliance</a>.</p>
+<h2 id="a-managed-file-keeps-being-restored">A managed file keeps being restored<a class="headerlink" href="#a-managed-file-keeps-being-restored" title="Permanent link">&para;</a></h2>
+<p>Bor's tamper protection watches every file the agent manages (browser policy
+JSON, KConfig files, dconf databases, polkit rules, firewalld zones,
+repository definitions, <code>/etc/security/time.conf</code> and others). When anything
+else changes or deletes one of them, the agent immediately rewrites it from the
+policy, reports the event, and logs:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>Tamper protection: restoring /etc/firefox/policies/policies.json
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>Tamper protection: file held by pid=4242 comm=vim user=alice
+</code></pre></div>
+<p>The server records a <code>tamper_detected</code> event in <strong>Audit Logs</strong>.</p>
+<p>This is intended: local edits to managed files never survive. To change the
+setting:</p>
+<ol>
+<li>Change the policy in Bor and release the new version, or</li>
+<li>remove the endpoint from the policy's scope (disable the binding or take the
+   node out of the group), so the agent stops enforcing it there.</li>
+</ol>
+<p>If something on the endpoint keeps rewriting the file (configuration
+management, a package post-install script, a second management tool), the two
+will fight. Stop the other tool from managing that file. The <code>file held by</code>
+line helps identify the process.</p>
+<h2 id="deploy-agent-is-missing-in-the-ui">"Deploy agent" is missing in the UI<a class="headerlink" href="#deploy-agent-is-missing-in-the-ui" title="Permanent link">&para;</a></h2>
+<p>The <strong>Deploy agent</strong> button (masthead and <strong>Nodes</strong> page) only appears when
+the server ships an agent package repository and the signed-in user has the
+<code>node:view</code> permission.</p>
+<table>
+<thead>
+<tr>
+<th>Cause</th>
+<th>Check</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Missing permission</td>
+<td>Your roles on <strong>Settings -&gt; Users</strong></td>
+<td>Grant a role with <code>node:view</code></td>
+</tr>
+<tr>
+<td>Repository not installed or empty</td>
+<td>Server log at startup shows <code>Agent package repo: disabled (no usable manifest: ...)</code></td>
+<td>Reinstall <code>bor-server</code> from the official packages; they contain <code>/usr/share/bor/agent-repo</code></td>
+</tr>
+<tr>
+<td><code>agent_repo.dir</code> / <code>BOR_AGENT_REPO_DIR</code> points elsewhere</td>
+<td><code>ls /usr/share/bor/agent-repo/manifest.json</code></td>
+<td>Remove the override or point it at a directory with <code>manifest.json</code></td>
+</tr>
+</tbody>
+</table>
+<p>When the repository is active, the startup log shows
+<code>Agent package repo: serving &lt;n&gt; files, agent version &lt;v&gt;, signed=true</code>, and
+<code>https://bor.example.com/agent/manifest.json</code> is reachable. A warning
+<code>WARNING: agent package repo version ... does not match server version ...</code>
+means the packaged agent is from a different release than the server.</p>
+<h2 id="apt-dnf-zypper-errors-with-the-bor-repository">apt / dnf / zypper errors with the Bor repository<a class="headerlink" href="#apt-dnf-zypper-errors-with-the-bor-repository" title="Permanent link">&para;</a></h2>
+<p>The server publishes its agent packages at <code>https://bor.example.com/agent/</code>
+(<code>deb/</code> for apt, <code>rpm/</code> for dnf and zypper).</p>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>apt: certificate verification failed / dnf: <code>Curl error (60)</code> / SSL certificate problem</td>
+<td>The endpoint does not trust the Bor CA used on the web port</td>
+<td>Run the CA trust step from the <strong>Deploy agent</strong> wizard: download <code>/agent/ca.crt</code> into the system anchors and run <code>update-ca-certificates</code> or <code>update-ca-trust</code></td>
+</tr>
+<tr>
+<td><code>404 Not Found</code> for every file</td>
+<td>The server has no agent repository (see the previous section)</td>
+<td>Install the official <code>bor-server</code> package</td>
+</tr>
+<tr>
+<td>apt: <code>NO_PUBKEY</code> / signature errors; dnf: repomd signature errors</td>
+<td>The repository key is missing or the repository was re-signed</td>
+<td>Re-download <code>https://bor.example.com/agent/repo-key.asc</code> to <code>/etc/apt/keyrings/bor.asc</code> (apt) or import it again with <code>sudo rpm --import https://bor.example.com/agent/repo-key.asc</code> (dnf, zypper)</td>
+</tr>
+<tr>
+<td>zypper: <code>File 'repomd.xml' from repository 'bor' is signed with an unknown key</code>, then <code>Repository 'bor' is invalid</code></td>
+<td>The repository was added with a plain <code>zypper addrepo</code>, so it has no <code>gpgkey=</code> line, and the server predates the key at <code>rpm/repodata/repomd.xml.key</code> that zypper tries instead</td>
+<td>Replace the definition with the one from the <strong>Deploy agent</strong> wizard (<code>/etc/zypp/repos.d/bor.repo</code> with a <code>gpgkey=</code> line), or run <code>sudo rpm --import https://bor.example.com/agent/repo-key.asc</code> and retry</td>
+</tr>
+<tr>
+<td>The wizard shows "This repository is UNSIGNED (development build)"</td>
+<td>The server package was built without a signing key</td>
+<td>Use official release packages; unsigned repositories need <code>trusted=yes</code> / <code>gpgcheck=0</code></td>
+</tr>
+<tr>
+<td>Connection errors after the server moved</td>
+<td>The repository definition still has the old address</td>
+<td>Update <code>/etc/apt/sources.list.d/bor.sources</code> (or <code>bor.list</code>), <code>/etc/yum.repos.d/bor.repo</code>, or <code>sudo zypper modifyrepo</code></td>
+</tr>
+<tr>
+<td>Updates install an older or newer agent than the server</td>
+<td>The server's packaged agent differs from the server version (wizard warns "The packaged agent version ... differs from this server ...")</td>
+<td>Upgrade <code>bor-server</code>; it carries the matching agent packages</td>
+</tr>
+</tbody>
+</table>
+<p>Diagnose with:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>--cacert<span class="w"> </span>/etc/ssl/certs/ca-certificates.crt<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span>https://bor.example.com/agent/manifest.json<span class="w"> </span><span class="p">|</span><span class="w"> </span>head
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>update<span class="w"> </span>-o<span class="w"> </span>Debug::Acquire::https<span class="o">=</span><span class="nb">true</span><span class="w">    </span><span class="c1"># Debian / Ubuntu</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>sudo<span class="w"> </span>dnf<span class="w"> </span>makecache<span class="w"> </span>--repo<span class="w"> </span>bor<span class="w"> </span>-v<span class="w">                      </span><span class="c1"># RHEL / Fedora</span>
+</code></pre></div>
+<h2 id="collecting-information-for-a-bug-report">Collecting information for a bug report<a class="headerlink" href="#collecting-information-for-a-bug-report" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>--cacert<span class="w"> </span>ca.crt<span class="w"> </span>https://bor.example.com/api/v1/version
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-server<span class="w"> </span>--since<span class="w"> </span><span class="s2">"1 hour ago"</span><span class="w"> </span>--no-pager<span class="w"> </span>&gt;<span class="w"> </span>bor-server.log
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-agent<span class="w"> </span>--since<span class="w"> </span><span class="s2">"1 hour ago"</span><span class="w"> </span>--no-pager<span class="w"> </span>&gt;<span class="w"> </span>bor-agent.log
+</code></pre></div>
+<p>Review the logs and remove host names, user names and IP addresses you do not
+want to share before attaching them.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../backup/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Backup and restore">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Backup and restore
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../../security/compliance/" class="md-footer__link md-footer__link--next" aria-label="Next: Security and compliance">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Security and compliance
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Vute Tech LTD and Bor contributors - AGPL-3.0-only
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

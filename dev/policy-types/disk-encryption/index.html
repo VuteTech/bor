@@ -1,0 +1,5027 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="User and administrator documentation for Bor, the Linux desktop policy management system.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.getbor.dev/dev/policy-types/disk-encryption/">
+      
+      
+        <link rel="prev" href="../session-access/">
+      
+      
+        <link rel="next" href="../../operations/monitoring/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Disk encryption - Bor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#disk-encryption-luks" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  This is not the documentation of the latest release.
+  <a href="../../..">
+    <strong>Go to the latest release.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Bor Documentation" class="md-header__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Bor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Disk encryption
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/concepts/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../installation/requirements/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Installation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/server/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../user-guide/web-ui/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  User guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Policy types
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operations/monitoring/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../security/compliance/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Security
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/files-and-ports/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Bor Documentation" class="md-nav__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Bor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Installation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/upgrade-uninstall/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading and removing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS and certificates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ldap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LDAP and Active Directory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/kerberos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kerberos enrollment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-factor authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/node-groups/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node groups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/bindings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy bindings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance reports (Enterprise)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/users-and-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Users, groups and roles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/audit-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy types
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Policy types
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firefox/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firefox
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../thunderbird/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thunderbird
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chrome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome and Chromium
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../edge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microsoft Edge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kconfig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KDE Plasma (KConfig)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GNOME (dconf)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firewalld/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firewalld
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services and timers (systemd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../selinux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SELinux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../apparmor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AppArmor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software updates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../flatpak/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flatpak
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../packages/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packages and repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../session-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disk encryption
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disk encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#concepts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Concepts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#endpoint-prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Endpoint prerequisites
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#server-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server setup
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Server setup">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-configure-the-escrow-key-kek" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Configure the escrow key (KEK)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Configure the escrow key (KEK)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#server-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rotate-the-kek" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rotate the KEK
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-register-tang-servers-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Register Tang servers (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-review-who-may-reveal-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Review who may reveal keys
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-a-disk-encryption-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create a disk encryption policy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Create a disk encryption policy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Requirements
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tpm2-unattended-boot-on-an-intact-chain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TPM2 - unattended boot on an intact chain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tang-network-unlocking" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tang network unlocking
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#recovery-key-escrowed-typed-when-all-else-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recovery key - escrowed, typed when all else fails
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#advanced" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advanced
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setting reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Setting reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#example-laptops-tpm2-plus-escrowed-recovery-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: laptops - TPM2 plus escrowed recovery key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-office-desktops-tang-on-the-office-network" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: office desktops - Tang on the office network
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-compliance-only-report-encryption-change-nothing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: compliance only - report encryption, change nothing
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#merge-behavior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Merge behavior
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-agent-applies-the-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the agent applies the policy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How the agent applies the policy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#escrow-first-rotation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Escrow-first rotation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#drift-and-clone-detection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Drift and clone detection
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#adopt-existing-machines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adopt existing machines
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Adopt existing machines">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#interactive-adoption" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interactive adoption
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#provision-new-machines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Provision new machines
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recover-a-machine-help-desk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recover a machine (help desk)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recovery-key-lifecycle-and-retention" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recovery-key lifecycle and retention
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-disk-encryption-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Disk Encryption page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compliance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tamper-protection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tamper protection
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unbind-and-delete" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unbind and delete
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verify-on-the-endpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify on the endpoint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-considerations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security considerations
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security and compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardening guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/files-and-ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files and ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Permissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../development/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building and packaging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol and code generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database and migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/adding-a-policy-type/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding a policy type
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/editions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Editions and extensions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and linting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/e2e-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    End-to-end tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_14" id="__nav_10_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dconf
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/ai-assisted-contributions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI-assisted contributions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#concepts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Concepts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#endpoint-prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Endpoint prerequisites
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#server-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server setup
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Server setup">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-configure-the-escrow-key-kek" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Configure the escrow key (KEK)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Configure the escrow key (KEK)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#server-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rotate-the-kek" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rotate the KEK
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-register-tang-servers-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Register Tang servers (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-review-who-may-reveal-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Review who may reveal keys
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-a-disk-encryption-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create a disk encryption policy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Create a disk encryption policy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Requirements
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tpm2-unattended-boot-on-an-intact-chain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TPM2 - unattended boot on an intact chain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tang-network-unlocking" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tang network unlocking
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#recovery-key-escrowed-typed-when-all-else-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recovery key - escrowed, typed when all else fails
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#advanced" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advanced
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setting reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Setting reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#example-laptops-tpm2-plus-escrowed-recovery-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: laptops - TPM2 plus escrowed recovery key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-office-desktops-tang-on-the-office-network" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: office desktops - Tang on the office network
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-compliance-only-report-encryption-change-nothing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: compliance only - report encryption, change nothing
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#merge-behavior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Merge behavior
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-agent-applies-the-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the agent applies the policy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How the agent applies the policy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#escrow-first-rotation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Escrow-first rotation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#drift-and-clone-detection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Drift and clone detection
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#adopt-existing-machines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adopt existing machines
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Adopt existing machines">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#interactive-adoption" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interactive adoption
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#provision-new-machines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Provision new machines
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recover-a-machine-help-desk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recover a machine (help desk)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recovery-key-lifecycle-and-retention" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recovery-key lifecycle and retention
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-disk-encryption-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The Disk Encryption page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compliance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tamper-protection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tamper protection
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unbind-and-delete" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unbind and delete
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verify-on-the-endpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify on the endpoint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-considerations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security considerations
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="disk-encryption-luks">Disk encryption (LUKS)<a class="headerlink" href="#disk-encryption-luks" title="Permanent link">&para;</a></h1>
+<p>The <strong>Disk encryption</strong> policy type (technical name <code>DiskEncryption</code>, shown
+as LUKS) manages LUKS2 full-disk encryption across your fleet. It checks that
+the volumes in scope are encrypted, enrolls automatic unlocking through the
+<strong>TPM 2.0</strong> chip and/or <strong>Tang</strong> network servers, and escrows a per-volume
+<strong>recovery key</strong> on the Bor server. The help desk can reveal that key from the
+<strong>Disk Encryption</strong> page, with its own permission, re-authentication and a full
+audit trail.</p>
+<p>This page covers the server setup (escrow key, Tang servers, permissions), the
+policy editor, what the agent does on the endpoint, adoption of existing
+machines, the help-desk recovery procedure, key rotation and retention, and
+troubleshooting.</p>
+<div class="admonition warning">
+<p class="admonition-title">Bor never converts a disk</p>
+<p>Requiring encryption does not encrypt anything. An unencrypted volume is
+reported as non-compliant; the remedy is reinstalling with encryption
+(see <a href="#provision-new-machines">Provision new machines</a>).</p>
+</div>
+<h2 id="concepts">Concepts<a class="headerlink" href="#concepts" title="Permanent link">&para;</a></h2>
+<p>LUKS2 encrypts a volume with a random <strong>volume key</strong>. Up to 32 <strong>keyslots</strong>
+each hold a copy of that key, encrypted under a different credential; any one
+keyslot unlocks the disk. <strong>Tokens</strong> in the LUKS2 header tell the boot tooling
+how a keyslot is unlocked. Each keyslot that Bor manages is called a
+<strong>protector</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Protector</th>
+<th>Unlocks when</th>
+<th>Managed with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>TPM 2.0</strong></td>
+<td>The measured boot state (PCRs) matches the enrollment, i.e. firmware, Secure Boot configuration and boot chain are unchanged</td>
+<td><code>systemd-cryptenroll</code> (dracut-based systems)</td>
+</tr>
+<tr>
+<td><strong>Tang</strong></td>
+<td>The machine can reach the configured Tang server(s) at boot</td>
+<td><code>clevis luks bind</code> with a pinned, admin-confirmed signing key</td>
+</tr>
+<tr>
+<td><strong>Recovery key</strong></td>
+<td>Someone types the recovery key at the boot prompt</td>
+<td>Generated by the agent, escrowed on the Bor server</td>
+</tr>
+<tr>
+<td><strong>User passphrase</strong></td>
+<td>The user types it</td>
+<td>Not managed; left in place</td>
+</tr>
+</tbody>
+</table>
+<p>A typical managed system volume looks like this:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>LUKS2 volume luks-3f2a9c1e-...  (backs /)
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  slot 0  systemd-tpm2      TPM 2.0, PCR 7     unattended boot on an intact boot chain
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  slot 1  clevis (tang)     tang1.example.com  unattended boot on the office network
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>  slot 2  systemd-recovery  Bor recovery key   typed at the prompt when both fail
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>  slot 3  password          user passphrase    untouched by Bor
+</code></pre></div>
+<p>Three design rules matter for operators:</p>
+<ol>
+<li><strong>The Bor server is never in the boot path.</strong> Unlocking at boot is done by
+   the initramfs (TPM, Clevis/Tang, or a typed key). A Bor server outage never
+   stops a machine from booting.</li>
+<li><strong>Bor orchestrates, standard tools do the cryptography.</strong> The agent runs
+   <code>cryptsetup</code>, <code>systemd-cryptenroll</code> and <code>clevis</code> with fixed arguments;
+   secrets are passed on stdin or a pipe, never on a command line or in a
+   file. The only secret Bor generates is the recovery key, in the same
+   format as <code>systemd-cryptenroll --recovery-key</code>.</li>
+<li><strong>Escrow first.</strong> A new recovery key is stored on the server <em>before</em> its
+   keyslot is created, and an old keyslot is wiped only <em>after</em> the server has
+   confirmed the new one. There is never a Bor recovery slot whose key the
+   server does not hold.</li>
+</ol>
+<h2 id="endpoint-prerequisites">Endpoint prerequisites<a class="headerlink" href="#endpoint-prerequisites" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Needed for</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cryptsetup</code> (2.4 or later)</td>
+<td>Everything</td>
+<td>Without it the policy reports <strong>Error</strong>: <code>cryptsetup is not installed on this node</code>. The <code>bor-agent</code> package recommends it.</td>
+</tr>
+<tr>
+<td><code>systemd-cryptenroll</code></td>
+<td>TPM2 protector</td>
+<td>Only on dracut-based systems (initramfs generator detected as <code>dracut</code>). Elsewhere the TPM2 item is inapplicable.</td>
+</tr>
+<tr>
+<td><code>tpm2-tools</code> and the dracut <code>tpm2-tss</code> module</td>
+<td>TPM2 unlocking at boot</td>
+<td>Checked by the initramfs verification.</td>
+</tr>
+<tr>
+<td><code>clevis</code> with <code>clevis-luks</code> and <code>clevis-dracut</code></td>
+<td>Tang protector</td>
+<td>Missing Clevis under a Tang policy is <strong>non-compliant</strong> (a required control is absent), not inapplicable.</td>
+</tr>
+<tr>
+<td><code>lsinitrd</code> (dracut)</td>
+<td>Initramfs verification</td>
+<td>Used to inspect the current initramfs.</td>
+</tr>
+<tr>
+<td><code>systemd-ask-password</code></td>
+<td><code>bor-agent luks adopt</code></td>
+<td>Used to read the passphrase.</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>bor-agent</code> package suggests <code>clevis-luks</code>, <code>clevis-dracut</code> and
+<code>tpm2-tools</code>. On systems that do not use dracut (for example Debian or
+Ubuntu with initramfs-tools), recovery-key escrow works, while TPM2 and the
+initramfs checks report inapplicable.</p>
+<h2 id="agent-configuration">Agent configuration<a class="headerlink" href="#agent-configuration" title="Permanent link">&para;</a></h2>
+<p>Optional keys in <code>/etc/bor/config.yaml</code> under <code>disk_encryption:</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>state_file</code></td>
+<td><code>/var/lib/bor/agent/luks-state.json</code></td>
+<td>Crash-recovery progress of rotations. Never contains keys.</td>
+</tr>
+<tr>
+<td><code>bootstrap_dir</code></td>
+<td><code>/etc/bor/luks-bootstrap</code></td>
+<td>One-time provisioning credentials (<code>&lt;luks-uuid&gt;.key</code>).</td>
+</tr>
+<tr>
+<td><code>run_dir</code></td>
+<td><code>/run/bor/luks</code></td>
+<td>Root-only tmpfs work directory (Clevis temporary files, lock shared with <code>bor-agent luks adopt</code>).</td>
+</tr>
+<tr>
+<td><code>cryptsetup</code></td>
+<td><code>cryptsetup</code></td>
+<td>Binary, resolved through <code>PATH</code>.</td>
+</tr>
+<tr>
+<td><code>cryptenroll</code></td>
+<td><code>systemd-cryptenroll</code></td>
+<td>Binary, resolved through <code>PATH</code>.</td>
+</tr>
+<tr>
+<td><code>clevis</code></td>
+<td><code>clevis</code></td>
+<td>Binary, resolved through <code>PATH</code>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="server-setup">Server setup<a class="headerlink" href="#server-setup" title="Permanent link">&para;</a></h2>
+<h3 id="1-configure-the-escrow-key-kek">1. Configure the escrow key (KEK)<a class="headerlink" href="#1-configure-the-escrow-key-kek" title="Permanent link">&para;</a></h3>
+<p>Escrowed recovery keys are envelope-encrypted: each record has its own
+AES-256-GCM data key, which is wrapped by a key-encryption key (KEK) read
+from a file <strong>outside the database</strong>. Without a KEK, escrow refuses to
+operate and the policy editor shows
+<code>Recovery-key escrow is not configured on the server: set BOR_ESCROW_KEK_FILE.</code></p>
+<ol>
+<li>
+<p>Create a KEK of exactly 32 random bytes, readable only by the <code>bor</code> user:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>sudo<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'head -c 32 /dev/urandom &gt; /etc/bor/escrow.kek'</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>sudo<span class="w"> </span>chown<span class="w"> </span>bor:bor<span class="w"> </span>/etc/bor/escrow.kek
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>sudo<span class="w"> </span>chmod<span class="w"> </span><span class="m">0600</span><span class="w"> </span>/etc/bor/escrow.kek
+</code></pre></div>
+<p>The file may hold the 32 bytes raw or base64-encoded. The server refuses
+to start if the file is group- or world-readable or has the wrong size.</p>
+</li>
+<li>
+<p>Point the server at it, in <code>/etc/bor/server.yaml</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">disk_encryption</span><span class="p">:</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">escrow_kek_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/bor/escrow.kek</span>
+</code></pre></div>
+<p>or in <code>/etc/bor/server.env</code> as <code>BOR_ESCROW_KEK_FILE=/etc/bor/escrow.kek</code>.</p>
+</li>
+<li>
+<p>Restart the server and check the log:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>bor-server
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-server<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span>escrow
+</code></pre></div>
+<p>It logs <code>Recovery-key escrow enabled (KEK "file-1" from /etc/bor/escrow.kek)</code>.</p>
+</li>
+</ol>
+<div class="admonition danger">
+<p class="admonition-title">Back up the KEK separately from the database</p>
+<p>A database backup without the KEK file cannot decrypt any recovery key,
+and the KEK alone is useless without the database. Back them up to
+different places, and never lose the KEK: without it, every escrowed key
+is unrecoverable. See <a href="../../operations/backup/">Backup</a>.</p>
+</div>
+<h4 id="server-settings">Server settings<a class="headerlink" href="#server-settings" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>Environment variable</th>
+<th>YAML key under <code>disk_encryption:</code></th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BOR_ESCROW_KEK_FILE</code></td>
+<td><code>escrow_kek_file</code></td>
+<td>(escrow disabled)</td>
+<td>Current KEK file.</td>
+</tr>
+<tr>
+<td><code>BOR_ESCROW_KEK_ID</code></td>
+<td><code>escrow_kek_id</code></td>
+<td><code>file-1</code></td>
+<td>Label stored on records wrapped with the current KEK.</td>
+</tr>
+<tr>
+<td><code>BOR_ESCROW_KEK_PREVIOUS_FILES</code></td>
+<td><code>escrow_kek_previous_files</code></td>
+<td>(none)</td>
+<td>Old KEKs as comma-separated <code>id=path</code> entries, kept readable during KEK rotation.</td>
+</tr>
+<tr>
+<td><code>BOR_ESCROW_REQUIRE_MFA</code></td>
+<td><code>require_mfa_for_reveal</code></td>
+<td><code>true</code></td>
+<td>Require a second factor when revealing a key.</td>
+</tr>
+<tr>
+<td><code>BOR_ESCROW_RETIRED_RETENTION_DAYS</code></td>
+<td><code>retired_retention_days</code></td>
+<td><code>30</code></td>
+<td>How long rotated-away keys stay revealable.</td>
+</tr>
+<tr>
+<td><code>BOR_ESCROW_ORPHAN_RETENTION_DAYS</code></td>
+<td><code>orphan_retention_days</code></td>
+<td><code>90</code></td>
+<td>How long keys of a deleted node are kept.</td>
+</tr>
+</tbody>
+</table>
+<h4 id="rotate-the-kek">Rotate the KEK<a class="headerlink" href="#rotate-the-kek" title="Permanent link">&para;</a></h4>
+<ol>
+<li>Create a new KEK file as above, for example <code>/etc/bor/escrow-2.kek</code>.</li>
+<li>
+<p>Set it as the current KEK with a new ID, and list the old one as previous:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">disk_encryption</span><span class="p">:</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">escrow_kek_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/bor/escrow-2.kek</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">escrow_kek_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file-2</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="nt">escrow_kek_previous_files</span><span class="p">:</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file-1=/etc/bor/escrow.kek</span>
+</code></pre></div>
+</li>
+<li>
+<p>Restart the server. The hourly maintenance job rewraps every record's data
+   key under the new KEK (recovery keys themselves are not re-encrypted).</p>
+</li>
+<li>Once all records are rewrapped, remove the previous entry and restart
+   again.</li>
+</ol>
+<h3 id="2-register-tang-servers-optional">2. Register Tang servers (optional)<a class="headerlink" href="#2-register-tang-servers-optional" title="Permanent link">&para;</a></h3>
+<p>Only needed for the Tang protector. Open <strong>Settings -&gt; Tang Servers</strong> and
+click <strong>Add Tang server</strong>:</p>
+<ol>
+<li>Enter a <strong>Name</strong> and the <strong>URL</strong> (for example
+   <code>http://tang1.example.com</code>) and click <strong>Probe</strong>. Bor fetches the server's
+   advertisement and lists its <strong>Signing keys</strong> (thumbprints).</li>
+<li>On the Tang host, run <code>tang-show-keys</code> and compare the output with the
+   thumbprints shown. Check only the keys that match.</li>
+<li>Click <strong>Add server</strong>.</li>
+</ol>
+<p>Agents bind only to keys an administrator confirmed; Bor never lets Clevis
+skip thumbprint verification. The server re-checks every Tang advertisement
+every 6 hours. When a Tang server advertises a new key, its status becomes
+<strong>New key advertised</strong>; open it with <strong>Confirm new key...</strong>, compare with
+<code>tang-show-keys</code>, and confirm. A server referenced by a policy cannot be
+deleted.</p>
+<p><strong>Tang key rotation</strong>: rotate the keys on the Tang host (keeping the old keys
+available), confirm the new thumbprint in Bor, and update the policies that
+use the server. Agents bind to the new key, verify the binding and only then
+remove the stale one. The tab shows how many volumes are bound to each key;
+delete the old key on the Tang host only when its count reaches zero.</p>
+<h3 id="3-review-who-may-reveal-keys">3. Review who may reveal keys<a class="headerlink" href="#3-review-who-may-reveal-keys" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Permission</th>
+<th>Allows</th>
+<th>Granted by default to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>disk_encryption:view</code></td>
+<td>The <strong>Disk Encryption</strong> page and key <em>metadata</em></td>
+<td>Every role that has <code>node:view</code></td>
+</tr>
+<tr>
+<td><code>disk_encryption:reveal</code></td>
+<td>Revealing a recovery key</td>
+<td><strong>Super Admin</strong> only</td>
+</tr>
+<tr>
+<td><code>disk_encryption:rotate</code></td>
+<td><strong>Rotate now</strong></td>
+<td><strong>Super Admin</strong> only</td>
+</tr>
+<tr>
+<td><code>tang_server:view</code>, <code>create</code>, <code>edit</code>, <code>delete</code></td>
+<td><strong>Settings -&gt; Tang Servers</strong></td>
+<td>Roles with <code>settings:manage</code></td>
+</tr>
+</tbody>
+</table>
+<p>Grant <code>reveal</code> to a help-desk role deliberately (see
+<a href="../../user-guide/users-and-roles/">Users and roles</a> and
+<a href="../../reference/permissions/">Permissions</a>). Keep
+<code>BOR_ESCROW_REQUIRE_MFA=true</code> so revealing always needs a second factor
+(see <a href="../../configuration/mfa/">MFA</a>).</p>
+<h2 id="create-a-disk-encryption-policy">Create a disk encryption policy<a class="headerlink" href="#create-a-disk-encryption-policy" title="Permanent link">&para;</a></h2>
+<p><img alt="Disk encryption policy editor: requirements with volume scope, followed by the TPM 2.0, Tang and recovery key sections" loading="lazy" src="../../images/screenshots/policy-editor-disk-encryption.webp" /></p>
+<p>Open <strong>Policies</strong>, click <strong>Create a policy</strong> and choose <strong>Disk encryption</strong>.
+New policies start with: require encryption, system volumes, TPM2 on with the
+Secure Boot profile and auto-reseal, recovery-key escrow on with 180-day
+rotation, replace after reveal, server-assisted rotation, and <strong>Verify only</strong>
+initramfs handling. The editor shows a <strong>Resulting keyslot layout</strong> preview.</p>
+<h3 id="requirements">Requirements<a class="headerlink" href="#requirements" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Require encryption on the volumes in scope</strong></td>
+<td>Every in-scope mount not backed by encryption is non-compliant.</td>
+</tr>
+<tr>
+<td><strong>Volume scope</strong></td>
+<td><strong>System volumes</strong> (volumes backing <code>/</code>, <code>/usr</code>, <code>/var</code>, <code>/home</code> and active swap), <strong>Specific mountpoints</strong> (list them under <strong>Mountpoints</strong>, up to 32 absolute paths), or <strong>All fixed disks</strong> (every active LUKS mapping on a non-removable disk).</td>
+</tr>
+<tr>
+<td><strong>Require a TPM 2.0 chip</strong></td>
+<td>Node-level requirement.</td>
+</tr>
+<tr>
+<td><strong>Require Secure Boot enabled</strong></td>
+<td>Node-level requirement, read from efivars.</td>
+</tr>
+<tr>
+<td><strong>Minimum volume key size (bits, 0 = default 512)</strong></td>
+<td>Compliance floor for the volume key. 512 bits corresponds to AES-256-XTS.</td>
+</tr>
+</tbody>
+</table>
+<p>The allowed cipher list (<code>allowedCiphers</code>, default <code>aes-xts-plain64</code>) can be
+set in the policy JSON. Swap on plain dm-crypt with a random key counts as
+encrypted. LUKS1 volumes are non-compliant until converted offline with
+<code>cryptsetup convert --type luks2</code>.</p>
+<h3 id="tpm2-unattended-boot-on-an-intact-chain">TPM2 - unattended boot on an intact chain<a class="headerlink" href="#tpm2-unattended-boot-on-an-intact-chain" title="Permanent link">&para;</a></h3>
+<p><strong>Unlock automatically with the TPM</strong> enrolls a TPM2 keyslot with
+<code>systemd-cryptenroll</code> bound to a PCR profile:</p>
+<table>
+<thead>
+<tr>
+<th><strong>PCRs</strong> option</th>
+<th>PCRs</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Secure Boot (PCR 7)</strong> (default)</td>
+<td>7</td>
+<td>Unseals while the Secure Boot configuration is unchanged; survives ordinary kernel and OS updates.</td>
+</tr>
+<tr>
+<td><strong>Secure Boot + shim (PCR 7 + 14)</strong></td>
+<td>7, 14</td>
+<td>Also bound to the shim/MOK certificates.</td>
+</tr>
+<tr>
+<td><strong>Custom PCR list</strong></td>
+<td>Your list, for example <code>7, 14</code></td>
+<td>PCRs 0 and 2 change with firmware updates and need <strong>Allow firmware PCRs (0 and 2)</strong>.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Re-enroll automatically after PCR changes</strong> (on by default): when the TPM
+no longer unseals (for example after a firmware or Secure Boot update), the
+machine falls back to Tang or the recovery key at the next boot, and once it
+is up the agent re-enrolls the TPM, at most once per boot (audited as
+<code>luks.tpm_reseal</code>).</p>
+<p>TPM enrollments owned by another full-disk-encryption stack (snapd,
+<code>sdbootutil</code>, systemd-pcrlock or signed-PCR setups) are detected and reported
+inapplicable as <code>TPM enrollment managed by ...</code>; Bor never competes with them.</p>
+<h3 id="tang-network-unlocking">Tang network unlocking<a class="headerlink" href="#tang-network-unlocking" title="Permanent link">&para;</a></h3>
+<p><strong>Unlock automatically on the corporate network</strong> binds the volume with
+Clevis to the <strong>Servers</strong> you pick from the registry (1 to 4). Their
+confirmed thumbprints are copied into the policy, so the policy is
+self-contained and exportable. With several servers, <strong>Servers required to
+unlock (threshold)</strong> sets how many must be reachable at boot.</p>
+<div class="admonition warning">
+<p class="admonition-title">Tang trusts the network</p>
+<p>A stolen device still unlocks while it can reach a Tang server. Keep Tang
+servers reachable only from networks where unattended unlocking is
+acceptable.</p>
+</div>
+<h3 id="recovery-key-escrowed-typed-when-all-else-fails">Recovery key - escrowed, typed when all else fails<a class="headerlink" href="#recovery-key-escrowed-typed-when-all-else-fails" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Escrow a recovery key on the Bor server</strong></td>
+<td>on</td>
+<td>The agent generates a recovery key, escrows it, then adds the keyslot.</td>
+</tr>
+<tr>
+<td><strong>Rotate every (days, 0 = never)</strong></td>
+<td>180</td>
+<td>0, or 30 to 730.</td>
+</tr>
+<tr>
+<td><strong>Replace the key after every reveal</strong></td>
+<td>on</td>
+<td>A revealed key is rotated as soon as the node next connects.</td>
+</tr>
+<tr>
+<td><strong>Allow server-assisted rotation</strong></td>
+<td>on</td>
+<td>See below.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Server-assisted rotation</strong>: to add a new keyslot the agent needs an
+existing credential. If it has no other one, the server may release the
+current recovery key to the node that owns the volume, but only while a
+rotation is pending for it, at most once per 24 hours, and only to be
+replaced in the same run. A release that is not followed by a confirmed
+rotation within 15 minutes raises a <code>recoverykey.release_unconfirmed</code> audit
+event. Turn this off if keys must never leave the server except through a
+human reveal.</p>
+<h3 id="advanced">Advanced<a class="headerlink" href="#advanced" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Initramfs handling</strong>:<ul>
+<li><strong>Verify only</strong> (default): the agent checks that the initramfs can
+  unlock with the configured protectors and reports what is missing. It
+  never modifies the system.</li>
+<li><strong>Manage (dracut)</strong>: the agent writes
+  <code>/etc/dracut.conf.d/90-bor-disk-encryption.conf</code> (adds the <code>tpm2-tss</code>
+  dracut module for TPM2, and <code>hostonly_cmdline="yes"</code> when Tang protects
+  a system volume so <code>rd.neednet=1</code> is added), appends
+  <code>tpm2-device=auto</code> to the managed volumes' <code>/etc/crypttab</code> entries, and
+  rebuilds the initramfs with <code>dracut -f --regenerate-all</code> (at most once
+  every 10 minutes). The editor warns: <strong>Manage mode rebuilds the
+  initramfs on every node this policy reaches. Roll it out to a pilot
+  group first.</strong></li>
+</ul>
+</li>
+<li><strong>Adopt matching existing enrollments</strong> (on by default): existing TPM2 and
+  Tang keyslots that already match the policy count as managed; mismatching
+  ones are replaced only after the new slot verifies. Keyslots of unknown
+  types are never touched.</li>
+</ul>
+<p>The user passphrase keyslot is always kept.</p>
+<h2 id="setting-reference">Setting reference<a class="headerlink" href="#setting-reference" title="Permanent link">&para;</a></h2>
+<p>Policy content is the <code>DiskEncryptionPolicy</code> message as JSON.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>requireEncryption</code>, <code>requireTpm2</code>, <code>requireSecureBoot</code></td>
+<td>Requirements.</td>
+</tr>
+<tr>
+<td><code>volumeScope</code></td>
+<td><code>LUKS_VOLUME_SCOPE_SYSTEM</code> (default), <code>LUKS_VOLUME_SCOPE_MOUNTPOINTS</code>, <code>LUKS_VOLUME_SCOPE_ALL_FIXED</code>.</td>
+</tr>
+<tr>
+<td><code>mountpoints</code></td>
+<td>Only with the mountpoints scope.</td>
+</tr>
+<tr>
+<td><code>minVolumeKeyBits</code></td>
+<td>0 = 512; otherwise 128-4096.</td>
+</tr>
+<tr>
+<td><code>allowedCiphers</code></td>
+<td>Empty = <code>["aes-xts-plain64"]</code>.</td>
+</tr>
+<tr>
+<td><code>tpm2</code></td>
+<td><code>enabled</code>, <code>pcrProfile</code> (<code>TPM_PCR_PROFILE_SECURE_BOOT</code>, <code>TPM_PCR_PROFILE_SECURE_BOOT_SHIM</code>, <code>TPM_PCR_PROFILE_CUSTOM</code>), <code>pcrs</code>, <code>autoReseal</code> (default true), <code>allowFirmwarePcrs</code>.</td>
+</tr>
+<tr>
+<td><code>tang</code></td>
+<td><code>enabled</code>, <code>servers[]</code> (<code>url</code>, <code>thumbprint</code>, <code>acceptedThumbprints</code>), <code>threshold</code> (0 = 1).</td>
+</tr>
+<tr>
+<td><code>recovery</code></td>
+<td><code>escrow</code>, <code>rotationIntervalDays</code> (unset = 180, 0 = never), <code>rotateAfterReveal</code> (default true), <code>serverAssistedRotation</code> (default true).</td>
+</tr>
+<tr>
+<td><code>initramfsMode</code></td>
+<td><code>INITRAMFS_MODE_VERIFY_ONLY</code> (default) or <code>INITRAMFS_MODE_MANAGE</code>.</td>
+</tr>
+<tr>
+<td><code>adoptExisting</code></td>
+<td>Default true.</td>
+</tr>
+</tbody>
+</table>
+<p>The schema also contains fields reserved for later releases (<code>tpm2.backend</code>
+Clevis, <code>tpm2.withPin</code>, <code>tang.borResponder</code>, <code>tang.requireTpm2Too</code>,
+<code>passphraseMode</code> remove). The server rejects or the agent reports them as not
+available; do not rely on them.</p>
+<p>A policy must require encryption or enable at least one protector. Every
+Tang server needs a confirmed thumbprint.</p>
+<h3 id="example-laptops-tpm2-plus-escrowed-recovery-key">Example: laptops - TPM2 plus escrowed recovery key<a class="headerlink" href="#example-laptops-tpm2-plus-escrowed-recovery-key" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p">{</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">"requireEncryption"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">"volumeScope"</span><span class="p">:</span><span class="w"> </span><span class="s2">"LUKS_VOLUME_SCOPE_SYSTEM"</span><span class="p">,</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="nt">"requireSecureBoot"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="nt">"tpm2"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"pcrProfile"</span><span class="p">:</span><span class="w"> </span><span class="s2">"TPM_PCR_PROFILE_SECURE_BOOT"</span><span class="p">,</span><span class="w"> </span><span class="nt">"autoReseal"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">  </span><span class="nt">"recovery"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"escrow"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"rotationIntervalDays"</span><span class="p">:</span><span class="w"> </span><span class="mi">180</span><span class="p">,</span><span class="w"> </span><span class="nt">"rotateAfterReveal"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"serverAssistedRotation"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">  </span><span class="nt">"initramfsMode"</span><span class="p">:</span><span class="w"> </span><span class="s2">"INITRAMFS_MODE_VERIFY_ONLY"</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="p">}</span>
+</code></pre></div>
+<h3 id="example-office-desktops-tang-on-the-office-network">Example: office desktops - Tang on the office network<a class="headerlink" href="#example-office-desktops-tang-on-the-office-network" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">{</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">"requireEncryption"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nt">"tang"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">    </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="nt">"servers"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">      </span><span class="p">{</span><span class="w"> </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://tang1.example.com"</span><span class="p">,</span><span class="w"> </span><span class="nt">"thumbprint"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;43-character thumbprint confirmed in Settings&gt;"</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">      </span><span class="p">{</span><span class="w"> </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://tang2.example.com"</span><span class="p">,</span><span class="w"> </span><span class="nt">"thumbprint"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;43-character thumbprint confirmed in Settings&gt;"</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">    </span><span class="p">],</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">    </span><span class="nt">"threshold"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">  </span><span class="p">},</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">  </span><span class="nt">"recovery"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"escrow"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">  </span><span class="nt">"initramfsMode"</span><span class="p">:</span><span class="w"> </span><span class="s2">"INITRAMFS_MODE_MANAGE"</span>
+<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="p">}</span>
+</code></pre></div>
+<p>In practice, pick the servers in the editor so the thumbprints are copied for
+you.</p>
+<h3 id="example-compliance-only-report-encryption-change-nothing">Example: compliance only - report encryption, change nothing<a class="headerlink" href="#example-compliance-only-report-encryption-change-nothing" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="p">{</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">"requireEncryption"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span><span class="nt">"volumeScope"</span><span class="p">:</span><span class="w"> </span><span class="s2">"LUKS_VOLUME_SCOPE_ALL_FIXED"</span><span class="p">,</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span><span class="nt">"minVolumeKeyBits"</span><span class="p">:</span><span class="w"> </span><span class="mi">512</span><span class="p">,</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span><span class="nt">"allowedCiphers"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"aes-xts-plain64"</span><span class="p">]</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="p">}</span>
+</code></pre></div>
+<p>No protectors are enrolled and no keys are escrowed; nodes report whether
+their fixed disks are encrypted with AES-256-XTS.</p>
+<h2 id="merge-behavior">Merge behavior<a class="headerlink" href="#merge-behavior" title="Permanent link">&para;</a></h2>
+<p>A node has one effective disk encryption configuration. When several policies
+are bound:</p>
+<ul>
+<li><code>requireEncryption</code>, <code>requireTpm2</code>, <code>requireSecureBoot</code> and
+  <code>recovery.escrow</code> are <strong>OR-ed</strong>.</li>
+<li><code>recovery.rotationIntervalDays</code> takes the <strong>smallest non-zero</strong> value.</li>
+<li>Every other setting comes from the <strong>highest-priority</strong> policy that sets it.</li>
+<li><strong>Tang server lists are not merged</strong>: the highest-priority list wins
+  entirely, because a union would silently widen who can unlock the disk.</li>
+</ul>
+<h2 id="how-the-agent-applies-the-policy">How the agent applies the policy<a class="headerlink" href="#how-the-agent-applies-the-policy" title="Permanent link">&para;</a></h2>
+<p>Each sync has two phases:</p>
+<ol>
+<li><strong>Inventory (read-only).</strong> The agent discovers dm-crypt volumes from the
+   mount table, swap and sysfs (through LVM and MD layers), reads each LUKS2
+   header with <code>cryptsetup luksDump --dump-json-metadata</code>, classifies every
+   keyslot, collects platform facts (TPM presence, Secure Boot state,
+   initramfs generator, tool versions) and reports them to the server. The
+   response carries pending tasks, such as a requested rotation.</li>
+<li><strong>Enforcement.</strong> For each in-scope volume: find an unlock credential,
+   escrow or rotate the recovery key, enroll or re-seal TPM2, reconcile Tang
+   bindings (bind new, verify, remove stale), retire a used bootstrap slot,
+   handle the initramfs, then re-read the headers and report the final state
+   and compliance.</li>
+</ol>
+<p>While a policy is bound, the agent re-reads the headers every 15 minutes (so
+server-side drift detection stays current) and runs a full sync every 6
+hours. A <strong>Rotate now</strong> request reaches a connected agent immediately.</p>
+<h3 id="escrow-first-rotation">Escrow-first rotation<a class="headerlink" href="#escrow-first-rotation" title="Permanent link">&para;</a></h3>
+<p>Every escrow, initial or rotation, follows the same sequence. Progress (never
+key material) is saved in the state file so a crash resumes cleanly.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>agent: generate a new 256-bit recovery key K (memory only)
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>agent -&gt; server: escrow K                      server stores it as PENDING
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>agent: cryptsetup luksAddKey (existing credential on stdin, K on a pipe) -&gt; slot N
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>agent: import the systemd-recovery token, verify slot N opens with K
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>agent -&gt; server: confirm (slot N, fingerprint)  PENDING -&gt; ACTIVE, old ACTIVE -&gt; SUPERSEDED
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>agent: wipe the old Bor recovery slot, unlocking with K
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>agent -&gt; server: next inventory                 superseded key retired once its slot is gone
+</code></pre></div>
+<p>A pending key that never gets a slot expires on the server after 24 hours.</p>
+<h3 id="drift-and-clone-detection">Drift and clone detection<a class="headerlink" href="#drift-and-clone-detection" title="Permanent link">&para;</a></h3>
+<p>Every keyslot has a fingerprint derived from the volume UUID, slot index and
+the slot's random salt. The server compares the fingerprint of each active key
+with every inventory report. If it disappears (someone re-keyed the slot, or
+restored an old header), the escrowed key no longer opens the disk: the server
+raises a <code>luks.drift</code> audit event and schedules a rotation. Two nodes
+reporting the same LUKS UUID (a cloned golden image, sharing one volume key)
+raise <code>luks.clone_suspected</code> and are flagged in the UI; the only real fix is
+re-encrypting one machine.</p>
+<h2 id="adopt-existing-machines">Adopt existing machines<a class="headerlink" href="#adopt-existing-machines" title="Permanent link">&para;</a></h2>
+<p>Adding a keyslot requires an existing credential. The agent tries, in order:</p>
+<ol>
+<li>an existing <strong>TPM2</strong> enrollment that unseals in the current PCR state;</li>
+<li>an existing <strong>Clevis/Tang</strong> binding (existing NBDE fleets adopt with no
+   interaction);</li>
+<li>a <strong>bootstrap key file</strong> <code>/etc/bor/luks-bootstrap/&lt;luks-uuid&gt;.key</code>;</li>
+<li><strong>server-assisted rotation</strong> (only when a key was escrowed before and a
+   rotation is pending);</li>
+<li>an administrator running <code>bor-agent luks adopt</code> on the machine.</li>
+</ol>
+<p>Until one works, the volume reports <code>luks:adoption</code> as non-compliant
+(<code>adoption required - no unlock credential</code>).</p>
+<h3 id="interactive-adoption">Interactive adoption<a class="headerlink" href="#interactive-adoption" title="Permanent link">&para;</a></h3>
+<p>On the machine, as root:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>sudo<span class="w"> </span>bor-agent<span class="w"> </span>luks<span class="w"> </span>adopt
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="c1"># or only one volume (device path, LUKS UUID or mapping name):</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>sudo<span class="w"> </span>bor-agent<span class="w"> </span>luks<span class="w"> </span>adopt<span class="w"> </span>--device<span class="w"> </span>/dev/nvme0n1p3
+</code></pre></div>
+<p>The agent must be enrolled. It asks once for the current LUKS passphrase
+(through <code>systemd-ask-password</code>), checks which volumes it opens, escrows a
+recovery key for each and adds the recovery keyslot. The passphrase slot stays
+in place. The running daemon reports compliance on its next sync.</p>
+<h3 id="provision-new-machines">Provision new machines<a class="headerlink" href="#provision-new-machines" title="Permanent link">&para;</a></h3>
+<p>The preferred path for new installs: let the installer encrypt with a random
+per-host bootstrap passphrase and place it in the installed system as
+<code>/etc/bor/luks-bootstrap/&lt;luks-uuid&gt;.key</code> (mode <code>0600</code>, owned by root; a
+trailing newline is ignored). Kickstart example:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>%pre
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>PASS=$(head -c 18 /dev/urandom | base64)
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>echo "part / --fstype=xfs --encrypted --luksversion=luks2 --passphrase=${PASS}" &gt; /tmp/part-include
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>echo "${PASS}" &gt; /tmp/bootstrap.key
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>%end
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>%include /tmp/part-include
+<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>
+<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>%post --nochroot
+<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a>UUID=$(blkid -s UUID -o value /dev/sda3)   # the LUKS container
+<a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>install -D -m 0600 /tmp/bootstrap.key "/mnt/sysimage/etc/bor/luks-bootstrap/${UUID}.key"
+<a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a>%end
+</code></pre></div>
+<p>On its first sync with a bound policy, the agent escrows a recovery key,
+enrolls the configured protectors, wipes the bootstrap keyslot and deletes the
+file. The agent refuses a bootstrap file that is group- or world-readable. The
+bootstrap slot stays (reported in <code>luks:bootstrap</code>) until a recovery key is
+escrowed.</p>
+<h2 id="recover-a-machine-help-desk">Recover a machine (help desk)<a class="headerlink" href="#recover-a-machine-help-desk" title="Permanent link">&para;</a></h2>
+<p><img alt="Reveal recovery key dialog for fin-ws-01 asking for a reason or ticket number, the operator's password and a TOTP code" loading="lazy" src="../../images/screenshots/disk-encryption-reveal.webp" /></p>
+<ol>
+<li>The user reads the volume identifier from the boot prompt (on Fedora/RHEL
+   the mapping name is <code>luks-&lt;UUID&gt;</code>).</li>
+<li>Open <strong>Fleet -&gt; Disk Encryption</strong> and search by <strong>Hostname, LUKS UUID,
+   key ID or mapping name</strong>.</li>
+<li>In the volume's actions, choose <strong>Show recovery key...</strong>.</li>
+<li>Enter a <strong>Reason or ticket number</strong> (stored in the audit event), then
+   re-authenticate: <strong>Your password</strong>, plus your TOTP code when your account
+   has a second factor enrolled. Click <strong>Reveal key</strong>. This step-up yields a
+   single-use token valid for 5 minutes; a logged-in browser session alone is
+   not enough.</li>
+<li>Read the key to the user. It is hidden again after two minutes.</li>
+<li>When the machine next connects, the key is rotated automatically (with the
+   default <strong>Replace the key after every reveal</strong>), so a key that was spoken
+   aloud does not stay valid.</li>
+</ol>
+<p>The same actions are available in the <strong>Disk encryption</strong> section of a node's
+details on the <a href="../../user-guide/nodes/">Nodes</a> page. <strong>Rotate now</strong>
+requests an immediate rotation.</p>
+<p>With <code>BOR_ESCROW_REQUIRE_MFA=true</code> (default), a user without an enrolled
+second factor cannot reveal keys. The reveal response is sent with
+<code>Cache-Control: no-store</code>.</p>
+<h2 id="recovery-key-lifecycle-and-retention">Recovery-key lifecycle and retention<a class="headerlink" href="#recovery-key-lifecycle-and-retention" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>stateDiagram-v2
+    direction TB
+    state "expired&lt;br/&gt;(key material wiped immediately)" as expired
+    [*] --&gt; pending: key escrowed
+    pending --&gt; active: key slot confirmed
+    pending --&gt; expired: no key slot within 24 h
+    active --&gt; superseded: rotation
+    superseded --&gt; retired: key slot removed
+    retired --&gt; destroyed: retention period ends
+    expired --&gt; [*]
+    destroyed --&gt; [*]
+</code></pre>
+<p>Rotations are triggered by the policy interval, a reveal, <strong>Rotate now</strong>,
+drift detection, or a server-assisted release. An hourly maintenance job on
+the server expires stale pending keys, alerts on unconfirmed releases,
+schedules due rotations, rewraps keys after a KEK change, and destroys keys
+past retention. Destroying a key is crypto-shredding: the ciphertext and
+wrapped data key are deleted.</p>
+<ul>
+<li><strong>Retired keys</strong> stay revealable for 30 days by default
+  (<code>BOR_ESCROW_RETIRED_RETENTION_DAYS</code>), because a disk restored from an
+  older header backup needs its older key.</li>
+<li><strong>Keys outlive node deletion.</strong> Deleting a node orphans its volumes instead
+  of deleting their keys (the disk may still be in a drawer). Orphaned keys
+  are destroyed after 90 days by default (<code>BOR_ESCROW_ORPHAN_RETENTION_DAYS</code>).</li>
+</ul>
+<h2 id="the-disk-encryption-page">The Disk Encryption page<a class="headerlink" href="#the-disk-encryption-page" title="Permanent link">&para;</a></h2>
+<p><img alt="Disk Encryption page with counters for volumes, escrowed keys and pending rotations, and a table of LUKS volumes with their protectors and recovery key status" loading="lazy" src="../../images/screenshots/disk-encryption.webp" /></p>
+<p><strong>Fleet -&gt; Disk Encryption</strong> (requires <code>disk_encryption:view</code>) lists every
+reported LUKS volume with its <strong>Node</strong>, <strong>Mount</strong>, <strong>Protectors</strong> and
+<strong>Recovery key</strong> state, and summary cards such as <strong>Volumes</strong>, <strong>Keys
+escrowed</strong>, <strong>Rotations pending</strong>, <strong>Unencrypted mounts</strong>, <strong>Clone suspects</strong>
+and <strong>Externally managed</strong>.</p>
+<h2 id="compliance">Compliance<a class="headerlink" href="#compliance" title="Permanent link">&para;</a></h2>
+<p>All bound disk encryption policies on a node report the merged result. Items
+appear on the <a href="../../user-guide/compliance/">Compliance</a> page:</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Non-compliant when</th>
+<th>Inapplicable when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>luks:encryption</code></td>
+<td>A mount in scope is not encrypted, or is LUKS1</td>
+<td>Encryption not required</td>
+</tr>
+<tr>
+<td><code>luks:cipher</code></td>
+<td>Cipher not allowed, or volume key below the minimum</td>
+<td>-</td>
+</tr>
+<tr>
+<td><code>luks:recovery</code></td>
+<td>- (Compliant once a key is escrowed; <strong>Error</strong> when escrow fails, for example when escrow is not configured on the server)</td>
+<td>- (not reported when escrow is off)</td>
+</tr>
+<tr>
+<td><code>luks:tpm2</code></td>
+<td>Enrollment missing, wrong PCRs, or stale and not re-sealed</td>
+<td>No TPM (unless required); externally managed; non-dracut system</td>
+</tr>
+<tr>
+<td><code>luks:tang</code></td>
+<td>Binding missing or stale, or Clevis not installed</td>
+<td>Tang off</td>
+</tr>
+<tr>
+<td><code>luks:initramfs</code></td>
+<td>Boot-time unlock support missing</td>
+<td>No automatic protector; non-dracut system</td>
+</tr>
+<tr>
+<td><code>luks:bootstrap</code></td>
+<td>The provisioning slot still exists</td>
+<td>No bootstrap key used</td>
+</tr>
+<tr>
+<td><code>luks:adoption</code></td>
+<td>No unlock credential available</td>
+<td>-</td>
+</tr>
+<tr>
+<td><code>platform:tpm2</code>, <code>platform:secureboot</code></td>
+<td>Requirement not met</td>
+<td>Not required</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Error</strong> means the check or operation itself failed (unreadable header,
+enrollment failure, escrow not configured on the server) and carries the
+underlying message.</p>
+<h2 id="tamper-protection">Tamper protection<a class="headerlink" href="#tamper-protection" title="Permanent link">&para;</a></h2>
+<p>In <strong>Manage (dracut)</strong> mode, <code>/etc/dracut.conf.d/90-bor-disk-encryption.conf</code>
+and <code>/etc/crypttab</code> are watched. An external edit is restored and recorded as
+a <code>tamper_detected</code> event in the <a href="../../user-guide/audit-log/">audit log</a>. The
+initramfs rebuild stays rate-limited, so a tamper loop cannot cause a rebuild
+storm. LUKS headers are not files; header changes are detected by the
+fingerprint comparison described above.</p>
+<h2 id="unbind-and-delete">Unbind and delete<a class="headerlink" href="#unbind-and-delete" title="Permanent link">&para;</a></h2>
+<p>Unbinding or deleting the policy <strong>removes no protection</strong>. TPM2 and Tang
+enrollments, recovery keyslots and escrowed keys all stay. The agent only
+removes its dracut drop-in; the <code>tpm2-device=auto</code> crypttab options stay,
+because removing them could leave a TPM-only volume stuck at the boot prompt.
+The periodic re-check stops.</p>
+<h2 id="verify-on-the-endpoint">Verify on the endpoint<a class="headerlink" href="#verify-on-the-endpoint" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># Bor's view: platform facts, volumes and keyslots</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>sudo<span class="w"> </span>bor-agent<span class="w"> </span>luks<span class="w"> </span>status
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="c1"># The LUKS header directly</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>sudo<span class="w"> </span>cryptsetup<span class="w"> </span>luksDump<span class="w"> </span>/dev/nvme0n1p3
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="c1"># TPM2 and recovery enrollments</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>sudo<span class="w"> </span>systemd-cryptenroll<span class="w"> </span>/dev/nvme0n1p3
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="c1"># Tang bindings</span>
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>sudo<span class="w"> </span>clevis<span class="w"> </span>luks<span class="w"> </span>list<span class="w"> </span>-d<span class="w"> </span>/dev/nvme0n1p3
+<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a>
+<a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a><span class="c1"># Manage mode artifacts</span>
+<a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a>cat<span class="w"> </span>/etc/dracut.conf.d/90-bor-disk-encryption.conf
+<a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a>grep<span class="w"> </span>tpm2-device<span class="w"> </span>/etc/crypttab
+<a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a>
+<a id="__codelineno-11-17" name="__codelineno-11-17" href="#__codelineno-11-17"></a><span class="c1"># Agent log</span>
+<a id="__codelineno-11-18" name="__codelineno-11-18" href="#__codelineno-11-18"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-agent<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span>-e<span class="w"> </span><span class="s2">"disk encryption"</span><span class="w"> </span>-e<span class="w"> </span>luks
+</code></pre></div>
+<p><code>bor-agent luks status</code> prints the TPM, Secure Boot and initramfs facts, then
+each volume with its cipher, volume key size and keyslots (for example
+<code>tpm2 (PCRs [7])</code>, <code>clevis (tang [...])</code>, <code>bor_recovery (escrow ...)</code>). It
+never prints secrets.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause and fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Editor shows <strong>Recovery-key escrow is not configured on the server</strong>; <code>luks:recovery</code> is Error</td>
+<td>Set <code>BOR_ESCROW_KEK_FILE</code> and restart; check the server log for KEK errors (permissions, size).</td>
+</tr>
+<tr>
+<td><code>cryptsetup is not installed on this node</code></td>
+<td>Install <code>cryptsetup</code>.</td>
+</tr>
+<tr>
+<td><code>luks:adoption</code> non-compliant</td>
+<td>No usable credential. Run <code>sudo bor-agent luks adopt</code> once, or provision a bootstrap key.</td>
+</tr>
+<tr>
+<td><code>luks:tpm2</code> inapplicable: <code>TPM enrollment managed by ...</code></td>
+<td>Another FDE stack owns the TPM. This is by design.</td>
+</tr>
+<tr>
+<td><code>luks:tpm2</code> non-compliant after a firmware update</td>
+<td>The PCRs changed and auto-reseal is off or already ran this boot. Enable <strong>Re-enroll automatically after PCR changes</strong>, or reboot.</td>
+</tr>
+<tr>
+<td><code>luks:tang</code>: <code>clevis is not installed; install clevis-luks and clevis-dracut</code></td>
+<td>Install them on the node.</td>
+</tr>
+<tr>
+<td><code>luks:tang</code>: <code>only N bytes left in the LUKS2 metadata area</code></td>
+<td>The header has no room for another token; it must be re-formatted with a larger metadata area.</td>
+</tr>
+<tr>
+<td><code>luks:initramfs</code> non-compliant in verify mode</td>
+<td>The message names the missing piece (<code>tpm2-tss</code> dracut module, Clevis module, <code>tpm2-device=auto</code> crypttab option, <code>rd.neednet=1</code>). Fix it manually or switch to <strong>Manage (dracut)</strong>.</td>
+</tr>
+<tr>
+<td><code>initramfs rebuild rate-limited</code></td>
+<td>A rebuild ran less than 10 minutes ago; the next sync retries.</td>
+</tr>
+<tr>
+<td>Reveal is denied</td>
+<td>Missing <code>disk_encryption:reveal</code>, wrong password or code, or MFA required but not enrolled.</td>
+</tr>
+<tr>
+<td>A rotation stays pending</td>
+<td>The node is offline or waiting at a boot prompt; the rotation runs on its next connect.</td>
+</tr>
+<tr>
+<td>Tang server shows <strong>New key advertised</strong></td>
+<td>The Tang keys were rotated; confirm the new thumbprint against <code>tang-show-keys</code>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="security-considerations">Security considerations<a class="headerlink" href="#security-considerations" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Server compromise does not unlock machines at boot.</strong> The server is not in
+  the boot path; an attacker gains at most the escrowed recovery keys, and only
+  with both the database and the KEK file.</li>
+<li><strong>Rotating a keyslot is not revocation.</strong> Anyone who copied the LUKS header
+  and knew an old key, or extracted the volume key from a running system,
+  keeps access. True revocation requires re-encrypting the volume.</li>
+<li><strong>Tang trusts the network.</strong> Combine it with network placement that matches
+  where unattended unlocking is acceptable.</li>
+<li><strong>Cloned images share a volume key.</strong> Bor detects and flags them; it cannot
+  fix them.</li>
+<li><strong>Forward the audit log.</strong> Recovery-key events (<code>recoverykey.reveal</code>,
+  <code>recoverykey.reveal_denied</code>, <code>recoverykey.escrow</code>, <code>recoverykey.confirm</code>,
+  <code>recoverykey.release</code>, <code>recoverykey.release_unconfirmed</code>,
+  <code>recoverykey.rotate_request</code>, <code>recoverykey.destroy</code>) and <code>luks.*</code> events
+  should be forwarded off the server for tamper evidence; see
+  <a href="../../user-guide/audit-log/">Audit log</a>.</li>
+<li><strong>Metrics</strong>: <code>bor_luks_volumes_total</code>,
+  <code>bor_luks_recovery_keys_overdue_total</code>,
+  <code>bor_luks_escrow_operations_total</code> and
+  <code>bor_luks_recovery_key_reveals_total</code> (see
+  <a href="../../operations/monitoring/">Monitoring</a>).</li>
+<li><strong>Cryptography</strong>: recovery keys come from the kernel CSPRNG; escrow uses
+  AES-256-GCM envelope encryption; volume encryption is whatever LUKS is
+  configured with, and the compliance default demands <code>aes-xts-plain64</code> with
+  512-bit keys.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../session-access/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Session access">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Session access
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../../operations/monitoring/" class="md-footer__link md-footer__link--next" aria-label="Next: Monitoring">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Monitoring
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Vute Tech LTD and Bor contributors - AGPL-3.0-only
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

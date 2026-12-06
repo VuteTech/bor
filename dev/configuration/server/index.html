@@ -1,0 +1,4973 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="User and administrator documentation for Bor, the Linux desktop policy management system.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.getbor.dev/dev/configuration/server/">
+      
+      
+        <link rel="prev" href="../../installation/upgrade-uninstall/">
+      
+      
+        <link rel="next" href="../agent/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Server configuration - Bor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#server-configuration" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  This is not the documentation of the latest release.
+  <a href="../../..">
+    <strong>Go to the latest release.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Bor Documentation" class="md-header__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Bor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Server configuration
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/concepts/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../installation/requirements/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Installation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../user-guide/web-ui/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  User guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../policy-types/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Policy types
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operations/monitoring/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../security/compliance/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Security
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/files-and-ports/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Bor Documentation" class="md-nav__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Bor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Installation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/upgrade-uninstall/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading and removing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server configuration
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-configuration-is-loaded" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the configuration is loaded
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How the configuration is loaded">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#value-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Value formats
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#files-used-by-the-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files used by the package
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keeping-secrets-in-etcborserverenv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keeping secrets in /etc/bor/server.env
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        server
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#database" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        database
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        security
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        tls
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ca
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#acme" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        acme
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ldap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ldap
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#kerberos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        kerberos
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#webauthn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        webauthn
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        metrics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        audit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ui
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent_repo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        agent_repo
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#flatpak_catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        flatpak_catalog
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#disk_encryption" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        disk_encryption
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        reports
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#systemd-options-that-are-not-configuration-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Systemd options that are not configuration keys
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#complete-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Complete example
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS and certificates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ldap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LDAP and Active Directory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kerberos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kerberos enrollment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-factor authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/node-groups/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node groups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/bindings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy bindings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance reports (Enterprise)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/users-and-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Users, groups and roles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/audit-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../policy-types/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy types
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Policy types
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/firefox/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firefox
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/thunderbird/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thunderbird
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/chrome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome and Chromium
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/edge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microsoft Edge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/kconfig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KDE Plasma (KConfig)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GNOME (dconf)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/firewalld/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firewalld
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services and timers (systemd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/selinux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SELinux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/apparmor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AppArmor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software updates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/flatpak/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flatpak
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/packages/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packages and repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/session-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/disk-encryption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disk encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security and compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardening guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/files-and-ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files and ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Permissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../development/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building and packaging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol and code generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database and migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/adding-a-policy-type/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding a policy type
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/editions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Editions and extensions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and linting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/e2e-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    End-to-end tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_14" id="__nav_10_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dconf
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/ai-assisted-contributions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI-assisted contributions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-configuration-is-loaded" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the configuration is loaded
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How the configuration is loaded">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#value-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Value formats
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#files-used-by-the-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files used by the package
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keeping-secrets-in-etcborserverenv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keeping secrets in /etc/bor/server.env
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        server
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#database" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        database
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        security
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        tls
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ca
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#acme" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        acme
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ldap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ldap
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#kerberos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        kerberos
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#webauthn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        webauthn
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        metrics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        audit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ui
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent_repo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        agent_repo
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#flatpak_catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        flatpak_catalog
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#disk_encryption" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        disk_encryption
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        reports
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#systemd-options-that-are-not-configuration-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Systemd options that are not configuration keys
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#complete-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Complete example
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="server-configuration">Server configuration<a class="headerlink" href="#server-configuration" title="Permanent link">&para;</a></h1>
+<p>This page is the complete reference for the Bor server configuration: the
+YAML file <code>/etc/bor/server.yaml</code>, the environment variables that override
+it, and how the two are combined. Every key is listed section by section
+with its environment variable, default value and meaning.</p>
+<p>Feature-specific pages go deeper on individual sections:</p>
+<ul>
+<li><a href="../tls/">TLS and certificates</a> for <code>tls</code>, <code>ca</code> and <code>acme</code></li>
+<li><a href="../ldap/">LDAP and Active Directory</a> for <code>ldap</code></li>
+<li><a href="../kerberos/">Kerberos enrollment</a> for <code>kerberos</code></li>
+<li><a href="../mfa/">Multi-factor authentication</a> for <code>webauthn</code></li>
+</ul>
+<h2 id="how-the-configuration-is-loaded">How the configuration is loaded<a class="headerlink" href="#how-the-configuration-is-loaded" title="Permanent link">&para;</a></h2>
+<p>The server builds its configuration once, at startup, in three layers:</p>
+<ol>
+<li><strong>Built-in defaults</strong> compiled into <code>bor-server</code>.</li>
+<li><strong>The YAML file.</strong> The path is <code>/etc/bor/server.yaml</code>, or the value of
+   the <code>BOR_CONFIG</code> environment variable when it is set. A missing file is
+   silently ignored (the server then runs on defaults and environment
+   variables only). A file that exists but is not valid YAML stops the
+   server with <code>failed to parse config file</code>.</li>
+<li><strong>Environment variables.</strong> A variable that is set to a non-empty value
+   wins over the YAML file. An empty variable is treated as not set.</li>
+</ol>
+<p>The precedence is therefore <strong>environment &gt; YAML &gt; built-in defaults</strong>.</p>
+<div class="admonition note">
+<p class="admonition-title">Restart required</p>
+<p>The configuration is read only at startup. After changing
+<code>/etc/bor/server.yaml</code> or <code>/etc/bor/server.env</code>, restart the service:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>bor-server
+</code></pre></div>
+<p>Then check the log for the startup messages and for any configuration
+error:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-server<span class="w"> </span>-b<span class="w"> </span>--no-pager<span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-n<span class="w"> </span><span class="m">50</span>
+</code></pre></div>
+</div>
+<h3 id="value-formats">Value formats<a class="headerlink" href="#value-formats" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>YAML</th>
+<th>Environment variable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Boolean</td>
+<td><code>true</code> / <code>false</code></td>
+<td><code>true</code>, <code>1</code>, <code>yes</code> or <code>false</code>, <code>0</code>, <code>no</code>. Any other value is ignored and the YAML or default value is kept.</td>
+</tr>
+<tr>
+<td>Integer</td>
+<td><code>8444</code></td>
+<td><code>8444</code>. A non-numeric value stops the server with <code>invalid &lt;VARIABLE&gt;</code>.</td>
+</tr>
+<tr>
+<td>Duration</td>
+<td><code>"1h"</code>, <code>"30m"</code>, <code>"24h"</code></td>
+<td>Same syntax (Go duration: <code>s</code>, <code>m</code>, <code>h</code>).</td>
+</tr>
+<tr>
+<td>List</td>
+<td>YAML sequence</td>
+<td>Comma-separated. Whitespace around each item is trimmed. The environment value <strong>replaces</strong> the whole YAML list.</td>
+</tr>
+<tr>
+<td>Map</td>
+<td>YAML mapping</td>
+<td>See <a href="#ldap"><code>ldap.group_role_map</code></a>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="files-used-by-the-package">Files used by the package<a class="headerlink" href="#files-used-by-the-package" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/etc/bor/server.yaml</code></td>
+<td>Main configuration. Owned <code>root:bor</code>, mode <code>0640</code>, so the <code>bor</code> service user can read it but not change it. Preserved on upgrade.</td>
+</tr>
+<tr>
+<td><code>/etc/bor/server.env</code></td>
+<td>Optional environment file read by <code>bor-server.service</code> (<code>EnvironmentFile=-/etc/bor/server.env</code>). Not created by the package.</td>
+</tr>
+<tr>
+<td><code>/var/lib/bor/pki</code></td>
+<td>Auto-generated internal CA and web UI certificate.</td>
+</tr>
+<tr>
+<td><code>/var/lib/bor/acme</code></td>
+<td>ACME account key and certificates.</td>
+</tr>
+<tr>
+<td><code>/usr/share/bor/agent-repo</code></td>
+<td>Agent package repository served at <code>/agent/</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>On a fresh install the package's post-install script replaces the
+placeholder <code>jwt_secret</code> with a random value, writes a random
+<code>security.admin_password</code> into <code>server.yaml</code> (and prints it once on the
+console), and points <code>database.host</code> at the local PostgreSQL socket.</p>
+<h3 id="keeping-secrets-in-etcborserverenv">Keeping secrets in <code>/etc/bor/server.env</code><a class="headerlink" href="#keeping-secrets-in-etcborserverenv" title="Permanent link">&para;</a></h3>
+<p>Every secret in this reference has an environment variable. Putting
+secrets in <code>/etc/bor/server.env</code> instead of <code>server.yaml</code> keeps them out of
+the main file, which you may want to keep in version control or share for
+troubleshooting.</p>
+<ol>
+<li>
+<p>Create the file, readable only by root (systemd reads it as root before
+   starting the service as <code>bor</code>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0600</span><span class="w"> </span>-o<span class="w"> </span>root<span class="w"> </span>-g<span class="w"> </span>root<span class="w"> </span>/dev/null<span class="w"> </span>/etc/bor/server.env
+</code></pre></div>
+</li>
+<li>
+<p>Add the secrets, one <code>NAME=value</code> per line:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>sudo<span class="w"> </span>tee<span class="w"> </span>/etc/bor/server.env<span class="w"> </span>&gt;/dev/null<span class="w"> </span><span class="s">&lt;&lt;'EOF'</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="s">DB_PASSWORD=change-me</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="s">LDAP_BIND_PASSWORD=change-me-too</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="s">BOR_METRICS_TOKEN=a-long-random-string</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="s">EOF</span>
+</code></pre></div>
+</li>
+<li>
+<p>Remove the same keys from <code>server.yaml</code> (or leave them empty) and
+   restart the service.</p>
+</li>
+</ol>
+<div class="admonition warning">
+<p class="admonition-title">Commands run outside systemd do not read server.env</p>
+<p><code>EnvironmentFile</code> is applied only by systemd. When you run <code>bor-server</code>
+by hand, for example <code>bor-server --reset-mfa</code>, the variables in
+<code>/etc/bor/server.env</code> are not loaded unless you export them yourself.
+See <a href="../mfa/#reset-mfa-for-a-locked-out-user">Reset MFA for a locked-out user</a>.</p>
+</div>
+<h2 id="server">server<a class="headerlink" href="#server" title="Permanent link">&para;</a></h2>
+<p>Network listeners. See <a href="../../reference/files-and-ports/">Files and ports</a>
+for firewall planning.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>server.address</code></td>
+<td><code>BOR_ADDRESS</code></td>
+<td><code>""</code> (all interfaces)</td>
+<td>IP address or hostname to bind the listeners to, without a port. Empty binds both ports on all interfaces. Also used as the bind address of the ACME HTTP-01 listener.</td>
+</tr>
+<tr>
+<td><code>server.enrollment_port</code></td>
+<td><code>BOR_ENROLLMENT_PORT</code></td>
+<td><code>8443</code></td>
+<td>The web port: web UI, REST API, agent package repository (<code>/agent/</code>) and the enrollment gRPC service. TLS 1.2 or newer; a client certificate is optional. Production installations should set <code>443</code>; see <a href="../../installation/server/#step-6-choose-the-web-port">Choose the web port</a>. Agents must use the same value in their <code>server.enrollment_port</code>.</td>
+</tr>
+<tr>
+<td><code>server.policy_port</code></td>
+<td><code>BOR_POLICY_PORT</code></td>
+<td><code>8444</code></td>
+<td>Port for agent policy streaming and certificate renewal. TLS 1.3 only, client certificate mandatory. Only enrolled agents connect here.</td>
+</tr>
+<tr>
+<td><code>server.hostnames</code></td>
+<td><code>BOR_HOSTNAMES</code></td>
+<td>none</td>
+<td>Extra DNS names and IP addresses to put in the Subject Alternative Names of the auto-generated server certificate. <code>localhost</code>, <code>127.0.0.1</code>, <code>::1</code> and the system hostname are always included. Add the FQDN that browsers and agents use. See <a href="../tls/#hostnames-and-subject-alternative-names">TLS</a>.</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">server</span><span class="p">:</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="s">""</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">enrollment_port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">443</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="nt">policy_port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8444</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="nt">hostnames</span><span class="p">:</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"bor.example.com"</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"192.0.2.10"</span>
+</code></pre></div>
+<div class="admonition tip">
+<p class="admonition-title">Tip</p>
+<p>Agents verify the certificate on the policy port against the host name
+in their own <code>server.address</code>. If agents connect with
+<code>bor.example.com</code>, that name must be in <code>server.hostnames</code> (unless it is
+already the system hostname), even when you use ACME for the web UI.</p>
+</div>
+<h2 id="database">database<a class="headerlink" href="#database" title="Permanent link">&para;</a></h2>
+<p>Connection to PostgreSQL. The server runs its schema migrations
+automatically at every start.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>database.host</code></td>
+<td><code>DB_HOST</code></td>
+<td><code>localhost</code></td>
+<td>Host name, IP address, or Unix socket directory (for example <code>/var/run/postgresql</code>). The packaged <code>server.yaml</code> sets the socket directory.</td>
+</tr>
+<tr>
+<td><code>database.port</code></td>
+<td><code>DB_PORT</code></td>
+<td><code>5432</code></td>
+<td>TCP port, also used to build the socket file name.</td>
+</tr>
+<tr>
+<td><code>database.user</code></td>
+<td><code>DB_USER</code></td>
+<td><code>bor</code></td>
+<td>Database role.</td>
+</tr>
+<tr>
+<td><code>database.password</code></td>
+<td><code>DB_PASSWORD</code></td>
+<td><code>bor</code></td>
+<td>Password of the role. Not needed with peer authentication over the local socket. Prefer <code>DB_PASSWORD</code> in <code>server.env</code> for TCP connections.</td>
+</tr>
+<tr>
+<td><code>database.name</code></td>
+<td><code>DB_NAME</code></td>
+<td><code>bor</code></td>
+<td>Database name.</td>
+</tr>
+<tr>
+<td><code>database.sslmode</code></td>
+<td><code>DB_SSLMODE</code></td>
+<td><code>require</code></td>
+<td>PostgreSQL <code>sslmode</code>. The packaged <code>server.yaml</code> sets <code>disable</code>, which is correct for the local Unix socket. Use <code>require</code> (or <code>verify-full</code>) for a remote server over TCP.</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># Local PostgreSQL over the Unix socket (peer authentication, package default)</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nt">database</span><span class="p">:</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="s">"/var/run/postgresql"</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5432</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="nt">user</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">  </span><span class="nt">sslmode</span><span class="p">:</span><span class="w"> </span><span class="s">"disable"</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># Remote PostgreSQL over TCP (put the password in /etc/bor/server.env as DB_PASSWORD)</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nt">database</span><span class="p">:</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="s">"db.example.com"</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5432</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="nt">user</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="nt">sslmode</span><span class="p">:</span><span class="w"> </span><span class="s">"require"</span>
+</code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>With peer authentication, PostgreSQL maps the operating system user to
+the database role of the same name. The service runs as <code>bor</code>, so the
+role must be called <code>bor</code>. This is also why maintenance commands such
+as <code>bor-server --reset-mfa</code> must run as the <code>bor</code> user.</p>
+</div>
+<h2 id="security">security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h2>
+<p>Web UI sessions and bootstrap credentials.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>security.jwt_secret</code></td>
+<td><code>JWT_SECRET</code></td>
+<td><code>change-me-in-production</code> (placeholder)</td>
+<td>Secret that signs web UI session tokens, refresh tokens and short-lived login tokens. Must be at least 32 characters. If the placeholder is still in use, the server generates a random secret at each start and logs a warning: all sessions are lost on every restart. A value shorter than 32 characters stops the server. The package generates a random value on install. Changing it signs out every user.</td>
+</tr>
+<tr>
+<td><code>security.jwt_lifetime</code></td>
+<td><code>BOR_JWT_LIFETIME</code></td>
+<td><code>1h</code></td>
+<td>Lifetime of the access token.</td>
+</tr>
+<tr>
+<td><code>security.refresh_lifetime</code></td>
+<td><code>BOR_REFRESH_LIFETIME</code></td>
+<td><code>24h</code></td>
+<td>Lifetime of the refresh token, kept in an HTTP-only cookie. A user must sign in again after this time.</td>
+</tr>
+<tr>
+<td><code>security.admin_token</code></td>
+<td><code>BOR_ADMIN_TOKEN</code></td>
+<td><code>""</code></td>
+<td>Static token that authorizes the <code>CreateEnrollmentToken</code> gRPC call (header <code>x-admin-token</code>) on the enrollment port, for scripted token creation. Empty disables that call. Enrollment tokens created in the web UI do not need it.</td>
+</tr>
+<tr>
+<td><code>security.enroll_rate_limit</code></td>
+<td><code>BOR_ENROLL_RATE_LIMIT</code></td>
+<td><code>60</code></td>
+<td>Most <code>Enroll</code>, <code>KerberosEnroll</code> and <code>CreateEnrollmentToken</code> calls accepted per client IP address per minute on the enrollment port. Further calls fail with <code>ResourceExhausted</code> until the minute is over. Raise it when many machines enroll at once from behind one NAT address; <code>0</code> turns the limit off.</td>
+</tr>
+<tr>
+<td><code>security.crypto_strict</code></td>
+<td><code>BOR_CRYPTO_STRICT</code></td>
+<td><code>false</code></td>
+<td>Accept only post-quantum hybrid key exchange on both server ports, require TLS 1.3 on the web port, and refuse agent certificate requests whose key is not ECDSA P-384/P-521 or RSA 3072+. Agents older than the post-quantum release can no longer connect, renew or enroll. See <a href="../tls/#post-quantum-key-exchange">Post-quantum key exchange</a>.</td>
+</tr>
+<tr>
+<td><code>security.admin_password</code></td>
+<td><code>BOR_ADMIN_PASSWORD</code></td>
+<td><code>""</code></td>
+<td>Password for the initial <code>admin</code> account. Used only when the user table is empty, that is on the very first start. The package writes a random value here at install time. Once you have signed in and changed the password, remove the value from the file.</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">security</span><span class="p">:</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">jwt_secret</span><span class="p">:</span><span class="w"> </span><span class="s">"6f0c...64-hex-characters..."</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span><span class="nt">jwt_lifetime</span><span class="p">:</span><span class="w"> </span><span class="s">"1h"</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span><span class="nt">refresh_lifetime</span><span class="p">:</span><span class="w"> </span><span class="s">"24h"</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span><span class="nt">admin_token</span><span class="p">:</span><span class="w"> </span><span class="s">""</span>
+</code></pre></div>
+<p>To generate a new secret:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>openssl<span class="w"> </span>rand<span class="w"> </span>-hex<span class="w"> </span><span class="m">32</span>
+</code></pre></div>
+<h2 id="tls">tls<a class="headerlink" href="#tls" title="Permanent link">&para;</a></h2>
+<p>Certificate for the web UI and enrollment port. See <a href="../tls/">TLS and
+certificates</a> for the three modes and how to choose between them.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tls.cert_file</code></td>
+<td><code>BOR_TLS_CERT_FILE</code></td>
+<td><code>""</code></td>
+<td>PEM certificate (chain) to use instead of the auto-generated one. Must be set together with <code>key_file</code>. Cannot be combined with ACME.</td>
+</tr>
+<tr>
+<td><code>tls.key_file</code></td>
+<td><code>BOR_TLS_KEY_FILE</code></td>
+<td><code>""</code></td>
+<td>PEM private key for <code>cert_file</code>.</td>
+</tr>
+<tr>
+<td><code>tls.autogen_dir</code></td>
+<td><code>BOR_TLS_AUTOGEN_DIR</code></td>
+<td><code>/var/lib/bor/pki/ui</code></td>
+<td>Directory for the auto-generated certificate (<code>ui.crt</code>, <code>ui.key</code>).</td>
+</tr>
+</tbody>
+</table>
+<p>Setting only one of <code>cert_file</code> and <code>key_file</code> stops the server with
+<code>both BOR_TLS_CERT_FILE and BOR_TLS_KEY_FILE must be set, or neither</code>.</p>
+<h2 id="ca">ca<a class="headerlink" href="#ca" title="Permanent link">&para;</a></h2>
+<p>The internal certificate authority that signs agent client certificates
+and the auto-generated server certificate.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ca.cert_file</code></td>
+<td><code>BOR_CA_CERT_FILE</code></td>
+<td><code>""</code></td>
+<td>PEM CA certificate to use instead of the auto-generated CA. Must be set together with <code>key_file</code>.</td>
+</tr>
+<tr>
+<td><code>ca.key_file</code></td>
+<td><code>BOR_CA_KEY_FILE</code></td>
+<td><code>""</code></td>
+<td>PEM private key of the CA (PKCS#8 or traditional ECDSA/RSA).</td>
+</tr>
+<tr>
+<td><code>ca.autogen_dir</code></td>
+<td><code>BOR_CA_AUTOGEN_DIR</code></td>
+<td><code>/var/lib/bor/pki/ca</code></td>
+<td>Directory for the auto-generated CA (<code>ca.crt</code>, <code>ca.key</code>). With PKCS#11, the CA certificate is stored here as <code>ca.crt</code>.</td>
+</tr>
+<tr>
+<td><code>ca.lifetime</code></td>
+<td><code>BOR_CA_LIFETIME</code></td>
+<td><code>10y</code></td>
+<td>Validity of the auto-generated CA certificate: years (<code>10y</code>), days (<code>3650d</code>) or a duration (<code>87600h</code>), between 2 and 30 years. Applied only when the CA certificate is first generated, so set it before the first start; an existing CA is never re-issued. Ignored when <code>cert_file</code>/<code>key_file</code> point to your own CA.</td>
+</tr>
+<tr>
+<td><code>ca.post_quantum</code></td>
+<td><code>BOR_CA_POST_QUANTUM</code></td>
+<td><code>false</code></td>
+<td>Run an ML-DSA-87 post-quantum CA next to the classical CA and move agents that support ML-DSA to it. See <a href="../tls/#post-quantum-certificates-ml-dsa">Post-quantum certificates</a>.</td>
+</tr>
+<tr>
+<td><code>ca.agent_trust</code></td>
+<td><code>BOR_CA_AGENT_TRUST</code></td>
+<td><code>signing</code></td>
+<td>CA certificates agents receive at enrollment: <code>signing</code> (the Bor signing certificate) or <code>chain</code> (also the external authorities above it). <code>chain</code> lets every CA under that root impersonate the server to agents; read <a href="../tls/#what-agents-trust">What agents trust</a> first. No effect with a self-generated CA.</td>
+</tr>
+<tr>
+<td><code>ca.pkcs11.lib</code></td>
+<td><code>BOR_CA_PKCS11_LIB</code></td>
+<td><code>""</code></td>
+<td>Path to the PKCS#11 module (<code>.so</code>) of the HSM.</td>
+</tr>
+<tr>
+<td><code>ca.pkcs11.token_label</code></td>
+<td><code>BOR_CA_PKCS11_TOKEN_LABEL</code></td>
+<td><code>""</code></td>
+<td>Label of the HSM token.</td>
+</tr>
+<tr>
+<td><code>ca.pkcs11.key_label</code></td>
+<td><code>BOR_CA_PKCS11_KEY_LABEL</code></td>
+<td><code>""</code></td>
+<td>Label of the CA private key on the token.</td>
+</tr>
+<tr>
+<td><code>ca.pkcs11.pin</code></td>
+<td><code>BOR_CA_PKCS11_PIN</code></td>
+<td><code>""</code></td>
+<td>Token user PIN. Set it in <code>server.env</code>, not in YAML.</td>
+</tr>
+</tbody>
+</table>
+<p>PKCS#11 is active when <code>lib</code>, <code>token_label</code> and <code>key_label</code> are all set. It
+needs a server binary built with PKCS#11 support, which the distribution
+packages are not. See <a href="../tls/#store-the-ca-key-in-an-hsm-pkcs11">Store the CA key in an HSM</a>.</p>
+<h2 id="acme">acme<a class="headerlink" href="#acme" title="Permanent link">&para;</a></h2>
+<p>Automatic, publicly trusted certificate for the web UI port from Let's
+Encrypt or any other RFC 8555 certificate authority. See
+<a href="../tls/#mode-3-acme-lets-encrypt">TLS</a>.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>acme.enabled</code></td>
+<td><code>BOR_ACME_ENABLED</code></td>
+<td><code>false</code></td>
+<td>Turn on ACME for the web UI port. Cannot be combined with <code>tls.cert_file</code>/<code>tls.key_file</code>.</td>
+</tr>
+<tr>
+<td><code>acme.domains</code></td>
+<td><code>BOR_ACME_DOMAINS</code></td>
+<td>none</td>
+<td>Domain names the server may request certificates for. Required when enabled.</td>
+</tr>
+<tr>
+<td><code>acme.email</code></td>
+<td><code>BOR_ACME_EMAIL</code></td>
+<td><code>""</code></td>
+<td>Contact address registered with the CA. Required when enabled.</td>
+</tr>
+<tr>
+<td><code>acme.directory_url</code></td>
+<td><code>BOR_ACME_DIRECTORY</code></td>
+<td>Let's Encrypt production</td>
+<td>ACME directory URL of the CA.</td>
+</tr>
+<tr>
+<td><code>acme.cache_dir</code></td>
+<td><code>BOR_ACME_CACHE_DIR</code></td>
+<td><code>/var/lib/bor/acme</code></td>
+<td>Account key and issued certificates.</td>
+</tr>
+<tr>
+<td><code>acme.http_port</code></td>
+<td><code>BOR_ACME_HTTP_PORT</code></td>
+<td><code>80</code></td>
+<td>Port of the plain-HTTP listener that answers HTTP-01 challenges.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ldap">ldap<a class="headerlink" href="#ldap" title="Permanent link">&para;</a></h2>
+<p>Sign-in to the web UI with directory accounts. See <a href="../ldap/">LDAP and Active
+Directory</a> for complete examples and troubleshooting.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ldap.enabled</code></td>
+<td><code>LDAP_ENABLED</code></td>
+<td><code>false</code></td>
+<td>Turn on LDAP sign-in.</td>
+</tr>
+<tr>
+<td><code>ldap.host</code></td>
+<td><code>LDAP_HOST</code></td>
+<td><code>localhost</code></td>
+<td>Directory server host name. Also used to verify its TLS certificate.</td>
+</tr>
+<tr>
+<td><code>ldap.port</code></td>
+<td><code>LDAP_PORT</code></td>
+<td><code>389</code></td>
+<td>Port. Use <code>636</code> for LDAPS.</td>
+</tr>
+<tr>
+<td><code>ldap.use_tls</code></td>
+<td><code>LDAP_USE_TLS</code></td>
+<td><code>false</code></td>
+<td>LDAPS: TLS from the first byte. Wins over <code>start_tls</code>.</td>
+</tr>
+<tr>
+<td><code>ldap.start_tls</code></td>
+<td><code>LDAP_START_TLS</code></td>
+<td><code>false</code></td>
+<td>Upgrade a plain connection with StartTLS.</td>
+</tr>
+<tr>
+<td><code>ldap.tls_ca_file</code></td>
+<td><code>LDAP_TLS_CA_FILE</code></td>
+<td><code>""</code></td>
+<td>PEM CA certificate to verify the directory server. Empty uses the system trust store.</td>
+</tr>
+<tr>
+<td><code>ldap.tls_skip_verify</code></td>
+<td><code>LDAP_TLS_SKIP_VERIFY</code></td>
+<td><code>false</code></td>
+<td>Disable certificate verification. Testing only: the server refuses to start with it unless <code>BOR_ALLOW_INSECURE_LDAP=true</code> is also set in the environment.</td>
+</tr>
+<tr>
+<td><code>ldap.bind_dn</code></td>
+<td><code>LDAP_BIND_DN</code></td>
+<td><code>""</code></td>
+<td>Service account used to search for users.</td>
+</tr>
+<tr>
+<td><code>ldap.bind_password</code></td>
+<td><code>LDAP_BIND_PASSWORD</code></td>
+<td><code>""</code></td>
+<td>Service account password. Keep it in <code>server.env</code>.</td>
+</tr>
+<tr>
+<td><code>ldap.base_dn</code></td>
+<td><code>LDAP_BASE_DN</code></td>
+<td><code>""</code></td>
+<td>Subtree searched for users.</td>
+</tr>
+<tr>
+<td><code>ldap.user_filter</code></td>
+<td><code>LDAP_USER_FILTER</code></td>
+<td><code>(uid=%s)</code></td>
+<td>User search filter; <code>%s</code> is the escaped login name.</td>
+</tr>
+<tr>
+<td><code>ldap.upn_suffix</code></td>
+<td><code>LDAP_UPN_SUFFIX</code></td>
+<td><code>""</code></td>
+<td>Active Directory UPN suffix (for example <code>@EXAMPLE.COM</code>) for a direct bind when the search finds nothing.</td>
+</tr>
+<tr>
+<td><code>ldap.attr_username</code></td>
+<td><code>LDAP_ATTR_USERNAME</code></td>
+<td><code>uid</code></td>
+<td>Attribute holding the login name.</td>
+</tr>
+<tr>
+<td><code>ldap.attr_email</code></td>
+<td><code>LDAP_ATTR_EMAIL</code></td>
+<td><code>mail</code></td>
+<td>Attribute holding the e-mail address.</td>
+</tr>
+<tr>
+<td><code>ldap.attr_full_name</code></td>
+<td><code>LDAP_ATTR_FULL_NAME</code></td>
+<td><code>cn</code></td>
+<td>Attribute holding the display name.</td>
+</tr>
+<tr>
+<td><code>ldap.attr_member_of</code></td>
+<td><code>LDAP_ATTR_MEMBER_OF</code></td>
+<td><code>memberOf</code></td>
+<td>User attribute listing group DNs. When set, it is used instead of a group search.</td>
+</tr>
+<tr>
+<td><code>ldap.group_base_dn</code></td>
+<td><code>LDAP_GROUP_BASE_DN</code></td>
+<td><code>""</code> (uses <code>base_dn</code>)</td>
+<td>Subtree for the group search.</td>
+</tr>
+<tr>
+<td><code>ldap.group_filter</code></td>
+<td><code>LDAP_GROUP_FILTER</code></td>
+<td><code>""</code></td>
+<td>Group search filter; <code>%s</code> is the escaped user DN. Used only when <code>attr_member_of</code> is empty.</td>
+</tr>
+<tr>
+<td><code>ldap.group_member_attr</code></td>
+<td><code>LDAP_GROUP_MEMBER_ATTR</code></td>
+<td><code>member</code></td>
+<td>Group attribute that lists members.</td>
+</tr>
+<tr>
+<td><code>ldap.page_size</code></td>
+<td><code>LDAP_PAGE_SIZE</code></td>
+<td><code>500</code></td>
+<td>Paged search size (RFC 2696). <code>0</code> disables paging.</td>
+</tr>
+<tr>
+<td><code>ldap.group_role_map</code></td>
+<td><code>BOR_LDAP_GROUP_ROLE_MAP</code></td>
+<td>none</td>
+<td>Map of LDAP group common names to Bor role names. The environment form is <code>Group A=Role,Group B=Role</code> and replaces the YAML map.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="kerberos">kerberos<a class="headerlink" href="#kerberos" title="Permanent link">&para;</a></h2>
+<p>Token-free agent enrollment for domain-joined hosts. See <a href="../kerberos/">Kerberos
+enrollment</a>.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kerberos.enabled</code></td>
+<td><code>BOR_KERBEROS_ENABLED</code></td>
+<td><code>false</code></td>
+<td>Turn on the <code>KerberosEnroll</code> endpoint.</td>
+</tr>
+<tr>
+<td><code>kerberos.realm</code></td>
+<td><code>BOR_KERBEROS_REALM</code></td>
+<td><code>""</code></td>
+<td>Kerberos realm, for example <code>EXAMPLE.COM</code>. Shown in the startup log.</td>
+</tr>
+<tr>
+<td><code>kerberos.keytab_file</code></td>
+<td><code>BOR_KERBEROS_KEYTAB</code></td>
+<td><code>""</code></td>
+<td>Service keytab. Loaded at startup; the server does not start if it cannot be read.</td>
+</tr>
+<tr>
+<td><code>kerberos.service_principal</code></td>
+<td><code>BOR_KERBEROS_PRINCIPAL</code></td>
+<td><code>""</code></td>
+<td>Service principal, for example <code>HTTP/bor.example.com@EXAMPLE.COM</code>.</td>
+</tr>
+<tr>
+<td><code>kerberos.default_node_group_id</code></td>
+<td><code>BOR_KERBEROS_DEFAULT_NODE_GROUP</code></td>
+<td><code>""</code></td>
+<td>ID of the node group that Kerberos-enrolled agents join. Enrollment is refused while it is empty.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="webauthn">webauthn<a class="headerlink" href="#webauthn" title="Permanent link">&para;</a></h2>
+<p>Security keys and passkeys (FIDO2) as a second factor for the web UI. See
+<a href="../mfa/#configure-webauthn-on-the-server">Multi-factor authentication</a>.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>webauthn.rpid</code></td>
+<td><code>BOR_WEBAUTHN_RPID</code></td>
+<td><code>""</code></td>
+<td>Relying party ID: the host name users type in the browser, without scheme or port, for example <code>bor.example.com</code>. Empty disables security keys.</td>
+</tr>
+<tr>
+<td><code>webauthn.origins</code></td>
+<td><code>BOR_WEBAUTHN_ORIGINS</code></td>
+<td><code>https://&lt;rpid&gt;</code></td>
+<td>Exact origins the browser reports, including a port other than 443, for example <code>https://bor.example.com</code> (web port 443) or <code>https://bor.example.com:8443</code> (default port).</td>
+</tr>
+<tr>
+<td><code>webauthn.display_name</code></td>
+<td><code>BOR_WEBAUTHN_DISPLAY_NAME</code></td>
+<td><code>Bor Policy Manager</code></td>
+<td>Name shown by the browser and authenticator.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="metrics">metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h2>
+<p>Prometheus endpoint on a separate listener. It is always started. See
+<a href="../../operations/monitoring/">Monitoring</a>.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>metrics.listen_addr</code></td>
+<td><code>BOR_METRICS_ADDR</code></td>
+<td><code>127.0.0.1:9090</code></td>
+<td><code>host:port</code> of the metrics listener, path <code>/metrics</code>. Use <code>:9090</code> for all interfaces.</td>
+</tr>
+<tr>
+<td><code>metrics.bearer_token</code></td>
+<td><code>BOR_METRICS_TOKEN</code></td>
+<td><code>""</code></td>
+<td>When set, scrapes must send <code>Authorization: Bearer &lt;token&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>metrics.tls_cert_file</code></td>
+<td><code>BOR_METRICS_TLS_CERT_FILE</code></td>
+<td><code>""</code></td>
+<td>PEM certificate. With <code>tls_key_file</code> it turns the listener into HTTPS.</td>
+</tr>
+<tr>
+<td><code>metrics.tls_key_file</code></td>
+<td><code>BOR_METRICS_TLS_KEY_FILE</code></td>
+<td><code>""</code></td>
+<td>PEM private key. Set both or neither.</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Without <code>tls_cert_file</code>/<code>tls_key_file</code> the metrics listener speaks plain
+HTTP. Keep it on <code>127.0.0.1</code>, or protect it with a firewall and a bearer
+token when a remote Prometheus scrapes it.</p>
+</div>
+<h2 id="audit">audit<a class="headerlink" href="#audit" title="Permanent link">&para;</a></h2>
+<p>Audit log retention and forwarding to a SIEM. See <a href="../../user-guide/audit-log/">Audit
+log</a>.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>audit.retention_days</code></td>
+<td><code>BOR_AUDIT_RETENTION_DAYS</code></td>
+<td><code>365</code></td>
+<td>Audit records older than this are purged. <code>0</code> keeps them forever.</td>
+</tr>
+<tr>
+<td>(none)</td>
+<td><code>BOR_AUDIT_ANONYMIZE_IPS</code></td>
+<td><code>false</code></td>
+<td>Store client IP addresses truncated to /24 (IPv4) or /48 (IPv6), in every audit record including sign-in and sign-out. Environment variable only: an <code>anonymize_ips</code> key in <code>server.yaml</code> is ignored.</td>
+</tr>
+<tr>
+<td><code>audit.trusted_proxies</code></td>
+<td><code>BOR_TRUSTED_PROXIES</code></td>
+<td>empty</td>
+<td>Reverse proxies (IP addresses or CIDR ranges; comma-separated in the environment variable) whose <code>X-Forwarded-For</code> and <code>X-Real-IP</code> headers are believed when the audit log records a client IP. Requests from any other address are recorded with their TCP peer address, and the headers are ignored. Rate limiting always uses the peer address.</td>
+</tr>
+<tr>
+<td><code>audit.syslog.enabled</code></td>
+<td><code>BOR_AUDIT_SYSLOG_ENABLED</code></td>
+<td><code>false</code></td>
+<td>Also send every audit event to a syslog receiver.</td>
+</tr>
+<tr>
+<td><code>audit.syslog.network</code></td>
+<td><code>BOR_AUDIT_SYSLOG_NETWORK</code></td>
+<td><code>udp</code></td>
+<td><code>udp</code>, <code>tcp</code> or <code>tcp+tls</code>.</td>
+</tr>
+<tr>
+<td><code>audit.syslog.addr</code></td>
+<td><code>BOR_AUDIT_SYSLOG_ADDR</code></td>
+<td><code>localhost:514</code></td>
+<td><code>host:port</code> of the receiver.</td>
+</tr>
+<tr>
+<td><code>audit.syslog.format</code></td>
+<td><code>BOR_AUDIT_SYSLOG_FORMAT</code></td>
+<td><code>cef</code></td>
+<td><code>cef</code> (ArcSight Common Event Format) or <code>ocsf</code> (JSON).</td>
+</tr>
+<tr>
+<td><code>audit.syslog.facility</code></td>
+<td><code>BOR_AUDIT_SYSLOG_FACILITY</code></td>
+<td><code>16</code> (local0)</td>
+<td>Syslog facility code, 0 to 23.</td>
+</tr>
+<tr>
+<td><code>audit.syslog.tls_ca</code></td>
+<td><code>BOR_AUDIT_SYSLOG_TLS_CA</code></td>
+<td><code>""</code></td>
+<td>PEM CA certificate to verify the receiver with <code>tcp+tls</code>.</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">audit</span><span class="p">:</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nt">retention_days</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">365</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">  </span><span class="nt">syslog</span><span class="p">:</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">    </span><span class="nt">network</span><span class="p">:</span><span class="w"> </span><span class="s">"tcp+tls"</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">    </span><span class="nt">addr</span><span class="p">:</span><span class="w"> </span><span class="s">"siem.example.com:6514"</span>
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">    </span><span class="nt">format</span><span class="p">:</span><span class="w"> </span><span class="s">"ocsf"</span>
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">    </span><span class="nt">facility</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">16</span>
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="w">    </span><span class="nt">tls_ca</span><span class="p">:</span><span class="w"> </span><span class="s">"/etc/bor/siem-ca.crt"</span>
+</code></pre></div>
+<h2 id="ui">ui<a class="headerlink" href="#ui" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ui.privacy_policy_url</code></td>
+<td><code>BOR_PRIVACY_POLICY_URL</code></td>
+<td><code>""</code></td>
+<td>When set, a privacy policy link is shown in the sidebar footer of the web UI.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="agent_repo">agent_repo<a class="headerlink" href="#agent_repo" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>agent_repo.dir</code></td>
+<td><code>BOR_AGENT_REPO_DIR</code></td>
+<td><code>/usr/share/bor/agent-repo</code></td>
+<td>Directory with the signed agent package repository that the server publishes on its web port at <code>https://&lt;server&gt;/agent/</code> and that the agent deployment dialog uses. Installed by the <code>bor-server</code> package. When the directory is missing or has no <code>manifest.json</code>, package downloads under <code>/agent/</code> return 404. The CA certificate at <code>/agent/ca.crt</code> is served either way.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="flatpak_catalog">flatpak_catalog<a class="headerlink" href="#flatpak_catalog" title="Permanent link">&para;</a></h2>
+<p>The server downloads the AppStream catalog of each Flatpak repository
+registered under <strong>Settings -&gt; Flatpak Repositories</strong>, so that the policy
+editor can search applications by name.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>flatpak_catalog.refresh_enabled</code></td>
+<td><code>BOR_FLATPAK_CATALOG_REFRESH</code></td>
+<td><code>true</code></td>
+<td>Allow outbound catalog downloads. Set <code>false</code> on air-gapped servers; catalogs can still be uploaded by hand in the UI.</td>
+</tr>
+<tr>
+<td><code>flatpak_catalog.max_download_mb</code></td>
+<td><code>BOR_FLATPAK_CATALOG_MAX_DOWNLOAD_MB</code></td>
+<td><code>64</code></td>
+<td>Maximum size of one catalog download, in MB. Must be positive.</td>
+</tr>
+<tr>
+<td><code>flatpak_catalog.allow_private_networks</code></td>
+<td><code>BOR_FLATPAK_CATALOG_ALLOW_PRIVATE_NETWORKS</code></td>
+<td><code>false</code></td>
+<td>Allow catalog downloads from RFC 1918 and CGNAT addresses (internal mirrors). Loopback, link-local and multicast addresses are always refused.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="disk_encryption">disk_encryption<a class="headerlink" href="#disk_encryption" title="Permanent link">&para;</a></h2>
+<p>Escrow of LUKS recovery keys reported by agents. See <a href="../../policy-types/disk-encryption/">Disk
+encryption</a>.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>disk_encryption.escrow_kek_file</code></td>
+<td><code>BOR_ESCROW_KEK_FILE</code></td>
+<td><code>""</code></td>
+<td>Key-encryption key file: exactly 32 random bytes, raw or base64. It must not be group- or world-readable, or the server refuses to start. Without it, escrow is disabled (fails closed) and the policy editor shows a warning.</td>
+</tr>
+<tr>
+<td><code>disk_encryption.escrow_kek_id</code></td>
+<td><code>BOR_ESCROW_KEK_ID</code></td>
+<td><code>file-1</code></td>
+<td>Label stored with each record wrapped by the current key. Change it when you rotate the key.</td>
+</tr>
+<tr>
+<td><code>disk_encryption.escrow_kek_previous_files</code></td>
+<td><code>BOR_ESCROW_KEK_PREVIOUS_FILES</code></td>
+<td>none</td>
+<td>Old keys kept readable during rotation, as <code>id=path</code> entries. A background job re-wraps records under the current key.</td>
+</tr>
+<tr>
+<td><code>disk_encryption.require_mfa_for_reveal</code></td>
+<td><code>BOR_ESCROW_REQUIRE_MFA</code></td>
+<td><code>true</code></td>
+<td>Revealing a recovery key requires the user's authenticator (TOTP) code in addition to the password. See <a href="../mfa/#step-up-authentication">Step-up authentication</a>.</td>
+</tr>
+<tr>
+<td><code>disk_encryption.retired_retention_days</code></td>
+<td><code>BOR_ESCROW_RETIRED_RETENTION_DAYS</code></td>
+<td><code>30</code></td>
+<td>Days a replaced recovery key stays revealable before it is destroyed.</td>
+</tr>
+<tr>
+<td><code>disk_encryption.orphan_retention_days</code></td>
+<td><code>BOR_ESCROW_ORPHAN_RETENTION_DAYS</code></td>
+<td><code>90</code></td>
+<td>Days the keys of a deleted node are kept.</td>
+</tr>
+<tr>
+<td><code>disk_encryption.escrow_pkcs11_key_label</code></td>
+<td><code>BOR_ESCROW_PKCS11_KEY_LABEL</code></td>
+<td><code>""</code></td>
+<td>Reserved. HSM-held escrow keys are not implemented yet; setting it only logs a warning.</td>
+</tr>
+</tbody>
+</table>
+<p>Create a key file that the <code>bor</code> service user can read and nobody else:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>sudo<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'head -c 32 /dev/urandom &gt; /etc/bor/escrow.kek'</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>sudo<span class="w"> </span>chown<span class="w"> </span>bor:bor<span class="w"> </span>/etc/bor/escrow.kek
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>sudo<span class="w"> </span>chmod<span class="w"> </span><span class="m">0600</span><span class="w"> </span>/etc/bor/escrow.kek
+</code></pre></div>
+<div class="admonition danger">
+<p class="admonition-title">Back up the key-encryption key</p>
+<p>Escrowed recovery keys cannot be decrypted without this file. Back it
+up separately from the database backup. See <a href="../../operations/backup/">Backup and
+restore</a>.</p>
+</div>
+<h2 id="reports">reports<a class="headerlink" href="#reports" title="Permanent link">&para;</a></h2>
+<p>Compliance reports: point-in-time snapshots of the fleet's compliance
+results and posture, with schedules, delivery, waivers and sign-off. See
+<a href="../../user-guide/reports/">Compliance reports</a>. Compliance reports are
+implemented by the Bor Enterprise server; the community server ignores this
+section. Every key can also be set with its environment variable, which
+wins over the file, so the section can be configured from the environment
+alone. <strong>Settings -&gt; Compliance reports</strong> shows the settings in force
+(read-only) and sends a test email. Reports are stored in PostgreSQL (tables <code>ext_reports_*</code>) and are
+part of the normal database backup.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reports.retention_days</code></td>
+<td><code>BOR_REPORT_RETENTION_DAYS</code></td>
+<td><code>1095</code></td>
+<td>Days a report is kept. An hourly job deletes older unpinned reports and records a <code>report.purge</code> audit event. <code>0</code> keeps reports forever.</td>
+</tr>
+<tr>
+<td><code>reports.stale_after</code></td>
+<td><code>BOR_REPORT_STALE_AFTER</code></td>
+<td><code>168h</code></td>
+<td>Age after which a compliance result counts as stale and a node that is not online counts as unreachable in a report. A Go duration such as <code>72h</code>.</td>
+</tr>
+<tr>
+<td><code>reports.max_results</code></td>
+<td><code>BOR_REPORT_MAX_RESULTS</code></td>
+<td><code>100000</code></td>
+<td>A report with more node-policy results than this is refused; narrow its scope.</td>
+</tr>
+<tr>
+<td><code>reports.generate_timeout</code></td>
+<td><code>BOR_REPORT_GENERATE_TIMEOUT</code></td>
+<td><code>120s</code></td>
+<td>Time budget of one generation, including a fresh-evidence wait.</td>
+</tr>
+<tr>
+<td><code>reports.daily_summary</code></td>
+<td><code>BOR_REPORT_DAILY_SUMMARY</code></td>
+<td><code>true</code></td>
+<td>Store one summary (counts only) per day for the fleet and for every node group; they feed the compliance trend.</td>
+</tr>
+<tr>
+<td><code>reports.refresh_wait</code></td>
+<td><code>BOR_REPORT_REFRESH_WAIT</code></td>
+<td><code>60s</code></td>
+<td>How long a fresh-evidence report waits for the agents to re-check. Bounded by <code>generate_timeout</code>.</td>
+</tr>
+<tr>
+<td><code>reports.refresh_rate</code></td>
+<td><code>BOR_REPORT_REFRESH_RATE</code></td>
+<td><code>50</code></td>
+<td>Agents per second a fresh-evidence report asks to re-check.</td>
+</tr>
+<tr>
+<td><code>reports.public_url</code></td>
+<td><code>BOR_REPORT_PUBLIC_URL</code></td>
+<td>(none)</td>
+<td>The web UI's address, <code>https://...</code>; deliveries link to reports under it. Without it, webhook payloads and emails carry no links.</td>
+</tr>
+<tr>
+<td><code>reports.timestamp_url</code></td>
+<td><code>BOR_REPORT_TIMESTAMP_URL</code></td>
+<td>(none)</td>
+<td>An RFC 3161 time-stamping authority that time-stamps the PDF signature. Leave it empty on air-gapped installations; a PDF that cannot be time-stamped is not produced.</td>
+</tr>
+<tr>
+<td><code>reports.smtp.host</code></td>
+<td><code>BOR_REPORT_SMTP_HOST</code></td>
+<td>(none)</td>
+<td>Mail relay for email delivery; empty disables email.</td>
+</tr>
+<tr>
+<td><code>reports.smtp.port</code></td>
+<td><code>BOR_REPORT_SMTP_PORT</code></td>
+<td><code>587</code>, or <code>465</code> with <code>tls: implicit</code></td>
+<td>Relay port.</td>
+</tr>
+<tr>
+<td><code>reports.smtp.tls</code></td>
+<td><code>BOR_REPORT_SMTP_TLS</code></td>
+<td><code>starttls</code></td>
+<td><code>starttls</code> (the relay must offer it) or <code>implicit</code>. Mail is never sent in the clear.</td>
+</tr>
+<tr>
+<td><code>reports.smtp.username</code></td>
+<td><code>BOR_REPORT_SMTP_USERNAME</code></td>
+<td>(none)</td>
+<td>Login for the relay (SMTP AUTH PLAIN over TLS).</td>
+</tr>
+<tr>
+<td><code>reports.smtp.password_file</code> / <code>password_env</code></td>
+<td><code>BOR_REPORT_SMTP_PASSWORD_FILE</code>, <code>BOR_REPORT_SMTP_PASSWORD</code></td>
+<td>(none)</td>
+<td>The relay password: read from a file, or from the environment variable <code>password_env</code> names. <code>BOR_REPORT_SMTP_PASSWORD</code> gives the password itself (for example from a container secret) and wins over every other source. Never in <code>server.yaml</code>.</td>
+</tr>
+<tr>
+<td><code>reports.smtp.ca_file</code></td>
+<td><code>BOR_REPORT_SMTP_CA_FILE</code></td>
+<td>(system CAs)</td>
+<td>PEM file of the certificate authorities the relay's certificate is checked against, for a relay with a certificate from a private CA.</td>
+</tr>
+<tr>
+<td><code>reports.smtp.from</code></td>
+<td><code>BOR_REPORT_SMTP_FROM</code></td>
+<td>(none)</td>
+<td>Sender address, for example <code>Bor &lt;bor@example.com&gt;</code>. Required with <code>host</code>.</td>
+</tr>
+<tr>
+<td><code>reports.allow_http_webhooks</code></td>
+<td><code>BOR_REPORT_ALLOW_HTTP_WEBHOOKS</code></td>
+<td><code>false</code></td>
+<td>Allow <code>http://</code> webhook URLs. Keep it off outside test environments.</td>
+</tr>
+<tr>
+<td><code>reports.ocsf_findings</code></td>
+<td><code>BOR_REPORT_OCSF_FINDINGS</code></td>
+<td><code>true</code></td>
+<td>Forward compliance status changes as OCSF Compliance Findings when the audit log is forwarded in OCSF format.</td>
+</tr>
+<tr>
+<td><code>reports.required_approvals</code></td>
+<td><code>BOR_REPORT_REQUIRED_APPROVALS</code></td>
+<td><code>1</code></td>
+<td>Approvals (by people other than the generator) a report needs to count as approved; 1 to 5.</td>
+</tr>
+<tr>
+<td><code>reports.waiver_max_days</code></td>
+<td><code>BOR_REPORT_WAIVER_MAX_DAYS</code></td>
+<td><code>365</code></td>
+<td>Longest lifetime of a waiver.</td>
+</tr>
+<tr>
+<td><code>reports.catch_up_window</code></td>
+<td><code>BOR_REPORT_CATCH_UP_WINDOW</code></td>
+<td><code>24h</code></td>
+<td>A schedule run missed while the server was down runs at startup when it is younger than this; older runs are skipped.</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nt">reports</span><span class="p">:</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span><span class="nt">retention_days</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1095</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span><span class="nt">public_url</span><span class="p">:</span><span class="w"> </span><span class="s">"https://bor.example.com"</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">  </span><span class="nt">smtp</span><span class="p">:</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">    </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="s">"smtp.example.com"</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">    </span><span class="nt">username</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">    </span><span class="nt">password_file</span><span class="p">:</span><span class="w"> </span><span class="s">"/etc/bor/smtp-password"</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="w">    </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="s">"Bor</span><span class="nv"> </span><span class="s">&lt;bor@example.com&gt;"</span>
+</code></pre></div>
+<h2 id="systemd-options-that-are-not-configuration-keys">Systemd options that are not configuration keys<a class="headerlink" href="#systemd-options-that-are-not-configuration-keys" title="Permanent link">&para;</a></h2>
+<p>Some behavior is controlled through the service environment rather than
+through <code>server.yaml</code>. Use a drop-in so package upgrades keep it:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span>edit<span class="w"> </span>bor-server
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">[Service]</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="na">Environment</span><span class="o">=</span><span class="s">GODEBUG=fips140=on</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GODEBUG=fips140=on</code></td>
+<td>Enforce FIPS 140-3 approved algorithms at runtime. See <a href="../tls/#fips-140-3-mode">TLS</a>.</td>
+</tr>
+<tr>
+<td><code>GODEBUG=x509negativeserial=1</code></td>
+<td>Accept directory server certificates with negative serial numbers (old Samba AD certificates). See <a href="../ldap/#troubleshooting">LDAP</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>Combine several <code>GODEBUG</code> settings with commas, for example
+<code>Environment=GODEBUG=fips140=on,x509negativeserial=1</code>.</p>
+<h2 id="complete-example">Complete example<a class="headerlink" href="#complete-example" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nt">server</span><span class="p">:</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">  </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="s">""</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">  </span><span class="nt">enrollment_port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">443</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">  </span><span class="nt">policy_port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8444</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="w">  </span><span class="nt">hostnames</span><span class="p">:</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"bor.example.com"</span>
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="nt">database</span><span class="p">:</span>
+<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="w">  </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="s">"/var/run/postgresql"</span>
+<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="w">  </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5432</span>
+<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="w">  </span><span class="nt">user</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+<a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="w">  </span><span class="nt">sslmode</span><span class="p">:</span><span class="w"> </span><span class="s">"disable"</span>
+<a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a>
+<a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="nt">security</span><span class="p">:</span>
+<a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="w">  </span><span class="nt">jwt_secret</span><span class="p">:</span><span class="w"> </span><span class="s">"replace-with-output-of-openssl-rand-hex-32"</span>
+<a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="w">  </span><span class="nt">jwt_lifetime</span><span class="p">:</span><span class="w"> </span><span class="s">"1h"</span>
+<a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="w">  </span><span class="nt">refresh_lifetime</span><span class="p">:</span><span class="w"> </span><span class="s">"24h"</span>
+<a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a>
+<a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a><span class="nt">tls</span><span class="p">:</span>
+<a id="__codelineno-14-21" name="__codelineno-14-21" href="#__codelineno-14-21"></a><span class="w">  </span><span class="nt">autogen_dir</span><span class="p">:</span><span class="w"> </span><span class="s">"/var/lib/bor/pki/ui"</span>
+<a id="__codelineno-14-22" name="__codelineno-14-22" href="#__codelineno-14-22"></a>
+<a id="__codelineno-14-23" name="__codelineno-14-23" href="#__codelineno-14-23"></a><span class="nt">ca</span><span class="p">:</span>
+<a id="__codelineno-14-24" name="__codelineno-14-24" href="#__codelineno-14-24"></a><span class="w">  </span><span class="nt">autogen_dir</span><span class="p">:</span><span class="w"> </span><span class="s">"/var/lib/bor/pki/ca"</span>
+<a id="__codelineno-14-25" name="__codelineno-14-25" href="#__codelineno-14-25"></a>
+<a id="__codelineno-14-26" name="__codelineno-14-26" href="#__codelineno-14-26"></a><span class="nt">ldap</span><span class="p">:</span>
+<a id="__codelineno-14-27" name="__codelineno-14-27" href="#__codelineno-14-27"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<a id="__codelineno-14-28" name="__codelineno-14-28" href="#__codelineno-14-28"></a>
+<a id="__codelineno-14-29" name="__codelineno-14-29" href="#__codelineno-14-29"></a><span class="nt">webauthn</span><span class="p">:</span>
+<a id="__codelineno-14-30" name="__codelineno-14-30" href="#__codelineno-14-30"></a><span class="w">  </span><span class="nt">rpid</span><span class="p">:</span><span class="w"> </span><span class="s">"bor.example.com"</span>
+<a id="__codelineno-14-31" name="__codelineno-14-31" href="#__codelineno-14-31"></a><span class="w">  </span><span class="nt">origins</span><span class="p">:</span>
+<a id="__codelineno-14-32" name="__codelineno-14-32" href="#__codelineno-14-32"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"https://bor.example.com"</span>
+<a id="__codelineno-14-33" name="__codelineno-14-33" href="#__codelineno-14-33"></a>
+<a id="__codelineno-14-34" name="__codelineno-14-34" href="#__codelineno-14-34"></a><span class="nt">metrics</span><span class="p">:</span>
+<a id="__codelineno-14-35" name="__codelineno-14-35" href="#__codelineno-14-35"></a><span class="w">  </span><span class="nt">listen_addr</span><span class="p">:</span><span class="w"> </span><span class="s">"127.0.0.1:9090"</span>
+<a id="__codelineno-14-36" name="__codelineno-14-36" href="#__codelineno-14-36"></a>
+<a id="__codelineno-14-37" name="__codelineno-14-37" href="#__codelineno-14-37"></a><span class="nt">audit</span><span class="p">:</span>
+<a id="__codelineno-14-38" name="__codelineno-14-38" href="#__codelineno-14-38"></a><span class="w">  </span><span class="nt">retention_days</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">365</span>
+<a id="__codelineno-14-39" name="__codelineno-14-39" href="#__codelineno-14-39"></a>
+<a id="__codelineno-14-40" name="__codelineno-14-40" href="#__codelineno-14-40"></a><span class="nt">disk_encryption</span><span class="p">:</span>
+<a id="__codelineno-14-41" name="__codelineno-14-41" href="#__codelineno-14-41"></a><span class="w">  </span><span class="nt">escrow_kek_file</span><span class="p">:</span><span class="w"> </span><span class="s">"/etc/bor/escrow.kek"</span>
+<a id="__codelineno-14-42" name="__codelineno-14-42" href="#__codelineno-14-42"></a><span class="nt">reports</span><span class="p">:</span>
+<a id="__codelineno-14-43" name="__codelineno-14-43" href="#__codelineno-14-43"></a><span class="w">  </span><span class="nt">retention_days</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1095</span>
+<a id="__codelineno-14-44" name="__codelineno-14-44" href="#__codelineno-14-44"></a><span class="w">  </span><span class="nt">stale_after</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">168h</span>
+</code></pre></div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../../installation/upgrade-uninstall/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Upgrading and removing">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Upgrading and removing
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../agent/" class="md-footer__link md-footer__link--next" aria-label="Next: Agent configuration">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Agent configuration
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Vute Tech LTD and Bor contributors - AGPL-3.0-only
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
