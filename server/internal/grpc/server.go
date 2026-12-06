@@ -739,6 +739,9 @@ func (s *PolicyServer) RenewCertificate(ctx context.Context, req *pb.RenewCertif
 	if errors.Is(err, services.ErrStaleCertificate) {
 		return nil, status.Errorf(codes.PermissionDenied, "this certificate has been replaced; it cannot be renewed")
 	}
+	if errors.Is(err, services.ErrKeyNotApproved) {
+		return nil, status.Errorf(codes.FailedPrecondition, "failed to renew certificate: %v", err)
+	}
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to renew certificate: %v", err)
 	}

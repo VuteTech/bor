@@ -198,7 +198,7 @@ func allowsServerAndClientAuth(cert *x509.Certificate) error {
 // verifies it against the chain the way a relying party would. The
 // certificate is discarded.
 func (c *CAChain) probe(key crypto.Signer, usage []x509.ExtKeyUsage, dnsNames []string, ips []net.IP) error {
-	leafKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	leafKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		return fmt.Errorf("failed to generate probe key: %w", err)
 	}
@@ -227,6 +227,8 @@ func (c *CAChain) probe(key crypto.Signer, usage []x509.ExtKeyUsage, dnsNames []
 		ExtKeyUsage:  usage,
 		DNSNames:     dnsNames,
 		IPAddresses:  ips,
+		// Same algorithm the CA uses for real certificates.
+		SignatureAlgorithm: signatureAlgorithmFor(key),
 	}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, c.Signing, leafKey.Public(), key)
 	if err != nil {

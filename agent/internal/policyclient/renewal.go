@@ -19,6 +19,7 @@ import (
 	"time"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/tlsprofile"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 )
@@ -42,7 +43,7 @@ func CertExpiringSoon(certPath string, threshold time.Duration) (bool, error) {
 }
 
 // RenewCertificate performs in-place certificate renewal:
-//  1. Generates a new ECDSA P-256 key pair (FIPS 140-3 / BSI TR-02102-1 approved).
+//  1. Generates a new ECDSA P-384 key pair (CNSA 1.0; FIPS 140-3 and BSI TR-02102-1 approved).
 //  2. Creates a CSR with the same CN as the existing cert.
 //  3. Calls the RenewCertificate RPC (authenticated with the current cert).
 //  4. Atomically replaces key + cert on disk.
@@ -64,10 +65,10 @@ func RenewCertificate(serverAddr, caCertPath, certPath, keyPath string) error {
 
 	log.Printf("Renewing certificate for node %s (expires %s)", nodeName, existing.NotAfter.Format("2006-01-02"))
 
-	// Generate new ECDSA P-256 key pair.
-	newKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	// Generate new ECDSA P-384 key pair.
+	newKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
-		return fmt.Errorf("failed to generate new ECDSA P-256 key: %w", err)
+		return fmt.Errorf("failed to generate new ECDSA P-384 key: %w", err)
 	}
 
 	// Create CSR with same CN.
@@ -101,7 +102,7 @@ func RenewCertificate(serverAddr, caCertPath, certPath, keyPath string) error {
 		RootCAs:          caPool,
 		Certificates:     []tls.Certificate{clientCert},
 		MinVersion:       tls.VersionTLS13,
-		CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384},
+		CurvePreferences: tlsprofile.AgentCurves(), // ML-KEM-1024 hybrid, P-384 fallback
 	}
 	conn, err := grpc.NewClient(serverAddr,
 		grpc.WithTransportCredentials(credentials.NewTLS(tlsCfg)),

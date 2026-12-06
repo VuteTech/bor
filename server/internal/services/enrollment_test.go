@@ -13,6 +13,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -208,5 +209,46 @@ func TestEnrollmentService_GetCACertPEM(t *testing.T) {
 	block, _ := pem.Decode(caPEM)
 	if block == nil || block.Type != "CERTIFICATE" {
 		t.Error("GetCACertPEM() returned invalid PEM")
+	}
+}
+
+func TestEnrollmentService_SignCSR_StrictKeys(t *testing.T) {
+	caCert, caKey := newTestCA(t)
+	csrFor := func(curve elliptic.Curve) []byte {
+		key, err := ecdsa.GenerateKey(curve, rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: "node"}}, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der})
+	}
+	p256, p384 := csrFor(elliptic.P256()), csrFor(elliptic.P384())
+
+	cases := []struct {
+		name    string
+		strict  bool
+		csr     []byte
+		wantErr bool
+	}{
+		{"P-256 accepted with a warning", false, p256, false},
+		{"P-384 accepted", false, p384, false},
+		{"P-256 refused when strict", true, p256, true},
+		{"P-384 accepted when strict", true, p384, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := NewEnrollmentService(caCert, caKey, newFakeTokenStore(), nil, nil, nil)
+			svc.SetStrictKeys(tc.strict)
+			_, _, _, err := svc.SignCSR(tc.csr, "node")
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("SignCSR() error = %v, wantErr %v", err, tc.wantErr)
+			}
+			if tc.wantErr && !errors.Is(err, ErrKeyNotApproved) {
+				t.Fatalf("SignCSR() error = %v, want ErrKeyNotApproved", err)
+			}
+		})
 	}
 }

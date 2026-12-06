@@ -227,6 +227,12 @@ type SecurityConfig struct {
 	// EnrollRateLimit caps Enroll, KerberosEnroll and CreateEnrollmentToken
 	// calls per client IP per minute. 0 disables the limit.
 	EnrollRateLimit int // BOR_ENROLL_RATE_LIMIT, default 60
+	// CryptoStrict refuses classical-only key exchange on the server's own
+	// listeners (post-quantum hybrids only, TLS 1.3 on the web UI port) and
+	// refuses agent certificate requests whose key is not ECDSA P-384/P-521
+	// or RSA-3072+. Agents released before the post-quantum TLS profile can
+	// no longer connect or renew once this is enabled.
+	CryptoStrict bool // BOR_CRYPTO_STRICT, default false
 }
 
 // TLSConfig holds UI HTTPS TLS configuration.
@@ -375,6 +381,7 @@ type fileConfig struct {
 		AdminToken      string `yaml:"admin_token"`
 		AdminPassword   string `yaml:"admin_password"`
 		EnrollRateLimit *int   `yaml:"enroll_rate_limit"`
+		CryptoStrict    bool   `yaml:"crypto_strict"`
 	} `yaml:"security"`
 	TLS struct {
 		CertFile   string `yaml:"cert_file"`
@@ -741,6 +748,7 @@ func Load() (*Config, error) {
 			AdminToken:      getEnv("BOR_ADMIN_TOKEN", fc.Security.AdminToken),
 			AdminPassword:   getEnv("BOR_ADMIN_PASSWORD", fc.Security.AdminPassword),
 			EnrollRateLimit: enrollRateLimit,
+			CryptoStrict:    getEnvBool("BOR_CRYPTO_STRICT", fc.Security.CryptoStrict),
 		},
 		TLS: TLSConfig{
 			CertFile:   tlsCertFile,

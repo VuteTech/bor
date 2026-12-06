@@ -22,6 +22,7 @@ import (
 	"time"
 
 	enrollpb "github.com/VuteTech/Bor/server/pkg/grpc/enrollment"
+	"github.com/VuteTech/Bor/server/pkg/tlsprofile"
 	krb5client "github.com/jcmturner/gokrb5/v8/client"
 	krb5cfg "github.com/jcmturner/gokrb5/v8/config"
 	"github.com/jcmturner/gokrb5/v8/keytab"
@@ -67,7 +68,7 @@ func RemoveEnrollmentCerts(paths EnrollmentPaths) error {
 }
 
 // Enroll performs the one-time enrollment flow:
-//  1. Generate an ECDSA P-256 key pair (FIPS 140-3 / BSI TR-02102-1 approved).
+//  1. Generate an ECDSA P-384 key pair (CNSA 1.0; FIPS 140-3 and BSI TR-02102-1 approved).
 //  2. Create a CSR with the agent's node name.
 //  3. Connect to the server (TLS, optionally skip-verify for self-signed).
 //  4. Call EnrollmentService.Enroll with the token + CSR.
@@ -77,10 +78,10 @@ func Enroll(serverAddr, token, nodeName string, insecureSkipVerify bool, paths E
 		return fmt.Errorf("failed to create data dir: %w", err)
 	}
 
-	// 1. Generate ECDSA P-256 key pair (FIPS 140-3, BSI TR-02102-1, ANSSI, ENISA approved).
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	// 1. Generate ECDSA P-384 key pair (CNSA 1.0; FIPS 140-3 and BSI TR-02102-1 approved).
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
-		return fmt.Errorf("failed to generate ECDSA P-256 key: %w", err)
+		return fmt.Errorf("failed to generate ECDSA P-384 key: %w", err)
 	}
 
 	// 2. Create CSR
@@ -99,8 +100,8 @@ func Enroll(serverAddr, token, nodeName string, insecureSkipVerify bool, paths E
 	// 3. Connect to server with TLS (no client cert yet — this is the bootstrap call)
 	tlsCfg := &tls.Config{
 		MinVersion:         tls.VersionTLS13,
-		CurvePreferences:   []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384},
-		InsecureSkipVerify: insecureSkipVerify, //nolint:gosec // G402: controlled by admin config, only used for initial enrollment
+		CurvePreferences:   tlsprofile.AgentCurves(), // ML-KEM-1024 hybrid, P-384 fallback
+		InsecureSkipVerify: insecureSkipVerify,       //nolint:gosec // G402: controlled by admin config, only used for initial enrollment
 	}
 	if insecureSkipVerify {
 		log.Println("WARNING: server certificate verification disabled for enrollment")
@@ -271,9 +272,9 @@ func EnrollWithKerberos(serverAddr, keytabPath, servicePrincipal, kdc, machinePr
 	}
 
 	// ── 7. Generate key pair and CSR ─────────────────────────────────────────
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
-		return fmt.Errorf("failed to generate ECDSA P-256 key: %w", err)
+		return fmt.Errorf("failed to generate ECDSA P-384 key: %w", err)
 	}
 	csrTemplate := &x509.CertificateRequest{
 		Subject: pkix.Name{
@@ -290,8 +291,8 @@ func EnrollWithKerberos(serverAddr, keytabPath, servicePrincipal, kdc, machinePr
 	// ── 8. Connect and call KerberosEnroll ───────────────────────────────────
 	tlsCfg := &tls.Config{
 		MinVersion:         tls.VersionTLS13,
-		CurvePreferences:   []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384},
-		InsecureSkipVerify: insecureSkipVerify, //nolint:gosec // G402: controlled by admin config
+		CurvePreferences:   tlsprofile.AgentCurves(), // ML-KEM-1024 hybrid, P-384 fallback
+		InsecureSkipVerify: insecureSkipVerify,       //nolint:gosec // G402: controlled by admin config
 	}
 	if insecureSkipVerify {
 		log.Println("WARNING: server certificate verification disabled for Kerberos enrollment")

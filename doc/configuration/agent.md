@@ -98,7 +98,7 @@ After enrollment `data_dir` contains:
 
 | File | Mode | Content |
 |------|------|---------|
-| `agent.key` | `0600` | The agent's private key (ECDSA P-256), generated on the endpoint. It never leaves the machine. |
+| `agent.key` | `0600` | The agent's private key (ECDSA P-384), generated on the endpoint. It never leaves the machine. |
 | `agent.crt` | `0644` | Client certificate signed by the Bor CA, valid 90 days. |
 | `ca.crt` | `0644` | The Bor CA certificate, used to verify the policy port. |
 

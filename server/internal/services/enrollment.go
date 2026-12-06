@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -42,6 +43,10 @@ type EnrollmentService struct {
 	nodeGroupSvc *NodeGroupService
 	nodeSvc      *NodeService
 	revokeRepo   *database.RevocationRepository
+
+	// strictKeys rejects agent keys that are not approved under CNSA 1.0;
+	// see SetStrictKeys.
+	strictKeys bool
 }
 
 // NewEnrollmentService creates a new EnrollmentService.
@@ -107,11 +112,44 @@ func (s *EnrollmentService) ConsumeToken(ctx context.Context, tokenStr string) (
 	return nodeGroupID, nil
 }
 
+// ErrKeyNotApproved is returned by SignCSR and RenewCertificate when strict
+// key checking is enabled and the requested key is not CNSA-approved.
+var ErrKeyNotApproved = errors.New("certificate request key rejected (BOR_CRYPTO_STRICT)")
+
+// SetStrictKeys controls agent keys that are accepted by the compliance
+// baseline but not approved under CNSA 1.0 (ECDSA P-256, Ed25519). With
+// strict set they are refused; otherwise the certificate is issued and a
+// warning is logged so administrators can find agents still to upgrade.
+func (s *EnrollmentService) SetStrictKeys(strict bool) {
+	s.strictKeys = strict
+}
+
+// checkKeyPolicy applies the SetStrictKeys policy to the key in csrPEM.
+// Malformed CSRs pass here and are rejected by pki.SignCSR.
+func (s *EnrollmentService) checkKeyPolicy(csrPEM []byte, nodeName string) error {
+	pub, err := pki.CSRPublicKey(csrPEM)
+	if err != nil {
+		return nil //nolint:nilerr // pki.SignCSR reports the parse error
+	}
+	keyErr := pki.CheckCNSAPublicKey(pub)
+	if keyErr == nil {
+		return nil
+	}
+	if s.strictKeys {
+		return fmt.Errorf("%w: %w", ErrKeyNotApproved, keyErr)
+	}
+	log.Printf("WARNING: node %s requested a certificate with a key that is not CNSA-approved (%v); upgrade the agent", nodeName, keyErr)
+	return nil
+}
+
 // SignCSR signs a PEM-encoded certificate signing request with the internal CA.
 // The issued certificate's Common Name is forced to subjectCN (the
 // server-assigned node name) so an enrolling agent cannot request an arbitrary
 // identity. Returns the signed cert PEM, serial hex, and notAfter time.
 func (s *EnrollmentService) SignCSR(csrPEM []byte, subjectCN string) (certPEM []byte, serial string, notAfter time.Time, err error) {
+	if err := s.checkKeyPolicy(csrPEM, subjectCN); err != nil {
+		return nil, "", time.Time{}, err
+	}
 	return pki.SignCSR(csrPEM, s.caCert, s.caKey, subjectCN)
 }
 
@@ -132,6 +170,9 @@ var ErrStaleCertificate = database.ErrStaleCertificate
 // (ConfirmCertificateInUse), so a lost response can be retried; any
 // certificate it supersedes is revoked. Earlier revocations are kept.
 func (s *EnrollmentService) RenewCertificate(ctx context.Context, nodeID, nodeName, presentedSerial string, csrPEM []byte) ([]byte, error) {
+	if err := s.checkKeyPolicy(csrPEM, nodeName); err != nil {
+		return nil, err
+	}
 	certPEM, serial, notAfter, err := pki.SignCSR(csrPEM, s.caCert, s.caKey, nodeName)
 	if err != nil {
 		return nil, fmt.Errorf("failed to sign renewal CSR: %w", err)

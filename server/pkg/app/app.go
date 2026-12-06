@@ -44,6 +44,7 @@ import (
 	"github.com/VuteTech/Bor/server/pkg/ext"
 	enrollpb "github.com/VuteTech/Bor/server/pkg/grpc/enrollment"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/tlsprofile"
 	"github.com/VuteTech/Bor/server/web"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/keepalive"
@@ -351,6 +352,7 @@ func Run(opts Options) {
 
 	// Initialize enrollment service
 	enrollSvc := services.NewEnrollmentService(caCert, caKey, enrollmentTokenRepo, nodeGroupSvc, nodeSvc, revocationRepo)
+	enrollSvc.SetStrictKeys(cfg.Security.CryptoStrict)
 	enrollSvc.SetAgentTrustSource(caTrust.AgentTrustPEM)
 
 	// Initialize audit service
@@ -1031,29 +1033,19 @@ func Run(opts Options) {
 			WithCATrust(caTrust, nodeRepo))
 
 	// ─── UI + Enrollment server (:8443) — VerifyClientCertIfGiven ────────
-	// Explicit cipher suites per BSI TR-02102-2 (2024): ECDHE+AEAD only.
-	// These are the only suites allowed for TLS 1.2; TLS 1.3 suites are
-	// automatically selected by Go and not configurable.
-	// CurvePreferences: P-256 and P-384 satisfy FIPS 140-3, BSI, ANSSI, NCSC.
-	// X25519 is listed first for performance where FIPS mode is not enforced;
-	// GODEBUG=fips140=on will automatically remove it at runtime.
+	// Key exchange prefers post-quantum hybrids (ML-KEM); the only
+	// classical fallback is P-384, and BOR_CRYPTO_STRICT removes it and
+	// requires TLS 1.3. TLS 1.2 is limited to ECDHE + AES-256-GCM-SHA384.
+	// See the tlsprofile package for the rationale.
+	strictCrypto := cfg.Security.CryptoStrict
 	uiTLSConfig := &tls.Config{
-		GetCertificate: uiGetCertificate, // ACME or static, set above
-		ClientCAs:      caTrust.ClientCAs(),
-		ClientAuth:     tls.VerifyClientCertIfGiven,
-		MinVersion:     tls.VersionTLS12,
-		NextProtos:     uiNextProtos, // includes ACME ALPNProto when ACME is enabled
-		CipherSuites: []uint16{
-			tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-			tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-			tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
-			tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-		},
-		CurvePreferences: []tls.CurveID{
-			tls.X25519,    // BSI/ANSSI/NCSC approved; dropped by GODEBUG=fips140=on
-			tls.CurveP256, // FIPS 140-3 + all EU standards
-			tls.CurveP384, // FIPS 140-3 + all EU standards
-		},
+		GetCertificate:   uiGetCertificate, // ACME or static, set above
+		ClientCAs:        caTrust.ClientCAs(),
+		ClientAuth:       tls.VerifyClientCertIfGiven,
+		MinVersion:       tlsprofile.WebMinVersion(strictCrypto),
+		NextProtos:       uiNextProtos, // includes ACME ALPNProto when ACME is enabled
+		CipherSuites:     tlsprofile.TLS12CipherSuites(),
+		CurvePreferences: tlsprofile.WebCurves(strictCrypto),
 	}
 
 	uiTLSConfig.GetConfigForClient = withCurrentClientCAs(uiTLSConfig, caTrust)
@@ -1087,6 +1079,9 @@ func Run(opts Options) {
 		ClientAuth:   tls.RequireAndVerifyClientCert,
 		MinVersion:   tls.VersionTLS13,
 		NextProtos:   []string{"h2"},
+		// ML-KEM-1024 hybrid; P-384 only for agents released before the
+		// post-quantum profile, unless BOR_CRYPTO_STRICT is set.
+		CurvePreferences: tlsprofile.AgentServerCurves(strictCrypto),
 	}
 	agentTLSConfig.GetConfigForClient = withCurrentClientCAs(agentTLSConfig, caTrust)
 
