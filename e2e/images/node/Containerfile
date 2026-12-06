@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Vute Tech LTD
+#
+# Image for end-to-end tests. The server and the agents run in it; their
+# binaries are mounted read-only at /opt/bor by the test harness.
+#   dconf, gsettings-desktop-schemas: Dconf policies (dconf update, schemas)
+#   polkit: Polkit policies (rules directory, polkitd user)
+#   procps-ng: pgrep/pkill used by the harness
+FROM registry.fedoraproject.org/fedora:44
+
+RUN dnf -y install --setopt=install_weak_deps=False \
+        ca-certificates dconf gsettings-desktop-schemas polkit procps-ng \
+    && dnf clean all

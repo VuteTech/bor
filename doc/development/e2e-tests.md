@@ -1,0 +1,101 @@
+# End-to-end tests
+
+The end-to-end tests run a real Bor server, PostgreSQL and enrolled agents in
+containers and drive them through the REST API, the way an administrator
+would. They catch what unit tests cannot: the agent and the server
+disagreeing, a policy that is stored but never written, a tamper that is not
+restored, a revoked certificate that still works.
+
+They live in their own Go module, `e2e/`, next to `server/` and `agent/`.
+
+## Run them
+
+You need Go and either podman or docker. Nothing is installed on the host.
+
+```bash
+make e2e
+# or
+cd e2e && go test -tags e2e -count=1 -v -timeout 30m ./...
+```
+
+One run takes about two minutes. Run a single test with `-run`:
+
+```bash
+cd e2e && go test -tags e2e -count=1 -v -run TestFirefoxLifecycle ./...
+```
+
+| Variable | Effect |
+|---|---|
+| `BOR_E2E_RUNTIME` | `podman` or `docker`. Default: podman if installed, otherwise docker. |
+| `BOR_E2E_KEEP` | Any value leaves the containers and the network after the run, for inspection with `podman exec` / `docker exec`. Remove them yourself afterwards. |
+
+CI runs the suite in the `e2e` job with docker on every push.
+
+## What a run does
+
+1. Builds static `bor-server` and `bor-agent` binaries from the working tree
+   (`CGO_ENABLED=0`).
+2. Builds the node image from `e2e/images/node/Containerfile`: Fedora with
+   the tools some policy types need (`dconf`, `gsettings-desktop-schemas`,
+   `polkit`) and `procps-ng` for the harness.
+3. Creates a private container network `bor-e2e-<random>` and starts
+   PostgreSQL and the server on it. The binaries are mounted read-only at
+   `/opt/bor`. The web and policy ports are published on `127.0.0.1` at
+   random host ports.
+4. Signs in as `admin` with a random password.
+5. Each test creates its own node group and starts its own node containers.
+   A node is enrolled with a fresh token (trusting the server CA through
+   `SSL_CERT_FILE`), then `bor-agent` runs as root inside the container and
+   logs to `/var/log/bor-agent.log`.
+6. All containers and the network are removed at the end.
+
+Agents run without systemd and without a system D-Bus. The policy types
+that need them (Systemd, Software updates, Package, session access through
+logind) and the ones that need a kernel feature (SELinux, AppArmor, disk
+encryption, firewalld at run time) report `INAPPLICABLE` or `ERROR` here and
+are left to VM-based tests.
+
+## Tests
+
+| Test | Covers |
+|---|---|
+| `TestFirefoxLifecycle` | A released, bound policy is written to `policies.json` and reported compliant; a local edit is restored; deleting the binding removes the policy. |
+| `TestPolkitRules` | A Polkit policy becomes a rules file under `/etc/polkit-1/rules.d` and is reported compliant. |
+| `TestDconfKeysAndLocks` | The dconf keyfile, the lock file and the compiled database. |
+| `TestCertificateRenewalAndRevocation` | The agent renews its certificate (`enrollment.renew_before` above the lifetime); the replaced certificate is refused once the new one is in use; revoking the node closes its open stream. |
+| `TestReconnectAfterServerRestart` | After a server restart the agent reconnects and receives a policy bound afterwards. |
+
+## Write a test
+
+Tests are in package `e2e` under the `e2e` build tag (`//go:build e2e`),
+so `go test ./...` without the tag compiles nothing. The harness is in
+`e2e/harness`:
+
+- `stack.API`: REST client signed in as admin (`CreateGroup`,
+  `CreateReleasedPolicy`, `Bind`, `Unbind`, `NodeByName`, `RevokeNode`,
+  `ComplianceFor`, or `Do` for any other call).
+- `newAgent(t, ctx, name, opts)`: a node group with one enrolled agent,
+  online. On failure the test log gets the agent log and the tail of the
+  server log.
+- `agent.ReadFile`, `WriteFile`, `Exists`, `Glob`, `Log`, `WaitForLog`,
+  `StopDaemon`, `StartDaemon`, `Credentials`.
+- `stack.CallPolicyPort(ctx, creds)`: one gRPC call on the policy port with
+  given credentials, to check what the server accepts.
+- `waitFile`, `waitCompliant`, `waitOnline` and `harness.Eventually` for
+  polling. Agents act asynchronously; never assert on state right after an
+  API call.
+
+Policy content is the JSON the policy editor stores, given as a Go map:
+
+```go
+pol, err := stack.API.CreateReleasedPolicy(ctx, stack.ID+"-firefox", "Firefox", map[string]any{
+	"DisableTelemetry": true,
+})
+```
+
+Give every resource a name that starts with `stack.ID` and give each test
+its own agent, so tests do not see each other's policies. The file watcher
+ignores changes for two seconds after the agent's own write; wait at least
+that long before simulating a tamper.
+
+`make lint-e2e` lints the module with the `e2e` tag.
