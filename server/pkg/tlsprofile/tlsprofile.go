@@ -15,7 +15,7 @@
 //     so the web UI accepts that hybrid as well.
 //   - The only classical fallback is ECDH P-384 (CNSA 1.0). X25519, P-256
 //     and other weaker groups are never offered.
-//   - TLS 1.2, where still allowed, is limited to AES-256-GCM with SHA-384.
+//   - TLS 1.2, where still allowed, is limited to ECDHE with AES-GCM.
 //
 // Go selects the key exchange by its own internal preference order, not by
 // the order of tls.Config.CurvePreferences, so each list contains only
@@ -71,12 +71,17 @@ func WebMinVersion(strict bool) uint16 {
 }
 
 // TLS12CipherSuites returns the cipher suites allowed when TLS 1.2 is
-// negotiated: ECDHE with AES-256-GCM and SHA-384 only (CNSA 1.0). TLS 1.3
-// suites are not configurable in Go.
+// negotiated: ECDHE with AES-GCM only. AES-256-GCM-SHA384 (CNSA 1.0) is
+// listed first; the AES-128-GCM-SHA256 suites must stay because HTTP/2
+// requires one of them (RFC 7540, section 9.2.2) and Go's HTTP/2 server
+// refuses to start without it. TLS 1.3 suites are not configurable in Go,
+// which prefers AES-128-GCM there as well.
 func TLS12CipherSuites() []uint16 {
 	return []uint16{
 		tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
 		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+		tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+		tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
 	}
 }
 

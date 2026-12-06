@@ -20,8 +20,9 @@ that tightens them):
 
 - Web port: TLS 1.2 or 1.3. Key exchange: the post-quantum hybrids
   X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024, or ECDH P-384.
-  For TLS 1.2 only ECDHE with AES-256-GCM is offered
-  (`ECDHE-ECDSA/RSA-AES256-GCM-SHA384`) and only P-384 can be used, because
+  For TLS 1.2 only ECDHE with AES-GCM is offered
+  (`ECDHE-ECDSA/RSA-AES256-GCM-SHA384`, and `-AES128-GCM-SHA256`, which
+  HTTP/2 requires) and only P-384 can be used, because
   the hybrids exist only in TLS 1.3.
 - Port 8444: TLS 1.3 only, HTTP/2 only, client certificate required and
   verified against the Bor CA. In addition, every call checks the

@@ -65,7 +65,7 @@ TLS settings on this port:
 - Key exchange from the `tlsprofile` package: the post-quantum hybrids
   X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024, with ECDH P-384
   as the only classical fallback. TLS 1.2 minimum, limited to ECDHE with
-  AES-256-GCM-SHA384. `security.crypto_strict` removes the P-384 fallback
+  AES-GCM (AES-128-GCM must stay: HTTP/2 requires it). `security.crypto_strict` removes the P-384 fallback
   and requires TLS 1.3.
 - The certificate comes either from a static file / the auto-generated
   server certificate, or from ACME (`pki.NewACMEManager`) when ACME is

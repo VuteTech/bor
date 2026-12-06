@@ -1060,7 +1060,7 @@ func Run(opts Options) {
 	// ─── UI + Enrollment server (:8443) — VerifyClientCertIfGiven ────────
 	// Key exchange prefers post-quantum hybrids (ML-KEM); the only
 	// classical fallback is P-384, and BOR_CRYPTO_STRICT removes it and
-	// requires TLS 1.3. TLS 1.2 is limited to ECDHE + AES-256-GCM-SHA384.
+	// requires TLS 1.3. TLS 1.2 is limited to ECDHE + AES-GCM.
 	// See the tlsprofile package for the rationale.
 	strictCrypto := cfg.Security.CryptoStrict
 	uiTLSConfig := &tls.Config{

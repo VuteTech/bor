@@ -13,6 +13,8 @@ import (
 	"crypto/x509/pkix"
 	"math/big"
 	"net"
+	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -163,11 +165,55 @@ func TestHandshakes(t *testing.T) {
 				t.Fatalf("negotiated %v, want %v", state.CurveID, tc.wantCurve)
 			}
 			if state.Version == tls.VersionTLS12 {
-				suite := tls.CipherSuiteName(state.CipherSuite)
-				if suite != "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384" {
-					t.Fatalf("TLS 1.2 suite %s, want AES-256-GCM-SHA384", suite)
+				if !slices.Contains(tlsprofile.TLS12CipherSuites(), state.CipherSuite) {
+					t.Fatalf("TLS 1.2 suite %s is not in the profile", tls.CipherSuiteName(state.CipherSuite))
 				}
 			}
 		})
+	}
+}
+
+// TestWebProfileServesHTTP2 starts a real HTTP/2 server with the web
+// profile: net/http rejects TLS 1.2 cipher lists that lack the suite HTTP/2
+// requires, and then the server does not start at all.
+func TestWebProfileServesHTTP2(t *testing.T) {
+	for _, strict := range []bool{false, true} {
+		cert, _ := testCert(t)
+		srv := &http.Server{
+			Handler:           http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) }),
+			ReadHeaderTimeout: 5 * time.Second,
+			TLSConfig: &tls.Config{
+				Certificates:     []tls.Certificate{cert},
+				MinVersion:       tlsprofile.WebMinVersion(strict),
+				NextProtos:       []string{"h2", "http/1.1"},
+				CipherSuites:     tlsprofile.TLS12CipherSuites(),
+				CurvePreferences: tlsprofile.WebCurves(strict),
+			},
+		}
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		serveErr := make(chan error, 1)
+		go func() { serveErr <- srv.ServeTLS(ln, "", "") }()
+
+		client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{
+			ForceAttemptHTTP2: true,
+			TLSClientConfig:   &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}, //nolint:gosec // test server with a throwaway certificate
+		}}
+		resp, err := client.Get("https://" + ln.Addr().String() + "/")
+		if err != nil {
+			select {
+			case e := <-serveErr:
+				t.Fatalf("strict=%v: server did not start: %v", strict, e)
+			default:
+				t.Fatalf("strict=%v: request: %v", strict, err)
+			}
+		}
+		_ = resp.Body.Close()
+		if resp.ProtoMajor != 2 {
+			t.Errorf("strict=%v: negotiated %s, want HTTP/2", strict, resp.Proto)
+		}
+		_ = srv.Close()
 	}
 }
