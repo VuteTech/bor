@@ -271,6 +271,11 @@ type CAConfig struct {
 	// and verify the server against (BOR_CA_AGENT_TRUST): AgentTrustSigning
 	// (default) or AgentTrustChain.
 	AgentTrust string
+	// PostQuantum runs an ML-DSA-87 CA next to the classical one
+	// (BOR_CA_POST_QUANTUM, default false). Agents that support ML-DSA
+	// move to it at their next heartbeat; see pki.PostQuantumCA. Needs a
+	// build whose Go FIPS module implements ML-DSA (GOFIPS140=v1.26.0+).
+	PostQuantum bool
 }
 
 // Values of CAConfig.AgentTrust.
@@ -389,12 +394,13 @@ type fileConfig struct {
 		AutogenDir string `yaml:"autogen_dir"`
 	} `yaml:"tls"`
 	CA struct {
-		CertFile   string `yaml:"cert_file"`
-		KeyFile    string `yaml:"key_file"`
-		AutogenDir string `yaml:"autogen_dir"`
-		Lifetime   string `yaml:"lifetime"`
-		AgentTrust string `yaml:"agent_trust"`
-		PKCS11     struct {
+		CertFile    string `yaml:"cert_file"`
+		KeyFile     string `yaml:"key_file"`
+		AutogenDir  string `yaml:"autogen_dir"`
+		Lifetime    string `yaml:"lifetime"`
+		AgentTrust  string `yaml:"agent_trust"`
+		PostQuantum bool   `yaml:"post_quantum"`
+		PKCS11      struct {
 			Lib        string `yaml:"lib"`
 			TokenLabel string `yaml:"token_label"`
 			KeyLabel   string `yaml:"key_label"`
@@ -756,11 +762,12 @@ func Load() (*Config, error) {
 			AutogenDir: getEnv("BOR_TLS_AUTOGEN_DIR", fc.TLS.AutogenDir),
 		},
 		CA: CAConfig{
-			CertFile:   caCertFile,
-			KeyFile:    caKeyFile,
-			AutogenDir: getEnv("BOR_CA_AUTOGEN_DIR", fc.CA.AutogenDir),
-			Lifetime:   caLifetime,
-			AgentTrust: caAgentTrust,
+			CertFile:    caCertFile,
+			KeyFile:     caKeyFile,
+			AutogenDir:  getEnv("BOR_CA_AUTOGEN_DIR", fc.CA.AutogenDir),
+			Lifetime:    caLifetime,
+			AgentTrust:  caAgentTrust,
+			PostQuantum: getEnvBool("BOR_CA_POST_QUANTUM", fc.CA.PostQuantum),
 			PKCS11: PKCS11Config{
 				Lib:        pkcs11Lib,
 				TokenLabel: pkcs11TokenLabel,

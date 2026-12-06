@@ -9,6 +9,7 @@ import (
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -219,9 +220,9 @@ func TestEnrollmentService_SignCSR_StrictKeys(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: "node"}}, key)
-		if err != nil {
-			t.Fatal(err)
+		der, csrErr := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: "node"}}, key)
+		if csrErr != nil {
+			t.Fatal(csrErr)
 		}
 		return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der})
 	}
@@ -250,5 +251,71 @@ func TestEnrollmentService_SignCSR_StrictKeys(t *testing.T) {
 				t.Fatalf("SignCSR() error = %v, want ErrKeyNotApproved", err)
 			}
 		})
+	}
+}
+
+func TestEnrollmentService_SignCSR_PostQuantumIssuer(t *testing.T) {
+	if err := pki.MLDSAAvailable(); err != nil {
+		t.Skip(err)
+	}
+	caCert, caKey := newTestCA(t)
+	classicalPath, _, err := pki.EnsureCA(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pq, _, err := pki.EnsurePostQuantumCA(pki.PostQuantumCAStore(classicalPath), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mldsaKey, err := mldsa.GenerateKey(mldsa.MLDSA87())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ecKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	csr := func(key crypto.Signer) []byte {
+		der, csrErr := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: "node"}}, key)
+		if csrErr != nil {
+			t.Fatal(csrErr)
+		}
+		return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der})
+	}
+	issuerOf := func(certPEM []byte) *x509.Certificate {
+		block, _ := pem.Decode(certPEM)
+		cert, parseErr := x509.ParseCertificate(block.Bytes)
+		if parseErr != nil {
+			t.Fatal(parseErr)
+		}
+		for _, ca := range []*x509.Certificate{caCert, pq.Chain.Signing} {
+			if cert.CheckSignatureFrom(ca) == nil {
+				return ca
+			}
+		}
+		t.Fatal("certificate signed by neither CA")
+		return nil
+	}
+
+	svc := NewEnrollmentService(caCert, caKey, newFakeTokenStore(), nil, nil, nil)
+	if _, _, _, err = svc.SignCSR(csr(mldsaKey), "node"); !errors.Is(err, ErrNoPostQuantumCA) {
+		t.Fatalf("ML-DSA request without post-quantum CA: %v, want ErrNoPostQuantumCA", err)
+	}
+
+	svc.SetPostQuantumCA(pq.Chain.Signing, pq.Key)
+	svc.SetStrictKeys(true) // ML-DSA-87 is CNSA 2.0
+	certPEM, _, _, err := svc.SignCSR(csr(mldsaKey), "node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if issuerOf(certPEM) != pq.Chain.Signing {
+		t.Fatal("ML-DSA request not signed by the post-quantum CA")
+	}
+	certPEM, _, _, err = svc.SignCSR(csr(ecKey), "node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if issuerOf(certPEM) != caCert {
+		t.Fatal("P-384 request not signed by the classical CA")
 	}
 }

@@ -102,7 +102,11 @@ func (p *pkiHost) CARotationStatus(ctx context.Context) (ext.CARotationStatus, e
 
 	if p.deps.CATrustStats != nil {
 		_, sha := p.deps.CATrust.AgentTrust()
-		stats, statsErr := p.deps.CATrustStats(ctx, sha, p.deps.CATrust.ActiveIssuer())
+		issuers := []string{p.deps.CATrust.ActiveIssuer()}
+		if pq := p.deps.CATrust.PostQuantumIssuer(); pq != "" {
+			issuers = append(issuers, pq)
+		}
+		stats, statsErr := p.deps.CATrustStats(ctx, sha, issuers)
 		if statsErr != nil {
 			return st, fmt.Errorf("ext: %w", statsErr)
 		}

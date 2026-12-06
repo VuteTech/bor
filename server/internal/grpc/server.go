@@ -60,6 +60,10 @@ type PolicyServer struct {
 	// leaves agents with what they received at enrollment.
 	caTrust      caTrustSource
 	caTrustStore nodeCATrustStore
+	// pqIssuing: agents that support ML-DSA are moved to the post-quantum
+	// CA (see pki.PostQuantumCA). Without it, agents holding a certificate
+	// of that CA are moved back to the classical one.
+	pqIssuing bool
 }
 
 // caTrustSource is what the server currently tells agents to trust
@@ -69,7 +73,15 @@ type caTrustSource interface {
 	AgentTrust() (bundlePEM []byte, sha string)
 	// ActiveIssuer identifies the CA that issues agent certificates.
 	ActiveIssuer() string
+	// PostQuantumIssuer identifies the post-quantum CA, "" without one.
+	PostQuantumIssuer() string
 }
+
+// Key algorithms of HeartbeatResponse.renew_key_algorithm.
+const (
+	renewKeyMLDSA87 = "ML-DSA-87"
+	renewKeyP384    = "ECDSA-P384"
+)
 
 // nodeCATrustStore records what each node holds of the server's CA
 // (database.NodeRepository implements it).
@@ -86,10 +98,18 @@ func (s *PolicyServer) WithCATrust(source caTrustSource, store nodeCATrustStore)
 	return s
 }
 
+// WithPostQuantumIssuing moves agents that support ML-DSA to the
+// post-quantum CA (on), or agents holding its certificates back to the
+// classical CA (off).
+func (s *PolicyServer) WithPostQuantumIssuing(on bool) *PolicyServer {
+	s.pqIssuing = on
+	return s
+}
+
 // syncCATrust fills the CA part of a heartbeat answer for a node and
 // records what the node holds. It is best-effort: a failure is logged and
 // never fails the heartbeat.
-func (s *PolicyServer) syncCATrust(ctx context.Context, nodeID, nodeName, reportedSHA string, resp *pb.HeartbeatResponse) {
+func (s *PolicyServer) syncCATrust(ctx context.Context, nodeID, nodeName, reportedSHA string, supportsMLDSA bool, resp *pb.HeartbeatResponse) {
 	if s.caTrust == nil || s.caTrustStore == nil {
 		return
 	}
@@ -124,7 +144,27 @@ func (s *PolicyServer) syncCATrust(ctx context.Context, nodeID, nodeName, report
 		resp.CaBundlePem = bundle
 		log.Printf("CA trust: sending the current CA certificates to %s", nodeName)
 	}
-	if held.CertIssuerSHA256 != "" && held.CertIssuerSHA256 != s.caTrust.ActiveIssuer() {
+	issuer, pqIssuer := held.CertIssuerSHA256, s.caTrust.PostQuantumIssuer()
+	if issuer == "" {
+		return
+	}
+	// Post-quantum: only once the agent holds the current trust, which
+	// includes the post-quantum CA, so it can verify the ML-DSA server
+	// certificate it gets after the switch.
+	if s.pqIssuing && pqIssuer != "" && supportsMLDSA && reportedSHA == sha {
+		if issuer != pqIssuer {
+			resp.RenewCertificate, resp.RenewKeyAlgorithm = true, renewKeyMLDSA87
+			log.Printf("CA trust: moving %s to the post-quantum CA", nodeName)
+		}
+		return
+	}
+	switch {
+	case issuer == pqIssuer && s.pqIssuing && supportsMLDSA:
+		// On the post-quantum CA, waiting for the trust update above.
+	case issuer == pqIssuer:
+		// Post-quantum issuing is off (or the agent was downgraded).
+		resp.RenewCertificate, resp.RenewKeyAlgorithm = true, renewKeyP384
+	case issuer != s.caTrust.ActiveIssuer():
 		resp.RenewCertificate = true
 	}
 }
@@ -619,7 +659,7 @@ func (s *PolicyServer) Heartbeat(ctx context.Context, req *pb.HeartbeatRequest) 
 		clientID, info.OSName, info.OSVersion, info.DesktopEnvs, info.AgentVersion)
 
 	resp := &pb.HeartbeatResponse{Accepted: true}
-	s.syncCATrust(ctx, node.ID, clientID, req.GetTrustBundleSha256(), resp)
+	s.syncCATrust(ctx, node.ID, clientID, req.GetTrustBundleSha256(), req.GetSupportsMldsa(), resp)
 	return resp, nil
 }
 
@@ -735,11 +775,11 @@ func (s *PolicyServer) RenewCertificate(ctx context.Context, req *pb.RenewCertif
 		return nil, status.Errorf(codes.NotFound, "node not registered: %s", clientCN)
 	}
 
-	certPEM, err := s.enrollSvc.RenewCertificate(ctx, node.ID, node.Name, clientCert.SerialNumber.Text(16), req.GetCsrPem())
+	certPEM, issuer, err := s.enrollSvc.RenewCertificate(ctx, node.ID, node.Name, clientCert.SerialNumber.Text(16), req.GetCsrPem())
 	if errors.Is(err, services.ErrStaleCertificate) {
 		return nil, status.Errorf(codes.PermissionDenied, "this certificate has been replaced; it cannot be renewed")
 	}
-	if errors.Is(err, services.ErrKeyNotApproved) {
+	if errors.Is(err, services.ErrKeyNotApproved) || errors.Is(err, services.ErrNoPostQuantumCA) {
 		return nil, status.Errorf(codes.FailedPrecondition, "failed to renew certificate: %v", err)
 	}
 	if err != nil {
@@ -747,7 +787,7 @@ func (s *PolicyServer) RenewCertificate(ctx context.Context, req *pb.RenewCertif
 	}
 
 	if s.caTrust != nil && s.caTrustStore != nil {
-		if issuerErr := s.caTrustStore.SetCertIssuer(ctx, node.ID, s.caTrust.ActiveIssuer()); issuerErr != nil {
+		if issuerErr := s.caTrustStore.SetCertIssuer(ctx, node.ID, issuer); issuerErr != nil {
 			log.Printf("CA trust: %v", issuerErr)
 		}
 	}

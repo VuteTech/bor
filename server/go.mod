@@ -1,6 +1,6 @@
 module github.com/VuteTech/Bor/server
 
-go 1.26.0
+go 1.27.0
 
 require (
 	github.com/eclipse-keypont/crypto11 v1.6.8

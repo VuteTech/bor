@@ -851,24 +851,25 @@ type CATrustStats struct {
 	HoldingBundle int
 	// NeverReported of them have not reported what they trust.
 	NeverReported int
-	// OtherIssuer of them hold a certificate issued by a CA other than the
-	// given one.
+	// OtherIssuer of them hold a certificate issued by none of the given
+	// CAs.
 	OtherIssuer int
 	// Lagging names up to 20 nodes that do not hold the bundle, most
 	// recently seen first.
 	Lagging []string
 }
 
-// CATrustStats counts nodes against the trust bundle and issuing CA given.
-func (r *NodeRepository) CATrustStats(ctx context.Context, bundleSHA, issuer string) (*CATrustStats, error) {
+// CATrustStats counts nodes against the trust bundle and the issuing CAs
+// given (the active CA and the post-quantum CA, when there is one).
+func (r *NodeRepository) CATrustStats(ctx context.Context, bundleSHA string, issuers []string) (*CATrustStats, error) {
 	const active = `NOT EXISTS (SELECT 1 FROM revoked_certificates rc WHERE rc.node_id = n.id)`
 	st := &CATrustStats{}
 	err := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(*),
 		       COUNT(*) FILTER (WHERE n.trust_bundle_sha256 = $1),
 		       COUNT(*) FILTER (WHERE n.trust_bundle_sha256 = ''),
-		       COUNT(*) FILTER (WHERE n.cert_issuer_sha256 <> '' AND n.cert_issuer_sha256 <> $2)
-		FROM nodes n WHERE `+active, bundleSHA, issuer).
+		       COUNT(*) FILTER (WHERE n.cert_issuer_sha256 <> '' AND NOT (n.cert_issuer_sha256 = ANY($2)))
+		FROM nodes n WHERE `+active, bundleSHA, pq.Array(issuers)).
 		Scan(&st.Nodes, &st.HoldingBundle, &st.NeverReported, &st.OtherIssuer)
 	if err != nil {
 		return nil, fmt.Errorf("failed to count node CA trust: %w", err)

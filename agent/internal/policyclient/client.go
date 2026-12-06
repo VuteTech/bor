@@ -232,6 +232,9 @@ type HeartbeatResult struct {
 	TrustBundlePEM []byte
 	// RenewCertificate asks the agent to renew its certificate now.
 	RenewCertificate bool
+	// RenewKeyAlgorithm is the key to renew with (a KeyAlgorithm
+	// constant), "" for the type of the current key.
+	RenewKeyAlgorithm string
 }
 
 // Heartbeat sends a heartbeat with node metadata to the server.
@@ -256,6 +259,7 @@ func (c *Client) Heartbeat(ctx context.Context, info *NodeInfo, trustBundleSHA25
 			LsmMode:      info.LSMMode,
 		},
 		TrustBundleSha256: trustBundleSHA256,
+		SupportsMldsa:     SupportsMLDSA(),
 	}
 
 	resp, err := c.client.Heartbeat(ctx, req)
@@ -266,8 +270,9 @@ func (c *Client) Heartbeat(ctx context.Context, info *NodeInfo, trustBundleSHA25
 		return nil, fmt.Errorf("server rejected heartbeat for client %s", c.clientID)
 	}
 	return &HeartbeatResult{
-		TrustBundlePEM:   resp.GetCaBundlePem(),
-		RenewCertificate: resp.GetRenewCertificate(),
+		TrustBundlePEM:    resp.GetCaBundlePem(),
+		RenewCertificate:  resp.GetRenewCertificate(),
+		RenewKeyAlgorithm: resp.GetRenewKeyAlgorithm(),
 	}, nil
 }
 

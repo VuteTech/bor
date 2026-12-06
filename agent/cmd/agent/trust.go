@@ -74,8 +74,8 @@ func (c *agentCredentials) apply(res *policyclient.HeartbeatResult) (trustChange
 		return trustChanged
 	}
 	c.lastRenewal = time.Now()
-	log.Println("Server asked for a certificate renewal (its CA is being replaced), renewing...")
-	if err := policyclient.RenewCertificate(c.serverAddr, c.paths.CACert, c.paths.CertFile, c.paths.KeyFile); err != nil {
+	log.Println("Server asked for a certificate renewal (its CA is being replaced or the key type changes), renewing...")
+	if err := policyclient.RenewCertificate(c.serverAddr, c.paths.CACert, c.paths.CertFile, c.paths.KeyFile, res.RenewKeyAlgorithm); err != nil {
 		log.Printf("Warning: certificate renewal failed: %v - will retry later", err)
 		return trustChanged
 	}
@@ -105,7 +105,7 @@ func (c *agentCredentials) renewIfExpiring() {
 	}
 	c.lastRenewal = time.Now()
 	log.Printf("Certificate expires within %s, renewing...", c.renewBefore)
-	if err := policyclient.RenewCertificate(c.serverAddr, c.paths.CACert, c.paths.CertFile, c.paths.KeyFile); err != nil {
+	if err := policyclient.RenewCertificate(c.serverAddr, c.paths.CACert, c.paths.CertFile, c.paths.KeyFile, ""); err != nil {
 		log.Printf("Warning: certificate renewal failed: %v - will retry in %s", err, certCheckInterval)
 		return
 	}

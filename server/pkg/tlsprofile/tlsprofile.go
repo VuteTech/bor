@@ -79,3 +79,21 @@ func TLS12CipherSuites() []uint16 {
 		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
 	}
 }
+
+// ALPNMLDSATrust is an extra ALPN protocol an agent offers on the policy
+// port when its CA certificates include an ML-DSA CA. Only then does the
+// server present its ML-DSA server certificate: an agent that can verify
+// ML-DSA but does not trust the post-quantum CA yet (before the trust
+// update reaches it) still gets the classical certificate. The negotiated
+// protocol stays "h2".
+const ALPNMLDSATrust = "bor-mldsa"
+
+// OffersMLDSATrust reports whether a client hello carries ALPNMLDSATrust.
+func OffersMLDSATrust(hello *tls.ClientHelloInfo) bool {
+	for _, p := range hello.SupportedProtos {
+		if p == ALPNMLDSATrust {
+			return true
+		}
+	}
+	return false
+}

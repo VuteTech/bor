@@ -43,8 +43,8 @@ func rotationHostFor(t *testing.T, store pki.CAStore) (ext.CARotator, *Deps, *in
 	deps := &Deps{
 		CACert: chain.Signing, CAKey: key, CATrust: trust,
 		CAManager: &pki.CAManager{Store: store, Key: key},
-		CATrustStats: func(_ context.Context, bundleSHA, issuer string) (*database.CATrustStats, error) {
-			return &database.CATrustStats{Nodes: 5, HoldingBundle: 3, NeverReported: 1, OtherIssuer: 2, Lagging: []string{bundleSHA[:4], issuer[:4]}}, nil
+		CATrustStats: func(_ context.Context, bundleSHA string, issuers []string) (*database.CATrustStats, error) {
+			return &database.CATrustStats{Nodes: 5, HoldingBundle: 3, NeverReported: 1, OtherIssuer: 2, Lagging: []string{bundleSHA[:4], issuers[0][:4]}}, nil
 		},
 		RequestMetadata: func() int { *asked++; return 4 },
 	}

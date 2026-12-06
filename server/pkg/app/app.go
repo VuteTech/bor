@@ -195,6 +195,15 @@ func Run(opts Options) {
 		caKeyStorage = "pkcs11"
 	}
 
+	// ─── Post-quantum CA (ML-DSA-87), next to the classical CA ───────────
+	// Created when enabled. When disabled but present, it stays trusted so
+	// agents holding its certificates keep connecting until they renew
+	// from the classical CA.
+	pqCA, err := setupPostQuantumCA(cfg, caCertFile, caTrust)
+	if err != nil {
+		log.Fatalf("Post-quantum CA: %v", err)
+	}
+
 	// ─── TLS: UI HTTPS certificate (signed by the CA when auto-generated) ──
 	tlsCertFile := cfg.TLS.CertFile
 	tlsKeyFile := cfg.TLS.KeyFile
@@ -353,6 +362,9 @@ func Run(opts Options) {
 	// Initialize enrollment service
 	enrollSvc := services.NewEnrollmentService(caCert, caKey, enrollmentTokenRepo, nodeGroupSvc, nodeSvc, revocationRepo)
 	enrollSvc.SetStrictKeys(cfg.Security.CryptoStrict)
+	if pqCA != nil && cfg.CA.PostQuantum {
+		enrollSvc.SetPostQuantumCA(pqCA.Chain.Signing, pqCA.Key)
+	}
 	enrollSvc.SetAgentTrustSource(caTrust.AgentTrustPEM)
 
 	// Initialize audit service
@@ -897,6 +909,18 @@ func Run(opts Options) {
 	if err != nil {
 		log.Fatalf("Failed to load TLS certificate: %v", err) //nolint:gocritic // process is exiting, deferred cleanup not needed
 	}
+	var pqServerCert *tls.Certificate
+	if pqCA != nil && cfg.CA.PostQuantum {
+		pqCertFile, pqKeyFile, pqErr := pki.EnsurePostQuantumServerCert(cfg.TLS.AutogenDir, pqCA, cfg.Server.Hostnames)
+		if pqErr != nil {
+			log.Fatalf("Failed to ensure the ML-DSA server certificate: %v", pqErr)
+		}
+		cert, pqErr := pki.LoadTLSCert(pqCertFile, pqKeyFile)
+		if pqErr != nil {
+			log.Fatalf("Failed to load the ML-DSA server certificate: %v", pqErr)
+		}
+		pqServerCert = &cert
+	}
 
 	// ─── UI certificate source: ACME or static ───────────────────────────
 	// uiGetCertificate is called for every TLS handshake on port 8443.
@@ -1030,7 +1054,8 @@ func Run(opts Options) {
 			WithMacActions(macActions).
 			WithUpdatesActions(updatesActions).
 			WithComplianceListener(extLogins).
-			WithCATrust(caTrust, nodeRepo))
+			WithCATrust(caTrust, nodeRepo).
+			WithPostQuantumIssuing(pqCA != nil && cfg.CA.PostQuantum))
 
 	// ─── UI + Enrollment server (:8443) — VerifyClientCertIfGiven ────────
 	// Key exchange prefers post-quantum hybrids (ML-KEM); the only
@@ -1074,11 +1099,15 @@ func Run(opts Options) {
 	// verify it against the CA cert they received during enrollment, even
 	// when ACME is active on the UI port.
 	agentTLSConfig := &tls.Config{
-		Certificates: []tls.Certificate{serverCert},
-		ClientCAs:    caTrust.ClientCAs(),
-		ClientAuth:   tls.RequireAndVerifyClientCert,
-		MinVersion:   tls.VersionTLS13,
-		NextProtos:   []string{"h2"},
+		// With the post-quantum CA, an ML-DSA-87 certificate for agents
+		// that trust it; the classical one for everyone else.
+		// (Certificates stays empty: Go consults GetCertificate without
+		// SNI only then, and agents may connect by IP address.)
+		GetCertificate: agentServerCertificate(&serverCert, pqServerCert),
+		ClientCAs:      caTrust.ClientCAs(),
+		ClientAuth:     tls.RequireAndVerifyClientCert,
+		MinVersion:     tls.VersionTLS13,
+		NextProtos:     []string{"h2"},
 		// ML-KEM-1024 hybrid; P-384 only for agents released before the
 		// post-quantum profile, unless BOR_CRYPTO_STRICT is set.
 		CurvePreferences: tlsprofile.AgentServerCurves(strictCrypto),

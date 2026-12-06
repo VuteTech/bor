@@ -326,6 +326,7 @@ type TrustState struct {
 	includeIssuers bool     // agent trust "chain": hand out the issuers too
 	store          CAStore
 	rotation       CARotation
+	postQuantum    *CAChain // the post-quantum CA, nil when there is none
 
 	mu        sync.RWMutex
 	bundle    []byte
@@ -344,12 +345,33 @@ func NewTrustState(active *CAChain, store CAStore, includeIssuers bool) (*TrustS
 	return t, nil
 }
 
+// SetPostQuantum adds the post-quantum CA: agents are told to trust it and
+// client certificates it issued are accepted. It runs next to the CA the
+// server runs with, see PostQuantumCA.
+func (t *TrustState) SetPostQuantum(ca *CAChain) error {
+	t.mu.Lock()
+	t.postQuantum = ca
+	t.mu.Unlock()
+	return t.Reload()
+}
+
+// PostQuantumIssuer returns the fingerprint of the post-quantum CA, or ""
+// when there is none.
+func (t *TrustState) PostQuantumIssuer() string {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	if t.postQuantum == nil {
+		return ""
+	}
+	return CertFingerprint(t.postQuantum.Signing)
+}
+
 // Reload recomputes the trust from the rotation state on disk.
 //
 // Agents are told to trust the CA the server runs with, the CA on disk when
-// it differs (an activated CA waiting for the restart), the staged CA and
-// the previous CAs. Client certificates are accepted from the running CA
-// and the previous ones.
+// it differs (an activated CA waiting for the restart), the staged CA, the
+// previous CAs and the post-quantum CA. Client certificates are accepted
+// from the running CA, the previous ones and the post-quantum CA.
 func (t *TrustState) Reload() error {
 	chains := []*CAChain{t.active}
 	if onDisk, err := LoadCAChain(t.store.CertPath); err == nil {
@@ -370,6 +392,12 @@ func (t *TrustState) Reload() error {
 	}
 	for _, cert := range previous {
 		chains = append(chains, &CAChain{Signing: cert})
+	}
+	t.mu.RLock()
+	postQuantum := t.postQuantum
+	t.mu.RUnlock()
+	if postQuantum != nil {
+		chains = append(chains, postQuantum)
 	}
 
 	// The certificates are ordered by fingerprint, so the bundle (and with
@@ -398,6 +426,9 @@ func (t *TrustState) Reload() error {
 	pool.AddCert(t.active.Signing)
 	for _, cert := range previous {
 		pool.AddCert(cert)
+	}
+	if postQuantum != nil {
+		pool.AddCert(postQuantum.Signing)
 	}
 	sum := sha256.Sum256(bundle)
 

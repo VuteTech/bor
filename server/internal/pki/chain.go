@@ -10,6 +10,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -268,6 +269,8 @@ func KeyAlgorithm(pub crypto.PublicKey) string {
 		return fmt.Sprintf("RSA %d", key.N.BitLen())
 	case ed25519.PublicKey:
 		return "Ed25519"
+	case *mldsa.PublicKey:
+		return mldsaName(key.Parameters())
 	default:
 		return fmt.Sprintf("%T", pub)
 	}

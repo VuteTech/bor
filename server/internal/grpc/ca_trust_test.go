@@ -12,10 +12,11 @@ import (
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 )
 
-type fakeTrustSource struct{ bundle, sha, issuer string }
+type fakeTrustSource struct{ bundle, sha, issuer, pqIssuer string }
 
 func (f fakeTrustSource) AgentTrust() (bundlePEM []byte, sha string) { return []byte(f.bundle), f.sha }
 func (f fakeTrustSource) ActiveIssuer() string                       { return f.issuer }
+func (f fakeTrustSource) PostQuantumIssuer() string                  { return f.pqIssuer }
 
 type fakeTrustStore struct {
 	held    database.NodeCATrust
@@ -77,7 +78,7 @@ func TestSyncCATrust(t *testing.T) {
 			store := &fakeTrustStore{held: tt.held}
 			s := (&PolicyServer{}).WithCATrust(source, store)
 			resp := &pb.HeartbeatResponse{Accepted: true}
-			s.syncCATrust(context.Background(), "node-id", "node-1", tt.reported, resp)
+			s.syncCATrust(context.Background(), "node-id", "node-1", tt.reported, false, resp)
 
 			if got := len(resp.GetCaBundlePem()) > 0; got != tt.wantBundle {
 				t.Errorf("bundle sent = %v, want %v", got, tt.wantBundle)
@@ -99,8 +100,42 @@ func TestSyncCATrust(t *testing.T) {
 
 	// Without the dependencies the heartbeat answer is left untouched.
 	resp := &pb.HeartbeatResponse{Accepted: true}
-	(&PolicyServer{}).syncCATrust(context.Background(), "node-id", "node-1", "x", resp)
+	(&PolicyServer{}).syncCATrust(context.Background(), "node-id", "node-1", "x", false, resp)
 	if len(resp.GetCaBundlePem()) != 0 || resp.GetRenewCertificate() {
 		t.Errorf("answer changed without a trust source: %v", resp)
+	}
+}
+
+func TestSyncCATrust_PostQuantum(t *testing.T) {
+	source := fakeTrustSource{bundle: "BUNDLE", sha: "current", issuer: "ca-classical", pqIssuer: "ca-pq"}
+	tests := []struct {
+		name      string
+		issuing   bool
+		issuer    string
+		reported  string
+		mldsa     bool
+		wantRenew bool
+		wantKey   string
+	}{
+		{"capable agent with the trust moves to ML-DSA", true, "ca-classical", "current", true, true, renewKeyMLDSA87},
+		{"capable agent without the trust waits", true, "ca-classical", "older", true, false, ""},
+		{"agent on the post-quantum CA stays", true, "ca-pq", "current", true, false, ""},
+		{"agent on the post-quantum CA waiting for trust stays", true, "ca-pq", "older", true, false, ""},
+		{"agent without ML-DSA stays classical", true, "ca-classical", "current", false, false, ""},
+		{"agent without ML-DSA on a replaced CA renews classically", true, "ca-old", "current", false, true, ""},
+		{"issuing off moves post-quantum agents back", false, "ca-pq", "current", true, true, renewKeyP384},
+		{"issuing off leaves classical agents", false, "ca-classical", "current", true, false, ""},
+		{"downgraded agent on the post-quantum CA moves back", true, "ca-pq", "current", false, true, renewKeyP384},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &fakeTrustStore{held: database.NodeCATrust{TrustBundleSHA256: tt.reported, CertIssuerSHA256: tt.issuer}}
+			s := (&PolicyServer{}).WithCATrust(source, store).WithPostQuantumIssuing(tt.issuing)
+			resp := &pb.HeartbeatResponse{Accepted: true}
+			s.syncCATrust(context.Background(), "node-id", "node-1", tt.reported, tt.mldsa, resp)
+			if resp.GetRenewCertificate() != tt.wantRenew || resp.GetRenewKeyAlgorithm() != tt.wantKey {
+				t.Fatalf("renew = %v key %q, want %v key %q", resp.GetRenewCertificate(), resp.GetRenewKeyAlgorithm(), tt.wantRenew, tt.wantKey)
+			}
+		})
 	}
 }
