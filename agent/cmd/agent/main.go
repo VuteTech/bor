@@ -466,9 +466,10 @@ To follow the agent logs:
 	agentAddr := cfg.Server.PolicyAddr()
 
 	// ─── Certificate renewal check ────────────────────────────────────
-	// Renew the agent certificate if it expires within 30 days; a running
-	// agent checks again periodically (watchCertExpiry below).
-	agentCreds = &agentCredentials{serverAddr: agentAddr, paths: paths}
+	// Renew the agent certificate if it expires within
+	// enrollment.renew_before; a running agent checks again periodically
+	// (watchCertExpiry below).
+	agentCreds = &agentCredentials{serverAddr: agentAddr, paths: paths, renewBefore: cfg.Enrollment.RenewBefore}
 	agentCreds.renewIfExpiring()
 
 	// ─── Connect with mTLS credentials ────────────────────────────────
@@ -2987,15 +2988,17 @@ func suppressManagedWrites(cfg *config.Config, extra ...string) {
 }
 
 // suppressManagedWritesFor is suppressManagedWrites with a caller-chosen
-// window, for syncs whose tools run longer than the default two seconds
-// (a policy store rebuild, a reload of every AppArmor profile). Callers
-// shorten the window again when the sync is done.
+// window for the caller's own files (extra), for syncs whose tools run
+// longer than the default two seconds (a policy store rebuild, a reload of
+// every AppArmor profile). The other managed files get the usual two
+// seconds: they stay protected while the long sync runs. Callers shorten
+// their window again when the sync is done.
 func suppressManagedWritesFor(cfg *config.Config, d time.Duration, extra ...string) {
 	if fileWatcher == nil {
 		return
 	}
-	paths := append(getManagedPaths(cfg), extra...)
-	fileWatcher.Suppress(paths, d)
+	fileWatcher.Suppress(getManagedPaths(cfg), 2*time.Second)
+	fileWatcher.Suppress(extra, d)
 }
 
 // resetManagedWriteWindow ends a long suppression window opened with

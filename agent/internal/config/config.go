@@ -229,6 +229,10 @@ type KConfigConfig struct {
 // EnrollmentConfig holds enrollment and mTLS settings.
 type EnrollmentConfig struct {
 	DataDir string `yaml:"data_dir"` // directory for persisted certs/keys (default /var/lib/bor/agent)
+	// RenewBefore is how long before expiry the agent renews its
+	// certificate (default 720h, 30 days). The server issues 90-day
+	// certificates.
+	RenewBefore time.Duration `yaml:"renew_before"`
 }
 
 // KerberosConfig holds agent-side Kerberos configuration for token-free enrollment.
@@ -361,7 +365,8 @@ func DefaultConfig() *Config {
 			FlatpakOverride: true,
 		},
 		Enrollment: EnrollmentConfig{
-			DataDir: "/var/lib/bor/agent",
+			DataDir:     "/var/lib/bor/agent",
+			RenewBefore: 30 * 24 * time.Hour,
 		},
 		Kerberos: KerberosConfig{
 			KeytabFile: "/etc/krb5.keytab",
@@ -380,6 +385,10 @@ func Load(path string) (*Config, error) {
 
 	if err := yaml.Unmarshal(data, cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config file %s: %w", path, err)
+	}
+
+	if cfg.Enrollment.RenewBefore <= 0 {
+		return nil, fmt.Errorf("enrollment.renew_before must be a positive duration, got %s", cfg.Enrollment.RenewBefore)
 	}
 
 	if cfg.Agent.ClientID == "" {

@@ -92,6 +92,7 @@ re-enroll the agent.
 | Key | Default | Description |
 |-----|---------|-------------|
 | `enrollment.data_dir` | `/var/lib/bor/agent` | Directory for the agent's credentials. |
+| `enrollment.renew_before` | `720h` (30 days) | How long before expiry the agent renews its certificate. Checked at start and every 12 hours. A Go duration (`h`, `m`, `s`); must be positive. |
 
 After enrollment `data_dir` contains:
 
