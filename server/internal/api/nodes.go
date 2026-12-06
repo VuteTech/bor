@@ -205,6 +205,25 @@ func (h *NodeHandler) CountByStatus(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// CryptoReadiness handles GET /api/v1/nodes/crypto-readiness: node counts
+// by the cryptography of their latest policy port connection.
+func (h *NodeHandler) CryptoReadiness(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+		return
+	}
+	sum, err := h.nodeSvc.CryptoReadinessSummary(r.Context(), requestScope(r, "node", "view").Filter())
+	if err != nil {
+		log.Printf("Failed to summarize node connection cryptography: %v", err)
+		http.Error(w, `{"error":"failed to summarize connection cryptography"}`, http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(sum); err != nil {
+		log.Printf("Failed to encode crypto readiness response: %v", err)
+	}
+}
+
 // FilterOptions handles GET /api/v1/nodes/filter-options
 func (h *NodeHandler) FilterOptions(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -456,7 +475,7 @@ func parseNodePath(path string) (id, action, subAction string) {
 	}
 	rest := strings.TrimPrefix(path, prefix)
 	rest = strings.TrimSuffix(rest, "/")
-	if rest == "status-counts" {
+	if rest == "status-counts" || rest == "crypto-readiness" {
 		return "", "", ""
 	}
 	parts := strings.SplitN(rest, "/", 3)

@@ -80,7 +80,7 @@ import { ChangeGroupsModal } from "./ChangeGroupsModal";
 import { NodeMacSection } from "./NodeMacSection";
 import { NodeUpdatesSection } from "./NodeUpdatesSection";
 import { macLsmLabel } from "../../apiClient/macApi";
-import { NODE_UPDATES_FILTERS } from "../../apiClient/nodesApi";
+import { NODE_UPDATES_FILTERS, CRYPTO_READINESS_LABELS } from "../../apiClient/nodesApi";
 import { downloadUpdatesExport } from "../../apiClient/updatesApi";
 
 /* ── Helpers ── */
@@ -712,6 +712,34 @@ export const NodesPage: React.FC = () => {
               </>
             );
           })()}
+
+          {selectedNode.tls_group && (
+            <>
+              <Title headingLevel="h3" size="md" style={{ marginTop: "1.5rem", marginBottom: "1rem" }}>
+                Connection cryptography
+              </Title>
+              <DescriptionList isHorizontal isCompact>
+                <DescriptionListGroup>
+                  <DescriptionListTerm>Quantum readiness</DescriptionListTerm>
+                  <DescriptionListDescription>
+                    {CRYPTO_READINESS_LABELS[selectedNode.crypto_readiness ?? "unknown"]}
+                  </DescriptionListDescription>
+                </DescriptionListGroup>
+                <DescriptionListGroup>
+                  <DescriptionListTerm>Key exchange</DescriptionListTerm>
+                  <DescriptionListDescription>
+                    {selectedNode.tls_group}{selectedNode.tls_version ? ` (${selectedNode.tls_version})` : ""}
+                  </DescriptionListDescription>
+                </DescriptionListGroup>
+                {selectedNode.cert_key_algorithm && (
+                  <DescriptionListGroup>
+                    <DescriptionListTerm>Certificate key</DescriptionListTerm>
+                    <DescriptionListDescription>{selectedNode.cert_key_algorithm}</DescriptionListDescription>
+                  </DescriptionListGroup>
+                )}
+              </DescriptionList>
+            </>
+          )}
 
           {hasPermission("disk_encryption:view") && (
             <NodeDiskEncryptionSection nodeId={selectedNode.id} />

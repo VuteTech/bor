@@ -676,6 +676,7 @@ func Run(opts Options) {
 
 	mux.Handle("/api/v1/nodes", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.List))))
 	mux.Handle("/api/v1/nodes/status-counts", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.CountByStatus))))
+	mux.Handle("/api/v1/nodes/crypto-readiness", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.CryptoReadiness))))
 	mux.Handle("/api/v1/nodes/filter-options", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.FilterOptions))))
 	mux.Handle("/api/v1/nodes/", authMiddleware(nodePerms(auditMw(http.HandlerFunc(nodeHandler.ServeHTTP)))))
 	// The Services & timers section of the node details. The unit list is

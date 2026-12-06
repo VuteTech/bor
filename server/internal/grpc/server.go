@@ -6,6 +6,7 @@ package grpc
 
 import (
 	"context"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
@@ -183,6 +184,29 @@ func peerIssuerFingerprint(ctx context.Context) string {
 	}
 	chain := tlsInfo.State.VerifiedChains[0]
 	return pki.CertFingerprint(chain[len(chain)-1])
+}
+
+// peerConnectionCrypto describes the TLS connection of the calling agent,
+// or nil when it is not a verified TLS connection.
+func peerConnectionCrypto(ctx context.Context) *models.ConnectionCrypto {
+	p, ok := peer.FromContext(ctx)
+	if !ok {
+		return nil
+	}
+	tlsInfo, ok := p.AuthInfo.(credentials.TLSInfo)
+	if !ok || len(tlsInfo.State.PeerCertificates) == 0 {
+		return nil
+	}
+	state := tlsInfo.State
+	group := ""
+	if state.CurveID != 0 { // 0 when no key exchange was negotiated
+		group = state.CurveID.String()
+	}
+	return &models.ConnectionCrypto{
+		TLSVersion:       tls.VersionName(state.Version),
+		Group:            group,
+		CertKeyAlgorithm: pki.KeyAlgorithm(state.PeerCertificates[0].PublicKey),
+	}
 }
 
 // complianceListener receives reported compliance results
@@ -650,6 +674,8 @@ func (s *PolicyServer) Heartbeat(ctx context.Context, req *pb.HeartbeatRequest) 
 		info.LSM = ni.GetLsm()
 		info.LSMMode = ni.GetLsmMode()
 	}
+
+	info.Connection = peerConnectionCrypto(ctx)
 
 	if err := s.nodeSvc.ProcessHeartbeat(ctx, node.ID, info); err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to process heartbeat: %v", err)
