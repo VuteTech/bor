@@ -136,7 +136,7 @@ func (s *StepUpService) issueToken(userID, purpose string) (string, error) {
 			ExpiresAt: jwt.NewNumericDate(now.Add(stepUpLifetime)),
 		},
 	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	token := jwt.NewWithClaims(jwt.SigningMethodHS384, claims)
 	signed, err := token.SignedString([]byte(s.jwtSecret))
 	if err != nil {
 		return "", fmt.Errorf("sign step-up token: %w", err)
@@ -175,7 +175,7 @@ func (s *StepUpService) HoldFederated(userID, purpose string, factorDone bool) (
 			ExpiresAt: jwt.NewNumericDate(now.Add(stepUpLifetime)),
 		},
 	}
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(s.jwtSecret))
+	return jwt.NewWithClaims(jwt.SigningMethodHS384, claims).SignedString([]byte(s.jwtSecret))
 }
 
 // CollectFederated turns a held federated re-authentication into a step-up

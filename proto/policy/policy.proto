@@ -381,6 +381,10 @@ message HeartbeatRequest {
   // Hex SHA-256 of the CA certificate file the agent verifies the server
   // against. Empty from agents that cannot replace that file.
   string trust_bundle_sha256 = 3;
+  // The agent verifies ML-DSA (FIPS 204) certificate chains and can hold an
+  // ML-DSA key, so the server may move it to the post-quantum CA. Agents
+  // that do not set it stay on the classical CA.
+  bool supports_mldsa = 4;
 }
 
 message HeartbeatResponse {
@@ -394,6 +398,10 @@ message HeartbeatResponse {
   // agent requests a new one with RenewCertificate now instead of waiting
   // for the expiry window.
   bool renew_certificate = 3;
+  // With renew_certificate: the key the agent generates for the new
+  // certificate, "ML-DSA-87" or "ECDSA-P384". Empty means the type of the
+  // current key.
+  string renew_key_algorithm = 4;
 }
 
 // ─── Tamper event messages ───────────────────────────────────────────────────

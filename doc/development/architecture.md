@@ -62,8 +62,11 @@ TLS settings on this port:
 - `ClientAuth: tls.VerifyClientCertIfGiven`. Browsers and enrolling agents
   have no client certificate, so the handshake must succeed without one;
   if a certificate is presented it must chain to the internal CA.
-- TLS 1.2 minimum, ECDHE with AES-GCM suites only for TLS 1.2, curve
-  preference X25519, P-256, P-384.
+- Key exchange from the `tlsprofile` package: the post-quantum hybrids
+  X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024, with ECDH P-384
+  as the only classical fallback. TLS 1.2 minimum, limited to ECDHE with
+  AES-GCM (AES-128-GCM must stay: HTTP/2 requires it). `security.crypto_strict` removes the P-384 fallback
+  and requires TLS 1.3.
 - The certificate comes either from a static file / the auto-generated
   server certificate, or from ACME (`pki.NewACMEManager`) when ACME is
   enabled.
@@ -111,7 +114,7 @@ Key properties:
 
 - **The internal CA is the root of agent trust.** It is created on first
   start (`pki.EnsureCA`) or loaded from files or a PKCS#11 token. Agent
-  certificates are ECDSA P-256, valid for 90 days.
+  certificates are ECDSA P-384, valid for 90 days.
 - **The certificate CN is authoritative.** `SignCSR` overwrites whatever CN
   the CSR carries with the server-assigned node name. Every policy RPC calls
   `requireClientIdentity`, which rejects requests whose `client_id` field

@@ -18,6 +18,7 @@ import (
 
 	"github.com/VuteTech/Bor/server/internal/config"
 	"github.com/VuteTech/Bor/server/internal/pki"
+	"github.com/VuteTech/Bor/server/pkg/tlsprofile"
 )
 
 // caStore returns where the configured CA keeps its certificate and key.
@@ -61,6 +62,52 @@ func withCurrentClientCAs(base *tls.Config, trust *pki.TrustState) func(*tls.Cli
 		cfg := base.Clone()
 		cfg.ClientCAs = trust.ClientCAs()
 		return cfg, nil
+	}
+}
+
+// setupPostQuantumCA loads the post-quantum CA next to the classical CA
+// certificate at caCertFile, creating it when cfg.CA.PostQuantum is set,
+// and adds it to trust. It returns nil when there is none.
+func setupPostQuantumCA(cfg *config.Config, caCertFile string, trust *pki.TrustState) (*pki.PostQuantumCA, error) {
+	store := pki.PostQuantumCAStore(caCertFile)
+	var ca *pki.PostQuantumCA
+	var err error
+	if cfg.CA.PostQuantum {
+		var created bool
+		ca, created, err = pki.EnsurePostQuantumCA(store, cfg.CA.Lifetime)
+		if err != nil {
+			return nil, err
+		}
+		if created {
+			log.Printf("Created the post-quantum CA (ML-DSA-87) in %s", filepath.Dir(store.CertPath))
+		}
+	} else if ca, err = pki.LoadPostQuantumCA(store); err != nil {
+		return nil, err
+	}
+	if ca == nil {
+		return nil, nil
+	}
+	if err := trust.SetPostQuantum(ca.Chain); err != nil {
+		return nil, err
+	}
+	if cfg.CA.PostQuantum {
+		log.Printf("Post-quantum CA %q active: agents that support ML-DSA move to it", ca.Chain.Signing.Subject.CommonName)
+	} else {
+		log.Printf("Post-quantum CA %q is trusted but not issuing (BOR_CA_POST_QUANTUM is off): agents holding its certificates move back to the classical CA",
+			ca.Chain.Signing.Subject.CommonName)
+	}
+	return ca, nil
+}
+
+// agentServerCertificate selects the server certificate of the agent port:
+// pq (ML-DSA) for agents that announce trust in the post-quantum CA and can
+// verify ML-DSA, classical for every other client. pq may be nil.
+func agentServerCertificate(classical, pq *tls.Certificate) func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+	return func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+		if pq != nil && tlsprofile.OffersMLDSATrust(hello) && hello.SupportsCertificate(pq) == nil {
+			return pq, nil
+		}
+		return classical, nil
 	}
 }
 

@@ -87,6 +87,13 @@ RUN npm run build
 # ────────────────────────────────────────────────────────
 FROM --platform=$BUILDPLATFORM registry.access.redhat.com/ubi10/go-toolset:10.2 AS builder
 
+# The UBI toolset ships Go 1.26; the module needs Go 1.27 (ML-DSA). The go
+# command fetches the pinned toolchain from the Go module proxy and checks
+# it against the checksum database. GOFIPS140 pins the Go FIPS 140-3 module
+# that implements ML-DSA (v1.26.0, in validation).
+ENV GOTOOLCHAIN=go1.27.2 \
+    GOFIPS140=v1.26.0
+
 COPY server/go.mod server/go.sum ./
 RUN go mod download
 

@@ -80,7 +80,7 @@ type Deps struct {
 	CATrust *pki.TrustState
 	// CATrustStats counts nodes by the CA certificates they hold; nil in
 	// tests.
-	CATrustStats func(ctx context.Context, bundleSHA, issuer string) (*database.CATrustStats, error)
+	CATrustStats func(ctx context.Context, bundleSHA string, issuers []string) (*database.CATrustStats, error)
 	// RequestMetadata asks every connected agent for a heartbeat, which is
 	// how they pick up changed CA certificates; nil in tests.
 	RequestMetadata func() int

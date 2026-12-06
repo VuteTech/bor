@@ -179,6 +179,7 @@ Web UI sessions and bootstrap credentials.
 | `security.refresh_lifetime` | `BOR_REFRESH_LIFETIME` | `24h` | Lifetime of the refresh token, kept in an HTTP-only cookie. A user must sign in again after this time. |
 | `security.admin_token` | `BOR_ADMIN_TOKEN` | `""` | Static token that authorizes the `CreateEnrollmentToken` gRPC call (header `x-admin-token`) on the enrollment port, for scripted token creation. Empty disables that call. Enrollment tokens created in the web UI do not need it. |
 | `security.enroll_rate_limit` | `BOR_ENROLL_RATE_LIMIT` | `60` | Most `Enroll`, `KerberosEnroll` and `CreateEnrollmentToken` calls accepted per client IP address per minute on the enrollment port. Further calls fail with `ResourceExhausted` until the minute is over. Raise it when many machines enroll at once from behind one NAT address; `0` turns the limit off. |
+| `security.crypto_strict` | `BOR_CRYPTO_STRICT` | `false` | Accept only post-quantum hybrid key exchange on both server ports, require TLS 1.3 on the web port, and refuse agent certificate requests whose key is not ECDSA P-384/P-521 or RSA 3072+. Agents older than the post-quantum release can no longer connect, renew or enroll. See [Post-quantum key exchange](tls.md#post-quantum-key-exchange). |
 | `security.admin_password` | `BOR_ADMIN_PASSWORD` | `""` | Password for the initial `admin` account. Used only when the user table is empty, that is on the very first start. The package writes a random value here at install time. Once you have signed in and changed the password, remove the value from the file. |
 
 ```yaml
@@ -220,6 +221,7 @@ and the auto-generated server certificate.
 | `ca.key_file` | `BOR_CA_KEY_FILE` | `""` | PEM private key of the CA (PKCS#8 or traditional ECDSA/RSA). |
 | `ca.autogen_dir` | `BOR_CA_AUTOGEN_DIR` | `/var/lib/bor/pki/ca` | Directory for the auto-generated CA (`ca.crt`, `ca.key`). With PKCS#11, the CA certificate is stored here as `ca.crt`. |
 | `ca.lifetime` | `BOR_CA_LIFETIME` | `10y` | Validity of the auto-generated CA certificate: years (`10y`), days (`3650d`) or a duration (`87600h`), between 2 and 30 years. Applied only when the CA certificate is first generated, so set it before the first start; an existing CA is never re-issued. Ignored when `cert_file`/`key_file` point to your own CA. |
+| `ca.post_quantum` | `BOR_CA_POST_QUANTUM` | `false` | Run an ML-DSA-87 post-quantum CA next to the classical CA and move agents that support ML-DSA to it. See [Post-quantum certificates](tls.md#post-quantum-certificates-ml-dsa). |
 | `ca.agent_trust` | `BOR_CA_AGENT_TRUST` | `signing` | CA certificates agents receive at enrollment: `signing` (the Bor signing certificate) or `chain` (also the external authorities above it). `chain` lets every CA under that root impersonate the server to agents; read [What agents trust](tls.md#what-agents-trust) first. No effect with a self-generated CA. |
 | `ca.pkcs11.lib` | `BOR_CA_PKCS11_LIB` | `""` | Path to the PKCS#11 module (`.so`) of the HSM. |
 | `ca.pkcs11.token_label` | `BOR_CA_PKCS11_TOKEN_LABEL` | `""` | Label of the HSM token. |

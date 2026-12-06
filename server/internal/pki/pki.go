@@ -11,6 +11,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/tls"
@@ -18,6 +19,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/asn1"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"math/big"
 	"net"
@@ -75,19 +77,43 @@ func ServerCertSANs(extraHostnames []string) (dnsNames []string, ipAddresses []n
 // certificate file whose appended certificates differ from issuers is
 // regenerated.
 func EnsureServerCertWithChain(dir string, caCert *x509.Certificate, caKey crypto.Signer, extraHostnames []string, issuers []*x509.Certificate) (certPath, keyPath string, err error) {
-	certPath = filepath.Join(dir, "ui.crt")
-	keyPath = filepath.Join(dir, "ui.key")
+	return ensureServerCert(&serverCertSpec{
+		dir: dir, base: "ui", caCert: caCert, caKey: caKey,
+		extraHostnames: extraHostnames, issuers: issuers,
+		// ECDSA P-384: the CNSA 1.0 curve, FIPS 140-3 and BSI TR-02102-1 approved.
+		newKey: func() (crypto.Signer, error) { return ecdsa.GenerateKey(elliptic.P384(), rand.Reader) },
+		keyOK:  certHasP384Key,
+	})
+}
+
+// serverCertSpec describes one auto-generated server certificate.
+type serverCertSpec struct {
+	dir, base      string // files <dir>/<base>.crt and <dir>/<base>.key
+	caCert         *x509.Certificate
+	caKey          crypto.Signer
+	extraHostnames []string
+	issuers        []*x509.Certificate
+	newKey         func() (crypto.Signer, error)
+	keyOK          func(certPath string) bool // the stored key has the wanted type
+}
+
+func ensureServerCert(spec *serverCertSpec) (certPath, keyPath string, err error) {
+	dir, caCert, caKey, issuers := spec.dir, spec.caCert, spec.caKey, spec.issuers
+	certPath = filepath.Join(dir, spec.base+".crt")
+	keyPath = filepath.Join(dir, spec.base+".key")
 
 	// Compute required SANs up front so we can check existing certs for drift.
-	dnsNames, ipAddresses := ServerCertSANs(extraHostnames)
+	dnsNames, ipAddresses := ServerCertSANs(spec.extraHostnames)
 
 	if fileExists(certPath) && fileExists(keyPath) {
 		caOK := caCert == nil || isSignedByCA(certPath, caCert)
 		sansOK := certHasAllSANs(certPath, dnsNames, ipAddresses)
-		if caOK && sansOK && servesIssuers(certPath, issuers) {
+		keyOK := spec.keyOK(certPath)
+		if caOK && sansOK && keyOK && servesIssuers(certPath, issuers) {
 			return certPath, keyPath, nil
 		}
-		// Stale cert: wrong CA, missing SANs or different chain — regenerate.
+		// Stale cert: wrong CA, missing SANs, different chain or another
+		// key type (e.g. P-256 from an earlier release) - regenerate.
 		if err = os.Remove(certPath); err != nil {
 			return "", "", fmt.Errorf("failed to remove old server cert %s: %w", certPath, err)
 		}
@@ -100,10 +126,9 @@ func EnsureServerCertWithChain(dir string, caCert *x509.Certificate, caKey crypt
 		return "", "", fmt.Errorf("failed to create TLS autogen dir %s: %w", dir, err)
 	}
 
-	// ECDSA P-256: 128-bit security, FIPS 140-3 + BSI TR-02102-1 + ANSSI + ETSI approved.
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := spec.newKey()
 	if err != nil {
-		return "", "", fmt.Errorf("failed to generate ECDSA P-256 key: %w", err)
+		return "", "", fmt.Errorf("failed to generate server key: %w", err)
 	}
 
 	serialNumber, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
@@ -130,12 +155,13 @@ func EnsureServerCertWithChain(dir string, caCert *x509.Certificate, caKey crypt
 
 	// Sign with CA if available, otherwise self-sign.
 	issuer := tmpl
-	var signingKey crypto.Signer = key
+	signingKey := key
 	if caCert != nil && caKey != nil {
 		issuer = caCert
 		signingKey = caKey
 	}
 
+	tmpl.SignatureAlgorithm = signatureAlgorithmFor(signingKey)
 	certDER, err := x509.CreateCertificate(rand.Reader, tmpl, issuer, key.Public(), signingKey)
 	if err != nil {
 		return "", "", fmt.Errorf("failed to create server certificate: %w", err)
@@ -324,6 +350,7 @@ func SignCSR(csrPEM []byte, caCert *x509.Certificate, caKey crypto.Signer, subje
 		KeyUsage:              x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 		BasicConstraintsValid: true,
+		SignatureAlgorithm:    signatureAlgorithmFor(caKey),
 	}
 
 	certDER, certErr := x509.CreateCertificate(rand.Reader, tmpl, caCert, csr.PublicKey, caKey)
@@ -363,9 +390,89 @@ func validateCSRPublicKey(pub crypto.PublicKey) error {
 		}
 	case ed25519.PublicKey:
 		return nil
+	case *mldsa.PublicKey:
+		if key.Parameters() == mldsa.MLDSA44() {
+			return errors.New("ML-DSA-44 is not permitted: use ML-DSA-65 or ML-DSA-87")
+		}
+		return nil
 	default:
-		return fmt.Errorf("unsupported public key type %T: only RSA-3072+, ECDSA P-256+, and Ed25519 are permitted", pub)
+		return fmt.Errorf("unsupported public key type %T: only RSA-3072+, ECDSA P-256+, Ed25519 and ML-DSA-65/87 are permitted", pub)
 	}
+}
+
+// signatureAlgorithmFor returns the signature algorithm for certificates
+// signed by signer. RSA keys sign with SHA-384 (CNSA 1.0) instead of Go's
+// SHA-256 default; for ECDSA the default already matches the curve (SHA-384
+// for P-384), so UnknownSignatureAlgorithm keeps it.
+func signatureAlgorithmFor(signer crypto.Signer) x509.SignatureAlgorithm {
+	if signer == nil {
+		return x509.UnknownSignatureAlgorithm
+	}
+	if _, ok := signer.Public().(*rsa.PublicKey); ok {
+		return x509.SHA384WithRSA
+	}
+	return x509.UnknownSignatureAlgorithm
+}
+
+// CheckCNSAPublicKey reports whether pub is approved for signatures under
+// CNSA 1.0 (ECDSA P-384 or P-521, RSA with at least 3072 bits) or CNSA 2.0
+// (ML-DSA-87). P-256, Ed25519 and ML-DSA-65, which validateCSRPublicKey
+// still accepts, are rejected.
+func CheckCNSAPublicKey(pub crypto.PublicKey) error {
+	switch key := pub.(type) {
+	case *rsa.PublicKey:
+		if key.N.BitLen() < minRSABits {
+			return fmt.Errorf("RSA key too small: %d bits (minimum %d)", key.N.BitLen(), minRSABits)
+		}
+		return nil
+	case *ecdsa.PublicKey:
+		if key.Curve == elliptic.P384() || key.Curve == elliptic.P521() {
+			return nil
+		}
+		return fmt.Errorf("ECDSA curve %s is not approved: use P-384 or P-521", key.Curve.Params().Name)
+	case ed25519.PublicKey:
+		return errors.New("ed25519 keys are not approved: use ECDSA P-384 or P-521")
+	case *mldsa.PublicKey:
+		if key.Parameters() == mldsa.MLDSA87() {
+			return nil
+		}
+		return errors.New("only ML-DSA-87 is approved under CNSA 2.0")
+	default:
+		return fmt.Errorf("unsupported public key type %T", pub)
+	}
+}
+
+// CSRPublicKey decodes a PEM certificate signing request and returns its
+// public key. The CSR signature is not checked; SignCSR does that.
+func CSRPublicKey(csrPEM []byte) (crypto.PublicKey, error) {
+	block, _ := pem.Decode(csrPEM)
+	if block == nil || block.Type != "CERTIFICATE REQUEST" {
+		return nil, errors.New("failed to decode CSR PEM")
+	}
+	csr, err := x509.ParseCertificateRequest(block.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse CSR: %w", err)
+	}
+	return csr.PublicKey, nil
+}
+
+// certHasP384Key reports whether the PEM certificate at certPath carries an
+// ECDSA P-384 public key. Returns false on any error.
+func certHasP384Key(certPath string) bool {
+	certPEM, err := os.ReadFile(certPath) //nolint:gosec // cert path is admin-configured
+	if err != nil {
+		return false
+	}
+	block, _ := pem.Decode(certPEM)
+	if block == nil {
+		return false
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return false
+	}
+	pub, ok := cert.PublicKey.(*ecdsa.PublicKey)
+	return ok && pub.Curve == elliptic.P384()
 }
 
 // LoadTLSCert loads a TLS certificate from cert and key PEM files.
@@ -402,6 +509,8 @@ func parsePrivateKey(block *pem.Block) (crypto.Signer, error) {
 	case *ecdsa.PrivateKey:
 		return k, nil
 	case *rsa.PrivateKey:
+		return k, nil
+	case *mldsa.PrivateKey:
 		return k, nil
 	default:
 		return nil, fmt.Errorf("unsupported key type %T", key)
@@ -543,6 +652,7 @@ func IssueDocumentSigningCert(pub crypto.PublicKey, caCert *x509.Certificate, ca
 		KeyUsage:              x509.KeyUsageDigitalSignature,
 		UnknownExtKeyUsage:    []asn1.ObjectIdentifier{oidDocumentSigning},
 		BasicConstraintsValid: true,
+		SignatureAlgorithm:    signatureAlgorithmFor(caKey),
 	}
 	certDER, err := x509.CreateCertificate(rand.Reader, tmpl, caCert, pub, caKey)
 	if err != nil {

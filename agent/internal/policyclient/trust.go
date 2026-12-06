@@ -53,7 +53,7 @@ func (c *trustFileCredentials) ClientHandshake(ctx context.Context, authority st
 	if err != nil {
 		return nil, nil, err
 	}
-	cfg := c.config.Clone()
+	cfg := withMLDSATrust(c.config, c.caCertPath).Clone()
 	cfg.RootCAs = roots
 	return credentials.NewTLS(cfg).ClientHandshake(ctx, authority, rawConn)
 }

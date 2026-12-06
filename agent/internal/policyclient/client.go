@@ -14,6 +14,7 @@ import (
 	"time"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/tlsprofile"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/keepalive"
@@ -44,7 +45,7 @@ func New(serverAddr, clientID, caCertPath, clientCertPath, clientKeyPath string,
 	// TLS 1.3 minimum: this client connects to the agent-only mTLS port (8444).
 	tlsCfg := &tls.Config{
 		MinVersion:       tls.VersionTLS13,
-		CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384},
+		CurvePreferences: tlsprofile.AgentCurves(), // ML-KEM-1024 hybrid, P-384 fallback
 	}
 
 	switch {
@@ -231,6 +232,9 @@ type HeartbeatResult struct {
 	TrustBundlePEM []byte
 	// RenewCertificate asks the agent to renew its certificate now.
 	RenewCertificate bool
+	// RenewKeyAlgorithm is the key to renew with (a KeyAlgorithm
+	// constant), "" for the type of the current key.
+	RenewKeyAlgorithm string
 }
 
 // Heartbeat sends a heartbeat with node metadata to the server.
@@ -255,6 +259,7 @@ func (c *Client) Heartbeat(ctx context.Context, info *NodeInfo, trustBundleSHA25
 			LsmMode:      info.LSMMode,
 		},
 		TrustBundleSha256: trustBundleSHA256,
+		SupportsMldsa:     SupportsMLDSA(),
 	}
 
 	resp, err := c.client.Heartbeat(ctx, req)
@@ -265,8 +270,9 @@ func (c *Client) Heartbeat(ctx context.Context, info *NodeInfo, trustBundleSHA25
 		return nil, fmt.Errorf("server rejected heartbeat for client %s", c.clientID)
 	}
 	return &HeartbeatResult{
-		TrustBundlePEM:   resp.GetCaBundlePem(),
-		RenewCertificate: resp.GetRenewCertificate(),
+		TrustBundlePEM:    resp.GetCaBundlePem(),
+		RenewCertificate:  resp.GetRenewCertificate(),
+		RenewKeyAlgorithm: resp.GetRenewKeyAlgorithm(),
 	}, nil
 }
 

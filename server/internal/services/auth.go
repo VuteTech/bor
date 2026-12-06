@@ -337,7 +337,7 @@ func (s *AuthService) FederatedSessionToken(user *models.User, method, connectio
 			Subject:   user.ID,
 		},
 	}
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(s.jwtSecret))
+	return jwt.NewWithClaims(jwt.SigningMethodHS384, claims).SignedString([]byte(s.jwtSecret))
 }
 
 // ResumeFederated continues a federated sign-in held by
@@ -496,7 +496,7 @@ func (s *AuthService) enrollmentToken(user *models.User, method, connection stri
 			Subject:   user.ID,
 		},
 	}
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(s.jwtSecret))
+	return jwt.NewWithClaims(jwt.SigningMethodHS384, claims).SignedString([]byte(s.jwtSecret))
 }
 
 // enrollmentStep answers a sign-in whose first factor succeeded but whose
@@ -862,7 +862,7 @@ func (s *AuthService) generateToken(user *models.User) (string, error) {
 		},
 	}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	token := jwt.NewWithClaims(jwt.SigningMethodHS384, claims)
 	return token.SignedString([]byte(s.jwtSecret))
 }
 
@@ -886,7 +886,7 @@ func (s *AuthService) GenerateRefreshToken(user *models.User) (string, error) {
 			Subject:   user.ID,
 		},
 	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	token := jwt.NewWithClaims(jwt.SigningMethodHS384, claims)
 	return token.SignedString([]byte(s.jwtSecret))
 }
 
@@ -1024,7 +1024,7 @@ func (s *AuthService) generateSessionToken(userID, username, source string, totp
 			Subject:   userID,
 		},
 	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	token := jwt.NewWithClaims(jwt.SigningMethodHS384, claims)
 	return token.SignedString([]byte(s.jwtSecret))
 }
 
@@ -1365,7 +1365,7 @@ const logoutAudience = "bor-logout"
 // identity provider session.
 func (s *AuthService) LogoutTicket(userID string) (string, error) {
 	now := time.Now()
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, &jwt.RegisteredClaims{
+	return jwt.NewWithClaims(jwt.SigningMethodHS384, &jwt.RegisteredClaims{
 		Subject:   userID,
 		Audience:  jwt.ClaimStrings{logoutAudience},
 		IssuedAt:  jwt.NewNumericDate(now),

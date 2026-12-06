@@ -14,14 +14,114 @@ security module, and how to run in FIPS 140-3 mode.
 | Web port (`server.enrollment_port`, default 8443, 443 recommended) | Browsers, REST API, agent package downloads, agent enrollment | Depends on the [mode](#choose-a-certificate-mode-for-the-web-ui) | Optional |
 | `8444` (`server.policy_port`) | Enrolled agents only | The internal server certificate (auto-generated or `tls.cert_file`), never the ACME certificate | Required, issued by the Bor CA |
 
-TLS settings that are fixed in the server and cannot be changed:
+TLS settings that are fixed in the server and cannot be changed (see
+[Post-quantum key exchange](#post-quantum-key-exchange) for the one switch
+that tightens them):
 
-- Web port: TLS 1.2 or 1.3. For TLS 1.2 only ECDHE key exchange with
-  AES-GCM ciphers is offered (`ECDHE-ECDSA/RSA-AES256-GCM-SHA384`,
-  `ECDHE-ECDSA/RSA-AES128-GCM-SHA256`). Curves: X25519, P-256, P-384.
+- Web port: TLS 1.2 or 1.3. Key exchange: the post-quantum hybrids
+  X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024, or ECDH P-384.
+  For TLS 1.2 only ECDHE with AES-GCM is offered
+  (`ECDHE-ECDSA/RSA-AES256-GCM-SHA384`, and `-AES128-GCM-SHA256`, which
+  HTTP/2 requires) and only P-384 can be used, because
+  the hybrids exist only in TLS 1.3.
 - Port 8444: TLS 1.3 only, HTTP/2 only, client certificate required and
   verified against the Bor CA. In addition, every call checks the
   certificate's serial number against the revocation list in the database.
+  Key exchange: SecP384r1MLKEM1024, or ECDH P-384.
+
+## Post-quantum key exchange
+
+Bor protects its connections against "collect now, decrypt later" attacks
+with hybrid key exchange: each handshake combines a classical ECDH share
+with ML-KEM (FIPS 203), so recorded traffic stays confidential even if one
+of the two is broken later.
+
+- Agents offer SecP384r1MLKEM1024 (ECDH P-384 + ML-KEM-1024), the
+  combination aligned with CNSA 2.0, and fall back to ECDH P-384 only when
+  a TLS-terminating proxy in front of the server does not implement ML-KEM.
+- Browsers negotiate X25519MLKEM768, the hybrid current browsers implement.
+- X25519, P-256 and other weaker groups are never accepted on their own.
+
+Agents older than this release offer only classical key exchange and keep
+connecting over ECDH P-384. Their certificate requests use ECDSA P-256 keys;
+the server still signs them and logs a warning naming the node, so you can
+find the machines that still need the new agent.
+
+Once every agent is upgraded, turn on strict mode:
+
+| YAML key | Environment variable | Default |
+|----------|----------------------|---------|
+| `security.crypto_strict` | `BOR_CRYPTO_STRICT` | `false` |
+
+With strict mode on:
+
+- both ports accept only the post-quantum hybrids; classical-only clients
+  fail the handshake,
+- the web port requires TLS 1.3,
+- certificate requests from agents must use ECDSA P-384 or P-521 or RSA
+  with at least 3072 bits; other keys are refused at enrollment and
+  renewal.
+
+!!! warning
+    Agents released before post-quantum key exchange cannot connect, renew
+    their certificate or enroll while strict mode is on. Upgrade them first.
+
+Go always prefers AES-128-GCM among the TLS 1.3 cipher suites and does not
+let servers change that. AES-128 is not meaningfully weakened by quantum
+computers, but strict CNSA 2.0 profiles call for AES-256; record this as a
+known deviation if you report against CNSA 2.0.
+
+## Post-quantum certificates (ML-DSA)
+
+Hybrid key exchange protects what is sent today. Certificates protect who
+you talk to: a quantum computer able to forge ECDSA signatures could
+impersonate the server to agents or an agent to the server. Bor can issue
+agent certificates and the policy port's server certificate with ML-DSA-87
+(FIPS 204), the signature algorithm CNSA 2.0 requires.
+
+Turn it on with:
+
+| YAML key | Environment variable | Default |
+|----------|----------------------|---------|
+| `ca.post_quantum` | `BOR_CA_POST_QUANTUM` | `false` |
+
+The server then creates a second CA, the **post-quantum CA**, with an
+ML-DSA-87 key, in the `pq` directory next to the classical CA certificate
+(`/var/lib/bor/pki/ca/pq/` by default). It does not replace the classical
+CA: browsers do not implement ML-DSA yet, so the web UI and enrollment port
+keep their classical certificate, and agents released before v0.11.0 stay
+on the classical CA.
+
+Agents move over on their own:
+
+1. The post-quantum CA is added to the CA certificates every agent trusts
+   (see [How agents keep their CA certificates current](#how-agents-keep-their-ca-certificates-current)).
+2. An agent that supports ML-DSA and already trusts the post-quantum CA is
+   asked, at its next heartbeat, to renew its certificate with a new
+   ML-DSA-87 key. The post-quantum CA signs it.
+3. From then on the agent asks the policy port for the server's ML-DSA-87
+   certificate, and authenticates with its own ML-DSA-87 certificate. Every
+   other client still gets the classical server certificate.
+
+Later renewals keep the ML-DSA key type. The CA rotation page counts agents
+of both CAs as current.
+
+To go back, set `ca.post_quantum` to `false` and restart. The post-quantum
+CA stays trusted, so agents holding its certificates keep connecting, and
+each of them is asked to renew with an ECDSA P-384 key from the classical
+CA. Once no agent holds a post-quantum certificate, you can delete the `pq`
+directory.
+
+!!! note
+    The post-quantum CA needs a build whose Go FIPS module implements
+    ML-DSA. The v0.11.0 packages and container images use module v1.26.0,
+    which does; see [FIPS 140-3 mode](#fips-140-3-mode). With a build on
+    module v1.0.0 the server refuses to start with `ca.post_quantum`
+    enabled, and agents stay on ECDSA P-384.
+
+The post-quantum CA is always generated by Bor and kept as a file; an
+external parent CA and PKCS#11 are not supported for it yet. Its lifetime
+follows `ca.lifetime`.
 
 ## The internal CA
 
@@ -73,7 +173,8 @@ cause when:
 - the private key does not match the certificate,
 - the certificate is not a CA certificate or lacks the certificate signing
   key usage,
-- the key is below the baseline (RSA 3072 bits, ECDSA P-256),
+- the key is below the baseline (RSA 3072 bits, ECDSA P-256; P-384 or
+  RSA 3072+ is recommended and is what Bor generates),
 - the certificate, or one of its issuers in the file, restricts extended
   key usage and does not allow both server and client authentication,
 - a path length constraint of an issuer forbids a subordinate CA.
@@ -303,7 +404,7 @@ The server creates `ui.crt` and `ui.key` in `/var/lib/bor/pki/ui`
 
 | Property | Value |
 |----------|-------|
-| Key | ECDSA P-256 |
+| Key | ECDSA P-384 |
 | Subject | `CN=Bor UI, O=Bor` |
 | Validity | 365 days |
 | Usage | TLS server authentication |
@@ -482,10 +583,12 @@ openssl s_client -connect bor.example.com:8444 </dev/null 2>/dev/null \
 
 ### Issuance
 
-At enrollment the agent generates its own ECDSA P-256 key pair and sends
+At enrollment the agent generates its own ECDSA P-384 key pair (ML-DSA-87
+once it is moved to the [post-quantum CA](#post-quantum-certificates-ml-dsa)) and sends
 only a certificate signing request. The server:
 
-- rejects keys weaker than RSA 3072, ECDSA P-256 or Ed25519,
+- rejects keys weaker than RSA 3072, ECDSA P-256 or Ed25519, and with
+  `security.crypto_strict` also ECDSA P-256 and Ed25519,
 - replaces the requested subject with `CN=<node name>`,
 - issues a certificate valid for **90 days**, for client authentication
   only, with a random 128-bit serial number,
@@ -498,7 +601,7 @@ The agent stores the key, certificate and CA certificate in
 
 The agent checks its certificate when it starts and every 12 hours while
 it runs. When the certificate expires within **30 days**, the agent
-generates a new key pair, requests a new certificate over mutual TLS on
+generates a new key pair of the same type, requests a new certificate over mutual TLS on
 port 8444, and replaces the files on disk. No token and no administrator
 action are needed. If renewal fails, the agent logs `certificate renewal
 failed` and tries again at the next check.
@@ -667,9 +770,25 @@ without `key_file` is rejected by the configuration check.
 ## FIPS 140-3 mode
 
 The `bor-server` and `bor-agent` binaries are built against the Go FIPS
-140-3 cryptographic module. By default they also allow non-FIPS algorithms
-where those are preferred (X25519 key exchange is offered first). To
-enforce FIPS-approved algorithms only, set `GODEBUG=fips140=on` in the
+140-3 cryptographic module. Every key exchange, signature and cipher Bor
+offers by default is FIPS-approved, including the ML-KEM hybrids.
+
+!!! warning "v0.11.0 uses a module that is not yet certified"
+    Go has two FIPS 140-3 modules. v1.0.0 holds a CMVP certificate but has
+    no ML-DSA. v1.26.0 implements ML-DSA and is in the CMVP process, but
+    is not certified yet. Bor v0.11.0 packages and container images are
+    built with **v1.26.0**, so that post-quantum certificates are
+    available. The algorithms are the same FIPS-approved ones; what is
+    missing is the certificate for the module.
+
+    If your environment requires a certified module, build Bor yourself
+    with `make FIPS_MODULE=v1.0.0`. Everything except
+    [post-quantum certificates](#post-quantum-certificates-ml-dsa) works
+    the same way. Packages return to a certified module once v1.26.0 (or a
+    later module with ML-DSA) is certified.
+
+ To enforce FIPS-approved algorithms only, for
+connections and certificates Bor does not control as well, set `GODEBUG=fips140=on` in the
 service environment with a systemd drop-in:
 
 ```bash
@@ -685,10 +804,9 @@ Environment=GODEBUG=fips140=on
 sudo systemctl restart bor-server
 ```
 
-Repeat with `sudo systemctl edit bor-agent` on endpoints. In this mode
-X25519 is no longer negotiated and P-256 or P-384 is used instead. All
-certificates Bor generates (ECDSA P-256/P-384) and the TLS ciphers it
-offers are FIPS-approved, so no other change is needed. Certificates you
+Repeat with `sudo systemctl edit bor-agent` on endpoints. All
+certificates Bor generates (ECDSA P-384) and the TLS ciphers and key
+exchanges it offers are FIPS-approved, so no other change is needed. Certificates you
 supply yourself (`tls.cert_file`, `ca.cert_file`, LDAP CA) must also use
 approved algorithms.
 

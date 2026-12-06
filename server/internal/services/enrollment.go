@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -42,6 +43,40 @@ type EnrollmentService struct {
 	nodeGroupSvc *NodeGroupService
 	nodeSvc      *NodeService
 	revokeRepo   *database.RevocationRepository
+
+	// strictKeys rejects agent keys that are not approved under CNSA 1.0;
+	// see SetStrictKeys.
+	strictKeys bool
+
+	// pqCert and pqKey are the post-quantum CA, which signs requests with
+	// an ML-DSA key; nil when post-quantum issuing is off.
+	pqCert *x509.Certificate
+	pqKey  crypto.Signer
+}
+
+// ErrNoPostQuantumCA is returned for a certificate request with an ML-DSA
+// key while post-quantum issuing is off.
+var ErrNoPostQuantumCA = errors.New("ML-DSA keys are not accepted: the post-quantum CA is not enabled")
+
+// SetPostQuantumCA makes requests with an ML-DSA key be signed by the
+// post-quantum CA (see pki.PostQuantumCA). Requests with classical keys
+// stay with the classical CA.
+func (s *EnrollmentService) SetPostQuantumCA(cert *x509.Certificate, key crypto.Signer) {
+	s.pqCert, s.pqKey = cert, key
+}
+
+// issuerFor returns the CA that signs csrPEM: the post-quantum CA for an
+// ML-DSA key, the classical CA otherwise. Malformed CSRs go to the
+// classical CA, whose SignCSR reports the error.
+func (s *EnrollmentService) issuerFor(csrPEM []byte) (*x509.Certificate, crypto.Signer, error) {
+	pub, err := pki.CSRPublicKey(csrPEM)
+	if err != nil || !pki.IsMLDSA(pub) {
+		return s.caCert, s.caKey, nil //nolint:nilerr // pki.SignCSR reports the parse error
+	}
+	if s.pqCert == nil || s.pqKey == nil {
+		return nil, nil, ErrNoPostQuantumCA
+	}
+	return s.pqCert, s.pqKey, nil
 }
 
 // NewEnrollmentService creates a new EnrollmentService.
@@ -107,12 +142,49 @@ func (s *EnrollmentService) ConsumeToken(ctx context.Context, tokenStr string) (
 	return nodeGroupID, nil
 }
 
+// ErrKeyNotApproved is returned by SignCSR and RenewCertificate when strict
+// key checking is enabled and the requested key is not CNSA-approved.
+var ErrKeyNotApproved = errors.New("certificate request key rejected (BOR_CRYPTO_STRICT)")
+
+// SetStrictKeys controls agent keys that are accepted by the compliance
+// baseline but not approved under CNSA 1.0 (ECDSA P-256, Ed25519). With
+// strict set they are refused; otherwise the certificate is issued and a
+// warning is logged so administrators can find agents still to upgrade.
+func (s *EnrollmentService) SetStrictKeys(strict bool) {
+	s.strictKeys = strict
+}
+
+// checkKeyPolicy applies the SetStrictKeys policy to the key in csrPEM.
+// Malformed CSRs pass here and are rejected by pki.SignCSR.
+func (s *EnrollmentService) checkKeyPolicy(csrPEM []byte, nodeName string) error {
+	pub, err := pki.CSRPublicKey(csrPEM)
+	if err != nil {
+		return nil //nolint:nilerr // pki.SignCSR reports the parse error
+	}
+	keyErr := pki.CheckCNSAPublicKey(pub)
+	if keyErr == nil {
+		return nil
+	}
+	if s.strictKeys {
+		return fmt.Errorf("%w: %w", ErrKeyNotApproved, keyErr)
+	}
+	log.Printf("WARNING: node %s requested a certificate with a key that is not CNSA-approved (%v); upgrade the agent", nodeName, keyErr)
+	return nil
+}
+
 // SignCSR signs a PEM-encoded certificate signing request with the internal CA.
 // The issued certificate's Common Name is forced to subjectCN (the
 // server-assigned node name) so an enrolling agent cannot request an arbitrary
 // identity. Returns the signed cert PEM, serial hex, and notAfter time.
 func (s *EnrollmentService) SignCSR(csrPEM []byte, subjectCN string) (certPEM []byte, serial string, notAfter time.Time, err error) {
-	return pki.SignCSR(csrPEM, s.caCert, s.caKey, subjectCN)
+	if policyErr := s.checkKeyPolicy(csrPEM, subjectCN); policyErr != nil {
+		return nil, "", time.Time{}, policyErr
+	}
+	caCert, caKey, err := s.issuerFor(csrPEM)
+	if err != nil {
+		return nil, "", time.Time{}, err
+	}
+	return pki.SignCSR(csrPEM, caCert, caKey, subjectCN)
 }
 
 // SetNodeCertificate persists the cert serial and notAfter for an enrolled node.
@@ -131,19 +203,27 @@ var ErrStaleCertificate = database.ErrStaleCertificate
 // certificate stays valid until the node first connects with the new one
 // (ConfirmCertificateInUse), so a lost response can be retried; any
 // certificate it supersedes is revoked. Earlier revocations are kept.
-func (s *EnrollmentService) RenewCertificate(ctx context.Context, nodeID, nodeName, presentedSerial string, csrPEM []byte) ([]byte, error) {
-	certPEM, serial, notAfter, err := pki.SignCSR(csrPEM, s.caCert, s.caKey, nodeName)
+// It returns the certificate and the fingerprint of the CA that signed it.
+func (s *EnrollmentService) RenewCertificate(ctx context.Context, nodeID, nodeName, presentedSerial string, csrPEM []byte) (certPEM []byte, issuer string, err error) {
+	if policyErr := s.checkKeyPolicy(csrPEM, nodeName); policyErr != nil {
+		return nil, "", policyErr
+	}
+	caCert, caKey, err := s.issuerFor(csrPEM)
 	if err != nil {
-		return nil, fmt.Errorf("failed to sign renewal CSR: %w", err)
+		return nil, "", err
+	}
+	certPEM, serial, notAfter, err := pki.SignCSR(csrPEM, caCert, caKey, nodeName)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to sign renewal CSR: %w", err)
 	}
 	revoked, err := s.revokeRepo.RotateCertificate(ctx, nodeID, presentedSerial, serial, notAfter)
 	if err != nil {
-		return nil, fmt.Errorf("failed to record renewed certificate: %w", err)
+		return nil, "", fmt.Errorf("failed to record renewed certificate: %w", err)
 	}
 	for _, r := range revoked {
 		log.Printf("Revoked superseded certificate %s of node %s", r, nodeName)
 	}
-	return certPEM, nil
+	return certPEM, pki.CertFingerprint(caCert), nil
 }
 
 // ConfirmCertificateInUse is called when a node connects with the

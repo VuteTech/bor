@@ -2,3 +2,5 @@
 # stay on 1.x until Material supports it.
 mkdocs>=1.6,<2
 mkdocs-material>=9.5,<10
+# Versioned publishing (one site directory per release, plus "dev").
+mike>=2.1,<3

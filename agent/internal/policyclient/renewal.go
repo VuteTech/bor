@@ -6,8 +6,6 @@ package policyclient
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
@@ -19,6 +17,7 @@ import (
 	"time"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/tlsprofile"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 )
@@ -42,11 +41,13 @@ func CertExpiringSoon(certPath string, threshold time.Duration) (bool, error) {
 }
 
 // RenewCertificate performs in-place certificate renewal:
-//  1. Generates a new ECDSA P-256 key pair (FIPS 140-3 / BSI TR-02102-1 approved).
+//  1. Generates a new key of type keyAlg (a KeyAlgorithm constant; "" keeps
+//     the type of the current key): ML-DSA-87 for the post-quantum CA,
+//     otherwise ECDSA P-384 (CNSA 1.0).
 //  2. Creates a CSR with the same CN as the existing cert.
 //  3. Calls the RenewCertificate RPC (authenticated with the current cert).
 //  4. Atomically replaces key + cert on disk.
-func RenewCertificate(serverAddr, caCertPath, certPath, keyPath string) error {
+func RenewCertificate(serverAddr, caCertPath, certPath, keyPath, keyAlg string) error {
 	// Load existing cert to extract CN.
 	certPEM, err := os.ReadFile(certPath) //nolint:gosec // G304: path comes from trusted config
 	if err != nil {
@@ -62,13 +63,11 @@ func RenewCertificate(serverAddr, caCertPath, certPath, keyPath string) error {
 	}
 	nodeName := existing.Subject.CommonName
 
-	log.Printf("Renewing certificate for node %s (expires %s)", nodeName, existing.NotAfter.Format("2006-01-02"))
-
-	// Generate new ECDSA P-256 key pair.
-	newKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	newKey, keyAlg, err := newAgentKey(keyAlg, keyPath)
 	if err != nil {
-		return fmt.Errorf("failed to generate new ECDSA P-256 key: %w", err)
+		return err
 	}
+	log.Printf("Renewing certificate for node %s (expires %s) with a new %s key", nodeName, existing.NotAfter.Format("2006-01-02"), keyAlg)
 
 	// Create CSR with same CN.
 	csrTemplate := &x509.CertificateRequest{
@@ -97,12 +96,12 @@ func RenewCertificate(serverAddr, caCertPath, certPath, keyPath string) error {
 		return fmt.Errorf("failed to load existing client cert: %w", err)
 	}
 	// TLS 1.3 minimum: renewal connects to the agent-only mTLS port (8444).
-	tlsCfg := &tls.Config{
+	tlsCfg := withMLDSATrust(&tls.Config{
 		RootCAs:          caPool,
 		Certificates:     []tls.Certificate{clientCert},
 		MinVersion:       tls.VersionTLS13,
-		CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384},
-	}
+		CurvePreferences: tlsprofile.AgentCurves(), // ML-KEM-1024 hybrid, P-384 fallback
+	}, caCertPath)
 	conn, err := grpc.NewClient(serverAddr,
 		grpc.WithTransportCredentials(credentials.NewTLS(tlsCfg)),
 	)

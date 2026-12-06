@@ -301,6 +301,12 @@ export interface HeartbeatRequest {
    * against. Empty from agents that cannot replace that file.
    */
   trust_bundle_sha256: string;
+  /**
+   * The agent verifies ML-DSA (FIPS 204) certificate chains and can hold an
+   * ML-DSA key, so the server may move it to the post-quantum CA. Agents
+   * that do not set it stay on the classical CA.
+   */
+  supports_mldsa: boolean;
 }
 
 export interface HeartbeatResponse {
@@ -318,6 +324,12 @@ export interface HeartbeatResponse {
    * for the expiry window.
    */
   renew_certificate: boolean;
+  /**
+   * With renew_certificate: the key the agent generates for the new
+   * certificate, "ML-DSA-87" or "ECDSA-P384". Empty means the type of the
+   * current key.
+   */
+  renew_key_algorithm: string;
 }
 
 /** TamperProcessInfo describes a process found holding the tampered file open. */

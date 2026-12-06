@@ -42,28 +42,35 @@ help:
 	@echo "  packages-server    - Build server packages only"
 	@echo ""
 	@echo "Package versioning:  make packages VERSION=1.2.3 ARCH=amd64"
-	@echo "All builds use GOFIPS140=v1.0.0 (FIPS 140-3 validated crypto module)."
+	@echo "All builds use GOFIPS140=$(FIPS_MODULE) (Go FIPS 140-3 crypto module, see below)."
 	@echo "FIPS enforcement:    GODEBUG=fips140=on ./server  (restricts to FIPS-approved algorithms at runtime)"
 	@echo ""
 	@echo "HSM / PKCS#11 build (requires CGO and a C compiler):"
 	@echo "  make server-pkcs11"
 
-# All Go builds use GOFIPS140=v1.0.0 to pin the FIPS 140-3 validated crypto
-# module snapshot (CAVP certificate A6650). This ensures the binary contains
-# only the validated implementation regardless of the host Go toolchain.
+# All Go builds pin a Go FIPS 140-3 cryptographic module snapshot with
+# GOFIPS140, so the binary contains that implementation regardless of the
+# host Go toolchain.
+#
+# v1.26.0 is the module in FIPS 140-3 validation ("in process"). It is the
+# first that implements ML-DSA (FIPS 204), which the post-quantum CA needs.
+# v1.0.0 is the certified module (CAVP A6650) but has no ML-DSA; build with
+# FIPS_MODULE=v1.0.0 for a certified-module binary without the post-quantum
+# CA (ML-KEM key exchange works with both).
 # To enforce FIPS-only algorithms at runtime: GODEBUG=fips140=on ./server
+FIPS_MODULE ?= v1.26.0
 
 # Build server
 server:
 	@echo "Building server (FIPS 140-3, version=$(VERSION), arch=$(ARCH))..."
-	cd server && GOFIPS140=v1.0.0 GOARCH=$(ARCH) go build \
+	cd server && GOFIPS140=$(FIPS_MODULE) GOARCH=$(ARCH) go build \
 		-ldflags "-X main.Version=$(VERSION)" \
 		-o server ./cmd/server
 
 # Build server with PKCS#11 HSM support (requires CGO and a C compiler)
 server-pkcs11:
 	@echo "Building server (FIPS 140-3 + PKCS#11 HSM support, version=$(VERSION), arch=$(ARCH))..."
-	cd server && GOFIPS140=v1.0.0 GOARCH=$(ARCH) CGO_ENABLED=1 go build \
+	cd server && GOFIPS140=$(FIPS_MODULE) GOARCH=$(ARCH) CGO_ENABLED=1 go build \
 		-tags pkcs11 \
 		-ldflags "-X main.Version=$(VERSION)" \
 		-o server ./cmd/server
@@ -76,7 +83,7 @@ frontend:
 # Build agent
 agent:
 	@echo "Building agent (FIPS 140-3, version=$(VERSION), arch=$(ARCH))..."
-	cd agent && GOFIPS140=v1.0.0 GOARCH=$(ARCH) go build \
+	cd agent && GOFIPS140=$(FIPS_MODULE) GOARCH=$(ARCH) go build \
 		-ldflags "-X main.Version=$(VERSION)" \
 		-o bor-agent ./cmd/agent
 
@@ -282,7 +289,7 @@ fmt:
 
 # Run server in development mode
 run-server:
-	cd server && GOFIPS140=v1.0.0 go run ./cmd/server
+	cd server && GOFIPS140=$(FIPS_MODULE) go run ./cmd/server
 
 # Database migrations
 migrate-up:
