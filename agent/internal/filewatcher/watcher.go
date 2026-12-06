@@ -31,8 +31,17 @@ type FileWatcher struct {
 	mu         sync.Mutex
 	managed    map[string]bool      // clean absolute paths currently under management
 	suppress   map[string]time.Time // ignore events for path until this time
-	dirRefs    map[string]int       // directory watch reference counts
+	dirs       map[string]*dirState // parent directories of managed files
 	onTampered func(path string)
+}
+
+// dirState is one parent directory of managed files. A directory that does
+// not exist yet (the first policy of a type creates it) cannot be watched;
+// SetManaged retries it until the watch succeeds.
+type dirState struct {
+	refs    int  // managed files in the directory
+	watched bool // the OS watch is in place
+	failed  bool // the last attempt failed and was logged
 }
 
 // New creates a FileWatcher. onTampered is called in a new goroutine whenever
@@ -46,7 +55,7 @@ func New(onTampered func(path string)) (*FileWatcher, error) {
 		watcher:    w,
 		managed:    make(map[string]bool),
 		suppress:   make(map[string]time.Time),
-		dirRefs:    make(map[string]int),
+		dirs:       make(map[string]*dirState),
 		onTampered: onTampered,
 	}, nil
 }
@@ -78,6 +87,14 @@ func (fw *FileWatcher) SetManaged(paths []string) {
 		}
 	}
 	fw.managed = desired
+
+	// Retry directories that did not exist on an earlier call; the sync
+	// that calls SetManaged has usually just created them.
+	for dir, st := range fw.dirs {
+		if !st.watched {
+			fw.watchDir(dir, st)
+		}
+	}
 }
 
 // Suppress instructs the watcher to ignore events for the given paths for
@@ -141,23 +158,54 @@ func (fw *FileWatcher) Close() error {
 }
 
 func (fw *FileWatcher) refDir(dir string) {
-	fw.dirRefs[dir]++
-	if fw.dirRefs[dir] == 1 {
-		if err := fw.watcher.Add(dir); err != nil {
-			log.Printf("filewatcher: cannot watch directory %s: %v", dir, err)
-		} else {
-			log.Printf("filewatcher: watching directory %s", dir)
-		}
+	st, ok := fw.dirs[dir]
+	if !ok {
+		st = &dirState{}
+		fw.dirs[dir] = st
+	}
+	st.refs++
+	if !st.watched {
+		fw.watchDir(dir, st)
 	}
 }
 
+// watchDir adds the OS watch for dir. A failure is logged once until the
+// watch succeeds.
+func (fw *FileWatcher) watchDir(dir string, st *dirState) {
+	if err := fw.watcher.Add(dir); err != nil {
+		if !st.failed {
+			log.Printf("filewatcher: cannot watch directory %s yet: %v", dir, err)
+			st.failed = true
+		}
+		return
+	}
+	st.watched = true
+	st.failed = false
+	log.Printf("filewatcher: watching directory %s", dir)
+}
+
 func (fw *FileWatcher) unrefDir(dir string) {
-	fw.dirRefs[dir]--
-	if fw.dirRefs[dir] <= 0 {
-		delete(fw.dirRefs, dir)
+	st, ok := fw.dirs[dir]
+	if !ok {
+		return
+	}
+	st.refs--
+	if st.refs > 0 {
+		return
+	}
+	delete(fw.dirs, dir)
+	if st.watched {
 		_ = fw.watcher.Remove(dir)
 		log.Printf("filewatcher: stopped watching directory %s", dir)
 	}
+}
+
+// watching reports whether the OS watch for dir is in place.
+func (fw *FileWatcher) watching(dir string) bool {
+	fw.mu.Lock()
+	defer fw.mu.Unlock()
+	st, ok := fw.dirs[dir]
+	return ok && st.watched
 }
 
 func (fw *FileWatcher) handleEvent(event fsnotify.Event) {

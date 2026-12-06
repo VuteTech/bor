@@ -1,4 +1,4 @@
-.PHONY: help server server-pkcs11 agent frontend proto proto-go proto-ts clean test lint lint-server lint-agent lint-frontend check-frontend-tokens install-deps dev \
+.PHONY: help server server-pkcs11 agent frontend proto proto-go proto-ts clean test e2e lint lint-server lint-agent lint-e2e lint-frontend check-frontend-tokens install-deps dev \
         packages packages-agent packages-server
 
 # Versioning — override with: make packages VERSION=1.2.3
@@ -26,9 +26,11 @@ help:
 	@echo "  test               - Run all tests"
 	@echo "  test-server        - Run server tests"
 	@echo "  test-agent         - Run agent tests"
+	@echo "  e2e                - Run end-to-end tests in containers (podman or docker)"
 	@echo "  lint               - Run linters"
 	@echo "  lint-server        - Lint Go server code"
 	@echo "  lint-agent         - Lint Go agent code"
+	@echo "  lint-e2e           - Lint the end-to-end test module"
 	@echo "  lint-frontend      - Lint frontend accessibility (jsx-a11y)"
 	@echo "  check-frontend-tokens - Ban --pf-v5-* vars and ratchet raw hex in frontend src"
 	@echo "  clean              - Clean build artifacts"
@@ -159,8 +161,14 @@ test-agent:
 	@echo "Running agent tests..."
 	cd agent && go test -v ./...
 
+# End-to-end tests: server, PostgreSQL and agents in containers (podman or
+# docker; BOR_E2E_RUNTIME selects one). See doc/development/e2e-tests.md.
+e2e:
+	@echo "Running end-to-end tests..."
+	cd e2e && go test -tags e2e -count=1 -v -timeout 30m ./...
+
 # Run all linters
-lint: lint-server lint-agent lint-frontend check-frontend-tokens
+lint: lint-server lint-agent lint-e2e lint-frontend check-frontend-tokens
 
 # Lint server code
 lint-server:
@@ -171,6 +179,11 @@ lint-server:
 lint-agent:
 	@echo "Linting agent code..."
 	cd agent && golangci-lint run ./...
+
+# Lint the end-to-end test module
+lint-e2e:
+	@echo "Linting end-to-end tests..."
+	cd e2e && golangci-lint run ./...
 
 # Lint frontend accessibility (eslint-plugin-jsx-a11y). Requires deps: npm install.
 lint-frontend:
@@ -265,6 +278,7 @@ fmt:
 	@echo "Formatting code..."
 	cd server && go fmt ./...
 	cd agent && go fmt ./...
+	cd e2e && go fmt ./...
 
 # Run server in development mode
 run-server:

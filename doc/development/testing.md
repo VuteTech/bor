@@ -6,14 +6,17 @@ and how CI runs them. A pull request is expected to be green on all of them.
 | Check | Local command | Runs in CI |
 |---|---|---|
 | Go tests | `make test` | yes (`test` job) |
-| golangci-lint (includes gofmt and goimports) | `make lint-server`, `make lint-agent` | yes (`lint` job) |
+| End-to-end tests | `make e2e` | yes (`e2e` job) |
+| golangci-lint (includes gofmt and goimports) | `make lint-server`, `make lint-agent`, `make lint-e2e` | yes (`lint` job) |
 | Frontend design-token guardrail | `make check-frontend-tokens` | yes (`lint` job) |
 | Frontend typecheck | `npm run typecheck` | yes (`build-server-frontend` job) |
 | Frontend build | `npm run build` | yes (`build-server-frontend` job) |
 | Frontend accessibility lint | `make lint-frontend` | no, run it locally |
 
-`make lint` runs `lint-server`, `lint-agent`, `lint-frontend` and
-`check-frontend-tokens` in that order.
+`make lint` runs `lint-server`, `lint-agent`, `lint-e2e`, `lint-frontend`
+and `check-frontend-tokens` in that order.
+
+The end-to-end tests have their own page: [End-to-end tests](e2e-tests.md).
 
 ## Go tests
 

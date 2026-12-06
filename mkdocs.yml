@@ -144,6 +144,7 @@ nav:
       - Adding a policy type: development/adding-a-policy-type.md
       - Editions and extensions: development/editions.md
       - Testing and linting: development/testing.md
+      - End-to-end tests: development/e2e-tests.md
       - Internals:
           - dconf: development/internals/dconf.md
           - Polkit: development/internals/polkit.md
