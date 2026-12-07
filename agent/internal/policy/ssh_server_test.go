@@ -31,7 +31,8 @@ type sshNode struct {
 func newSSHNode(t *testing.T) *sshNode {
 	t.Helper()
 	n := &sshNode{t: t, version: "OpenSSH_9.9p1, OpenSSL 3.2.4", override: map[string]string{}}
-	n.deps = &SSHServerDeps{Root: t.TempDir(), HasServer: func() bool { return true }, Run: n.run}
+	n.deps = &SSHServerDeps{Root: t.TempDir(), HasServer: func() bool { return true }, Run: n.run,
+		GroupExists: func(g string) bool { return g == "wheel" }}
 	n.write(sshdMainConfigPath, "Include /etc/ssh/sshd_config.d/*.conf\nPermitRootLogin no\n")
 	return n
 }
@@ -109,7 +110,8 @@ func TestSyncSSHServerApplyAndRemove(t *testing.T) {
 	if !res.Changed || r.Status != cpCompliant || n.dropIn() != want || n.reloads != 1 {
 		t.Fatalf("changed %v, reloads %d, result %+v, file:\n%s", res.Changed, n.reloads, r, n.dropIn())
 	}
-	if !strings.Contains(r.Message, "KexAlgorithms not supported here: mlkem1024nistp384-sha384") {
+	if !strings.Contains(r.Message, "in force: KexAlgorithms, MACs, RequiredRSASize") ||
+		!strings.Contains(r.Message, "KexAlgorithms not supported here: mlkem1024nistp384-sha384") {
 		t.Errorf("message does not name the skipped algorithm: %q", r.Message)
 	}
 
@@ -127,7 +129,7 @@ func TestSyncSSHServerApplyAndRemove(t *testing.T) {
 	// A value set by a file that sorts earlier is reported.
 	n.override["macs"] = "hmac-sha1"
 	if r = SyncSSHServer(context.Background(), n.deps, entries).Policies["a"]; r.Status != pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT ||
-		!strings.Contains(r.Message, "overrides: macs") {
+		!strings.Contains(r.Message, "overrides: MACs") {
 		t.Fatalf("override: %+v", r)
 	}
 
@@ -154,26 +156,71 @@ func TestSyncSSHServerOldOpenSSH(t *testing.T) {
 	}
 }
 
-func TestSyncSSHServerPriority(t *testing.T) {
-	kex := func(names ...string) *pb.SshServerPolicy { return &pb.SshServerPolicy{KexAlgorithms: names} }
+func TestSyncSSHServerMerge(t *testing.T) {
+	no, yes := false, true
 	n := newSSHNode(t)
 	res := SyncSSHServer(context.Background(), n.deps, []SSHServerEntry{
-		sshEntry("low", 1, kex("diffie-hellman-group14-sha1")),
-		sshEntry("high", 5, kex("mlkem768x25519-sha256")),
-		sshEntry("same", 5, kex("mlkem768x25519-sha256", "unknown-kex")), // resolves to the same file here
+		sshEntry("base", 1, &pb.SshServerPolicy{
+			KexAlgorithms: []string{"curve25519-sha256"}, PermitRootLogin: "no", PasswordAuthentication: &no,
+			AuthenticationMethods: []string{"publickey,keyboard-interactive", "gssapi-with-mic"},
+			MaxAuthTries:          3, LoginGraceTimeSeconds: 60, AllowGroups: []string{"wheel", "it-support"},
+		}),
+		sshEntry("group", 5, &pb.SshServerPolicy{KexAlgorithms: []string{"mlkem768x25519-sha256"}, PasswordAuthentication: &yes}),
+		sshEntry("shadowed", 0, &pb.SshServerPolicy{PermitRootLogin: "yes"}),
 	})
-	if !strings.Contains(n.dropIn(), "KexAlgorithms mlkem768x25519-sha256\n") || res.Policies["high"].Status != cpCompliant ||
-		res.Policies["same"].Status != cpCompliant || res.Policies["low"].Status != cpInapplicable {
-		t.Fatalf("results %+v, file:\n%s", res.Policies, n.dropIn())
+	want := sshServerHeader + "KexAlgorithms mlkem768x25519-sha256\nPermitRootLogin no\nPasswordAuthentication yes\n" +
+		"AuthenticationMethods publickey,keyboard-interactive gssapi-with-mic\nMaxAuthTries 3\nLoginGraceTime 60\nAllowGroups wheel it-support\n"
+	if n.dropIn() != want {
+		t.Fatalf("file:\n%s", n.dropIn())
+	}
+	if r := res.Policies["group"]; r.Status != cpCompliant || !strings.Contains(r.Message, "in force: KexAlgorithms, PasswordAuthentication") {
+		t.Errorf("group: %+v", r)
+	}
+	if r := res.Policies["base"]; r.Status != cpCompliant ||
+		!strings.Contains(r.Message, "in force: PermitRootLogin, AuthenticationMethods, MaxAuthTries, LoginGraceTime, AllowGroups") ||
+		!strings.Contains(r.Message, `set by the policy "policy group" with a higher priority: KexAlgorithms, PasswordAuthentication`) {
+		t.Errorf("base: %+v", r)
+	}
+	if r := res.Policies["shadowed"]; r.Status != cpInapplicable || !strings.Contains(r.Message, `"policy base"`) {
+		t.Errorf("shadowed: %+v", r)
 	}
 
+	// Equal priority, different values: that setting is left alone, the
+	// others apply.
 	n = newSSHNode(t)
 	res = SyncSSHServer(context.Background(), n.deps, []SSHServerEntry{
-		sshEntry("x", 5, kex("mlkem768x25519-sha256")), sshEntry("y", 5, kex("curve25519-sha256")), sshEntry("z", 1, kex("curve25519-sha256")),
+		sshEntry("x", 5, &pb.SshServerPolicy{PermitRootLogin: "no", MaxAuthTries: 3}),
+		sshEntry("y", 5, &pb.SshServerPolicy{PermitRootLogin: "yes", MaxAuthTries: 3}),
+		sshEntry("z", 1, &pb.SshServerPolicy{PermitRootLogin: "no", PubkeyAuthentication: &yes}),
 	})
-	if n.dropIn() != "" || res.Changed || res.Policies["x"].Status != cpError || res.Policies["y"].Status != cpError ||
-		res.Policies["z"].Status != cpInapplicable {
-		t.Fatalf("conflict: results %+v, file %q", res.Policies, n.dropIn())
+	if want := sshServerHeader + "PubkeyAuthentication yes\nMaxAuthTries 3\n"; n.dropIn() != want {
+		t.Fatalf("conflict file:\n%s", n.dropIn())
+	}
+	for _, id := range []string{"x", "y"} {
+		if r := res.Policies[id]; r.Status != cpError || !strings.Contains(r.Message, "nothing was applied for: PermitRootLogin") ||
+			!strings.Contains(r.Message, "in force: MaxAuthTries") {
+			t.Errorf("%s: %+v", id, r)
+		}
+	}
+	if r := res.Policies["z"]; r.Status != cpCompliant || !strings.Contains(r.Message, "in force: PubkeyAuthentication") ||
+		!strings.Contains(r.Message, "left to policies with a higher priority: PermitRootLogin") {
+		t.Errorf("z: %+v", r)
+	}
+}
+
+func TestSyncSSHServerPartialProblems(t *testing.T) {
+	n := newSSHNode(t)
+	res := SyncSSHServer(context.Background(), n.deps, []SSHServerEntry{sshEntry("a", 1, &pb.SshServerPolicy{
+		Ciphers: []string{"chacha20-poly1305@openssh.com"}, AllowGroups: []string{"it-support"}, MaxAuthTries: 4,
+	})})
+	r := res.Policies["a"]
+	if r.Status != cpError || !strings.Contains(r.Message, "supports none of the Ciphers") ||
+		!strings.Contains(r.Message, "none of the allowed groups exists on this node: it-support") ||
+		!strings.Contains(r.Message, "in force: MaxAuthTries") {
+		t.Fatalf("result %+v", r)
+	}
+	if want := sshServerHeader + "MaxAuthTries 4\n"; n.dropIn() != want {
+		t.Fatalf("file:\n%s", n.dropIn())
 	}
 }
 
@@ -187,6 +234,10 @@ func TestSyncSSHServerRefusals(t *testing.T) {
 	}{
 		{"bad name", &pb.SshServerPolicy{Ciphers: []string{"aes256-gcm@openssh.com\nPermitRootLogin yes"}}, nil, cpError, "not an algorithm name"},
 		{"nothing supported", &pb.SshServerPolicy{Ciphers: []string{"chacha20-poly1305@openssh.com"}}, nil, cpError, "supports none of the Ciphers"},
+		{"unknown groups", &pb.SshServerPolicy{AllowGroups: []string{"it-support"}}, nil, cpError, "none of the allowed groups exists"},
+		{"group pattern", &pb.SshServerPolicy{AllowGroups: []string{"*"}}, nil, cpError, "not a group name"},
+		{"empty passwords", &pb.SshServerPolicy{PermitEmptyPasswords: func() *bool { v := true; return &v }()}, nil, cpError, "empty passwords"},
+		{"bad methods", &pb.SshServerPolicy{AuthenticationMethods: []string{"publickey password"}}, nil, cpError, "not a combination"},
 		{"sshd refuses", &pb.SshServerPolicy{Ciphers: []string{"aes256-ctr"}}, nil, cpError, "sshd refused the settings, nothing was changed"},
 		{"already broken", &pb.SshServerPolicy{Macs: []string{"hmac-sha2-512-etm@openssh.com"}},
 			func(n *sshNode) { n.broken = true }, cpError, "is not valid, nothing was changed"},

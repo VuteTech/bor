@@ -27,7 +27,7 @@ import { boolDisplay, groupPathLabel, targetLabel } from "./editors/kconfigCatal
 import { describeTaskEntry, describeUnitEntry, parseSystemdContent } from "./systemdModel";
 import { parseSelinuxContent } from "./selinuxModel";
 import { cryptoPolicyCommand, parseCryptoPolicyContent } from "./CryptoPolicyEditor";
-import { SSH_SERVER_LISTS, parseSshServerContent } from "./SshServerPolicyEditor";
+import { SSH_SERVER_LISTS, SSH_SERVER_SWITCHES, parseSshServerContent } from "./SshServerPolicyEditor";
 import { apparmorModeLabel, parseApparmorContent } from "./apparmorModel";
 import { parseUpdatesContent, updatesModeLabel, updatesRebootLabel } from "./updatesModel";
 
@@ -514,6 +514,16 @@ export function buildSettingsRows(policyType: string, content: string): Settings
 
   if (policyType === "SshServer") {
     const ssh = parseSshServerContent(content);
+    if (ssh.permitRootLogin) rows.push({ setting: "PermitRootLogin", value: ssh.permitRootLogin, locked: null });
+    for (const { field, keyword } of SSH_SERVER_SWITCHES) {
+      if (ssh[field] !== undefined) rows.push({ setting: keyword, value: ssh[field] ? "yes" : "no", locked: null });
+    }
+    if (ssh.authenticationMethods?.length) {
+      rows.push({ setting: "AuthenticationMethods", value: ssh.authenticationMethods.join(" or "), locked: null });
+    }
+    if (ssh.maxAuthTries) rows.push({ setting: "MaxAuthTries", value: String(ssh.maxAuthTries), locked: null });
+    if (ssh.loginGraceTimeSeconds) rows.push({ setting: "LoginGraceTime", value: `${ssh.loginGraceTimeSeconds} seconds`, locked: null });
+    if (ssh.allowGroups?.length) rows.push({ setting: "AllowGroups", value: ssh.allowGroups.join(", "), locked: null });
     for (const { field, keyword } of SSH_SERVER_LISTS) {
       if (ssh[field]?.length) rows.push({ setting: keyword, value: ssh[field].join(", "), locked: null });
     }

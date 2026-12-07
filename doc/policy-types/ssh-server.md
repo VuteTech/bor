@@ -1,29 +1,26 @@
 # SSH server
 
-The **SSH server** policy type sets the cryptographic algorithms the
-OpenSSH server (`sshd`) of a node offers: key exchange, ciphers, message
-authentication codes, the signature algorithms for host keys and user
-keys, and the smallest RSA key it accepts.
+The **SSH server** policy type controls the OpenSSH server (`sshd`) of a
+node: how users authenticate, which groups may log in, and which
+cryptographic algorithms the server offers.
 
-Typical uses: offering post-quantum key exchange first on every
-workstation that allows SSH logins, refusing RSA keys below 3072 bits, or
-removing SHA-1 key exchange and CBC ciphers from older installations.
+Typical uses: turning off password and root logins and letting only the
+IT support group in, requiring a key and a one-time code for every login,
+or offering post-quantum key exchange first and refusing RSA keys below
+3072 bits.
 
 It works on any distribution. On Fedora, RHEL and openSUSE the
-[System crypto policy](crypto-policy.md) also configures the SSH server,
-together with every other library; use this type when you want to manage
-the SSH server on its own or need lists the profiles do not offer. Where
-both apply, this policy wins for the settings it sets.
+[System crypto policy](crypto-policy.md) also configures the algorithms of
+the SSH server, together with every other library; where both apply, this
+policy wins for the settings it sets.
 
-The policy covers algorithms only. It does not manage logins
-(`PermitRootLogin`, `PasswordAuthentication` and the like), and it does
-not generate or remove host keys.
+The policy does not manage the port or listen addresses, forwarding or
+`Match` blocks, and it does not generate or remove host keys.
 
-!!! warning "A wrong list locks SSH clients out"
-    Each list replaces the node's own list for that setting. A client that
-    supports none of the listed algorithms can no longer connect. Bind the
-    policy to a test group first, and keep a session open while you check
-    that a new login works.
+!!! warning "These settings can lock people out of SSH"
+    Bind the policy to a test group first, and keep a session open while
+    you check that a new login works. The agent does not depend on SSH: if
+    a policy locks you out, change it in Bor and the node follows.
 
 ## Endpoint prerequisites
 
@@ -35,8 +32,39 @@ not generate or remove host keys.
 
 ## The editor
 
-Each list is the complete, ordered list for one `sshd_config` setting. An
-empty list is not managed: the node keeps its own.
+A setting that is left empty, zero or **Not managed** stays the node's
+own.
+
+### Authentication
+
+| Field | Setting | Notes |
+|---|---|---|
+| Root login | `PermitRootLogin` | **No**, **With a key only** (`prohibit-password`), **With a key, forced commands only** or **Yes**. |
+| Public key login | `PubkeyAuthentication` | |
+| Password login | `PasswordAuthentication` | |
+| Keyboard-interactive login | `KbdInteractiveAuthentication` | Prompts from PAM, such as one-time codes. PAM can also ask for the password this way, so turn it off as well to rule passwords out. Written as `ChallengeResponseAuthentication` for OpenSSH older than 8.7. |
+| Kerberos login | `GSSAPIAuthentication` | Single sign-on with a Kerberos ticket. |
+| Accounts with an empty password | `PermitEmptyPasswords` | A policy can only forbid them. |
+| Required method combinations | `AuthenticationMethods` | Each entry lists methods that must all succeed, separated by commas, for example `publickey,keyboard-interactive`. A login needs one of the entries. Every method named must also be allowed. |
+| Authentication attempts per connection | `MaxAuthTries` | 1 to 100. Each key a client offers counts as an attempt. |
+| Time allowed to log in | `LoginGraceTime` | 10 to 3600 seconds. |
+
+The editor warns when public key, password and keyboard-interactive login
+are all turned off.
+
+### Who may log in
+
+| Field | Setting | Notes |
+|---|---|---|
+| Allowed groups | `AllowGroups` | Only members of at least one of these groups may log in over SSH, root included. Patterns are not accepted. |
+
+A node that has none of the listed groups would lock everybody out, so the
+agent leaves `AllowGroups` alone there and the policy reports an
+**Error**. Its other settings still apply.
+
+### Cryptographic algorithms
+
+Each list is the complete, ordered list for one `sshd_config` setting.
 
 | Field | Setting | Notes |
 |---|---|---|
@@ -45,30 +73,35 @@ empty list is not managed: the node keeps its own.
 | Message authentication codes | `MACs` | Not used with the GCM and ChaCha20-Poly1305 ciphers. |
 | Host key algorithms | `HostKeyAlgorithms` | Signature algorithms offered for the host keys the node has. |
 | Accepted user key algorithms | `PubkeyAcceptedAlgorithms` | Users whose keys use another algorithm can no longer log in with them. Written as `PubkeyAcceptedKeyTypes` for OpenSSH older than 8.5. |
-| Smallest RSA key accepted | `RequiredRSASize` | In bits, 2048 to 16384; 0 leaves it to the node. Needs OpenSSH 9.1 or later and is skipped on older servers. |
+| Smallest RSA key accepted | `RequiredRSASize` | In bits, 2048 to 16384. Needs OpenSSH 9.1 or later and is skipped on older servers. |
 
 The post-quantum key exchange algorithms of OpenSSH are
 `mlkem768x25519-sha256` (OpenSSH 9.9 and later) and
 `sntrup761x25519-sha512` (OpenSSH 8.5 and later, also under the name
 `sntrup761x25519-sha512@openssh.com`). Both are hybrids with X25519.
 
-### One policy for several OpenSSH releases
-
 Algorithms that a node's OpenSSH does not know are left out on that node,
 and the compliance message lists them. A policy can therefore name
 `mlkem768x25519-sha256` first even when part of the fleet runs an older
-OpenSSH. If none of the algorithms of a list is known on a node, the node
-reports an **Error** and nothing is changed.
+OpenSSH. If none of the algorithms of a list is known on a node, that
+list is not applied there and the policy reports an **Error**.
 
 ## How several policies combine
 
-When several SSH server policies reach a node, the one with the highest
-binding priority applies as a whole and the others report
-**Inapplicable**, naming the winner.
+Policies that reach the same node are merged setting by setting: each
+setting takes its value from the policy with the highest binding priority
+that sets it. A baseline policy for every node and a second policy with a
+higher priority for one group, changing only what differs, is the
+intended use.
 
-Policies with the same, highest priority must produce the same result on
-that node. If they differ, the agent applies nothing and both report an
-**Error**: change a binding priority to say which one wins.
+The compliance message of each policy says which of its settings are in
+force and which are set by a policy with a higher priority. A policy whose
+settings are all set elsewhere reports **Inapplicable**.
+
+Policies with the same priority must agree on the settings they share. If
+they give a setting different values, that setting is not applied at all
+and both report an **Error** that names it; their other settings still
+apply. Change a binding priority to say which one wins.
 
 ## What happens on the node
 
@@ -109,7 +142,7 @@ On the node, as root:
 
 ```bash
 cat /etc/ssh/sshd_config.d/00-bor.conf
-sshd -T | grep -E '^(kexalgorithms|ciphers|macs|hostkeyalgorithms|pubkeyacceptedalgorithms|requiredrsasize) '
+sshd -T | grep -E '^(permitrootlogin|passwordauthentication|authenticationmethods|allowgroups|kexalgorithms|ciphers) '
 ```
 
 From a client, `ssh -vv <node> true 2>&1 | grep 'KEX algorithms'` prints
@@ -123,5 +156,8 @@ what the server offers.
 | **Error**: "the SSH server configuration is not valid, nothing was changed" | The node's configuration was broken before the policy arrived, for example missing host keys. Fix what the message names. |
 | **Error**: "sshd refused the settings, nothing was changed" | A name in the policy is not valid for that node's sshd. The message carries sshd's reason. |
 | **Error**: "supports none of the ..." | Every algorithm of that list is unknown to the node's OpenSSH. Add one it supports. |
+| **Error**: "none of the allowed groups exists on this node" | Create the group on the node, or through your directory, or bind a policy with other groups to those nodes. |
+| **Error**: "policies with the same priority give different values" | Two policies of equal priority disagree on the named setting. Change one binding's priority. |
+| Nobody can log in | Check **Allowed groups**, and that at least one login method is allowed and usable on the node. Change the policy in Bor; the agent applies it without SSH. |
 | **Non-compliant**: "another configuration file overrides" | A drop-in that sorts before `00-bor.conf`, or a setting above the `Include` line in `sshd_config`, sets the same keyword. Remove it. |
 | A client cannot connect any more | It supports none of the listed algorithms. Add one it supports, or update the client. |

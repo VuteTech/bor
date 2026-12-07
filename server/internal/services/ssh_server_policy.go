@@ -21,6 +21,22 @@ var sshAlgorithmNameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9@._+-]{0,79}$`)
 // sshServerMaxAlgorithms bounds each algorithm list.
 const sshServerMaxAlgorithms = 64
 
+// sshGroupNameRE is the charset of group names in AllowGroups. sshd
+// separates the names with spaces and reads "*", "?" and "!" as pattern
+// characters, so those are not accepted.
+var sshGroupNameRE = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.@$-]{0,63}$`)
+
+// sshAuthMethods are the methods AuthenticationMethods may name.
+var sshAuthMethods = map[string]bool{
+	"publickey": true, "password": true, "keyboard-interactive": true,
+	"gssapi-with-mic": true, "hostbased": true,
+}
+
+// sshPermitRootLogin are the values of PermitRootLogin.
+var sshPermitRootLogin = map[string]bool{
+	"yes": true, "prohibit-password": true, "forced-commands-only": true, "no": true,
+}
+
 // ValidateSSHServerPolicyContent validates SSH server policy JSON content.
 func ValidateSSHServerPolicyContent(content string) error {
 	if strings.TrimSpace(content) == "" {
@@ -62,8 +78,56 @@ func ValidateSSHServerPolicyContent(content string) error {
 		}
 		set = true
 	}
+	if v := pol.GetPermitRootLogin(); v != "" {
+		if !sshPermitRootLogin[v] {
+			return fmt.Errorf("root login: %q is not one of yes, prohibit-password, forced-commands-only, no", v)
+		}
+		set = true
+	}
+	if len(pol.GetAuthenticationMethods()) > 16 {
+		return fmt.Errorf("too many authentication method combinations (at most 16)")
+	}
+	for _, combo := range pol.GetAuthenticationMethods() {
+		for _, m := range strings.Split(combo, ",") {
+			if !sshAuthMethods[m] {
+				return fmt.Errorf("authentication methods: %q is not a method (publickey, password, keyboard-interactive, gssapi-with-mic, hostbased)", m)
+			}
+		}
+		set = true
+	}
+	if n := pol.GetMaxAuthTries(); n != 0 {
+		if n > 100 {
+			return fmt.Errorf("authentication attempts must be between 1 and 100")
+		}
+		set = true
+	}
+	if n := pol.GetLoginGraceTimeSeconds(); n != 0 {
+		if n < 10 || n > 3600 {
+			return fmt.Errorf("the login time limit must be between 10 and 3600 seconds")
+		}
+		set = true
+	}
+	if len(pol.GetAllowGroups()) > 64 {
+		return fmt.Errorf("too many allowed groups (at most 64)")
+	}
+	seenGroup := map[string]bool{}
+	for _, g := range pol.GetAllowGroups() {
+		if !sshGroupNameRE.MatchString(g) {
+			return fmt.Errorf("allowed groups: %q is not a group name", g)
+		}
+		if seenGroup[g] {
+			return fmt.Errorf("allowed groups: %q is listed more than once", g)
+		}
+		seenGroup[g] = true
+		set = true
+	}
+	set = set || pol.PasswordAuthentication != nil || pol.KbdInteractiveAuthentication != nil ||
+		pol.PubkeyAuthentication != nil || pol.PermitEmptyPasswords != nil || pol.GssapiAuthentication != nil
 	if !set {
-		return fmt.Errorf("SSH server policy sets nothing: fill in at least one list")
+		return fmt.Errorf("SSH server policy sets nothing: fill in at least one setting")
+	}
+	if pol.PermitEmptyPasswords != nil && pol.GetPermitEmptyPasswords() {
+		return fmt.Errorf("empty passwords cannot be allowed by policy")
 	}
 	return nil
 }

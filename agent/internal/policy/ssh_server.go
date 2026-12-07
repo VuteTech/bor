@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -38,6 +39,13 @@ var sshdIncludeRE = regexp.MustCompile(`(?im)^[ \t]*include[ \t]+.*sshd_config\.
 // the same rule.
 var sshAlgorithmNameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9@._+-]{0,79}$`)
 
+// sshGroupNameRE matches the group names AllowGroups takes; the server
+// applies the same rule.
+var sshGroupNameRE = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.@$-]{0,63}$`)
+
+// sshAuthMethodsRE matches one entry of AuthenticationMethods.
+var sshAuthMethodsRE = regexp.MustCompile(`^[a-z-]{1,32}(,[a-z-]{1,32}){0,7}$`)
+
 // sshVersionRE finds the version in the output of ssh -V.
 var sshVersionRE = regexp.MustCompile(`OpenSSH_(\d+)\.(\d+)`)
 
@@ -57,6 +65,8 @@ type SSHServerDeps struct {
 	Run func(ctx context.Context, name string, args ...string) ([]byte, error)
 	// HasServer reports whether sshd is installed.
 	HasServer func() bool
+	// GroupExists reports whether the node knows a group.
+	GroupExists func(name string) bool
 }
 
 // sbinPath finds a system binary even when the sbin directories are not
@@ -88,6 +98,10 @@ func DefaultSSHServerDeps() *SSHServerDeps {
 			_, err := sbinPath("sshd")
 			return err == nil
 		},
+		GroupExists: func(name string) bool {
+			_, err := user.LookupGroup(name)
+			return err == nil
+		},
 	}
 }
 
@@ -111,22 +125,57 @@ type SSHServerSyncResult struct {
 	Changed bool
 }
 
-// sshSetting is one algorithm list of a policy.
-type sshSetting struct {
-	keyword string // as written to the file
-	query   string // ssh -Q argument that lists what the node supports
-	names   []string
+// sshSettingOrder is every setting Bor manages, by the lowercase name
+// sshd -T prints for it, in the order they are written.
+var sshSettingOrder = []string{
+	"kexalgorithms", "ciphers", "macs", "hostkeyalgorithms", "pubkeyacceptedalgorithms", "requiredrsasize",
+	"permitrootlogin", "pubkeyauthentication", "passwordauthentication", "kbdinteractiveauthentication",
+	"gssapiauthentication", "permitemptypasswords", "authenticationmethods", "maxauthtries", "logingracetime",
+	"allowgroups",
 }
 
-// sshServerPlan is what a policy asks of this node.
-type sshServerPlan struct {
-	content string
-	// want holds the effective values to find in sshd -T, by lowercase
-	// keyword.
-	want map[string]string
-	// notes say what was left out on this node.
+// sshOldNames are the names older servers print for a setting.
+var sshOldNames = map[string]string{
+	"pubkeyacceptedalgorithms":     "pubkeyacceptedkeytypes",
+	"kbdinteractiveauthentication": "challengeresponseauthentication",
+}
+
+// sshValue is one setting a policy asks for.
+type sshValue struct {
+	keyword string // as written to the file
+	value   string
+}
+
+// sshPolicyPlan is what one policy asks of this node.
+type sshPolicyPlan struct {
+	// settings holds the usable settings, by their sshSettingOrder name.
+	settings map[string]sshValue
+	// notes say what was left out on this node without harm.
 	notes []string
-	err   string
+	// problems say which settings could not be used here; the rest of
+	// the policy still applies.
+	problems []string
+	// err rejects the whole policy.
+	err string
+}
+
+// sshEnv is what the node's OpenSSH supports, looked up once per sync.
+type sshEnv struct {
+	major, minor int
+	supported    map[string]map[string]bool
+}
+
+func (e *sshEnv) older(wantMajor, wantMinor int) bool {
+	return e.major > 0 && (e.major < wantMajor || (e.major == wantMajor && e.minor < wantMinor))
+}
+
+func newSSHEnv(ctx context.Context, d *SSHServerDeps) *sshEnv {
+	e := &sshEnv{supported: map[string]map[string]bool{}}
+	e.major, e.minor = opensshVersion(ctx, d)
+	for _, q := range []string{"kex", "cipher", "mac", "key-sig"} {
+		e.supported[q] = sshSupported(ctx, d, q)
+	}
+	return e
 }
 
 // opensshVersion returns the node's OpenSSH version, or 0, 0 when it is
@@ -159,99 +208,206 @@ func sshSupported(ctx context.Context, d *SSHServerDeps, query string) map[strin
 	return set
 }
 
-// planSSHServer renders a policy for this node's OpenSSH.
-func planSSHServer(ctx context.Context, d *SSHServerDeps, pol *pb.SshServerPolicy) sshServerPlan {
-	major, minor := opensshVersion(ctx, d)
-	known := major > 0
-	older := func(wantMajor, wantMinor int) bool {
-		return known && (major < wantMajor || (major == wantMajor && minor < wantMinor))
+func yesNo(v bool) string {
+	if v {
+		return "yes"
 	}
+	return "no"
+}
+
+// planSSHServer resolves a policy against this node's OpenSSH.
+func planSSHServer(d *SSHServerDeps, env *sshEnv, pol *pb.SshServerPolicy) sshPolicyPlan {
+	plan := sshPolicyPlan{settings: map[string]sshValue{}}
+	set := func(id, keyword, value string) { plan.settings[id] = sshValue{keyword, value} }
 
 	pubkeyKeyword := "PubkeyAcceptedAlgorithms"
-	if older(8, 5) {
+	if env.older(8, 5) {
 		pubkeyKeyword = "PubkeyAcceptedKeyTypes"
 	}
-	settings := []sshSetting{
-		{"KexAlgorithms", "kex", pol.GetKexAlgorithms()},
-		{"Ciphers", "cipher", pol.GetCiphers()},
-		{"MACs", "mac", pol.GetMacs()},
-		{"HostKeyAlgorithms", "key-sig", pol.GetHostKeyAlgorithms()},
-		{pubkeyKeyword, "key-sig", pol.GetPubkeyAcceptedAlgorithms()},
-	}
-	plan := sshServerPlan{want: map[string]string{}}
-	var b strings.Builder
-	b.WriteString(sshServerHeader)
-	for _, s := range settings {
+	for _, s := range []struct {
+		id, keyword, query string
+		names              []string
+	}{
+		{"kexalgorithms", "KexAlgorithms", "kex", pol.GetKexAlgorithms()},
+		{"ciphers", "Ciphers", "cipher", pol.GetCiphers()},
+		{"macs", "MACs", "mac", pol.GetMacs()},
+		{"hostkeyalgorithms", "HostKeyAlgorithms", "key-sig", pol.GetHostKeyAlgorithms()},
+		{"pubkeyacceptedalgorithms", pubkeyKeyword, "key-sig", pol.GetPubkeyAcceptedAlgorithms()},
+	} {
 		if len(s.names) == 0 {
 			continue
 		}
-		for _, n := range s.names {
-			if !sshAlgorithmNameRE.MatchString(n) {
-				return sshServerPlan{err: fmt.Sprintf("%q is not an algorithm name", n)}
-			}
-		}
-		supported := sshSupported(ctx, d, s.query)
+		supported := env.supported[s.query]
 		var keep, skipped []string
 		for _, n := range s.names {
-			if supported == nil || supported[n] {
+			switch {
+			case !sshAlgorithmNameRE.MatchString(n):
+				return sshPolicyPlan{err: fmt.Sprintf("%q is not an algorithm name", n)}
+			case supported == nil || supported[n]:
 				keep = append(keep, n)
-			} else {
+			default:
 				skipped = append(skipped, n)
 			}
 		}
 		if len(keep) == 0 {
-			return sshServerPlan{err: fmt.Sprintf("this node's OpenSSH supports none of the %s in the policy", s.keyword)}
+			plan.problems = append(plan.problems, fmt.Sprintf("this node's OpenSSH supports none of the %s in the policy", s.keyword))
+			continue
 		}
 		if len(skipped) > 0 {
 			plan.notes = append(plan.notes, fmt.Sprintf("%s not supported here: %s", s.keyword, strings.Join(skipped, ", ")))
 		}
-		value := strings.Join(keep, ",")
-		fmt.Fprintf(&b, "%s %s\n", s.keyword, value)
-		plan.want[strings.ToLower(s.keyword)] = value
+		set(s.id, s.keyword, strings.Join(keep, ","))
 	}
 	if size := pol.GetRequiredRsaSize(); size != 0 {
 		switch {
 		case size < 2048 || size > 16384:
-			return sshServerPlan{err: "the smallest RSA key size must be between 2048 and 16384 bits"}
-		case older(9, 1):
+			return sshPolicyPlan{err: "the smallest RSA key size must be between 2048 and 16384 bits"}
+		case env.older(9, 1):
 			plan.notes = append(plan.notes, "RequiredRSASize needs OpenSSH 9.1 or later")
 		default:
-			fmt.Fprintf(&b, "RequiredRSASize %d\n", size)
-			plan.want["requiredrsasize"] = strconv.FormatUint(uint64(size), 10)
+			set("requiredrsasize", "RequiredRSASize", strconv.FormatUint(uint64(size), 10))
 		}
 	}
-	if len(plan.want) == 0 {
-		return sshServerPlan{err: "nothing in the policy applies to this node's OpenSSH"}
+
+	switch v := pol.GetPermitRootLogin(); v {
+	case "":
+	case "yes", "prohibit-password", "forced-commands-only", "no":
+		set("permitrootlogin", "PermitRootLogin", v)
+	default:
+		return sshPolicyPlan{err: fmt.Sprintf("%q is not a value of PermitRootLogin", v)}
 	}
-	plan.content = b.String()
+	kbdKeyword := "KbdInteractiveAuthentication"
+	if env.older(8, 7) {
+		kbdKeyword = "ChallengeResponseAuthentication"
+	}
+	for _, b := range []struct {
+		id, keyword string
+		value       *bool
+	}{
+		{"pubkeyauthentication", "PubkeyAuthentication", pol.PubkeyAuthentication},
+		{"passwordauthentication", "PasswordAuthentication", pol.PasswordAuthentication},
+		{"kbdinteractiveauthentication", kbdKeyword, pol.KbdInteractiveAuthentication},
+		{"gssapiauthentication", "GSSAPIAuthentication", pol.GssapiAuthentication},
+		{"permitemptypasswords", "PermitEmptyPasswords", pol.PermitEmptyPasswords},
+	} {
+		if b.value != nil {
+			set(b.id, b.keyword, yesNo(*b.value))
+		}
+	}
+	if pol.GetPermitEmptyPasswords() {
+		return sshPolicyPlan{err: "empty passwords cannot be allowed by policy"}
+	}
+	if methods := pol.GetAuthenticationMethods(); len(methods) > 0 {
+		for _, m := range methods {
+			if !sshAuthMethodsRE.MatchString(m) {
+				return sshPolicyPlan{err: fmt.Sprintf("%q is not a combination of authentication methods", m)}
+			}
+		}
+		set("authenticationmethods", "AuthenticationMethods", strings.Join(methods, " "))
+	}
+	if n := pol.GetMaxAuthTries(); n != 0 {
+		if n > 100 {
+			return sshPolicyPlan{err: "authentication attempts must be between 1 and 100"}
+		}
+		set("maxauthtries", "MaxAuthTries", strconv.FormatUint(uint64(n), 10))
+	}
+	if n := pol.GetLoginGraceTimeSeconds(); n != 0 {
+		if n < 10 || n > 3600 {
+			return sshPolicyPlan{err: "the login time limit must be between 10 and 3600 seconds"}
+		}
+		set("logingracetime", "LoginGraceTime", strconv.FormatUint(uint64(n), 10))
+	}
+	if groups := pol.GetAllowGroups(); len(groups) > 0 {
+		known := false
+		for _, g := range groups {
+			if !sshGroupNameRE.MatchString(g) {
+				return sshPolicyPlan{err: fmt.Sprintf("%q is not a group name", g)}
+			}
+			known = known || d.GroupExists(g)
+		}
+		if known {
+			set("allowgroups", "AllowGroups", strings.Join(groups, " "))
+		} else {
+			// Nobody could log in: keep the node's own setting.
+			plan.problems = append(plan.problems, "none of the allowed groups exists on this node: "+strings.Join(groups, ", "))
+		}
+	}
 	return plan
 }
 
-// SyncSSHServer makes the SSH server offer the algorithms the
-// highest-priority entry asks for and reports every entry's compliance.
-// Without entries it removes Bor's configuration file.
-func SyncSSHServer(ctx context.Context, d *SSHServerDeps, entries []SSHServerEntry) SSHServerSyncResult {
-	res := SSHServerSyncResult{Policies: map[string]SSHServerResult{}}
-	all := func(status pb.ComplianceStatus, msg string) SSHServerSyncResult {
-		for _, e := range entries {
-			res.Policies[e.ID] = SSHServerResult{status, msg}
+// sshMerged is the result of merging the policies of a node.
+type sshMerged struct {
+	// content is the file to write, empty when no setting remains.
+	content string
+	// owners names, for each setting written, the policies it comes from.
+	owners map[string][]string
+	// winner names the policy a setting comes from, for messages.
+	winner map[string]string
+	// conflicts holds the settings that policies of equal priority set
+	// differently; they are not written.
+	conflicts map[string]bool
+	// keyword is the name of each setting as written.
+	keyword map[string]string
+	want    map[string]string
+}
+
+// mergeSSHServer takes each setting from the policy with the highest
+// priority that sets it. Policies of the same priority must agree on a
+// setting: nothing says which of them should win.
+func mergeSSHServer(sorted []SSHServerEntry, plans map[string]sshPolicyPlan) sshMerged {
+	m := sshMerged{owners: map[string][]string{}, winner: map[string]string{}, conflicts: map[string]bool{},
+		keyword: map[string]string{}, want: map[string]string{}}
+	var b strings.Builder
+	for _, id := range sshSettingOrder {
+		var top []SSHServerEntry
+		for _, e := range sorted { // highest priority first
+			if _, ok := plans[e.ID].settings[id]; !ok {
+				continue
+			}
+			if len(top) > 0 && e.Priority != top[0].Priority {
+				break
+			}
+			top = append(top, e)
 		}
-		return res
-	}
-	file := d.path(SSHServerDropInPath)
-	if len(entries) == 0 {
-		if err := os.Remove(file); err == nil {
-			res.Changed = true
-			if d.HasServer() {
-				_ = reloadSSHServer(ctx, d)
+		if len(top) == 0 {
+			continue
+		}
+		v := plans[top[0].ID].settings[id]
+		m.keyword[id] = v.keyword
+		for _, e := range top[1:] {
+			if plans[e.ID].settings[id].value != v.value {
+				m.conflicts[id] = true
 			}
 		}
+		for _, e := range top {
+			m.owners[id] = append(m.owners[id], e.ID)
+		}
+		if m.conflicts[id] {
+			continue
+		}
+		m.winner[id] = top[0].Name
+		m.want[id] = v.value
+		fmt.Fprintf(&b, "%s %s\n", v.keyword, v.value)
+	}
+	if b.Len() > 0 {
+		m.content = sshServerHeader + b.String()
+	}
+	return m
+}
+
+// SyncSSHServer merges the bound policies setting by setting, makes the
+// SSH server use the result and reports every entry's compliance. Without
+// entries, or when no setting remains, it removes Bor's configuration
+// file.
+func SyncSSHServer(ctx context.Context, d *SSHServerDeps, entries []SSHServerEntry) SSHServerSyncResult {
+	res := SSHServerSyncResult{Policies: map[string]SSHServerResult{}}
+	if len(entries) > 0 && !d.HasServer() {
+		for _, e := range entries {
+			res.Policies[e.ID] = SSHServerResult{pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
+				"this node has no SSH server (sshd is not installed)"}
+		}
 		return res
 	}
-	if !d.HasServer() {
-		return all(pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE, "this node has no SSH server (sshd is not installed)")
-	}
-
 	sorted := append([]SSHServerEntry(nil), entries...)
 	sort.SliceStable(sorted, func(i, j int) bool {
 		if sorted[i].Priority != sorted[j].Priority {
@@ -259,65 +415,148 @@ func SyncSSHServer(ctx context.Context, d *SSHServerDeps, entries []SSHServerEnt
 		}
 		return sorted[i].ID < sorted[j].ID
 	})
-	winner := sorted[0]
-	plan := planSSHServer(ctx, d, winner.Policy)
-	// Policies of the same, highest priority must agree: a setting has
-	// one value and nothing says which of them should win.
-	for _, e := range sorted[1:] {
-		if e.Priority != winner.Priority {
-			break
+	plans := make(map[string]sshPolicyPlan, len(sorted))
+	if len(sorted) > 0 {
+		env := newSSHEnv(ctx, d)
+		for _, e := range sorted {
+			plans[e.ID] = planSSHServer(d, env, e.Policy)
 		}
-		if other := planSSHServer(ctx, d, e.Policy); other.content != plan.content || other.err != plan.err {
-			for _, o := range sorted {
-				if o.Priority == winner.Priority {
-					res.Policies[o.ID] = SSHServerResult{pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR,
-						"several SSH server policies with the same priority ask for different settings; nothing was applied"}
-					continue
-				}
-				res.Policies[o.ID] = SSHServerResult{pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
-					"an SSH server policy with a higher priority takes precedence"}
+	}
+	merged := mergeSSHServer(sorted, plans)
+
+	var effective map[string]string
+	applyErr := ""
+	if merged.content == "" {
+		if err := os.Remove(d.path(SSHServerDropInPath)); err == nil {
+			res.Changed = true
+			if d.HasServer() {
+				_ = reloadSSHServer(ctx, d)
 			}
-			return res
 		}
+	} else {
+		effective, applyErr, res.Changed = applySSHServer(ctx, d, merged.content)
 	}
 
-	status, msg := pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, plan.err
-	if plan.err == "" {
-		status, msg, res.Changed = applySSHServer(ctx, d, &plan)
-	}
 	for _, e := range sorted {
-		if e.Priority == winner.Priority {
-			res.Policies[e.ID] = SSHServerResult{status, msg}
-			continue
-		}
-		res.Policies[e.ID] = SSHServerResult{pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
-			fmt.Sprintf("the policy %q has a higher priority and takes precedence", winner.Name)}
+		res.Policies[e.ID] = sshPolicyResult(e, plans[e.ID], &merged, effective, applyErr)
 	}
 	return res
 }
 
-// applySSHServer writes the planned file unless it is already in place,
-// checks the configuration, reloads the server and reports the outcome.
-// A file that sshd refuses is taken back.
-func applySSHServer(ctx context.Context, d *SSHServerDeps, plan *sshServerPlan) (status pb.ComplianceStatus, msg string, changed bool) {
+// sshPolicyResult reports one policy: which of its settings are in
+// force, which a policy of higher priority sets, and what went wrong.
+func sshPolicyResult(e SSHServerEntry, plan sshPolicyPlan, merged *sshMerged, effective map[string]string, applyErr string) SSHServerResult {
 	const errStatus = pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR
+	if plan.err != "" {
+		return SSHServerResult{errStatus, plan.err}
+	}
+	owns := func(id string) bool {
+		for _, o := range merged.owners[id] {
+			if o == e.ID {
+				return true
+			}
+		}
+		return false
+	}
+	var won, conflicting, differ []string
+	overridden := map[string][]string{}
+	for _, id := range sshSettingOrder {
+		if _, ok := plan.settings[id]; !ok {
+			continue
+		}
+		keyword := merged.keyword[id]
+		switch {
+		case !owns(id):
+			overridden[merged.winner[id]] = append(overridden[merged.winner[id]], keyword)
+		case merged.conflicts[id]:
+			conflicting = append(conflicting, keyword)
+		default:
+			won = append(won, keyword)
+			if effective != nil && sshEffective(effective, id) != merged.want[id] {
+				differ = append(differ, keyword)
+			}
+		}
+	}
+	var parts []string
+	status := pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT
+	switch {
+	case len(conflicting) > 0:
+		status = errStatus
+		parts = append(parts, "policies with the same priority give different values, so nothing was applied for: "+strings.Join(conflicting, ", "))
+	case len(plan.problems) > 0:
+		status = errStatus
+	}
+	parts = append(parts, plan.problems...)
+	switch {
+	case len(won) == 0:
+	case applyErr != "":
+		status = errStatus
+		parts = append(parts, applyErr)
+	case len(differ) > 0:
+		if status != errStatus {
+			status = pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT
+		}
+		parts = append(parts, "another configuration file overrides: "+strings.Join(differ, ", "))
+	default:
+		parts = append(parts, "in force: "+strings.Join(won, ", "))
+	}
+	names := make([]string, 0, len(overridden))
+	for name := range overridden {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if name == "" { // the higher priority policies disagree among themselves
+			parts = append(parts, "left to policies with a higher priority: "+strings.Join(overridden[name], ", "))
+			continue
+		}
+		parts = append(parts, fmt.Sprintf("set by the policy %q with a higher priority: %s", name, strings.Join(overridden[name], ", ")))
+	}
+	if status == pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT && len(won) == 0 {
+		status = pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE
+		if len(names) == 0 {
+			parts = append(parts, "nothing in the policy applies to this node's OpenSSH")
+		}
+	}
+	parts = append(parts, plan.notes...)
+	return SSHServerResult{status, strings.Join(parts, "; ")}
+}
+
+// sshEffective reads a setting from sshd -T output, under its current or
+// its older name.
+func sshEffective(effective map[string]string, id string) string {
+	v, ok := effective[id]
+	if !ok {
+		v = effective[sshOldNames[id]]
+	}
+	if id == "permitrootlogin" && v == "without-password" {
+		return "prohibit-password"
+	}
+	return v
+}
+
+// applySSHServer writes the file unless it is already in place, checks
+// the configuration and reloads the server. It returns the effective
+// configuration, or what went wrong. A file that sshd refuses is taken
+// back.
+func applySSHServer(ctx context.Context, d *SSHServerDeps, content string) (effective map[string]string, problem string, changed bool) {
 	mainConfig, mainErr := os.ReadFile(d.path(sshdMainConfigPath))
 	if mainErr != nil {
-		return errStatus, fmt.Sprintf("cannot read %s: %v", sshdMainConfigPath, mainErr), false
+		return nil, fmt.Sprintf("cannot read %s: %v", sshdMainConfigPath, mainErr), false
 	}
 	if !sshdIncludeRE.Match(mainConfig) {
-		return errStatus, sshdMainConfigPath + " does not include /etc/ssh/sshd_config.d/*.conf, so a drop-in file would have no effect", false
+		return nil, sshdMainConfigPath + " does not include /etc/ssh/sshd_config.d/*.conf, so a drop-in file would have no effect", false
 	}
 	file := d.path(SSHServerDropInPath)
 	previous, readErr := os.ReadFile(file) //nolint:gosec // G304: fixed path under the test root
-	if readErr != nil || !bytes.Equal(previous, []byte(plan.content)) {
+	if readErr != nil || !bytes.Equal(previous, []byte(content)) {
 		// Do not touch a configuration that is broken already: the check
 		// below could not tell whose fault a failure is.
 		if out, err := d.Run(ctx, "sshd", "-t"); err != nil {
-			return errStatus, "the SSH server configuration is not valid, nothing was changed: " + lastLine(out, err), false
+			return nil, "the SSH server configuration is not valid, nothing was changed: " + lastLine(out, err), false
 		}
-		if err := WriteFileAtomically(file, []byte(plan.content)); err != nil {
-			return errStatus, fmt.Sprintf("cannot write %s: %v", SSHServerDropInPath, err), false
+		if err := WriteFileAtomically(file, []byte(content)); err != nil {
+			return nil, fmt.Sprintf("cannot write %s: %v", SSHServerDropInPath, err), false
 		}
 		if out, err := d.Run(ctx, "sshd", "-t"); err != nil {
 			reason := lastLine(out, err)
@@ -328,52 +567,34 @@ func applySSHServer(ctx context.Context, d *SSHServerDeps, plan *sshServerPlan) 
 				undoErr = os.Remove(file)
 			}
 			if undoErr != nil {
-				return errStatus, fmt.Sprintf("sshd refused the settings (%s) and the previous file could not be put back: %v", reason, undoErr), true
+				return nil, fmt.Sprintf("sshd refused the settings (%s) and the previous file could not be put back: %v", reason, undoErr), true
 			}
-			return errStatus, "sshd refused the settings, nothing was changed: " + reason, false
+			return nil, "sshd refused the settings, nothing was changed: " + reason, false
 		}
 		changed = true
 		if err := reloadSSHServer(ctx, d); err != nil {
-			return pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT,
-				fmt.Sprintf("the settings were written but the SSH server could not be reloaded: %v", err), true
+			return nil, fmt.Sprintf("the settings were written but the SSH server could not be reloaded: %v", err), true
 		}
 	}
 
 	out, err := d.Run(ctx, "sshd", "-T")
 	if err != nil {
-		return errStatus, "cannot read the effective SSH server configuration: " + lastLine(out, err), changed
+		return nil, "cannot read the effective SSH server configuration: " + lastLine(out, err), changed
 	}
-	effective := map[string]string{}
+	effective = map[string]string{}
 	for _, line := range strings.Split(string(out), "\n") {
-		if key, value, ok := strings.Cut(strings.TrimSpace(line), " "); ok {
-			effective[strings.ToLower(key)] = value
+		key, value, ok := strings.Cut(strings.TrimSpace(line), " ")
+		if !ok {
+			continue
 		}
-	}
-	// Newer servers print the old PubkeyAcceptedKeyTypes under its new name.
-	if v, ok := plan.want["pubkeyacceptedkeytypes"]; ok && effective["pubkeyacceptedkeytypes"] == "" {
-		delete(plan.want, "pubkeyacceptedkeytypes")
-		plan.want["pubkeyacceptedalgorithms"] = v
-	}
-	keys := make([]string, 0, len(plan.want))
-	for k := range plan.want {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	var differ []string
-	for _, k := range keys {
-		if effective[k] != plan.want[k] {
-			differ = append(differ, k)
+		key = strings.ToLower(key)
+		// Settings that take several values are printed one per line.
+		if old, seen := effective[key]; seen {
+			value = old + " " + value
 		}
+		effective[key] = value
 	}
-	if len(differ) > 0 {
-		return pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT,
-			"another configuration file overrides: " + strings.Join(differ, ", "), changed
-	}
-	msg = fmt.Sprintf("the SSH server uses the policy's algorithms (%d settings)", len(plan.want))
-	if len(plan.notes) > 0 {
-		msg += "; " + strings.Join(plan.notes, "; ")
-	}
-	return pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT, msg, changed
+	return effective, "", changed
 }
 
 // reloadSSHServer reloads the running SSH server. A server that is not

@@ -9,18 +9,22 @@ package bor.policy.v1;
 option go_package = "github.com/VuteTech/Bor/server/pkg/grpc/policy;policy";
 
 // SshServerPolicy sets the cryptographic algorithms the OpenSSH server of
-// a node offers. The agent writes them to a drop-in file in
-// /etc/ssh/sshd_config.d, checks the configuration with sshd -t and
-// reloads the server. Nodes without an SSH server report the policy as
-// not applicable.
+// a node offers, how users authenticate and which groups may log in. The
+// agent writes the settings to a drop-in file in /etc/ssh/sshd_config.d,
+// checks the configuration with sshd -t and reloads the server. Nodes
+// without an SSH server report the policy as not applicable.
 //
-// Every list is the complete, ordered list for its setting; an empty list
-// leaves the setting to the node. Algorithms the node's OpenSSH does not
-// know are left out there, so one policy fits several releases. Host keys
-// are not generated or removed.
+// A setting that is left unset (an empty list, zero, or an absent
+// optional field) is left to the node. Every list is the complete list
+// for its setting. Algorithms the node's OpenSSH does not know are left
+// out there, so one policy fits several releases. Host keys are not
+// generated or removed.
 //
-// When several SshServerPolicies reach a node, the one with the highest
-// binding priority applies.
+// When several SshServerPolicies reach a node they are merged setting by
+// setting: each setting takes its value from the policy with the highest
+// binding priority that sets it. Policies of the same priority that give
+// a setting different values leave that setting alone and report an
+// error.
 message SshServerPolicy {
   // KexAlgorithms: key exchange algorithms, most preferred first.
   repeated string kex_algorithms = 1;
@@ -37,4 +41,32 @@ message SshServerPolicy {
   // RequiredRSASize: the smallest RSA key accepted, in bits. Zero leaves
   // it to the node. Needs OpenSSH 9.1 or later; older servers ignore it.
   uint32 required_rsa_size = 6;
+
+  // PermitRootLogin: "yes", "prohibit-password", "forced-commands-only"
+  // or "no". Empty leaves it to the node.
+  string permit_root_login = 7;
+  // PasswordAuthentication.
+  optional bool password_authentication = 8;
+  // KbdInteractiveAuthentication (ChallengeResponseAuthentication before
+  // OpenSSH 8.7): prompts from PAM, such as one-time codes.
+  optional bool kbd_interactive_authentication = 9;
+  // PubkeyAuthentication.
+  optional bool pubkey_authentication = 10;
+  // PermitEmptyPasswords.
+  optional bool permit_empty_passwords = 11;
+  // GSSAPIAuthentication: Kerberos single sign-on.
+  optional bool gssapi_authentication = 12;
+  // AuthenticationMethods: each entry is one accepted combination, a
+  // comma-separated list of methods that must all succeed, for example
+  // "publickey,keyboard-interactive". A login needs one of the entries.
+  repeated string authentication_methods = 13;
+  // MaxAuthTries: authentication attempts per connection. Zero leaves it
+  // to the node.
+  uint32 max_auth_tries = 14;
+  // LoginGraceTime in seconds: how long a connection may take to
+  // authenticate. Zero leaves it to the node.
+  uint32 login_grace_time_seconds = 15;
+  // AllowGroups: only members of these groups may log in. A node that has
+  // none of the groups keeps its own setting and reports an error.
+  repeated string allow_groups = 16;
 }

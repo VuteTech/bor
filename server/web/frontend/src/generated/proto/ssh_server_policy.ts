@@ -10,18 +10,22 @@ export const protobufPackage = "bor.policy.v1";
 
 /**
  * SshServerPolicy sets the cryptographic algorithms the OpenSSH server of
- * a node offers. The agent writes them to a drop-in file in
- * /etc/ssh/sshd_config.d, checks the configuration with sshd -t and
- * reloads the server. Nodes without an SSH server report the policy as
- * not applicable.
+ * a node offers, how users authenticate and which groups may log in. The
+ * agent writes the settings to a drop-in file in /etc/ssh/sshd_config.d,
+ * checks the configuration with sshd -t and reloads the server. Nodes
+ * without an SSH server report the policy as not applicable.
  *
- * Every list is the complete, ordered list for its setting; an empty list
- * leaves the setting to the node. Algorithms the node's OpenSSH does not
- * know are left out there, so one policy fits several releases. Host keys
- * are not generated or removed.
+ * A setting that is left unset (an empty list, zero, or an absent
+ * optional field) is left to the node. Every list is the complete list
+ * for its setting. Algorithms the node's OpenSSH does not know are left
+ * out there, so one policy fits several releases. Host keys are not
+ * generated or removed.
  *
- * When several SshServerPolicies reach a node, the one with the highest
- * binding priority applies.
+ * When several SshServerPolicies reach a node they are merged setting by
+ * setting: each setting takes its value from the policy with the highest
+ * binding priority that sets it. Policies of the same priority that give
+ * a setting different values leave that setting alone and report an
+ * error.
  */
 export interface SshServerPolicy {
   /** KexAlgorithms: key exchange algorithms, most preferred first. */
@@ -45,4 +49,53 @@ export interface SshServerPolicy {
    * it to the node. Needs OpenSSH 9.1 or later; older servers ignore it.
    */
   required_rsa_size: number;
+  /**
+   * PermitRootLogin: "yes", "prohibit-password", "forced-commands-only"
+   * or "no". Empty leaves it to the node.
+   */
+  permit_root_login: string;
+  /** PasswordAuthentication. */
+  password_authentication?:
+    | boolean
+    | undefined;
+  /**
+   * KbdInteractiveAuthentication (ChallengeResponseAuthentication before
+   * OpenSSH 8.7): prompts from PAM, such as one-time codes.
+   */
+  kbd_interactive_authentication?:
+    | boolean
+    | undefined;
+  /** PubkeyAuthentication. */
+  pubkey_authentication?:
+    | boolean
+    | undefined;
+  /** PermitEmptyPasswords. */
+  permit_empty_passwords?:
+    | boolean
+    | undefined;
+  /** GSSAPIAuthentication: Kerberos single sign-on. */
+  gssapi_authentication?:
+    | boolean
+    | undefined;
+  /**
+   * AuthenticationMethods: each entry is one accepted combination, a
+   * comma-separated list of methods that must all succeed, for example
+   * "publickey,keyboard-interactive". A login needs one of the entries.
+   */
+  authentication_methods: string[];
+  /**
+   * MaxAuthTries: authentication attempts per connection. Zero leaves it
+   * to the node.
+   */
+  max_auth_tries: number;
+  /**
+   * LoginGraceTime in seconds: how long a connection may take to
+   * authenticate. Zero leaves it to the node.
+   */
+  login_grace_time_seconds: number;
+  /**
+   * AllowGroups: only members of these groups may log in. A node that has
+   * none of the groups keeps its own setting and reports an error.
+   */
+  allow_groups: string[];
 }

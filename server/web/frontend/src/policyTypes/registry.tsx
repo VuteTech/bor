@@ -187,7 +187,43 @@ function validateSshServer(content: string): string | null {
     if (typeof size !== "number" || size < 2048 || size > 16384) return "The smallest RSA key size must be between 2048 and 16384 bits";
     set = true;
   }
-  return set ? null : "Fill in at least one list before saving";
+  const root = parsed.permitRootLogin;
+  if (root !== undefined && root !== "") {
+    if (!["yes", "prohibit-password", "forced-commands-only", "no"].includes(root as string)) return "Root login has an unknown value";
+    set = true;
+  }
+  for (const field of ["pubkeyAuthentication", "passwordAuthentication", "kbdInteractiveAuthentication", "gssapiAuthentication", "permitEmptyPasswords"]) {
+    if (parsed[field] === undefined) continue;
+    if (typeof parsed[field] !== "boolean") return `${field} must be true or false`;
+    set = true;
+  }
+  if (parsed.permitEmptyPasswords === true) return "Empty passwords cannot be allowed by policy";
+  const method = "(publickey|password|keyboard-interactive|gssapi-with-mic|hostbased)";
+  const methods = new RegExp(`^${method}(,${method})*$`);
+  const lists: [string, RegExp, string][] = [
+    ["authenticationMethods", methods, "is not a combination of authentication methods"],
+    ["allowGroups", /^[A-Za-z0-9_][A-Za-z0-9_.@$-]{0,63}$/, "is not a group name"],
+  ];
+  for (const [field, pattern, message] of lists) {
+    const list = parsed[field];
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) return `${field} must be a list`;
+    for (const item of list) {
+      if (typeof item !== "string" || !pattern.test(item)) return `"${String(item)}" ${message}`;
+    }
+    set = set || list.length > 0;
+  }
+  const limits: [string, number, number, string][] = [
+    ["maxAuthTries", 1, 100, "Authentication attempts must be between 1 and 100"],
+    ["loginGraceTimeSeconds", 10, 3600, "The time allowed to log in must be between 10 and 3600 seconds"],
+  ];
+  for (const [field, min, max, message] of limits) {
+    const n = parsed[field];
+    if (n === undefined || n === 0) continue;
+    if (typeof n !== "number" || n < min || n > max) return message;
+    set = true;
+  }
+  return set ? null : "Set at least one setting before saving";
 }
 
 function validateSessionAccess(content: string): string | null {
@@ -452,15 +488,15 @@ export const POLICY_TYPES: Record<PolicyTypeId, PolicyTypeDef> = {
     label: "SSH server",
     technicalName: "sshd",
     category: "system",
-    tagline: "The algorithms the OpenSSH server offers",
+    tagline: "Logins, allowed groups and algorithms of the OpenSSH server",
     description:
-      "Set the key exchange algorithms, ciphers, MACs and signature algorithms of the OpenSSH server, for example to offer post-quantum key exchange first or to refuse small RSA keys. The agent writes a drop-in file, checks it with sshd -t before reloading the server and takes it back if sshd refuses it. The policy with the highest binding priority applies. Nodes without an SSH server report the policy as inapplicable.",
+      "Control how users authenticate to the OpenSSH server (root login, passwords, keys, required method combinations), which groups may log in, and which key exchange algorithms, ciphers, MACs and signature algorithms it offers. The agent writes a drop-in file, checks it with sshd -t before reloading the server and takes it back if sshd refuses it. Policies bound to the same node are merged per setting by binding priority. Nodes without an SSH server report the policy as inapplicable.",
     manages: ["/etc/ssh/sshd_config.d/00-bor.conf", "A reload of the running SSH server after a change"],
     appliesTo: ["Nodes with the OpenSSH server whose sshd_config includes /etc/ssh/sshd_config.d/*.conf"],
     examples: [
-      "Offer post-quantum key exchange first on every workstation that allows SSH logins",
-      "Refuse RSA keys below 3072 bits",
-      "Remove SHA-1 key exchange and CBC ciphers from older installations",
+      "Turn off password and root logins and let only the IT support group in",
+      "Require a key and a one-time code for every login",
+      "Offer post-quantum key exchange first and refuse RSA keys below 3072 bits",
     ],
     docsHref: `${DOCS_BASE}/ssh-server.md`,
     Icon: TerminalIcon,
