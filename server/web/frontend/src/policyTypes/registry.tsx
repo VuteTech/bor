@@ -165,6 +165,9 @@ function validateCryptoPolicy(content: string): string | null {
   return null;
 }
 
+const SSH_PUBLIC_KEY_RE =
+  /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]{32,}={0,2}( [A-Za-z0-9@._:+-]{1,128})?$/;
+
 function validateSshServer(content: string): string | null {
   const parsed = parseObject(content);
   if (!parsed) return "SSH server policy content is not valid JSON";
@@ -187,12 +190,33 @@ function validateSshServer(content: string): string | null {
     if (typeof size !== "number" || size < 2048 || size > 16384) return "The smallest RSA key size must be between 2048 and 16384 bits";
     set = true;
   }
-  const root = parsed.permitRootLogin;
-  if (root !== undefined && root !== "") {
-    if (!["yes", "prohibit-password", "forced-commands-only", "no"].includes(root as string)) return "Root login has an unknown value";
+  const choices: [string, string[]][] = [
+    ["permitRootLogin", ["yes", "prohibit-password", "forced-commands-only", "no"]],
+    ["allowTcpForwarding", ["yes", "local", "remote", "no"]],
+    ["logLevel", ["QUIET", "FATAL", "ERROR", "INFO", "VERBOSE", "DEBUG"]],
+    ["authorizedKeysLocation", ["home", "system", "none"]],
+  ];
+  for (const [field, allowed] of choices) {
+    const v = parsed[field];
+    if (v === undefined || v === "") continue;
+    if (typeof v !== "string" || !allowed.includes(v)) return `${field} has an unknown value`;
     set = true;
   }
-  for (const field of ["pubkeyAuthentication", "passwordAuthentication", "kbdInteractiveAuthentication", "gssapiAuthentication", "permitEmptyPasswords"]) {
+  if (parsed.banner !== undefined && parsed.banner !== "") {
+    if (typeof parsed.banner !== "string" || parsed.banner.length > 4096) return "The banner is too long (at most 4096 characters)";
+    set = true;
+  }
+  if (parsed.replaceWeakHostKeys === true) set = true;
+  for (const field of [
+    "pubkeyAuthentication",
+    "passwordAuthentication",
+    "kbdInteractiveAuthentication",
+    "gssapiAuthentication",
+    "permitEmptyPasswords",
+    "allowAgentForwarding",
+    "x11Forwarding",
+    "permitTunnel",
+  ]) {
     if (parsed[field] === undefined) continue;
     if (typeof parsed[field] !== "boolean") return `${field} must be true or false`;
     set = true;
@@ -203,6 +227,8 @@ function validateSshServer(content: string): string | null {
   const lists: [string, RegExp, string][] = [
     ["authenticationMethods", methods, "is not a combination of authentication methods"],
     ["allowGroups", /^[A-Za-z0-9_][A-Za-z0-9_.@$-]{0,63}$/, "is not a group name"],
+    ["trustedUserCaKeys", SSH_PUBLIC_KEY_RE, "is not a public key (type, key and an optional comment without spaces)"],
+    ["revokedKeys", SSH_PUBLIC_KEY_RE, "is not a public key (type, key and an optional comment without spaces)"],
   ];
   for (const [field, pattern, message] of lists) {
     const list = parsed[field];
@@ -216,6 +242,9 @@ function validateSshServer(content: string): string | null {
   const limits: [string, number, number, string][] = [
     ["maxAuthTries", 1, 100, "Authentication attempts must be between 1 and 100"],
     ["loginGraceTimeSeconds", 10, 3600, "The time allowed to log in must be between 10 and 3600 seconds"],
+    ["clientAliveIntervalSeconds", 15, 3600, "The idle probe interval must be between 15 and 3600 seconds"],
+    ["clientAliveCountMax", 1, 10, "Unanswered probes must be between 1 and 10"],
+    ["maxSessions", 1, 100, "Sessions per connection must be between 1 and 100"],
   ];
   for (const [field, min, max, message] of limits) {
     const n = parsed[field];
@@ -488,10 +517,15 @@ export const POLICY_TYPES: Record<PolicyTypeId, PolicyTypeDef> = {
     label: "SSH server",
     technicalName: "sshd",
     category: "system",
-    tagline: "Logins, allowed groups and algorithms of the OpenSSH server",
+    tagline: "Logins, access, certificates and algorithms of the OpenSSH server",
     description:
-      "Control how users authenticate to the OpenSSH server (root login, passwords, keys, required method combinations), which groups may log in, and which key exchange algorithms, ciphers, MACs and signature algorithms it offers. The agent writes a drop-in file, checks it with sshd -t before reloading the server and takes it back if sshd refuses it. Policies bound to the same node are merged per setting by binding priority. Nodes without an SSH server report the policy as inapplicable.",
-    manages: ["/etc/ssh/sshd_config.d/00-bor.conf", "A reload of the running SSH server after a change"],
+      "Control how users authenticate to the OpenSSH server (root login, passwords, keys, required method combinations), which groups may log in, which certificate authorities and keys are trusted or revoked, session limits and forwarding, and which key exchange algorithms, ciphers, MACs and signature algorithms it offers. Weak host keys can be replaced. The agent writes a drop-in file, checks it with sshd -t before reloading the server and takes it back if sshd refuses it. Policies bound to the same node are merged per setting by binding priority. Nodes without an SSH server report the policy as inapplicable.",
+    manages: [
+      "/etc/ssh/sshd_config.d/00-bor.conf",
+      "/etc/ssh/bor-banner, /etc/ssh/bor-user-ca.pub and /etc/ssh/bor-revoked-keys, when the policy sets them",
+      "Weak host keys in /etc/ssh, when the policy asks to replace them",
+      "A reload of the running SSH server after a change",
+    ],
     appliesTo: ["Nodes with the OpenSSH server whose sshd_config includes /etc/ssh/sshd_config.d/*.conf"],
     examples: [
       "Turn off password and root logins and let only the IT support group in",

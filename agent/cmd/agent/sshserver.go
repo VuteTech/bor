@@ -84,14 +84,14 @@ func triggerSSHServerSync(ctx context.Context, client *policyclient.Client, cfg 
 	defer sshServerSyncMu.Unlock()
 
 	entries := sshServerCacheEntries()
-	suppressManagedWrites(cfg, policy.SSHServerDropInPath)
+	suppressManagedWrites(cfg, policy.SSHServerManagedFiles...)
 	defer updateWatcher(cfg)
 
 	syncCtx, cancel := context.WithTimeout(ctx, sshServerSyncTimeout)
 	defer cancel()
 	result := policy.SyncSSHServer(syncCtx, policy.DefaultSSHServerDeps(), entries)
 	if len(entries) == 0 && result.Changed {
-		log.Println("SSH server policy synced (0 policies): the configuration file was removed")
+		log.Println("SSH server policy synced (0 policies): the configuration files were removed")
 	}
 	for _, e := range entries {
 		r := result.Policies[e.ID]
@@ -103,17 +103,25 @@ func triggerSSHServerSync(ctx context.Context, client *policyclient.Client, cfg 
 	}
 }
 
-// sshServerManagedPaths returns the file the watcher guards for this
-// type, while it exists.
+// sshServerManagedPaths returns the files the watcher guards for this
+// type, while they exist: the drop-in and the files it points to.
 func sshServerManagedPaths() []string {
-	if _, err := os.Stat(policy.SSHServerDropInPath); err == nil {
-		return []string{policy.SSHServerDropInPath}
+	var paths []string
+	for _, f := range policy.SSHServerManagedFiles {
+		if _, err := os.Stat(f); err == nil {
+			paths = append(paths, f)
+		}
 	}
-	return nil
+	return paths
 }
 
 // isSSHServerManagedPath reports whether a tampered path belongs to this
 // type.
 func isSSHServerManagedPath(path string) bool {
-	return path == policy.SSHServerDropInPath
+	for _, f := range policy.SSHServerManagedFiles {
+		if path == f {
+			return true
+		}
+	}
+	return false
 }

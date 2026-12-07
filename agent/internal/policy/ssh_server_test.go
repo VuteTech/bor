@@ -23,7 +23,8 @@ type sshNode struct {
 	version string
 	reloads int
 	// broken makes sshd -t fail whatever the drop-in holds.
-	broken bool
+	broken      bool
+	keygenFails bool
 	// override is a value another file sets first, by lowercase keyword.
 	override map[string]string
 }
@@ -54,6 +55,12 @@ func (n *sshNode) dropIn() string {
 }
 
 func (n *sshNode) run(_ context.Context, name string, args ...string) ([]byte, error) {
+	if name == "ssh-keygen" {
+		return n.keygen(args)
+	}
+	if name == "restorecon" {
+		return nil, nil
+	}
 	switch name + " " + strings.Join(args, " ") {
 	case "ssh -V":
 		return []byte(n.version + "\n"), nil
@@ -90,6 +97,32 @@ func (n *sshNode) run(_ context.Context, name string, args ...string) ([]byte, e
 		return nil, nil
 	}
 	return nil, errors.New("not found")
+}
+
+// keygen fakes ssh-keygen: -l reads the size and type from the fixture's
+// public key file ("<bits> <TYPE>"), -t writes a new pair.
+func (n *sshNode) keygen(args []string) ([]byte, error) {
+	file := args[len(args)-1]
+	if args[0] == "-l" {
+		data, err := os.ReadFile(file)
+		f := strings.Fields(string(data))
+		if err != nil || len(f) != 2 {
+			return nil, errors.New("not a key")
+		}
+		return []byte(f[0] + " SHA256:abc root@host (" + f[1] + ")\n"), nil
+	}
+	if n.keygenFails {
+		return []byte("ssh-keygen: disk full\n"), errors.New("exit status 1")
+	}
+	if err := os.WriteFile(file, []byte("new private key"), 0o600); err != nil {
+		return nil, err
+	}
+	return nil, os.WriteFile(file+".pub", []byte("4096 RSA"), 0o600)
+}
+
+func (n *sshNode) read(p string) string {
+	data, _ := os.ReadFile(filepath.Join(n.deps.Root, p))
+	return string(data)
 }
 
 func sshEntry(id string, priority int32, pol *pb.SshServerPolicy) SSHServerEntry {
@@ -260,5 +293,91 @@ func TestSyncSSHServerRefusals(t *testing.T) {
 				t.Errorf("the node changed: file %q, reloads %d", n.dropIn(), n.reloads)
 			}
 		})
+	}
+}
+
+const testSSHKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa user-ca"
+
+func TestSyncSSHServerFiles(t *testing.T) {
+	no := false
+	n := newSSHNode(t)
+	entries := []SSHServerEntry{sshEntry("a", 1, &pb.SshServerPolicy{
+		Banner: "Authorised use only.\nActivity is logged.", TrustedUserCaKeys: []string{testSSHKey},
+		AuthorizedKeysLocation: "none", ClientAliveIntervalSeconds: 300, ClientAliveCountMax: 3, MaxSessions: 4,
+		AllowTcpForwarding: "local", X11Forwarding: &no, LogLevel: "VERBOSE",
+	})}
+	res := SyncSSHServer(context.Background(), n.deps, entries)
+	want := sshServerHeader + "TrustedUserCAKeys /etc/ssh/bor-user-ca.pub\nAuthorizedKeysFile none\n" +
+		"ClientAliveInterval 300\nClientAliveCountMax 3\nMaxSessions 4\nAllowTcpForwarding local\nX11Forwarding no\n" +
+		"Banner /etc/ssh/bor-banner\nLogLevel VERBOSE\n"
+	if r := res.Policies["a"]; !res.Changed || r.Status != cpCompliant || n.dropIn() != want {
+		t.Fatalf("changed %v, result %+v, file:\n%s", res.Changed, r, n.dropIn())
+	}
+	if got := n.read(sshBannerPath); got != "Authorised use only.\nActivity is logged.\n" {
+		t.Errorf("banner %q", got)
+	}
+	if got := n.read(sshUserCAPath); got != testSSHKey+"\n" {
+		t.Errorf("CA file %q", got)
+	}
+
+	// A CA file edited by hand is written again, with a reload.
+	n.write(sshUserCAPath, "ssh-ed25519 AAAAintruder\n")
+	if res = SyncSSHServer(context.Background(), n.deps, entries); !res.Changed || n.read(sshUserCAPath) != testSSHKey+"\n" || n.reloads != 2 {
+		t.Fatalf("tampered CA file not restored (reloads %d): %q", n.reloads, n.read(sshUserCAPath))
+	}
+
+	// A policy without the banner removes its file; the CA file stays.
+	entries[0].Policy.Banner = ""
+	if res = SyncSSHServer(context.Background(), n.deps, entries); !res.Changed || n.read(sshBannerPath) != "" ||
+		n.read(sshUserCAPath) == "" || strings.Contains(n.dropIn(), "Banner") {
+		t.Fatalf("banner not removed: %q\n%s", n.read(sshBannerPath), n.dropIn())
+	}
+
+	// Unbinding removes every file.
+	if res = SyncSSHServer(context.Background(), n.deps, nil); !res.Changed || n.dropIn() != "" || n.read(sshUserCAPath) != "" {
+		t.Fatalf("removal left files behind")
+	}
+
+	// A refused configuration puts every file back.
+	n = newSSHNode(t)
+	bad := []SSHServerEntry{sshEntry("a", 1, &pb.SshServerPolicy{Banner: "x", Ciphers: []string{"aes256-ctr"}})}
+	if r := SyncSSHServer(context.Background(), n.deps, bad).Policies["a"]; r.Status != cpError || n.dropIn() != "" || n.read(sshBannerPath) != "" {
+		t.Fatalf("refused: %+v, banner %q", r, n.read(sshBannerPath))
+	}
+}
+
+func TestSyncSSHServerHostKeys(t *testing.T) {
+	n := newSSHNode(t)
+	for name, pub := range map[string]string{"rsa": "2048 RSA", "dsa": "1024 DSA", "ed25519": "256 ED25519"} {
+		n.write("/etc/ssh/ssh_host_"+name+"_key", "old "+name)
+		n.write("/etc/ssh/ssh_host_"+name+"_key.pub", pub)
+	}
+	entries := []SSHServerEntry{sshEntry("a", 1, &pb.SshServerPolicy{ReplaceWeakHostKeys: true})}
+
+	// A failing ssh-keygen leaves the old keys in place.
+	n.keygenFails = true
+	res := SyncSSHServer(context.Background(), n.deps, entries)
+	if r := res.Policies["a"]; r.Status != cpError || !strings.Contains(r.Message, "disk full") || res.Changed ||
+		n.read("/etc/ssh/ssh_host_rsa_key") != "old rsa" || n.read("/etc/ssh/ssh_host_dsa_key.pub") != "1024 DSA" {
+		t.Fatalf("failed keygen: %+v, rsa %q", r, n.read("/etc/ssh/ssh_host_rsa_key"))
+	}
+
+	n.keygenFails = false
+	res = SyncSSHServer(context.Background(), n.deps, entries)
+	r := res.Policies["a"]
+	if !res.Changed || r.Status != cpCompliant || !strings.Contains(r.Message, "host keys replaced") || n.reloads != 1 {
+		t.Fatalf("changed %v, reloads %d, result %+v", res.Changed, n.reloads, r)
+	}
+	if n.read("/etc/ssh/ssh_host_rsa_key.pub") != "4096 RSA" || n.read("/etc/ssh/ssh_host_dsa_key") != "" ||
+		n.read("/etc/ssh/ssh_host_ed25519_key") != "old ed25519" {
+		t.Errorf("keys after replacement: rsa %q, dsa %q", n.read("/etc/ssh/ssh_host_rsa_key.pub"), n.read("/etc/ssh/ssh_host_dsa_key"))
+	}
+	if n.read(SSHHostKeyBackupDir+"/ssh_host_rsa_key") != "old rsa" || n.read(SSHHostKeyBackupDir+"/ssh_host_dsa_key.pub") != "1024 DSA" {
+		t.Errorf("old keys were not kept")
+	}
+
+	// Nothing weak is left: the next sync does nothing.
+	if res = SyncSSHServer(context.Background(), n.deps, entries); res.Changed || n.reloads != 1 || res.Policies["a"].Status != cpCompliant {
+		t.Fatalf("second sync: changed %v, %+v", res.Changed, res.Policies["a"])
 	}
 }

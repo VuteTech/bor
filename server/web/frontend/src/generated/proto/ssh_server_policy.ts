@@ -18,8 +18,8 @@ export const protobufPackage = "bor.policy.v1";
  * A setting that is left unset (an empty list, zero, or an absent
  * optional field) is left to the node. Every list is the complete list
  * for its setting. Algorithms the node's OpenSSH does not know are left
- * out there, so one policy fits several releases. Host keys are not
- * generated or removed.
+ * out there, so one policy fits several releases. Host keys are left
+ * alone unless replace_weak_host_keys is set.
  *
  * When several SshServerPolicies reach a node they are merged setting by
  * setting: each setting takes its value from the policy with the highest
@@ -98,4 +98,69 @@ export interface SshServerPolicy {
    * none of the groups keeps its own setting and reports an error.
    */
   allow_groups: string[];
+  /**
+   * ClientAliveInterval in seconds: how often an idle client is probed.
+   * Zero leaves it to the node.
+   */
+  client_alive_interval_seconds: number;
+  /**
+   * ClientAliveCountMax: unanswered probes after which the session is
+   * closed. Zero leaves it to the node.
+   */
+  client_alive_count_max: number;
+  /** MaxSessions: sessions per connection. Zero leaves it to the node. */
+  max_sessions: number;
+  /**
+   * AllowTcpForwarding: "yes", "local", "remote" or "no". Empty leaves it
+   * to the node.
+   */
+  allow_tcp_forwarding: string;
+  /** AllowAgentForwarding. */
+  allow_agent_forwarding?:
+    | boolean
+    | undefined;
+  /** X11Forwarding. */
+  x11_forwarding?:
+    | boolean
+    | undefined;
+  /** PermitTunnel: tun device forwarding. */
+  permit_tunnel?:
+    | boolean
+    | undefined;
+  /**
+   * Banner: text shown before authentication. The agent keeps it in
+   * /etc/ssh/bor-banner. Empty leaves the banner to the node.
+   */
+  banner: string;
+  /**
+   * LogLevel: "QUIET", "FATAL", "ERROR", "INFO", "VERBOSE" or "DEBUG".
+   * Empty leaves it to the node.
+   */
+  log_level: string;
+  /**
+   * TrustedUserCAKeys: public keys of the certificate authorities whose
+   * user certificates are accepted, one key per entry in authorized_keys
+   * format. The agent keeps them in /etc/ssh/bor-user-ca.pub.
+   */
+  trusted_user_ca_keys: string[];
+  /**
+   * RevokedKeys: public keys that are refused, one per entry. The agent
+   * keeps them in /etc/ssh/bor-revoked-keys.
+   */
+  revoked_keys: string[];
+  /**
+   * AuthorizedKeysFile: where the keys of a user are read from. "home"
+   * is .ssh/authorized_keys in the home directory; "system" is
+   * /etc/ssh/authorized_keys/<user>, which users cannot change; "none"
+   * accepts no keys, only certificates. Empty leaves it to the node.
+   */
+  authorized_keys_location: string;
+  /**
+   * Replace weak host keys: RSA host keys below 3072 bits are replaced by
+   * a new 4096-bit key and DSA host keys are removed. The old keys are
+   * moved to /var/lib/bor/agent/ssh-host-keys. The node's host key
+   * fingerprints change, so clients that know the node see a warning.
+   * Removing the policy does not put the old keys back.
+   */
+  replace_weak_host_keys: boolean;
 }

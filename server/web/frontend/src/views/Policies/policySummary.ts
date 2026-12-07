@@ -27,7 +27,7 @@ import { boolDisplay, groupPathLabel, targetLabel } from "./editors/kconfigCatal
 import { describeTaskEntry, describeUnitEntry, parseSystemdContent } from "./systemdModel";
 import { parseSelinuxContent } from "./selinuxModel";
 import { cryptoPolicyCommand, parseCryptoPolicyContent } from "./CryptoPolicyEditor";
-import { SSH_SERVER_LISTS, SSH_SERVER_SWITCHES, parseSshServerContent } from "./SshServerPolicyEditor";
+import { SSH_SERVER_CHOICES, SSH_SERVER_LISTS, SSH_SERVER_SWITCHES, parseSshServerContent } from "./SshServerPolicyEditor";
 import { apparmorModeLabel, parseApparmorContent } from "./apparmorModel";
 import { parseUpdatesContent, updatesModeLabel, updatesRebootLabel } from "./updatesModel";
 
@@ -514,7 +514,16 @@ export function buildSettingsRows(policyType: string, content: string): Settings
 
   if (policyType === "SshServer") {
     const ssh = parseSshServerContent(content);
-    if (ssh.permitRootLogin) rows.push({ setting: "PermitRootLogin", value: ssh.permitRootLogin, locked: null });
+    for (const { field, keyword, options } of SSH_SERVER_CHOICES) {
+      if (ssh[field]) rows.push({ setting: keyword, value: options.find((o) => o.value === ssh[field])?.label ?? ssh[field], locked: null });
+    }
+    if (ssh.trustedUserCaKeys?.length) rows.push({ setting: "TrustedUserCAKeys", value: `${ssh.trustedUserCaKeys.length} keys`, locked: null });
+    if (ssh.revokedKeys?.length) rows.push({ setting: "RevokedKeys", value: `${ssh.revokedKeys.length} keys`, locked: null });
+    if (ssh.clientAliveIntervalSeconds) rows.push({ setting: "ClientAliveInterval", value: `${ssh.clientAliveIntervalSeconds} seconds`, locked: null });
+    if (ssh.clientAliveCountMax) rows.push({ setting: "ClientAliveCountMax", value: String(ssh.clientAliveCountMax), locked: null });
+    if (ssh.maxSessions) rows.push({ setting: "MaxSessions", value: String(ssh.maxSessions), locked: null });
+    if (ssh.banner) rows.push({ setting: "Banner", value: ssh.banner, locked: null });
+    if (ssh.replaceWeakHostKeys) rows.push({ setting: "Weak host keys", value: "Replaced", locked: null });
     for (const { field, keyword } of SSH_SERVER_SWITCHES) {
       if (ssh[field] !== undefined) rows.push({ setting: keyword, value: ssh[field] ? "yes" : "no", locked: null });
     }

@@ -1,8 +1,10 @@
 # SSH server
 
 The **SSH server** policy type controls the OpenSSH server (`sshd`) of a
-node: how users authenticate, which groups may log in, and which
-cryptographic algorithms the server offers.
+node: how users authenticate, which groups may log in, which certificate
+authorities and keys are trusted, session limits and forwarding, and which
+cryptographic algorithms the server offers. It can also replace weak host
+keys.
 
 Typical uses: turning off password and root logins and letting only the
 IT support group in, requiring a key and a one-time code for every login,
@@ -14,8 +16,8 @@ It works on any distribution. On Fedora, RHEL and openSUSE the
 the SSH server, together with every other library; where both apply, this
 policy wins for the settings it sets.
 
-The policy does not manage the port or listen addresses, forwarding or
-`Match` blocks, and it does not generate or remove host keys.
+The policy does not manage the port or listen addresses or `Match`
+blocks.
 
 !!! warning "These settings can lock people out of SSH"
     Bind the policy to a test group first, and keep a session open while
@@ -61,6 +63,52 @@ are all turned off.
 A node that has none of the listed groups would lock everybody out, so the
 agent leaves `AllowGroups` alone there and the policy reports an
 **Error**. Its other settings still apply.
+
+### Keys and certificates
+
+| Field | Setting | Notes |
+|---|---|---|
+| Trusted user certificate authorities | `TrustedUserCAKeys` | Public keys of the authorities whose user certificates are accepted. Users then log in with a short-lived certificate instead of a key in `authorized_keys`. The agent keeps the keys in `/etc/ssh/bor-user-ca.pub`. |
+| Where user keys are read from | `AuthorizedKeysFile` | **The home directory** (`.ssh/authorized_keys`), **`/etc/ssh/authorized_keys/<user>`**, which users cannot change, or **Nowhere: certificates only**. |
+| Revoked keys | `RevokedKeys` | Public keys that are refused, including CA keys and the keys inside certificates. The agent keeps them in `/etc/ssh/bor-revoked-keys`. |
+
+A key is entered as its type, the key and an optional comment without
+spaces, as in a `.pub` file. Options such as `command=` are not accepted.
+
+With `AuthorizedKeysFile` set to anything but the home directory, the keys
+users keep in their home directories stop working. Bor does not create
+`/etc/ssh/authorized_keys/<user>` files; deploy them by other means, or
+use certificates.
+
+### Sessions and forwarding
+
+| Field | Setting | Notes |
+|---|---|---|
+| Probe idle clients every | `ClientAliveInterval` | 15 to 3600 seconds. |
+| Unanswered probes before disconnecting | `ClientAliveCountMax` | 1 to 10. With the interval, it closes connections whose client no longer answers. It does not log out a user who is merely idle. |
+| Sessions per connection | `MaxSessions` | 1 to 100. |
+| TCP port forwarding | `AllowTcpForwarding` | **Not allowed**, **Local only**, **Remote only** or **Allowed**. |
+| SSH agent forwarding | `AllowAgentForwarding` | |
+| X11 forwarding | `X11Forwarding` | |
+| Tunnel devices | `PermitTunnel` | |
+| Banner shown before login | `Banner` | Text of up to 4096 characters, kept in `/etc/ssh/bor-banner`. |
+| Log level | `LogLevel` | `VERBOSE` records the fingerprint of the key used for each login. |
+
+### Host keys
+
+**Replace weak host keys** replaces RSA host keys below 3072 bits with a
+new 4096-bit key and removes DSA host keys. The old keys are moved to
+`/var/lib/bor/agent/ssh-host-keys` on the node.
+
+!!! warning "Host key fingerprints change"
+    Clients that have connected to an affected node before warn that the
+    host key changed, and automation that pins host keys stops connecting
+    until its known hosts are updated. Removing the policy does not put
+    the old keys back; to do that by hand, move them from the backup
+    directory to `/etc/ssh` and reload the SSH server.
+
+When any policy that reaches a node turns this on, it applies there,
+whatever the priorities.
 
 ### Cryptographic algorithms
 
@@ -108,15 +156,16 @@ apply. Change a binding priority to say which one wins.
 1. The agent checks the current configuration with `sshd -t`. If it is
    already invalid, nothing is changed and the policy reports an
    **Error**.
-2. It writes `/etc/ssh/sshd_config.d/00-bor.conf`. sshd uses the first
-   value it reads for a setting, and this file is read before the
-   distribution's own drop-ins.
-3. It runs `sshd -t` again. If sshd refuses the settings, the agent puts
-   the previous file back and reports the reason.
-4. It reloads the running SSH server (`sshd.service` or `ssh.service`).
+2. It replaces weak host keys, if the policy asks for it.
+3. It writes `/etc/ssh/sshd_config.d/00-bor.conf` and the banner, CA and
+   revoked key files the policy sets. sshd uses the first value it reads
+   for a setting, and the drop-in is read before the distribution's own.
+4. It runs `sshd -t` again. If sshd refuses the result, the agent puts
+   the previous files and host keys back and reports the reason.
+5. It reloads the running SSH server (`sshd.service` or `ssh.service`).
    Open sessions stay connected. A server that is started per connection
    reads the file at the next connection.
-5. It reads the effective configuration with `sshd -T` and reports
+6. It reads the effective configuration with `sshd -T` and reports
    **Compliant** when every setting has the policy's value, and
    **Non-compliant** when another file overrides one.
 
@@ -126,15 +175,16 @@ algorithms within moments.
 
 ### Tamper protection
 
-The agent watches `/etc/ssh/sshd_config.d/00-bor.conf`. If it is changed
-or deleted by hand, the agent writes it again, reloads the server and
-reports a tamper event.
+The agent watches `/etc/ssh/sshd_config.d/00-bor.conf`,
+`/etc/ssh/bor-banner`, `/etc/ssh/bor-user-ca.pub` and
+`/etc/ssh/bor-revoked-keys`. If one is changed or deleted by hand, the
+agent writes it again, reloads the server and reports a tamper event.
 
 ### Removal
 
 When no SSH server policy reaches the node any more, the agent deletes
-the file and reloads the server, which returns to the distribution's
-settings.
+its files and reloads the server, which returns to the distribution's
+settings. Replaced host keys stay replaced.
 
 ## Verify
 
@@ -158,6 +208,8 @@ what the server offers.
 | **Error**: "supports none of the ..." | Every algorithm of that list is unknown to the node's OpenSSH. Add one it supports. |
 | **Error**: "none of the allowed groups exists on this node" | Create the group on the node, or through your directory, or bind a policy with other groups to those nodes. |
 | **Error**: "policies with the same priority give different values" | Two policies of equal priority disagree on the named setting. Change one binding's priority. |
+| **Error**: "weak host keys were not replaced" | `ssh-keygen` failed or the old key could not be moved; the message carries the reason and the old keys are still in place. |
+| Clients warn that the host key changed | Expected after **Replace weak host keys**. Remove the old entry with `ssh-keygen -R <node>` on the client. |
 | Nobody can log in | Check **Allowed groups**, and that at least one login method is allowed and usable on the node. Change the policy in Bor; the agent applies it without SSH. |
 | **Non-compliant**: "another configuration file overrides" | A drop-in that sorts before `00-bor.conf`, or a setting above the `Include` line in `sshd_config`, sets the same keyword. Remove it. |
 | A client cannot connect any more | It supports none of the listed algorithms. Add one it supports, or update the client. |

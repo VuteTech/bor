@@ -32,6 +32,36 @@ var sshAuthMethods = map[string]bool{
 	"gssapi-with-mic": true, "hostbased": true,
 }
 
+// sshKeyTypes are the public key types accepted in key lists.
+var sshKeyTypes = map[string]bool{
+	"ssh-ed25519": true, "ssh-rsa": true,
+	"ecdsa-sha2-nistp256": true, "ecdsa-sha2-nistp384": true, "ecdsa-sha2-nistp521": true,
+	"sk-ssh-ed25519@openssh.com": true, "sk-ecdsa-sha2-nistp256@openssh.com": true,
+}
+
+var (
+	sshKeyBlobRE    = regexp.MustCompile(`^[A-Za-z0-9+/]+={0,2}$`)
+	sshKeyCommentRE = regexp.MustCompile(`^[A-Za-z0-9@._:+-]+$`)
+)
+
+// validSSHPublicKey checks one public key in authorized_keys format:
+// type, base64 key and an optional comment, separated by single spaces.
+// The keys are written into files sshd reads line by line, so options
+// and anything else are refused.
+func validSSHPublicKey(line string) bool {
+	f := strings.Split(line, " ")
+	if len(f) < 2 || len(f) > 3 || !sshKeyTypes[f[0]] {
+		return false
+	}
+	if len(f[1]) < 32 || len(f[1]) > 8192 || !sshKeyBlobRE.MatchString(f[1]) {
+		return false
+	}
+	return len(f) == 2 || (len(f[2]) <= 128 && sshKeyCommentRE.MatchString(f[2]))
+}
+
+// sshBannerMaxLen bounds the banner text.
+const sshBannerMaxLen = 4096
+
 // sshPermitRootLogin are the values of PermitRootLogin.
 var sshPermitRootLogin = map[string]bool{
 	"yes": true, "prohibit-password": true, "forced-commands-only": true, "no": true,
@@ -121,6 +151,69 @@ func ValidateSSHServerPolicyContent(content string) error {
 		seenGroup[g] = true
 		set = true
 	}
+	for _, n := range []struct {
+		name     string
+		value    uint32
+		min, max uint32
+	}{
+		{"the idle probe interval", pol.GetClientAliveIntervalSeconds(), 15, 3600},
+		{"the number of unanswered idle probes", pol.GetClientAliveCountMax(), 1, 10},
+		{"sessions per connection", pol.GetMaxSessions(), 1, 100},
+	} {
+		if n.value == 0 {
+			continue
+		}
+		if n.value < n.min || n.value > n.max {
+			return fmt.Errorf("%s must be between %d and %d", n.name, n.min, n.max)
+		}
+		set = true
+	}
+	for _, e := range []struct {
+		name, value string
+		allowed     []string
+	}{
+		{"TCP forwarding", pol.GetAllowTcpForwarding(), []string{"yes", "local", "remote", "no"}},
+		{"log level", pol.GetLogLevel(), []string{"QUIET", "FATAL", "ERROR", "INFO", "VERBOSE", "DEBUG"}},
+		{"authorized keys location", pol.GetAuthorizedKeysLocation(), []string{"home", "system", "none"}},
+	} {
+		if e.value == "" {
+			continue
+		}
+		ok := false
+		for _, a := range e.allowed {
+			ok = ok || a == e.value
+		}
+		if !ok {
+			return fmt.Errorf("%s: %q is not one of %s", e.name, e.value, strings.Join(e.allowed, ", "))
+		}
+		set = true
+	}
+	if b := pol.GetBanner(); b != "" {
+		if len(b) > sshBannerMaxLen {
+			return fmt.Errorf("the banner is longer than %d bytes", sshBannerMaxLen)
+		}
+		for _, r := range b {
+			if r != '\n' && r != '\t' && (r < 0x20 || r == 0x7f) {
+				return fmt.Errorf("the banner contains control characters")
+			}
+		}
+		set = true
+	}
+	for _, keys := range []struct {
+		name  string
+		lines []string
+	}{{"trusted user CA keys", pol.GetTrustedUserCaKeys()}, {"revoked keys", pol.GetRevokedKeys()}} {
+		if len(keys.lines) > 64 {
+			return fmt.Errorf("too many %s (at most 64)", keys.name)
+		}
+		for i, k := range keys.lines {
+			if !validSSHPublicKey(k) {
+				return fmt.Errorf("%s: entry %d is not a public key (type, key and an optional comment without spaces)", keys.name, i+1)
+			}
+			set = true
+		}
+	}
+	set = set || pol.GetReplaceWeakHostKeys() || pol.AllowAgentForwarding != nil || pol.X11Forwarding != nil || pol.PermitTunnel != nil
 	set = set || pol.PasswordAuthentication != nil || pol.KbdInteractiveAuthentication != nil ||
 		pol.PubkeyAuthentication != nil || pol.PermitEmptyPasswords != nil || pol.GssapiAuthentication != nil
 	if !set {
