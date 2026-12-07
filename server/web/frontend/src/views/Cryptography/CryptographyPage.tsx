@@ -43,7 +43,7 @@ import { useToast } from "../../components/ToastHost";
 import { createReport } from "../../apiClient/reportsApi";
 import { CryptoPlanModal } from "./CryptoPlanModal";
 import { StatCard, type StatColor } from "../../components/StatCard";
-import { hasFeature, hasGlobalPermission, FEATURE_COMPLIANCE_REPORTS } from "../../apiClient/permissions";
+import { hasFeature, hasGlobalPermission, hasPermission, FEATURE_COMPLIANCE_REPORTS } from "../../apiClient/permissions";
 import {
   downloadCryptoInventory,
   fetchFleetCryptoInventory,
@@ -139,6 +139,7 @@ export const CryptographyPage: React.FC = () => {
   const reportsOn = hasFeature(FEATURE_COMPLIANCE_REPORTS);
   const canPlan = reportsOn && hasGlobalPermission("report:manage");
   const canReport = reportsOn && hasGlobalPermission("report:create");
+  const canSetPolicy = hasPermission("policy:create");
   const navigate = useNavigate();
   const { addToast } = useToast();
   // The remediation plan, by finding key.
@@ -401,7 +402,21 @@ export const CryptographyPage: React.FC = () => {
                     <Td dataLabel="Area">{CATEGORY_LABELS[f.category] ?? f.category}</Td>
                     <Td dataLabel="Component">{f.component}</Td>
                     <Td dataLabel="Use">{USAGE_LABELS[f.usage] ?? f.usage}</Td>
-                    <Td dataLabel="Algorithm">{describe(f)}</Td>
+                    <Td dataLabel="Algorithm">
+                      {describe(f)}
+                      {canSetPolicy && f.category === "system_policy" && f.component === "crypto-policies" && (
+                        <>
+                          {" "}
+                          <Link
+                            to="/policies/new?type=CryptoPolicy"
+                            state={{ from: "/cryptography" }}
+                            aria-label={`Create a system crypto policy to replace ${describe(f)}`}
+                          >
+                            Set with a policy
+                          </Link>
+                        </>
+                      )}
+                    </Td>
                     <Td dataLabel="Status">
                       <CryptoStatusLabel status={f.status} />
                     </Td>
