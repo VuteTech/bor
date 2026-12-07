@@ -885,6 +885,8 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				systemdSnapshotStaging = nil
 				selinuxCacheReplace(nil)
 				selinuxSnapshotStaging = nil
+				cryptoPolicyCacheReplace(nil)
+				cryptoPolicySnapshotStaging = nil
 				apparmorCacheReplace(nil)
 				apparmorSnapshotStaging = nil
 				updatesCacheReplace(nil)
@@ -905,6 +907,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				go triggerDiskEncryptionSync(ctx, client, cfg)
 				go triggerSystemdSync(ctx, client, cfg)
 				go triggerSelinuxSync(ctx, client, cfg)
+				go triggerCryptoPolicySync(ctx, client, cfg)
 				go triggerApparmorSync(ctx, client, cfg)
 				go triggerUpdatesSync(ctx, client, cfg)
 				if *postInitialSync {
@@ -998,6 +1001,11 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				systemdSnapshotStaging = make(map[string]systemdCacheEntry)
 			}
 			systemdSnapshotStaging[pi.ID] = systemdCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SystemdPolicy}
+		case "CryptoPolicy":
+			if cryptoPolicySnapshotStaging == nil {
+				cryptoPolicySnapshotStaging = make(map[string]cryptoPolicyCacheEntry)
+			}
+			cryptoPolicySnapshotStaging[pi.ID] = cryptoPolicyCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.CryptoPolicy}
 		case "Selinux":
 			if selinuxSnapshotStaging == nil {
 				selinuxSnapshotStaging = make(map[string]selinuxCacheEntry)
@@ -1121,6 +1129,8 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 			// Swap SELinux and AppArmor staging into their caches.
 			selinuxCacheReplace(selinuxSnapshotStaging)
 			selinuxSnapshotStaging = nil
+			cryptoPolicyCacheReplace(cryptoPolicySnapshotStaging)
+			cryptoPolicySnapshotStaging = nil
 			apparmorCacheReplace(apparmorSnapshotStaging)
 			apparmorSnapshotStaging = nil
 			updatesCacheReplace(updatesSnapshotStaging)
@@ -1144,6 +1154,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 			go triggerDiskEncryptionSync(ctx, client, cfg)
 			go triggerSystemdSync(ctx, client, cfg)
 			go triggerSelinuxSync(ctx, client, cfg)
+			go triggerCryptoPolicySync(ctx, client, cfg)
 			go triggerApparmorSync(ctx, client, cfg)
 			go triggerUpdatesSync(ctx, client, cfg)
 
@@ -1225,6 +1236,9 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 		case "Systemd":
 			systemdCachePut(systemdCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SystemdPolicy})
 			go triggerSystemdSync(ctx, client, cfg)
+		case "CryptoPolicy":
+			cryptoPolicyCachePut(cryptoPolicyCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.CryptoPolicy})
+			go triggerCryptoPolicySync(ctx, client, cfg)
 		case "Selinux":
 			selinuxCachePut(selinuxCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SelinuxPolicy})
 			go triggerSelinuxSync(ctx, client, cfg)
@@ -1296,6 +1310,8 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				go triggerSystemdSync(ctx, client, cfg)
 			case selinuxCacheRemove(pi.ID):
 				go triggerSelinuxSync(ctx, client, cfg)
+			case cryptoPolicyCacheRemove(pi.ID):
+				go triggerCryptoPolicySync(ctx, client, cfg)
 			case apparmorCacheRemove(pi.ID):
 				go triggerApparmorSync(ctx, client, cfg)
 			case updatesCacheRemove(pi.ID):
@@ -2944,6 +2960,7 @@ func getManagedPaths(cfg *config.Config) []string {
 	// SELinux and AppArmor: Bor's module sources and profiles, the files
 	// they edit and their state records.
 	paths = append(paths, selinuxManagedPaths(cfg)...)
+	paths = append(paths, cryptoPolicyManagedPaths()...)
 	paths = append(paths, apparmorManagedPaths(cfg)...)
 
 	// Software updates: the engine configuration, the timer drop-in and the
@@ -3050,6 +3067,8 @@ func onTamperedFile(ctx context.Context, client *policyclient.Client, cfg *confi
 		go triggerSystemdSync(ctx, client, cfg)
 	case isSelinuxManagedPath(cfg, path):
 		go triggerSelinuxSync(ctx, client, cfg)
+	case isCryptoPolicyManagedPath(path):
+		go triggerCryptoPolicySync(ctx, client, cfg)
 	case isApparmorManagedPath(cfg, path):
 		go triggerApparmorSync(ctx, client, cfg)
 	case isUpdatesManagedPath(cfg, path):

@@ -54,6 +54,8 @@ func newContentMessage(policyType string) proto.Message {
 		return &pb.DiskEncryptionPolicy{}
 	case "Systemd":
 		return &pb.SystemdPolicy{}
+	case "CryptoPolicy":
+		return &pb.CryptoPolicy{}
 	case "Selinux":
 		return &pb.SelinuxPolicy{}
 	case "Apparmor":

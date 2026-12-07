@@ -28,6 +28,7 @@ import FingerprintIcon from "@patternfly/react-icons/dist/esm/icons/fingerprint-
 import SyncAltIcon from "@patternfly/react-icons/dist/esm/icons/sync-alt-icon";
 import UserClockIcon from "@patternfly/react-icons/dist/esm/icons/user-clock-icon";
 import CubesIcon from "@patternfly/react-icons/dist/esm/icons/cubes-icon";
+import CertificateIcon from "@patternfly/react-icons/dist/esm/icons/certificate-icon";
 import CogIcon from "@patternfly/react-icons/dist/esm/icons/cog-icon";
 import StopwatchIcon from "@patternfly/react-icons/dist/esm/icons/stopwatch-icon";
 
@@ -53,6 +54,7 @@ export type PolicyTypeId =
   | "Firewalld"
   | "Systemd"
   | "Selinux"
+  | "CryptoPolicy"
   | "Apparmor"
   | "Updates"
   | "SessionAccess"
@@ -138,6 +140,28 @@ const requireNonEmptyList =
     if (!Array.isArray(list) || list.length === 0) return message;
     return null;
   };
+
+function validateCryptoPolicy(content: string): string | null {
+  const parsed = parseObject(content);
+  if (!parsed) return "Crypto policy content is not valid JSON";
+  const name = /^[A-Z0-9][A-Z0-9_-]{0,63}$/;
+  const profile = parsed.profile;
+  if (typeof profile !== "string" || profile === "") return "Choose a profile before saving";
+  if (!name.test(profile)) return `Profile "${profile}": use capital letters, digits, - and _`;
+  if (profile === "FIPS") return "The FIPS profile is not managed here";
+  const seen = new Set<string>();
+  for (const field of ["subpolicies", "optionalSubpolicies"]) {
+    const list = parsed[field];
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) return "Subpolicies must be a list";
+    for (const sub of list) {
+      if (typeof sub !== "string" || !name.test(sub)) return `Subpolicy "${String(sub)}": use capital letters, digits, - and _`;
+      if (seen.has(sub)) return `Subpolicy "${sub}" is listed more than once`;
+      seen.add(sub);
+    }
+  }
+  return null;
+}
 
 function validateSessionAccess(content: string): string | null {
   type SaWin = { days?: string[]; start?: string; end?: string };
@@ -371,6 +395,30 @@ export const POLICY_TYPES: Record<PolicyTypeId, PolicyTypeDef> = {
       if (!parseObject(content)) return "Systemd policy content is not valid JSON";
       return validateSystemdContent(parseSystemdContent(content));
     },
+  },
+  CryptoPolicy: {
+    id: "CryptoPolicy",
+    label: "System crypto policy",
+    technicalName: "crypto-policies",
+    category: "system",
+    tagline: "The system-wide cryptography profile",
+    description:
+      "Set the system-wide cryptographic policy that OpenSSL, GnuTLS, NSS, OpenSSH and other libraries follow: a base profile such as DEFAULT or FUTURE, with subpolicies on top, for example the post-quantum one. A node has one crypto policy, so the policy with the highest binding priority applies. Nodes without crypto-policies report the policy as inapplicable.",
+    manages: [
+      "The active policy, through update-crypto-policies --set",
+      "/etc/crypto-policies/config",
+      "/var/lib/bor/agent/crypto-policy-state.json (the previous policy, restored on removal)",
+    ],
+    appliesTo: ["Nodes that ship crypto-policies (Fedora, RHEL, Rocky, AlmaLinux, openSUSE)"],
+    examples: [
+      "Turn on post-quantum key exchange on every desktop that offers it",
+      "Move a department to the FUTURE profile ahead of the rest of the fleet",
+      "Stop anyone from switching a workstation to LEGACY",
+    ],
+    docsHref: `${DOCS_BASE}/crypto-policy.md`,
+    Icon: CertificateIcon,
+    defaultContent: () => pretty({ profile: "DEFAULT", optionalSubpolicies: ["PQ"] }),
+    validateContent: validateCryptoPolicy,
   },
   Selinux: {
     id: "Selinux",
@@ -613,6 +661,7 @@ export const POLICY_TYPE_ORDER: PolicyTypeId[] = [
   "Systemd",
   "Selinux",
   "Apparmor",
+  "CryptoPolicy",
   "Updates",
   "SessionAccess",
   "Package",

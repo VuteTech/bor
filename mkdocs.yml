@@ -117,6 +117,7 @@ nav:
       - Services and timers (systemd): policy-types/systemd.md
       - SELinux: policy-types/selinux.md
       - AppArmor: policy-types/apparmor.md
+      - System crypto policy: policy-types/crypto-policy.md
       - Software updates: policy-types/updates.md
       - Flatpak: policy-types/flatpak.md
       - Packages and repositories: policy-types/packages.md

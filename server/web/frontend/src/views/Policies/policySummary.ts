@@ -26,6 +26,7 @@ import {
 import { boolDisplay, groupPathLabel, targetLabel } from "./editors/kconfigCatalogue";
 import { describeTaskEntry, describeUnitEntry, parseSystemdContent } from "./systemdModel";
 import { parseSelinuxContent } from "./selinuxModel";
+import { cryptoPolicyCommand, parseCryptoPolicyContent } from "./CryptoPolicyEditor";
 import { apparmorModeLabel, parseApparmorContent } from "./apparmorModel";
 import { parseUpdatesContent, updatesModeLabel, updatesRebootLabel } from "./updatesModel";
 
@@ -496,6 +497,17 @@ export function buildSettingsRows(policyType: string, content: string): Settings
       locked: null,
     });
     if (de.adoptExisting === false) rows.push({ setting: "Adopt existing enrollments", value: "No", locked: null });
+    return rows;
+  }
+
+  if (policyType === "CryptoPolicy") {
+    const cp = parseCryptoPolicyContent(content);
+    rows.push({ setting: "Profile", value: cp.profile || "(none)", locked: null });
+    if (cp.subpolicies?.length) rows.push({ setting: "Subpolicies", value: cp.subpolicies.join(", "), locked: null });
+    if (cp.optionalSubpolicies?.length) {
+      rows.push({ setting: "Subpolicies where available", value: cp.optionalSubpolicies.join(", "), locked: null });
+    }
+    rows.push({ setting: "Command", value: cryptoPolicyCommand(cp), locked: null });
     return rows;
   }
 

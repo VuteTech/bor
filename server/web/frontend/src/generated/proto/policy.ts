@@ -7,6 +7,7 @@
 /* eslint-disable */
 import type { ApparmorPolicy } from "./apparmor";
 import type { ChromePolicy } from "./chrome";
+import type { CryptoPolicy } from "./crypto_policy";
 import type { DConfPolicy } from "./dconf";
 import type { DiskEncryptionPolicy } from "./disk_encryption";
 import type { EdgePolicy } from "./edge";
@@ -79,8 +80,9 @@ export interface Policy {
   systemd_policy?: SystemdPolicy | undefined;
   selinux_policy?: SelinuxPolicy | undefined;
   apparmor_policy?: ApparmorPolicy | undefined;
-  updates_policy?:
-    | UpdatesPolicy
+  updates_policy?: UpdatesPolicy | undefined;
+  crypto_policy?:
+    | CryptoPolicy
     | undefined;
   /**
    * Binding priority delivered to the agent. Equals the maximum priority

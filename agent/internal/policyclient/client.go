@@ -138,6 +138,7 @@ type PolicyInfo struct {
 	FlatpakPolicy        *pb.FlatpakPolicy        // populated from typed_content for Flatpak type
 	DiskEncryptionPolicy *pb.DiskEncryptionPolicy // populated from typed_content for DiskEncryption type
 	SystemdPolicy        *pb.SystemdPolicy        // populated from typed_content for Systemd type
+	CryptoPolicy         *pb.CryptoPolicy         // populated from typed_content for CryptoPolicy type
 	SelinuxPolicy        *pb.SelinuxPolicy        // populated from typed_content for Selinux type
 	ApparmorPolicy       *pb.ApparmorPolicy       // populated from typed_content for Apparmor type
 	UpdatesPolicy        *pb.UpdatesPolicy        // populated from typed_content for Updates type
@@ -445,6 +446,9 @@ func (c *Client) SubscribePolicyUpdates(ctx context.Context, lastKnownRevision i
 			}
 			if sdp := p.GetSystemdPolicy(); sdp != nil {
 				pi.SystemdPolicy = sdp
+			}
+			if cpp := p.GetCryptoPolicy(); cpp != nil {
+				pi.CryptoPolicy = cpp
 			}
 			if sep := p.GetSelinuxPolicy(); sep != nil {
 				pi.SelinuxPolicy = sep

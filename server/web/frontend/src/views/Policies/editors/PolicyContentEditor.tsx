@@ -16,6 +16,7 @@ import { PolkitPolicyEditor } from "../PolkitPolicyEditor";
 import { FirewalldPolicyEditor } from "../FirewalldPolicyEditor";
 import { SystemdPolicyEditor } from "../SystemdPolicyEditor";
 import { SelinuxPolicyEditor } from "../SelinuxPolicyEditor";
+import { CryptoPolicyEditor } from "../CryptoPolicyEditor";
 import { ApparmorPolicyEditor } from "../ApparmorPolicyEditor";
 import { UpdatesPolicyEditor } from "../UpdatesPolicyEditor";
 import { SessionAccessPolicyEditor } from "../SessionAccessPolicyEditor";
@@ -135,6 +136,8 @@ export const PolicyContentEditor: React.FC<Props> = ({ type, ...rest }) => {
             onValidityChange={rest.onValidityChange}
           />
         );
+      case "CryptoPolicy":
+        return <CryptoPolicyEditor contentRaw={rest.contentRaw} onChange={rest.onChange} isDisabled={rest.isDisabled} />;
       case "Selinux":
         return (
           <SelinuxPolicyEditor

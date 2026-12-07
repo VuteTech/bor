@@ -21,6 +21,7 @@ through PatternFly's `createIcon`, so it behaves like any
 | Dconf | `SlidersHIcon` (generic) | `@patternfly/react-icons` | MIT / CC BY 4.0 as above | — (dconf is not tied to one desktop, so no desktop logo is used) |
 | Polkit | `KeyIcon` (generic) | `@patternfly/react-icons` | MIT / CC BY 4.0 as above | — |
 | Firewalld | `ShieldAltIcon` (generic) | `@patternfly/react-icons` | MIT / CC BY 4.0 as above | — |
+| CryptoPolicy | `CertificateIcon` (generic) | `@patternfly/react-icons` | MIT / CC BY 4.0 as above | - |
 | SessionAccess | `UserClockIcon` (generic) | `@patternfly/react-icons` | MIT / CC BY 4.0 as above | — |
 | Package | `CubesIcon` (generic) | `@patternfly/react-icons` | MIT / CC BY 4.0 as above | — |
 | Flatpak | `FlatpakMarkIcon` | Simple Icons `flatpak` v16.29.0 | CC0-1.0 (`LICENSE.CC0-1.0.md`) | Flatpak project |
