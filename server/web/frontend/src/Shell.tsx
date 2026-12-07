@@ -483,7 +483,7 @@ export const Shell: React.FC = () => {
             {navItem("compliance", "Compliance")}
             {hasFeature(FEATURE_COMPLIANCE_REPORTS) && hasPermission("report:view") && navItem("reports", "Reports")}
             {hasPermission("disk_encryption:view") && navItem("disk-encryption", "Disk Encryption")}
-            {hasPermission("node:view") && navItem("cryptography", "Quantum Readiness")}
+            {hasFeature(FEATURE_COMPLIANCE_REPORTS) && hasPermission("node:view") && navItem("cryptography", "Quantum Readiness")}
           </NavGroup>
           <NavGroup title="Policy">
             {navItem("policies", "Policies")}
@@ -605,7 +605,7 @@ export const Shell: React.FC = () => {
           <Route path="/reports" element={hasFeature(FEATURE_COMPLIANCE_REPORTS) ? <ReportsPage /> : <EditionNotice />} />
           <Route path="/reports/:id" element={hasFeature(FEATURE_COMPLIANCE_REPORTS) ? <ReportDetailPage /> : <EditionNotice />} />
           <Route path="/disk-encryption" element={<DiskEncryptionPage />} />
-          <Route path="/cryptography" element={<CryptographyPage />} />
+          <Route path="/cryptography" element={hasFeature(FEATURE_COMPLIANCE_REPORTS) ? <CryptographyPage /> : <EditionNotice />} />
           <Route path="/audit-logs" element={<AuditLogsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           {/* Unknown paths fall back to the dashboard. */}

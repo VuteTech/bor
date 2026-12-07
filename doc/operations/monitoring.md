@@ -189,7 +189,7 @@ sum without(status) (bor_compliance_results_total)
     handshake negotiated none). No client addresses are recorded. Use it
     to see whether classical-only clients still connect before turning on
     `security.crypto_strict`; the same counts are on the **Quantum
-    Readiness** page.
+    Readiness** page of Bor Enterprise.
 
 ### Flatpak catalog
 

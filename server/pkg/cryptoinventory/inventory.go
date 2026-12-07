@@ -5,11 +5,13 @@
 package cryptoinventory
 
 import (
-	"slices"
-	"sort"
 	"strconv"
 	"strings"
 )
+
+// Severity ranks a status, the most severe highest; StatusInfo and
+// unknown values rank lowest.
+func Severity(status string) int { return severity[status] }
 
 // severity orders statuses, worst first; StatusInfo never decides a
 // node's worst status.
@@ -159,97 +161,4 @@ func keyAlgorithm(name string) (alg, param string) {
 		return "ed25519", "Ed25519"
 	}
 	return "unknown", name
-}
-
-// Flags are the asset attributes a fleet can be filtered by: assets
-// reachable from the network and keys other trust derives from.
-var Flags = []string{"network_exposed", "root_of_trust"}
-
-// Filter returns the fleet limited to the nodes of one node group, to
-// the assets carrying a flag, or both; an empty value does not limit.
-// With a flag, nodes without such an asset are left out. The node
-// groups offered stay those of the whole fleet.
-func (f *Fleet) Filter(nodeGroup, flag string) *Fleet {
-	if nodeGroup == "" && flag == "" {
-		return f
-	}
-	nodes := []NodeInventory{}
-	for i := range f.Nodes {
-		n := f.Nodes[i]
-		if nodeGroup != "" && !slices.Contains(n.NodeGroups, nodeGroup) {
-			continue
-		}
-		if flag != "" {
-			assets := []Asset{}
-			for j := range n.Assets {
-				if n.Assets[j].Attrs[flag] == "true" {
-					assets = append(assets, n.Assets[j])
-				}
-			}
-			if len(assets) == 0 {
-				continue
-			}
-			n.Assets = assets
-			n.Finish()
-		}
-		nodes = append(nodes, n)
-	}
-	out := NewFleet(nodes)
-	out.NodeGroups = f.NodeGroups
-	return out
-}
-
-// NewFleet summarises finished node inventories.
-func NewFleet(nodes []NodeInventory) *Fleet {
-	f := &Fleet{Nodes: nodes, Findings: []Finding{}, NodesByWorst: map[string]int{}, AssetsByStatus: map[string]int{}, NodeGroups: []string{}}
-	for i := range nodes {
-		for _, g := range nodes[i].NodeGroups {
-			if !slices.Contains(f.NodeGroups, g) {
-				f.NodeGroups = append(f.NodeGroups, g)
-			}
-		}
-	}
-	sort.Strings(f.NodeGroups)
-	if f.Nodes == nil {
-		f.Nodes = []NodeInventory{}
-	}
-	type key struct{ category, component, usage, algorithm, parameter string }
-	found := map[key]*Finding{}
-	for i := range nodes {
-		n := &nodes[i]
-		f.NodesByWorst[n.Worst]++
-		seen := map[key]bool{}
-		for j := range n.Assets {
-			a := &n.Assets[j]
-			f.AssetsByStatus[a.Status]++
-			k := key{a.Category, a.Component, a.Usage, a.Algorithm, a.Parameter}
-			fd := found[k]
-			if fd == nil {
-				fd = &Finding{Category: a.Category, Component: a.Component, Usage: a.Usage,
-					Algorithm: a.Algorithm, Parameter: a.Parameter, Status: a.Status}
-				found[k] = fd
-			}
-			fd.Assets++
-			if !seen[k] {
-				seen[k] = true
-				fd.Nodes++
-			}
-		}
-	}
-	for _, fd := range found {
-		fd.Remediation = RemediationFor(fd)
-		f.Findings = append(f.Findings, *fd)
-	}
-	sort.Slice(f.Findings, func(i, j int) bool {
-		a, b := f.Findings[i], f.Findings[j]
-		if severity[a.Status] != severity[b.Status] {
-			return severity[a.Status] > severity[b.Status]
-		}
-		if a.Nodes != b.Nodes {
-			return a.Nodes > b.Nodes
-		}
-		return strings.Join([]string{a.Category, a.Component, a.Usage, a.Algorithm, a.Parameter}, "\x00") <
-			strings.Join([]string{b.Category, b.Component, b.Usage, b.Algorithm, b.Parameter}, "\x00")
-	})
-	return f
 }

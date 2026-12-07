@@ -34,8 +34,6 @@ type NodeHandler struct {
 
 	facts     NodeFactsReader        // may be nil
 	cryptoInv *cryptoinventory.Store // may be nil
-	// webTLS returns the handshake counts of the web port; may be nil.
-	webTLS func() []cryptoinventory.WebTLSCount
 }
 
 // NewNodeHandler creates a new NodeHandler
@@ -491,7 +489,7 @@ func parseNodePath(path string) (id, action, subAction string) {
 	}
 	rest := strings.TrimPrefix(path, prefix)
 	rest = strings.TrimSuffix(rest, "/")
-	if rest == "status-counts" || rest == "crypto-readiness" || rest == "crypto-inventory" {
+	if rest == "status-counts" || rest == "crypto-readiness" {
 		return "", "", ""
 	}
 	parts := strings.SplitN(rest, "/", 3)

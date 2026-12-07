@@ -1,14 +1,22 @@
 # Quantum readiness
 
-The **Quantum Readiness** page is an inventory of the cryptography in use
-on the managed nodes, classified against the NSA Commercial National
-Security Algorithm Suite 2.0 (<abbr title="Commercial National Security Algorithm Suite">CNSA</abbr> 2.0).
-It answers three questions: which algorithms the fleet relies on, which of
-them a quantum computer would break, and on which nodes they are.
+Bor keeps an inventory of the cryptography in use on the managed nodes,
+classified against the NSA Commercial National Security Algorithm Suite
+2.0 (<abbr title="Commercial National Security Algorithm Suite">CNSA</abbr> 2.0).
+It answers three questions: which algorithms a node relies on, which of
+them a quantum computer would break, and where they are configured.
 
-Open it from **Fleet -> Quantum Readiness** in the sidebar. It requires
-`node:view`; a user whose role is limited to node groups sees the nodes of
-those groups.
+- **Each node** has a **Cryptography** section in its details
+  (**Fleet -> Nodes**, select a node): every asset the agent reported,
+  with its status and the file or command it was read from. This is part
+  of every edition.
+- **The fleet** has the **Quantum Readiness** page
+  (**Fleet -> Quantum Readiness**) in Bor Enterprise: the findings across
+  all nodes, filters, what the server itself negotiates, exports, a
+  signed readiness report and a remediation plan.
+
+Both require `node:view`; a user whose role is limited to node groups
+sees the nodes of those groups.
 
 ## What the agent collects
 
@@ -51,11 +59,18 @@ A node's overall status is the worst status among its findings.
 
 Most nodes show quantum-vulnerable findings even when post-quantum key
 exchange is on: servers and clients keep classical algorithms as a
-fallback for peers that do not support the new ones. Treat the page as a
+fallback for peers that do not support the new ones. Treat the inventory as a
 list of where classical cryptography can still be negotiated, and remove
 the fallbacks in the order your environment allows.
 
-## The page
+## The Quantum Readiness page
+
+!!! info "Bor Enterprise only"
+    The Quantum Readiness page is a Bor Enterprise feature, available
+    while the license includes the `reports` feature. The community
+    server collects and classifies the same inventory and shows it per
+    node; moving to Bor Enterprise of the same version makes the page
+    appear with the data already collected.
 
 The cards at the top count the nodes by their overall status, including
 the nodes that have not reported an inventory.
@@ -98,8 +113,8 @@ The toolbar limits what the cards and both lists describe:
 
     Under **Connections to other services**: what the server negotiated
     the last time it connected to each service it is configured to use,
-    such as the LDAP directory, the syslog collector, Tang servers and
-    Flatpak repositories, and in the Enterprise edition the identity
+    such as the LDAP directory, the syslog collector, Tang servers,
+    Flatpak repositories, the identity
     providers, the mail relay, report webhooks, the time stamp authority
     and the CA renewal service. Each row has the TLS version, the key
     exchange group with its status and the key of the certificate the
@@ -123,7 +138,8 @@ reported yet, are listed without an inventory.
 
 ### From a finding to a policy
 
-On the **Findings** list, a row links to the policy type that deals with
+On the **Findings** list of the Quantum Readiness page (Bor Enterprise),
+a row links to the policy type that deals with
 it. What a policy can do differs, and the link says which case it is.
 
 | Finding | Link | What the policy does |
@@ -141,8 +157,7 @@ package signing keys, have no policy type yet or depend on a third party
 
 ## Exports, readiness report and remediation plan
 
-!!! info "Bor Enterprise only"
-    The features in this section are part of Bor Enterprise.
+These are on the Quantum Readiness page.
 
 **Export**
 :   Downloads the inventory as CSV (one row per finding on each node),

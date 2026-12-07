@@ -160,7 +160,7 @@ export function fetchFleetCryptoInventory(filter: FleetCryptoFilter = {}): Promi
   if (filter.nodeGroup) params.set("node_group", filter.nodeGroup);
   if (filter.flag) params.set("flag", filter.flag);
   const q = params.toString();
-  return getJSON<FleetCryptoInventory>(`/api/v1/nodes/crypto-inventory${q ? `?${q}` : ""}`);
+  return getJSON<FleetCryptoInventory>(`/api/v1/ext/reports/crypto-inventory${q ? `?${q}` : ""}`);
 }
 
 /** The node's cryptography inventory, or null when it has not reported one. */
