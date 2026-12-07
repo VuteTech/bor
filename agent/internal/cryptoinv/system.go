@@ -56,7 +56,9 @@ func parseOpenSSLConf(text, source string) []*pb.CryptoAsset {
 			continue
 		}
 		key, value = strings.TrimSpace(key), strings.TrimSpace(value)
-		switch strings.ToLower(key) {
+		// crypto-policies writes the TLS limits as "TLS.MinProtocol", next
+		// to the DTLS ones.
+		switch strings.TrimPrefix(strings.ToLower(key), "tls.") {
 		case "groups", "curves":
 			// ":" separates groups and "/" tiers of equal preference.
 			for _, g := range strings.FieldsFunc(value, func(r rune) bool { return r == ':' || r == '/' }) {

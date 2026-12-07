@@ -64,6 +64,7 @@ func TestClassify(t *testing.T) {
 		{"symmetric", "none", "", StatusLegacy},
 		{"symmetric", "camellia", "256", StatusUnknown},
 		{"kdf", "argon2id", "", StatusInfo},
+		{"trust_anchor", "rsa", "2048", StatusInfo},
 	}
 	for _, tc := range cases {
 		if got := Classify(tc.usage, tc.alg, tc.param); got != tc.want {

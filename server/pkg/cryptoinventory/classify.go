@@ -62,6 +62,10 @@ func Classify(usage, algorithm, parameter string) string {
 		return classifySymmetric(algorithm, parameter)
 	case "kdf":
 		return StatusInfo
+	case "trust_anchor":
+		// The certificate authorities the node trusts choose their own
+		// algorithms; the node cannot change them.
+		return StatusInfo
 	}
 	switch algorithm {
 	case "mlkem", "mldsa", "slhdsa", "lms", "xmss", "sntrup":

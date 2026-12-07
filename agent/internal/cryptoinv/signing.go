@@ -7,9 +7,14 @@ package cryptoinv
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/pem"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -21,10 +26,10 @@ import (
 // rpmKeySep separates the fields of the rpm query below.
 const rpmKeySep = "@@BOR-KEY@@"
 
-// SigningKeys reports the package signing keys the package manager
-// trusts: the rpm keyring, and the apt keyrings and keys named by
-// signed-by in apt sources. Only the algorithm and size of each primary
-// key are reported.
+// SigningKeys reports the package signing keys the package managers
+// trust: the rpm keyring, the apt keyrings and keys named by signed-by
+// in apt sources, the apk keys and the keys of the system Flatpak
+// remotes. Only the algorithm and size of each primary key are reported.
 func (c *Collector) SigningKeys(ctx context.Context) []*pb.CryptoAsset {
 	var assets []*pb.CryptoAsset
 	out := c.run(ctx, "rpm", "-q", "gpg-pubkey", "--qf", "%{VERSION}-%{RELEASE}"+rpmKeySep+"%{SUMMARY}"+rpmKeySep+"%{DESCRIPTION}"+rpmKeySep+"\n")
@@ -61,7 +66,49 @@ func (c *Collector) SigningKeys(ctx context.Context) []*pb.CryptoAsset {
 			assets = append(assets, signingAsset("apt", f, k, map[string]string{"keyring": filepath.Base(f)}))
 		}
 	}
+	for _, f := range c.glob("/etc/apk/keys/*.pub") {
+		data, err := c.readFile(f)
+		if err != nil {
+			continue
+		}
+		if k, ok := parsePEMPublicKey(data); ok {
+			assets = append(assets, signingAsset("apk", f, k, map[string]string{"keyring": filepath.Base(f)}))
+		}
+	}
+	// Flatpak keeps the keys of a remote next to the repository
+	// configuration; remotes without signature checking have none.
+	for _, f := range c.glob("/var/lib/flatpak/repo/*.trustedkeys.gpg") {
+		data, err := c.readFile(f)
+		if err != nil {
+			continue
+		}
+		remote := strings.TrimSuffix(filepath.Base(f), ".trustedkeys.gpg")
+		for _, k := range parseOpenPGPKeys(data) {
+			assets = append(assets, signingAsset("flatpak", f, k, map[string]string{"remote": remote}))
+		}
+	}
 	return assets
+}
+
+// parsePEMPublicKey reads a PEM public key, the format of apk keys.
+func parsePEMPublicKey(data []byte) (openPGPKey, bool) {
+	block, _ := pem.Decode(data)
+	if block == nil {
+		return openPGPKey{}, false
+	}
+	pub, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return openPGPKey{}, false
+	}
+	switch k := pub.(type) {
+	case *rsa.PublicKey:
+		return openPGPKey{"rsa", strconv.Itoa(k.N.BitLen())}, true
+	case *ecdsa.PublicKey:
+		return openPGPKey{"ecdsa", k.Curve.Params().Name}, true
+	case ed25519.PublicKey:
+		return openPGPKey{"ed25519", "Ed25519"}, true
+	}
+	return openPGPKey{"unknown", ""}, true
 }
 
 func signingAsset(component, source string, k openPGPKey, attrs map[string]string) *pb.CryptoAsset {

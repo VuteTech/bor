@@ -107,6 +107,7 @@ func (c *Collector) Collect(ctx context.Context) *pb.CryptoInventory {
 	var assets []*pb.CryptoAsset
 	assets = append(assets, c.SystemPolicy(ctx)...)
 	assets = append(assets, c.TLSLibraries(ctx)...)
+	assets = append(assets, c.TrustStore(ctx)...)
 	assets = append(assets, c.OpenSSH(ctx)...)
 	assets = append(assets, c.UserSSHKeys(ctx)...)
 	assets = append(assets, c.SigningKeys(ctx)...)
