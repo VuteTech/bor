@@ -29,6 +29,7 @@ import SyncAltIcon from "@patternfly/react-icons/dist/esm/icons/sync-alt-icon";
 import UserClockIcon from "@patternfly/react-icons/dist/esm/icons/user-clock-icon";
 import CubesIcon from "@patternfly/react-icons/dist/esm/icons/cubes-icon";
 import CertificateIcon from "@patternfly/react-icons/dist/esm/icons/certificate-icon";
+import TerminalIcon from "@patternfly/react-icons/dist/esm/icons/terminal-icon";
 import CogIcon from "@patternfly/react-icons/dist/esm/icons/cog-icon";
 import StopwatchIcon from "@patternfly/react-icons/dist/esm/icons/stopwatch-icon";
 
@@ -55,6 +56,7 @@ export type PolicyTypeId =
   | "Systemd"
   | "Selinux"
   | "CryptoPolicy"
+  | "SshServer"
   | "Apparmor"
   | "Updates"
   | "SessionAccess"
@@ -161,6 +163,31 @@ function validateCryptoPolicy(content: string): string | null {
     }
   }
   return null;
+}
+
+function validateSshServer(content: string): string | null {
+  const parsed = parseObject(content);
+  if (!parsed) return "SSH server policy content is not valid JSON";
+  const name = /^[a-z0-9][a-z0-9@._+-]{0,79}$/;
+  let set = false;
+  for (const field of ["kexAlgorithms", "ciphers", "macs", "hostKeyAlgorithms", "pubkeyAcceptedAlgorithms"]) {
+    const list = parsed[field];
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) return "Algorithm lists must be lists";
+    const seen = new Set<string>();
+    for (const alg of list) {
+      if (typeof alg !== "string" || !name.test(alg)) return `"${String(alg)}" is not an algorithm name`;
+      if (seen.has(alg)) return `"${alg}" is listed more than once`;
+      seen.add(alg);
+    }
+    set = set || list.length > 0;
+  }
+  const size = parsed.requiredRsaSize;
+  if (size !== undefined && size !== 0) {
+    if (typeof size !== "number" || size < 2048 || size > 16384) return "The smallest RSA key size must be between 2048 and 16384 bits";
+    set = true;
+  }
+  return set ? null : "Fill in at least one list before saving";
 }
 
 function validateSessionAccess(content: string): string | null {
@@ -420,6 +447,39 @@ export const POLICY_TYPES: Record<PolicyTypeId, PolicyTypeDef> = {
     defaultContent: () => pretty({ profile: "DEFAULT", optionalSubpolicies: ["PQ"] }),
     validateContent: validateCryptoPolicy,
   },
+  SshServer: {
+    id: "SshServer",
+    label: "SSH server",
+    technicalName: "sshd",
+    category: "system",
+    tagline: "The algorithms the OpenSSH server offers",
+    description:
+      "Set the key exchange algorithms, ciphers, MACs and signature algorithms of the OpenSSH server, for example to offer post-quantum key exchange first or to refuse small RSA keys. The agent writes a drop-in file, checks it with sshd -t before reloading the server and takes it back if sshd refuses it. The policy with the highest binding priority applies. Nodes without an SSH server report the policy as inapplicable.",
+    manages: ["/etc/ssh/sshd_config.d/00-bor.conf", "A reload of the running SSH server after a change"],
+    appliesTo: ["Nodes with the OpenSSH server whose sshd_config includes /etc/ssh/sshd_config.d/*.conf"],
+    examples: [
+      "Offer post-quantum key exchange first on every workstation that allows SSH logins",
+      "Refuse RSA keys below 3072 bits",
+      "Remove SHA-1 key exchange and CBC ciphers from older installations",
+    ],
+    docsHref: `${DOCS_BASE}/ssh-server.md`,
+    Icon: TerminalIcon,
+    defaultContent: () =>
+      pretty({
+        kexAlgorithms: [
+          "mlkem768x25519-sha256",
+          "sntrup761x25519-sha512",
+          "sntrup761x25519-sha512@openssh.com",
+          "curve25519-sha256",
+          "curve25519-sha256@libssh.org",
+          "ecdh-sha2-nistp384",
+          "ecdh-sha2-nistp521",
+          "diffie-hellman-group16-sha512",
+          "diffie-hellman-group18-sha512",
+        ],
+      }),
+    validateContent: validateSshServer,
+  },
   Selinux: {
     id: "Selinux",
     label: "SELinux",
@@ -662,6 +722,7 @@ export const POLICY_TYPE_ORDER: PolicyTypeId[] = [
   "Selinux",
   "Apparmor",
   "CryptoPolicy",
+  "SshServer",
   "Updates",
   "SessionAccess",
   "Package",

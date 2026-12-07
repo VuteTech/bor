@@ -300,6 +300,8 @@ func validatePolicyContent(policyType, content string) error {
 		return ValidateSystemdContent(content)
 	case "CryptoPolicy":
 		return ValidateCryptoPolicyContent(content)
+	case "SshServer":
+		return ValidateSSHServerPolicyContent(content)
 	case "Selinux":
 		return ValidateSelinuxContent(content)
 	case "Apparmor":

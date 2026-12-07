@@ -936,6 +936,13 @@ func modelToProto(p *models.Policy) *pb.Policy {
 		} else {
 			pol.TypedContent = &pb.Policy_CryptoPolicy{CryptoPolicy: &cpPol}
 		}
+	case "SshServer":
+		var sshPol pb.SshServerPolicy
+		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal([]byte(p.Content), &sshPol); err != nil {
+			log.Printf("WARNING: failed to unmarshal SshServer typed_content for policy %s: %v", p.ID, err)
+		} else {
+			pol.TypedContent = &pb.Policy_SshServerPolicy{SshServerPolicy: &sshPol}
+		}
 	case "Systemd":
 		var sdPol pb.SystemdPolicy
 		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal([]byte(p.Content), &sdPol); err != nil {

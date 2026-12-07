@@ -20,6 +20,7 @@ import type { PackagePolicy } from "./package";
 import type { PolkitPolicy } from "./polkit";
 import type { SelinuxPolicy } from "./selinux";
 import type { SessionAccessPolicy } from "./session_access";
+import type { SshServerPolicy } from "./ssh_server_policy";
 import type { SystemdPolicy, SystemdUnitAction } from "./systemd";
 import type { ThunderbirdPolicy } from "./thunderbird";
 import type { UpdatesAction, UpdatesPolicy } from "./updates";
@@ -81,8 +82,9 @@ export interface Policy {
   selinux_policy?: SelinuxPolicy | undefined;
   apparmor_policy?: ApparmorPolicy | undefined;
   updates_policy?: UpdatesPolicy | undefined;
-  crypto_policy?:
-    | CryptoPolicy
+  crypto_policy?: CryptoPolicy | undefined;
+  ssh_server_policy?:
+    | SshServerPolicy
     | undefined;
   /**
    * Binding priority delivered to the agent. Equals the maximum priority

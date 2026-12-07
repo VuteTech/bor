@@ -27,6 +27,7 @@ import { boolDisplay, groupPathLabel, targetLabel } from "./editors/kconfigCatal
 import { describeTaskEntry, describeUnitEntry, parseSystemdContent } from "./systemdModel";
 import { parseSelinuxContent } from "./selinuxModel";
 import { cryptoPolicyCommand, parseCryptoPolicyContent } from "./CryptoPolicyEditor";
+import { SSH_SERVER_LISTS, parseSshServerContent } from "./SshServerPolicyEditor";
 import { apparmorModeLabel, parseApparmorContent } from "./apparmorModel";
 import { parseUpdatesContent, updatesModeLabel, updatesRebootLabel } from "./updatesModel";
 
@@ -508,6 +509,15 @@ export function buildSettingsRows(policyType: string, content: string): Settings
       rows.push({ setting: "Subpolicies where available", value: cp.optionalSubpolicies.join(", "), locked: null });
     }
     rows.push({ setting: "Command", value: cryptoPolicyCommand(cp), locked: null });
+    return rows;
+  }
+
+  if (policyType === "SshServer") {
+    const ssh = parseSshServerContent(content);
+    for (const { field, keyword } of SSH_SERVER_LISTS) {
+      if (ssh[field]?.length) rows.push({ setting: keyword, value: ssh[field].join(", "), locked: null });
+    }
+    if (ssh.requiredRsaSize) rows.push({ setting: "RequiredRSASize", value: `${ssh.requiredRsaSize} bits`, locked: null });
     return rows;
   }
 

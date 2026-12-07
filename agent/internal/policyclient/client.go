@@ -139,6 +139,7 @@ type PolicyInfo struct {
 	DiskEncryptionPolicy *pb.DiskEncryptionPolicy // populated from typed_content for DiskEncryption type
 	SystemdPolicy        *pb.SystemdPolicy        // populated from typed_content for Systemd type
 	CryptoPolicy         *pb.CryptoPolicy         // populated from typed_content for CryptoPolicy type
+	SSHServer            *pb.SshServerPolicy      // populated from typed_content for SshServer type
 	SelinuxPolicy        *pb.SelinuxPolicy        // populated from typed_content for Selinux type
 	ApparmorPolicy       *pb.ApparmorPolicy       // populated from typed_content for Apparmor type
 	UpdatesPolicy        *pb.UpdatesPolicy        // populated from typed_content for Updates type
@@ -449,6 +450,9 @@ func (c *Client) SubscribePolicyUpdates(ctx context.Context, lastKnownRevision i
 			}
 			if cpp := p.GetCryptoPolicy(); cpp != nil {
 				pi.CryptoPolicy = cpp
+			}
+			if ssp := p.GetSshServerPolicy(); ssp != nil {
+				pi.SSHServer = ssp
 			}
 			if sep := p.GetSelinuxPolicy(); sep != nil {
 				pi.SelinuxPolicy = sep

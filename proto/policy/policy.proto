@@ -21,6 +21,7 @@ import "polkit.proto";
 import "selinux.proto";
 import "session_access.proto";
 import "crypto_policy.proto";
+import "ssh_server_policy.proto";
 import "systemd.proto";
 import "thunderbird.proto";
 import "updates.proto";
@@ -189,6 +190,7 @@ message Policy {
     ApparmorPolicy       apparmor_policy       = 25;
     UpdatesPolicy        updates_policy        = 26;
     CryptoPolicy         crypto_policy         = 27;
+    SshServerPolicy      ssh_server_policy     = 28;
   }
 
   // Binding priority delivered to the agent. Equals the maximum priority

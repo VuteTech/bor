@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Vute Tech LTD
+// Copyright (C) 2026 Bor contributors
+
+syntax = "proto3";
+
+package bor.policy.v1;
+
+option go_package = "github.com/VuteTech/Bor/server/pkg/grpc/policy;policy";
+
+// SshServerPolicy sets the cryptographic algorithms the OpenSSH server of
+// a node offers. The agent writes them to a drop-in file in
+// /etc/ssh/sshd_config.d, checks the configuration with sshd -t and
+// reloads the server. Nodes without an SSH server report the policy as
+// not applicable.
+//
+// Every list is the complete, ordered list for its setting; an empty list
+// leaves the setting to the node. Algorithms the node's OpenSSH does not
+// know are left out there, so one policy fits several releases. Host keys
+// are not generated or removed.
+//
+// When several SshServerPolicies reach a node, the one with the highest
+// binding priority applies.
+message SshServerPolicy {
+  // KexAlgorithms: key exchange algorithms, most preferred first.
+  repeated string kex_algorithms = 1;
+  // Ciphers.
+  repeated string ciphers = 2;
+  // MACs: message authentication codes.
+  repeated string macs = 3;
+  // HostKeyAlgorithms: signature algorithms the server offers for its
+  // host keys.
+  repeated string host_key_algorithms = 4;
+  // PubkeyAcceptedAlgorithms: signature algorithms accepted for user
+  // public key authentication.
+  repeated string pubkey_accepted_algorithms = 5;
+  // RequiredRSASize: the smallest RSA key accepted, in bits. Zero leaves
+  // it to the node. Needs OpenSSH 9.1 or later; older servers ignore it.
+  uint32 required_rsa_size = 6;
+}
