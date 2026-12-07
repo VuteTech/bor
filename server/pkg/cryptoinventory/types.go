@@ -90,44 +90,6 @@ type NodeInventory struct {
 	Worst string `json:"worst"`
 }
 
-// Finding is one kind of asset across the fleet with the nodes it was
-// found on.
-type Finding struct {
-	Category  string `json:"category"`
-	Component string `json:"component"`
-	Usage     string `json:"usage"`
-	Algorithm string `json:"algorithm"`
-	Parameter string `json:"parameter,omitempty"`
-	Status    string `json:"status"`
-	// Nodes is the number of nodes with at least one such asset.
-	Nodes int `json:"nodes"`
-	// Assets is the number of such assets on all nodes.
-	Assets int `json:"assets"`
-	// Remediation names the policy type that deals with the finding;
-	// nil when Bor has none.
-	Remediation *Remediation `json:"remediation,omitempty"`
-}
-
-// Fleet is the inventory of every node in scope.
-type Fleet struct {
-	Nodes    []NodeInventory `json:"nodes"`
-	Findings []Finding       `json:"findings"`
-	// NodesByWorst counts nodes per worst status.
-	NodesByWorst map[string]int `json:"nodes_by_worst"`
-	// AssetsByStatus counts assets per status.
-	AssetsByStatus map[string]int `json:"assets_by_status"`
-	// NodeGroups names the node groups of the nodes in scope, whatever
-	// the filter, for choosing one.
-	NodeGroups []string `json:"node_groups"`
-	// WebTLS counts the handshakes on the server's web interface port
-	// since it started; the store leaves it empty.
-	WebTLS []WebTLSCount `json:"web_tls,omitempty"`
-	// OutboundTLS lists what the server negotiated with the services it
-	// connects to since it started. It is null for callers limited to
-	// some node groups; the store leaves it so.
-	OutboundTLS []OutboundTLS `json:"outbound_tls"`
-}
-
 // Scope limits a fleet query to the nodes of some node groups.
 type Scope struct {
 	// All lifts the limit.

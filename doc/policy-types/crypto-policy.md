@@ -87,8 +87,9 @@ Applications that were already running keep their old settings until they
 restart. The compliance message says so while the node has not been
 rebooted since the change, so plan a reboot.
 
-After a change the agent sends its cryptography inventory again, so the
-**Quantum Readiness** page shows the new policy within moments.
+After a change the agent sends its
+[cryptography inventory](../user-guide/cryptography.md) again, so the
+node's **Cryptography** section shows the new policy within moments.
 
 ### Tamper protection
 

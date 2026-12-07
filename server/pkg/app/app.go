@@ -45,6 +45,7 @@ import (
 	"github.com/VuteTech/Bor/server/pkg/ext"
 	enrollpb "github.com/VuteTech/Bor/server/pkg/grpc/enrollment"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/outboundtls"
 	"github.com/VuteTech/Bor/server/pkg/tlsprofile"
 	"github.com/VuteTech/Bor/server/web"
 	"google.golang.org/grpc"
@@ -455,7 +456,7 @@ func Run(opts Options) {
 	policyHandler := api.NewPolicyHandler(policySvc).WithBindings(policyBindingSvc).WithExecGate(az, auditSvc)
 	webTLSHandshakes := metrics.NewWebTLSHandshakes()
 	nodeHandler := api.NewNodeHandler(nodeSvc, enrollSvc, policyHub).WithNodeFacts(factsRepo).
-		WithCryptoInventory(cryptoinventory.NewStore(db.DB)).WithWebTLS(webTLSHandshakes.Snapshot)
+		WithCryptoInventory(cryptoinventory.NewStore(db.DB))
 	nodeGroupHandler := api.NewNodeGroupHandler(nodeGroupSvc, enrollSvc)
 	nodeGroupMembersHandler := api.NewNodeGroupMembersHandler(nodeHandler, nodeGroupSvc)
 	userGroupHandler := api.NewUserGroupHandler(userGroupSvc, userGroupMemberRepo, userGroupRoleBindingRepo).
@@ -680,7 +681,6 @@ func Run(opts Options) {
 
 	mux.Handle("/api/v1/nodes", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.List))))
 	mux.Handle("/api/v1/nodes/status-counts", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.CountByStatus))))
-	mux.Handle("/api/v1/nodes/crypto-inventory", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.FleetCryptoInventory))))
 	mux.Handle("/api/v1/nodes/crypto-readiness", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.CryptoReadiness))))
 	mux.Handle("/api/v1/nodes/filter-options", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.FilterOptions))))
 	mux.Handle("/api/v1/nodes/", authMiddleware(nodePerms(auditMw(http.HandlerFunc(nodeHandler.ServeHTTP)))))
@@ -1083,7 +1083,8 @@ func Run(opts Options) {
 	// Count what clients negotiate, to tell when strict cryptography can
 	// be turned on. No client addresses are recorded.
 	uiTLSConfig.VerifyConnection = func(state tls.ConnectionState) error { //nolint:gocritic // hugeParam: signature set by crypto/tls
-		webTLSHandshakes.Observe(state)
+		version, group := outboundtls.Web.Observe(&state)
+		webTLSHandshakes.WithLabelValues(version, group).Inc()
 		return nil
 	}
 

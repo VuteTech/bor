@@ -169,9 +169,9 @@ apply. Change a binding priority to say which one wins.
    **Compliant** when every setting has the policy's value, and
    **Non-compliant** when another file overrides one.
 
-After a change the agent sends its cryptography inventory again, so the
-[Quantum Readiness](../user-guide/cryptography.md) page shows the new
-algorithms within moments.
+After a change the agent sends its
+[cryptography inventory](../user-guide/cryptography.md) again, so the
+node's **Cryptography** section shows the new algorithms within moments.
 
 ### Tamper protection
 

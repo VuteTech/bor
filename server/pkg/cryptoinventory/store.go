@@ -34,8 +34,8 @@ func (s *Store) Node(ctx context.Context, nodeID string) (*NodeInventory, error)
 	return &nodes[0], nil
 }
 
-// Fleet returns the inventory of every node in scope.
-func (s *Store) Fleet(ctx context.Context, scope Scope) (*Fleet, error) {
+// Nodes returns the inventory of every node in scope, ordered by name.
+func (s *Store) Nodes(ctx context.Context, scope Scope) ([]NodeInventory, error) {
 	var nodes []NodeInventory
 	var err error
 	switch {
@@ -48,10 +48,7 @@ func (s *Store) Fleet(ctx context.Context, scope Scope) (*Fleet, error) {
 			"EXISTS (SELECT 1 FROM node_group_members sgm WHERE sgm.node_id = n.id AND sgm.node_group_id = ANY($1::uuid[]))",
 			pq.Array(scope.NodeGroupIDs))
 	}
-	if err != nil {
-		return nil, err
-	}
-	return NewFleet(nodes), nil
+	return nodes, err
 }
 
 // load builds the inventories of the nodes matching cond, ordered by

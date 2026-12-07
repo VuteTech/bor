@@ -5,7 +5,6 @@
 package cryptoinventory
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -90,68 +89,5 @@ func TestConnectionAssets(t *testing.T) {
 	}
 	if got := ConnectionAssets("", "", ""); len(got) != 0 {
 		t.Fatalf("assets for a node that never connected: %+v", got)
-	}
-}
-
-func TestNewFleet(t *testing.T) {
-	node := func(name string, assets ...Asset) NodeInventory {
-		inv := NodeInventory{NodeID: name, Assets: assets}
-		inv.Finish()
-		return inv
-	}
-	rsa := Asset{Category: "ssh", Component: "sshd", Usage: "signature", Algorithm: "rsa", Parameter: "2048"}
-	dsa := Asset{Category: "ssh", Component: "sshd", Usage: "signature", Algorithm: "dsa", Parameter: "1024"}
-	f := NewFleet([]NodeInventory{node("a", rsa, rsa, dsa), node("b", rsa), node("c")})
-	if f.NodesByWorst["legacy"] != 1 || f.NodesByWorst["vulnerable"] != 1 || f.NodesByWorst[StatusNotReported] != 1 {
-		t.Fatalf("nodes by worst %v", f.NodesByWorst)
-	}
-	if len(f.Findings) != 2 || f.Findings[0].Algorithm != "dsa" {
-		t.Fatalf("findings %+v", f.Findings)
-	}
-	if r := f.Findings[1]; r.Nodes != 2 || r.Assets != 3 || r.Status != "vulnerable" {
-		t.Fatalf("rsa finding %+v", r)
-	}
-	if f.AssetsByStatus["vulnerable"] != 3 {
-		t.Fatalf("assets by status %v", f.AssetsByStatus)
-	}
-}
-
-func TestFleetFilter(t *testing.T) {
-	node := func(name string, groups []string, assets ...Asset) NodeInventory {
-		n := NodeInventory{NodeID: name, NodeName: name, NodeGroups: groups, Assets: assets}
-		n.Finish()
-		return n
-	}
-	exposed := Asset{Category: "ssh", Component: "sshd", Usage: "key_establishment", Algorithm: "x25519", Parameter: "X25519",
-		Attrs: map[string]string{"network_exposed": "true"}}
-	local := Asset{Category: "ssh", Component: "sshd", Usage: "signature", Algorithm: "mldsa", Parameter: "ML-DSA-87"}
-	fleet := NewFleet([]NodeInventory{
-		node("a", []string{"Lab", "Office"}, exposed, local),
-		node("b", []string{"Office"}, local),
-		node("c", nil, exposed),
-	})
-	if got := strings.Join(fleet.NodeGroups, ","); got != "Lab,Office" {
-		t.Fatalf("node groups %q", got)
-	}
-	if fleet.Filter("", "") != fleet {
-		t.Error("no filter must return the fleet itself")
-	}
-
-	office := fleet.Filter("Office", "")
-	if len(office.Nodes) != 2 || len(office.Findings) != 2 || strings.Join(office.NodeGroups, ",") != "Lab,Office" {
-		t.Errorf("group filter: %d nodes, %d findings, groups %v", len(office.Nodes), len(office.Findings), office.NodeGroups)
-	}
-
-	net := fleet.Filter("", "network_exposed")
-	if len(net.Nodes) != 2 || len(net.Findings) != 1 || net.Findings[0].Nodes != 2 || net.NodesByWorst[StatusVulnerable] != 2 {
-		t.Errorf("flag filter: %+v", net)
-	}
-	if len(fleet.Nodes[0].Assets) != 2 || fleet.Nodes[0].Counts[StatusPQ] != 1 {
-		t.Error("filtering changed the fleet it was called on")
-	}
-
-	both := fleet.Filter("Lab", "network_exposed")
-	if len(both.Nodes) != 1 || both.Nodes[0].NodeID != "a" || len(both.Nodes[0].Assets) != 1 {
-		t.Errorf("both filters: %+v", both.Nodes)
 	}
 }
