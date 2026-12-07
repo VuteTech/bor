@@ -180,6 +180,17 @@ sum without(status) (bor_compliance_results_total)
     `ppc64le` or `unknown`. Only successful `GET` requests for package files
     are counted, not index or key files.
 
+### Web interface TLS
+
+`bor_web_tls_handshakes_total` (counter, labels `tls_version`, `group`)
+:   TLS handshakes on the web interface and enrollment port by protocol
+    version (`TLS 1.3`, `TLS 1.2`) and key exchange group
+    (`X25519MLKEM768`, `SecP384r1MLKEM1024`, `CurveP384`, empty when the
+    handshake negotiated none). No client addresses are recorded. Use it
+    to see whether classical-only clients still connect before turning on
+    `security.crypto_strict`; the same counts are on the **Quantum
+    Readiness** page.
+
 ### Flatpak catalog
 
 `bor_flatpak_catalog_apps_total` (gauge, label `repo`)

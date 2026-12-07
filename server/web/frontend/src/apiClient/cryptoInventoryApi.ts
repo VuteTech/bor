@@ -72,11 +72,21 @@ export interface CryptoFinding {
   assets: number;
 }
 
+export interface WebTlsCount {
+  tls_version: string;
+  /** Key exchange group; empty when the handshake negotiated none. */
+  group: string;
+  status: CryptoStatus;
+  connections: number;
+}
+
 export interface FleetCryptoInventory {
   nodes: NodeCryptoInventory[];
   findings: CryptoFinding[];
   nodes_by_worst: Partial<Record<CryptoWorst, number>>;
   assets_by_status: Partial<Record<CryptoStatus, number>>;
+  /** TLS handshakes on the server's web interface port since it started. */
+  web_tls?: WebTlsCount[];
 }
 
 /** Key of a finding, as the ?finding= filter takes it. */

@@ -61,6 +61,13 @@ func (h *NodeHandler) WithCryptoInventory(s *cryptoinventory.Store) *NodeHandler
 	return h
 }
 
+// WithWebTLS adds the handshake counts of the web interface port to the
+// fleet inventory.
+func (h *NodeHandler) WithWebTLS(snapshot func() []cryptoinventory.WebTLSCount) *NodeHandler {
+	h.webTLS = snapshot
+	return h
+}
+
 // CryptoInventory handles GET /api/v1/nodes/{id}/crypto: the node's
 // cryptography with each asset classified. It answers 204 when nothing
 // is known about the node's cryptography yet.
@@ -118,6 +125,9 @@ func (h *NodeHandler) FleetCryptoInventory(w http.ResponseWriter, r *http.Reques
 	// the nodes with such an asset.
 	if finding := r.URL.Query().Get("finding"); finding != "" {
 		fleet.Nodes = nodesWithFinding(fleet.Nodes, finding)
+	}
+	if h.webTLS != nil {
+		fleet.WebTLS = h.webTLS()
 	}
 	// The fleet view lists nodes and findings; the assets of one node
 	// are served by its own endpoint.

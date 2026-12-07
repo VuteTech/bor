@@ -144,18 +144,19 @@ export const CryptoPolicyEditor: React.FC<CryptoPolicyEditorProps> = ({ contentR
           <FormSelectOption value={CUSTOM} label="Another profile" />
         </FormSelect>
         {!preset && (
-          <TextInput
-            id="crypto-policy-profile-custom"
-            aria-label="Profile name"
-            value={profile}
-            onChange={(_e, v) => update({ profile: v.toUpperCase().trim() })}
-            placeholder="The name of a profile installed on the nodes"
-            isDisabled={isDisabled}
-            validated={profileInvalid ? "error" : "default"}
-            aria-invalid={profileInvalid ? true : undefined}
-            aria-describedby="crypto-policy-profile-help"
-            style={{ maxWidth: "20rem", marginTop: "0.5rem" }}
-          />
+          <div style={{ maxWidth: "20rem", marginTop: "0.5rem" }}>
+            <TextInput
+              id="crypto-policy-profile-custom"
+              aria-label="Profile name"
+              value={profile}
+              onChange={(_e, v) => update({ profile: v.toUpperCase().trim() })}
+              placeholder="The name of a profile installed on the nodes"
+              isDisabled={isDisabled}
+              validated={profileInvalid ? "error" : "default"}
+              aria-invalid={profileInvalid ? true : undefined}
+              aria-describedby="crypto-policy-profile-help"
+            />
+          </div>
         )}
         <FormHelperText>
           <HelperText id="crypto-policy-profile-help">

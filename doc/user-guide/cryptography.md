@@ -63,9 +63,12 @@ the nodes that have not reported an inventory.
 **Findings**
 :   One row per distinct algorithm in use: the area, the component, the
     use (key exchange, signature, encryption), the algorithm, its status
-    and the number of nodes. Select the node count to see those nodes. On
-    a System crypto policy row, **Set with a policy** starts a new
-    [System crypto policy](../policy-types/crypto-policy.md); it needs
+    and the number of nodes. Select the node count to see those nodes.
+    Where a policy type can change a finding, **Set with a policy**
+    starts a new policy of that type: a
+    [System crypto policy](../policy-types/crypto-policy.md) for the
+    system crypto policy, an [SSH server](../policy-types/ssh-server.md)
+    policy for the algorithms and host keys of the SSH server. It needs
     `policy:create`.
 
 **Nodes**
@@ -73,6 +76,17 @@ the nodes that have not reported an inventory.
     it in the node list; its details have a **Cryptography** section that
     lists every asset with its source, such as the file or command it was
     read from.
+
+**Web interface**
+:   What browsers, API clients and enrolling agents negotiated with the
+    server's web interface port since the server started: the TLS version,
+    the key exchange group, its status and the number of connections.
+    Client addresses are not recorded. When every row is post-quantum,
+    [strict cryptography](../configuration/tls.md#post-quantum-key-exchange)
+    can be turned on without locking clients out. The counts start again
+    at zero when the server restarts; the
+    `bor_web_tls_handshakes_total` metric keeps the history in your
+    monitoring system.
 
 Nodes that run an agent older than this feature, or that have not
 reported yet, are listed without an inventory.

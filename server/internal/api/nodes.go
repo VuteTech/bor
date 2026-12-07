@@ -34,6 +34,8 @@ type NodeHandler struct {
 
 	facts     NodeFactsReader        // may be nil
 	cryptoInv *cryptoinventory.Store // may be nil
+	// webTLS returns the handshake counts of the web port; may be nil.
+	webTLS func() []cryptoinventory.WebTLSCount
 }
 
 // NewNodeHandler creates a new NodeHandler

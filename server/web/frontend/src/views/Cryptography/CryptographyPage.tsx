@@ -96,6 +96,14 @@ const WorstLabel: React.FC<{ worst: CryptoWorst }> = ({ worst }) =>
   );
 
 /** The plan entry of a finding in the findings table. */
+/** The policy type that changes a finding, where Bor has one. */
+function remediationType(f: CryptoFinding): string | null {
+  if (f.category === "system_policy" && f.component === "crypto-policies") return "CryptoPolicy";
+  // The SSH server's own algorithms and host keys; user keys are not set by policy.
+  if (f.category === "ssh" && f.component === "sshd" && f.status !== "pq" && f.status !== "info") return "SshServer";
+  return null;
+}
+
 const PlanCell: React.FC<{ plan?: CryptoPlan; canEdit: boolean; label: string; onEdit: () => void }> = ({
   plan,
   canEdit,
@@ -126,7 +134,7 @@ export const CryptographyPage: React.FC = () => {
   const [nodes, setNodes] = useState<NodeCryptoInventory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"findings" | "nodes">("findings");
+  const [tab, setTab] = useState<"findings" | "nodes" | "server">("findings");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<CryptoWorst | "all">("all");
   // The finding whose nodes the Nodes tab lists; null lists every node.
@@ -261,6 +269,7 @@ export const CryptographyPage: React.FC = () => {
   }
 
   const byWorst = fleet.nodes_by_worst;
+  const webTls = fleet.web_tls ?? [];
   const filtered = term !== "" || status !== "all" || finding !== null;
 
   return (
@@ -371,7 +380,7 @@ export const CryptographyPage: React.FC = () => {
 
       <Tabs
         activeKey={tab}
-        onSelect={(_e, key) => setTab(key as "findings" | "nodes")}
+        onSelect={(_e, key) => setTab(key as "findings" | "nodes" | "server")}
         aria-label="Cryptography inventory views"
       >
         <Tab eventKey="findings" title={<TabTitleText>Findings ({findings.length})</TabTitleText>}>
@@ -404,13 +413,13 @@ export const CryptographyPage: React.FC = () => {
                     <Td dataLabel="Use">{USAGE_LABELS[f.usage] ?? f.usage}</Td>
                     <Td dataLabel="Algorithm">
                       {describe(f)}
-                      {canSetPolicy && f.category === "system_policy" && f.component === "crypto-policies" && (
+                      {canSetPolicy && remediationType(f) && (
                         <>
                           {" "}
                           <Link
-                            to="/policies/new?type=CryptoPolicy"
+                            to={`/policies/new?type=${remediationType(f)}`}
                             state={{ from: "/cryptography" }}
-                            aria-label={`Create a system crypto policy to replace ${describe(f)}`}
+                            aria-label={`Create a policy that replaces ${f.component} ${describe(f)}`}
                           >
                             Set with a policy
                           </Link>
@@ -520,6 +529,41 @@ export const CryptographyPage: React.FC = () => {
                 variant="bottom"
               />
             </>
+          )}
+        </Tab>
+        <Tab eventKey="server" title={<TabTitleText>Web interface ({webTls.length})</TabTitleText>}>
+          <p className="bor-text-secondary" style={{ margin: "0.75rem 0" }}>
+            What browsers, API clients and enrolling agents negotiated with this server's web interface port since it started. Client
+            addresses are not recorded. When every connection is post-quantum, strict cryptography can be turned on without locking
+            clients out.
+          </p>
+          {webTls.length === 0 ? (
+            <BorEmptyState isEmptyData itemsLabel="connections" emptyTitle="No connections yet" emptyBody="No client has connected since the server started." />
+          ) : (
+            <Table aria-label="TLS connections to the web interface" variant="compact">
+              <Thead>
+                <Tr>
+                  <Th>
+                    <abbr title="Transport Layer Security">TLS</abbr> version
+                  </Th>
+                  <Th>Key exchange</Th>
+                  <Th>Status</Th>
+                  <Th>Connections</Th>
+                </Tr>
+              </Thead>
+              <Tbody>
+                {webTls.map((c) => (
+                  <Tr key={`${c.tls_version}|${c.group}`}>
+                    <Td dataLabel="TLS version">{c.tls_version}</Td>
+                    <Td dataLabel="Key exchange">{c.group || "None reported"}</Td>
+                    <Td dataLabel="Status">
+                      <CryptoStatusLabel status={c.status} />
+                    </Td>
+                    <Td dataLabel="Connections">{c.connections}</Td>
+                  </Tr>
+                ))}
+              </Tbody>
+            </Table>
           )}
         </Tab>
       </Tabs>

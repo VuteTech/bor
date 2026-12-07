@@ -110,6 +110,9 @@ type Fleet struct {
 	NodesByWorst map[string]int `json:"nodes_by_worst"`
 	// AssetsByStatus counts assets per status.
 	AssetsByStatus map[string]int `json:"assets_by_status"`
+	// WebTLS counts the handshakes on the server's web interface port
+	// since it started; the store leaves it empty.
+	WebTLS []WebTLSCount `json:"web_tls,omitempty"`
 }
 
 // Scope limits a fleet query to the nodes of some node groups.

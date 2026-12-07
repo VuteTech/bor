@@ -453,8 +453,9 @@ func Run(opts Options) {
 		WithAuditService(auditSvc).
 		WithNodeGroupScopes(nodeGroupRepo, nodeGroupScopes)
 	policyHandler := api.NewPolicyHandler(policySvc).WithBindings(policyBindingSvc).WithExecGate(az, auditSvc)
+	webTLSHandshakes := metrics.NewWebTLSHandshakes()
 	nodeHandler := api.NewNodeHandler(nodeSvc, enrollSvc, policyHub).WithNodeFacts(factsRepo).
-		WithCryptoInventory(cryptoinventory.NewStore(db.DB))
+		WithCryptoInventory(cryptoinventory.NewStore(db.DB)).WithWebTLS(webTLSHandshakes.Snapshot)
 	nodeGroupHandler := api.NewNodeGroupHandler(nodeGroupSvc, enrollSvc)
 	nodeGroupMembersHandler := api.NewNodeGroupMembersHandler(nodeHandler, nodeGroupSvc)
 	userGroupHandler := api.NewUserGroupHandler(userGroupSvc, userGroupMemberRepo, userGroupRoleBindingRepo).
@@ -1079,6 +1080,13 @@ func Run(opts Options) {
 		CurvePreferences: tlsprofile.WebCurves(strictCrypto),
 	}
 
+	// Count what clients negotiate, to tell when strict cryptography can
+	// be turned on. No client addresses are recorded.
+	uiTLSConfig.VerifyConnection = func(state tls.ConnectionState) error { //nolint:gocritic // hugeParam: signature set by crypto/tls
+		webTLSHandshakes.Observe(state)
+		return nil
+	}
+
 	uiTLSConfig.GetConfigForClient = withCurrentClientCAs(uiTLSConfig, caTrust)
 
 	uiGrpcRouter := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1136,7 +1144,7 @@ func Run(opts Options) {
 		nodeRepo, policyRepo, policyBindingRepo,
 		auditLogRepo, userRepo, dconfRepo, flatpakRepo, luksRepo,
 	)
-	metricsServer := metrics.NewServer(cfg.Metrics.ListenAddr, cfg.Metrics.BearerToken, extLogins.Collectors(), metricsCollector, agentPackageDownloads, flatpakRefreshes, luksEscrowOps, luksReveals)
+	metricsServer := metrics.NewServer(cfg.Metrics.ListenAddr, cfg.Metrics.BearerToken, extLogins.Collectors(), metricsCollector, agentPackageDownloads, flatpakRefreshes, luksEscrowOps, luksReveals, webTLSHandshakes)
 
 	// Start both servers.
 	go func() {

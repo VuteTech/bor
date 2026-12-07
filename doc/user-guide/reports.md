@@ -94,7 +94,7 @@ Results and items map to the controls of these frameworks:
 
 | Framework | What maps to it |
 |---|---|
-| ISO/IEC 27001:2022 Annex A | Disk encryption (A.8.24, A.8.1), software updates (A.8.8), mandatory access control, units, dconf and KDE settings (A.8.9), packages, repositories and Flatpak (A.8.19), the host firewall (A.8.20), privilege rules (A.8.2), session access (A.5.15, A.8.5), browsers (A.8.23, A.8.1), screen locking (A.7.7), removable media (A.7.10, A.8.7), audit and logging services (A.8.15, A.8.16). |
+| ISO/IEC 27001:2022 Annex A | Disk encryption (A.8.24, A.8.1), software updates (A.8.8), mandatory access control, units, dconf and KDE settings (A.8.9), packages, repositories and Flatpak (A.8.19), the host firewall (A.8.20), privilege rules (A.8.2), session access (A.5.15, A.8.5), the system crypto policy (A.8.24, A.8.9), the SSH server (A.8.24, A.8.5, A.8.9), browsers (A.8.23, A.8.1), screen locking (A.7.7), removable media (A.7.10, A.8.7), audit and logging services (A.8.15, A.8.16). |
 | NIS2 Directive Art. 21(2) | The same measures under (b) incident handling, (e) vulnerability handling, (g) basic cyber hygiene, (h) cryptography and encryption and (i) access control. |
 | CIS Red Hat Enterprise Linux 9 Benchmark v2.0.0 | On nodes that report Red Hat Enterprise Linux 9: updates, SELinux, services and client packages that must not be in use, GNOME screen lock and removable media, repositories, the firewall, rsyslog and auditd. |
 | CIS Ubuntu Linux 24.04 LTS Benchmark v1.0.0 | On nodes that report Ubuntu 24.04: updates, AppArmor, services and client packages that must not be in use, GNOME screen lock and removable media, repositories, rsyslog and auditd. |
