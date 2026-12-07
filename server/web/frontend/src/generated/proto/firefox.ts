@@ -70,7 +70,22 @@ export interface FirefoxPolicy {
   Bookmarks: FirefoxBookmark[];
   Proxy?: FirefoxProxy | undefined;
   PopupBlocking?: FirefoxPopupBlocking | undefined;
-  Permissions?: FirefoxPermissions | undefined;
+  Permissions?:
+    | FirefoxPermissions
+    | undefined;
+  /**
+   * Post-quantum key agreement (the X25519 + ML-KEM-768 hybrid) for TLS,
+   * HTTP/3 and WebRTC. Firefox offers it by default; setting the policy
+   * locks it on or off. Firefox 127, ESR 128.
+   */
+  PostQuantumKeyAgreementEnabled?:
+    | boolean
+    | undefined;
+  /**
+   * Offers the CNSA 2.0 ML-KEM-1024 key agreement for TLS, which Firefox
+   * does not offer by default. Firefox 154; not in ESR.
+   */
+  CNSA2KeyAgreementEnabled?: boolean | undefined;
 }
 
 /** FirefoxHomepage configures the browser homepage */

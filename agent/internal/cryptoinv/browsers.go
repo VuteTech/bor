@@ -6,6 +6,7 @@ package cryptoinv
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
@@ -68,6 +69,59 @@ func (c *Collector) Browsers(ctx context.Context) []*pb.CryptoAsset {
 	for _, line := range strings.Split(c.run(ctx, "snap", "list"), "\n") {
 		if f := strings.Fields(line); len(f) >= 2 && browserSnaps[f[0]] != "" {
 			add(browserSnaps[f[0]], f[0], f[1], "snap "+f[0])
+		}
+	}
+	return append(assets, c.firefoxKeyAgreement()...)
+}
+
+// firefoxPolicyFiles are the places Firefox reads enterprise policies
+// from: the system-wide file, the distribution directory of the
+// packages and the system Flatpak extension.
+var firefoxPolicyFiles = []string{
+	"/etc/firefox/policies/policies.json",
+	"/etc/firefox-esr/policies/policies.json",
+	"/usr/lib/firefox/distribution/policies.json",
+	"/usr/lib64/firefox/distribution/policies.json",
+	"/usr/lib/firefox-esr/distribution/policies.json",
+	"/var/lib/flatpak/extension/org.mozilla.firefox.systemconfig/*/stable/policies/policies.json",
+}
+
+// firefoxKeyAgreement reports the key agreement the Firefox enterprise
+// policies set: classical only when the post-quantum hybrid is turned
+// off, and ML-KEM-1024 when the CNSA 2.0 key agreement is turned on.
+// Without such a policy the version of the browser decides, which is
+// reported on its own.
+func (c *Collector) firefoxKeyAgreement() []*pb.CryptoAsset {
+	var assets []*pb.CryptoAsset
+	for _, pattern := range firefoxPolicyFiles {
+		for _, path := range c.glob(pattern) {
+			data, err := c.readFile(path)
+			if err != nil {
+				continue
+			}
+			var doc struct {
+				Policies struct {
+					PostQuantum *bool `json:"PostQuantumKeyAgreementEnabled"`
+					CNSA2       *bool `json:"CNSA2KeyAgreementEnabled"`
+				} `json:"policies"`
+			}
+			if json.Unmarshal(data, &doc) != nil {
+				continue
+			}
+			if p := doc.Policies.PostQuantum; p != nil && !*p {
+				assets = append(assets, &pb.CryptoAsset{
+					Category: CategoryBrowser, Component: "firefox",
+					Usage: UsageKeyEstablishment, Algorithm: "x25519", Parameter: "X25519", Source: path,
+					Attrs: map[string]string{"policy": "PostQuantumKeyAgreementEnabled", "value": "false"},
+				})
+			}
+			if p := doc.Policies.CNSA2; p != nil && *p {
+				assets = append(assets, &pb.CryptoAsset{
+					Category: CategoryBrowser, Component: "firefox",
+					Usage: UsageKeyEstablishment, Algorithm: "mlkem", Parameter: "ML-KEM-1024", Source: path,
+					Attrs: map[string]string{"policy": "CNSA2KeyAgreementEnabled", "value": "true"},
+				})
+			}
 		}
 	}
 	return assets

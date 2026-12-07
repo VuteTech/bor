@@ -2069,6 +2069,9 @@ func syncAllFirefox(ctx context.Context, client *policyclient.Client, cfg *confi
 	for _, id := range ids {
 		_ = client.ReportCompliance(ctx, id, true, "Deployed")
 	}
+	// The policies can turn the browser's post-quantum key agreement on
+	// or off, which the cryptography inventory reports.
+	go reportFacts(ctx, client, false, factCollectors...)
 	return true
 }
 

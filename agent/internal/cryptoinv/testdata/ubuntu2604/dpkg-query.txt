@@ -1,0 +1,13 @@
+dpkg-query: no packages found matching openssh
+dpkg-query: no packages found matching openssl-libs
+dpkg-query: no packages found matching firefox-esr
+dpkg-query: no packages found matching chromium
+dpkg-query: no packages found matching chromium-browser
+dpkg-query: no packages found matching google-chrome-stable
+dpkg-query: no packages found matching microsoft-edge-stable
+firefox	1:1snap1-0ubuntu8	installed
+libgnutls30t64	3.8.12-2ubuntu1.1	installed
+libnss3	2:3.120-1ubuntu2.1	installed
+libssl3		not-installed
+libssl3t64	3.5.5-1ubuntu3.7	installed
+openssh-server	1:10.2p1-2ubuntu3.8	installed

@@ -85,6 +85,38 @@ func TestDistributionFixtures(t *testing.T) {
 		}
 	})
 
+	t.Run("ubuntu 26.04", func(t *testing.T) {
+		root := t.TempDir()
+		// Ubuntu's openssl.cnf includes this directory.
+		writeFile(t, root, "/etc/ssl/openssl.conf.d/50-site.cnf", "[system_default_sect]\nGroups = X25519MLKEM768:secp384r1\n")
+		c := &Collector{Root: root, Run: func(_ context.Context, name string, _ ...string) ([]byte, error) {
+			switch name {
+			case "sshd":
+				return []byte(fixture(t, "ubuntu2604/sshd-T.txt")), nil
+			case "dpkg-query":
+				return []byte(fixture(t, "ubuntu2604/dpkg-query.txt")), errors.New("exit status 1")
+			case "snap":
+				return []byte(fixture(t, "ubuntu2604/snap-list.txt")), nil
+			}
+			return nil, errors.New("not found")
+		}}
+		got := assetSet(c.Collect(context.Background()).GetAssets())
+		requireAssets(t, got,
+			"sshd/key_establishment/mlkem/mlkem768x25519",
+			"openssl/library/tls-library/",
+			"openssl/key_establishment/mlkem/X25519MLKEM768",
+			"openssl/key_establishment/ecdh/P-384",
+			"firefox/library/firefox/150",
+		)
+		// The firefox deb is a transitional package that installs the snap.
+		if a := got["firefox/library/firefox/150"]; a != nil && a.GetSource() != "snap firefox" {
+			t.Errorf("firefox asset %+v", a)
+		}
+		if got["firefox/library/firefox/1"] != nil {
+			t.Error("the transitional firefox package is reported as a browser")
+		}
+	})
+
 	t.Run("fedora 43", func(t *testing.T) {
 		root := t.TempDir()
 		writeFile(t, root, "/etc/crypto-policies/back-ends/opensslcnf.config", fixture(t, "fedora43/opensslcnf.config"))
@@ -196,5 +228,32 @@ func TestApkAndFlatpakSigningKeys(t *testing.T) {
 	}
 	if a := got["flatpak/signature/rsa/4096"]; a == nil || a.GetAttrs()["remote"] != "flathub" {
 		t.Errorf("flatpak key: %+v", a)
+	}
+}
+
+func TestFirefoxKeyAgreementPolicies(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "/etc/firefox/policies/policies.json",
+		`{"policies": {"PostQuantumKeyAgreementEnabled": false, "DisableTelemetry": true}}`)
+	writeFile(t, root, "/var/lib/flatpak/extension/org.mozilla.firefox.systemconfig/x86_64/stable/policies/policies.json",
+		`{"policies": {"PostQuantumKeyAgreementEnabled": true, "CNSA2KeyAgreementEnabled": true}}`)
+	writeFile(t, root, "/usr/lib/firefox/distribution/policies.json", `not json`)
+	got := assetSet((&Collector{Root: root}).Browsers(context.Background()))
+	if len(got) != 2 {
+		t.Fatalf("assets %v", keys(got))
+	}
+	if a := got["firefox/key_establishment/x25519/X25519"]; a == nil || a.GetSource() != "/etc/firefox/policies/policies.json" ||
+		a.GetAttrs()["policy"] != "PostQuantumKeyAgreementEnabled" {
+		t.Errorf("hybrid turned off: %+v", a)
+	}
+	if a := got["firefox/key_establishment/mlkem/ML-KEM-1024"]; a == nil {
+		t.Error("ML-KEM-1024 turned on is not reported")
+	}
+
+	// No policy on key agreement: nothing beyond the browser version.
+	root = t.TempDir()
+	writeFile(t, root, "/etc/firefox/policies/policies.json", `{"policies": {"DisableTelemetry": true}}`)
+	if got := (&Collector{Root: root}).Browsers(context.Background()); len(got) != 0 {
+		t.Errorf("assets without a key agreement policy: %v", got)
 	}
 }

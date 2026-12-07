@@ -17,6 +17,11 @@ const (
 	debianOpenSSLConf     = "/etc/ssl/openssl.cnf"
 )
 
+var opensslIncludeDirs = []string{
+	"/var/lib/crypto-config/profiles/current/openssl.conf.d",
+	"/etc/ssl/openssl.conf.d",
+}
+
 // SystemPolicy reports the system-wide crypto policy: the
 // crypto-policies profile (Fedora, RHEL, SUSE) and the TLS groups and
 // minimum protocol OpenSSL is configured with.
@@ -31,7 +36,13 @@ func (c *Collector) SystemPolicy(_ context.Context) []*pb.CryptoAsset {
 			})
 		}
 	}
-	for _, src := range []string{cryptoPoliciesOpenSSL, debianOpenSSLConf} {
+	sources := []string{cryptoPoliciesOpenSSL, debianOpenSSLConf}
+	// Ubuntu's openssl.cnf includes these directories: the active
+	// crypto-config profile and local additions.
+	for _, dir := range opensslIncludeDirs {
+		sources = append(sources, c.glob(dir+"/*")...)
+	}
+	for _, src := range sources {
 		data, err := c.readFile(src)
 		if err != nil {
 			continue
