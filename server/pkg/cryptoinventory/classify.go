@@ -173,7 +173,8 @@ func classifyBits(parameter string) string {
 func classifyCryptoPolicy(name string) string {
 	parts := strings.Split(strings.ToUpper(name), ":")
 	for _, sub := range parts[1:] {
-		if strings.Contains(sub, "PQ") {
+		// NO-PQ turns post-quantum algorithms off.
+		if strings.Contains(sub, "PQ") && !strings.HasPrefix(sub, "NO-") {
 			return StatusPQ
 		}
 	}

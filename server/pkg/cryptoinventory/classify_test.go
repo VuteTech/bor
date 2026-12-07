@@ -53,6 +53,8 @@ func TestClassify(t *testing.T) {
 		{"policy", "crypto-policy", "FIPS", StatusInterim},
 		{"policy", "crypto-policy", "LEGACY", StatusLegacy},
 		{"policy", "crypto-policy", "TEST-PQ", StatusPQ},
+		{"policy", "crypto-policy", "DEFAULT:NO-PQ", StatusVulnerable},
+		{"policy", "crypto-policy", "FUTURE:NO-PQ:NO-SHA1", StatusInterim},
 		{"policy", "crypto-policy", "CUSTOM", StatusUnknown},
 		{"protocol", "tls-min-version", "TLSv1.3", StatusInterim},
 		{"protocol", "tls-min-version", "TLSv1.2", StatusInterim},
