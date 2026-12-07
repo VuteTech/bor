@@ -23,6 +23,7 @@ import {
 
 import { NodeGroup } from "../../apiClient/nodeGroupsApi";
 import { POLICY_TYPE_LIST } from "../../policyTypes/registry";
+import { CRYPTO_REPORT_TYPE, CRYPTO_REPORT_TYPE_LABEL } from "../../apiClient/cryptoInventoryApi";
 
 interface ScopeFieldsProps {
   idPrefix: string;
@@ -108,7 +109,7 @@ export const ScopeFields: React.FC<ScopeFieldsProps> = ({
           onSelect={(_ev, value) => onPolicyTypesChange(toggle(policyTypes, String(value)))}
           toggle={(ref: React.Ref<MenuToggleElement>) => (
             <MenuToggle id={`${idPrefix}-types-toggle`} ref={ref} onClick={() => setTypesOpen((v) => !v)} isExpanded={typesOpen} isFullWidth>
-              {policyTypes.length === 0 ? "All policy types" : `${policyTypes.length} of ${POLICY_TYPE_LIST.length} policy types`}
+              {policyTypes.length === 0 ? "All policy types" : `${policyTypes.length} of ${POLICY_TYPE_LIST.length + 1} types`}
             </MenuToggle>
           )}
         >
@@ -118,11 +119,22 @@ export const ScopeFields: React.FC<ScopeFieldsProps> = ({
                 {t.label}
               </SelectOption>
             ))}
+            <SelectOption
+              key={CRYPTO_REPORT_TYPE}
+              value={CRYPTO_REPORT_TYPE}
+              hasCheckbox
+              isSelected={policyTypes.includes(CRYPTO_REPORT_TYPE)}
+              description="What cryptography the nodes use, against CNSA 2.0"
+            >
+              {CRYPTO_REPORT_TYPE_LABEL}
+            </SelectOption>
           </SelectList>
         </Select>
         <FormHelperText>
           <HelperText>
-            <HelperTextItem>Leave empty to include every policy type.</HelperTextItem>
+            <HelperTextItem>
+              Leave empty to include every policy type. The cryptography inventory is included only when it is selected.
+            </HelperTextItem>
           </HelperText>
         </FormHelperText>
       </FormGroup>

@@ -16,6 +16,7 @@
  * hand-written "which types exist" list, which is deliberately kept manual.
  */
 
+import { CRYPTO_REPORT_TYPE, CRYPTO_REPORT_TYPE_LABEL } from "../apiClient/cryptoInventoryApi";
 import type { ComponentType } from "react";
 import type { SVGIconProps } from "@patternfly/react-icons/dist/esm/createIcon";
 import EdgeIcon from "@patternfly/react-icons/dist/esm/icons/edge-icon";
@@ -634,6 +635,7 @@ export function getPolicyType(id: string): PolicyTypeDef | undefined {
 
 /** Label for any type string; unknown types fall back to the raw identifier. */
 export function policyTypeLabel(id: string): string {
+  if (id === CRYPTO_REPORT_TYPE) return CRYPTO_REPORT_TYPE_LABEL;
   return getPolicyType(id)?.label ?? id;
 }
 

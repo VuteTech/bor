@@ -10,7 +10,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
   Button,
   Dropdown,
@@ -37,16 +37,26 @@ import MinusCircleIcon from "@patternfly/react-icons/dist/esm/icons/minus-circle
 
 import { BorEmptyState } from "../../components/BorEmptyState";
 import { BorToolbar } from "../../components/BorToolbar";
+import { ConfirmModal } from "../../components/ConfirmModal";
 import { LiveAlert } from "../../components/LiveAlert";
+import { useToast } from "../../components/ToastHost";
+import { createReport } from "../../apiClient/reportsApi";
+import { CryptoPlanModal } from "./CryptoPlanModal";
 import { StatCard, type StatColor } from "../../components/StatCard";
-import { hasFeature, FEATURE_COMPLIANCE_REPORTS } from "../../apiClient/permissions";
+import { hasFeature, hasGlobalPermission, FEATURE_COMPLIANCE_REPORTS } from "../../apiClient/permissions";
 import {
   downloadCryptoInventory,
   fetchFleetCryptoInventory,
   findingKey,
+  fetchCryptoPlans,
+  deleteCryptoPlan,
+  CRYPTO_PLAN_PATH_LABELS,
+  CRYPTO_PLAN_STATUS_LABELS,
+  CRYPTO_REPORT_TYPE,
   CRYPTO_WORST_LABELS,
   type CryptoExportFormat,
   type CryptoFinding,
+  type CryptoPlan,
   type CryptoStatus,
   type CryptoWorst,
   type FleetCryptoInventory,
@@ -85,6 +95,26 @@ const WorstLabel: React.FC<{ worst: CryptoWorst }> = ({ worst }) =>
     <CryptoStatusLabel status={worst} />
   );
 
+/** The plan entry of a finding in the findings table. */
+const PlanCell: React.FC<{ plan?: CryptoPlan; canEdit: boolean; label: string; onEdit: () => void }> = ({
+  plan,
+  canEdit,
+  label,
+  onEdit,
+}) => {
+  const summary = plan
+    ? [CRYPTO_PLAN_PATH_LABELS[plan.path_forward], plan.owner, plan.due_date ? `due ${plan.due_date}` : "", CRYPTO_PLAN_STATUS_LABELS[plan.status]]
+        .filter(Boolean)
+        .join(", ")
+    : "";
+  if (!canEdit) return <>{summary}</>;
+  return (
+    <Button variant="link" isInline onClick={onEdit} aria-label={`${plan ? "Edit" : "Add"} the remediation plan of ${label}`}>
+      {summary || "Add"}
+    </Button>
+  );
+};
+
 function findingText(f: CryptoFinding): string {
   return [CATEGORY_LABELS[f.category] ?? f.category, f.component, USAGE_LABELS[f.usage] ?? f.usage, describe(f)]
     .join(" ")
@@ -105,6 +135,59 @@ export const CryptographyPage: React.FC = () => {
   const [perPage, setPerPage] = useState(20);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  const reportsOn = hasFeature(FEATURE_COMPLIANCE_REPORTS);
+  const canPlan = reportsOn && hasGlobalPermission("report:manage");
+  const canReport = reportsOn && hasGlobalPermission("report:create");
+  const navigate = useNavigate();
+  const { addToast } = useToast();
+  // The remediation plan, by finding key.
+  const [plans, setPlans] = useState<Record<string, CryptoPlan>>({});
+  const [planFinding, setPlanFinding] = useState<CryptoFinding | null>(null);
+  const [removePlan, setRemovePlan] = useState<CryptoPlan | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
+
+  const loadPlans = useCallback(() => {
+    if (!reportsOn) return;
+    fetchCryptoPlans()
+      .then((items) => setPlans(Object.fromEntries(items.map((p) => [findingKey(p), p]))))
+      .catch((e: Error) => setExportError(e.message));
+  }, [reportsOn]);
+  useEffect(loadPlans, [loadPlans]);
+
+  const onRemovePlan = () => {
+    if (!removePlan?.id) return;
+    setRemoving(true);
+    setRemoveError(null);
+    deleteCryptoPlan(removePlan.id)
+      .then(() => {
+        setRemovePlan(null);
+        loadPlans();
+      })
+      .catch((e: Error) => setRemoveError(e.message))
+      .finally(() => setRemoving(false));
+  };
+
+  // A signed report of the inventory alone, mapped to the CNSA 2.0
+  // requirements.
+  const onReadinessReport = () => {
+    setReporting(true);
+    setExportError(null);
+    createReport({
+      scope: { all_nodes: true, node_group_ids: [], policy_types: [CRYPTO_REPORT_TYPE] },
+      label: "CNSA 2.0 readiness",
+      notes: "",
+      include_items: true,
+    })
+      .then((r) => {
+        addToast({ variant: "success", title: "Readiness report generated" });
+        navigate(`/reports/${r.id}`);
+      })
+      .catch((e: Error) => setExportError(e.message))
+      .finally(() => setReporting(false));
+  };
 
   const onExport = (format: CryptoExportFormat) => {
     setExportError(null);
@@ -233,8 +316,13 @@ export const CryptographyPage: React.FC = () => {
             ))}
           </ToggleGroup>
         </ToolbarItem>
-        {hasFeature(FEATURE_COMPLIANCE_REPORTS) && (
-          <ToolbarItem align={{ default: "alignEnd" }}>
+        {reportsOn && (
+          <ToolbarItem align={{ default: "alignEnd" }} style={{ display: "flex", gap: "0.5rem", flexWrap: "nowrap" }}>
+            {canReport && (
+              <Button variant="secondary" onClick={onReadinessReport} isLoading={reporting} isDisabled={reporting}>
+                Readiness report
+              </Button>
+            )}
             <Dropdown
               isOpen={exportOpen}
               onOpenChange={setExportOpen}
@@ -265,6 +353,13 @@ export const CryptographyPage: React.FC = () => {
                   description="Cryptography bill of materials (CycloneDX 1.6)"
                 >
                   CycloneDX
+                </DropdownItem>
+                <DropdownItem
+                  key="poam"
+                  onClick={() => onExport("poam")}
+                  description="Every weakness with its owner, path forward and due date (CSV)"
+                >
+                  Remediation plan
                 </DropdownItem>
               </DropdownList>
             </Dropdown>
@@ -297,6 +392,7 @@ export const CryptographyPage: React.FC = () => {
                   <Th>Algorithm</Th>
                   <Th>Status</Th>
                   <Th>Nodes</Th>
+                  {reportsOn && <Th>Plan</Th>}
                 </Tr>
               </Thead>
               <Tbody>
@@ -324,6 +420,16 @@ export const CryptographyPage: React.FC = () => {
                         {f.nodes}
                       </Button>
                     </Td>
+                    {reportsOn && (
+                      <Td dataLabel="Plan">
+                        <PlanCell
+                          plan={plans[findingKey(f)]}
+                          canEdit={canPlan}
+                          label={`${f.component} ${describe(f)}`}
+                          onEdit={() => setPlanFinding(f)}
+                        />
+                      </Td>
+                    )}
                   </Tr>
                 ))}
               </Tbody>
@@ -402,6 +508,36 @@ export const CryptographyPage: React.FC = () => {
           )}
         </Tab>
       </Tabs>
+      <CryptoPlanModal
+        finding={planFinding}
+        findingLabel={
+          planFinding
+            ? `${CATEGORY_LABELS[planFinding.category] ?? planFinding.category}: ${planFinding.component} ${describe(planFinding)}, on ${planFinding.nodes} nodes`
+            : ""
+        }
+        plan={planFinding ? plans[findingKey(planFinding)] : undefined}
+        onClose={() => setPlanFinding(null)}
+        onChanged={loadPlans}
+        onRemove={() => {
+          setRemovePlan(planFinding ? (plans[findingKey(planFinding)] ?? null) : null);
+          setRemoveError(null);
+          setPlanFinding(null);
+        }}
+      />
+      <ConfirmModal
+        isOpen={removePlan !== null}
+        title="Remove this finding from the plan?"
+        isDanger
+        confirmLabel="Remove"
+        confirmPhrase="Yes"
+        confirmPhraseLabel='Type "Yes" to confirm'
+        isBusy={removing}
+        error={removeError}
+        onConfirm={onRemovePlan}
+        onCancel={() => setRemovePlan(null)}
+      >
+        The owner, path forward, due date and notes of this finding are deleted. The finding itself stays in the inventory.
+      </ConfirmModal>
     </PageSection>
   );
 };

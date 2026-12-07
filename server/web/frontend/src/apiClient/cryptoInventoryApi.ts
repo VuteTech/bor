@@ -80,7 +80,7 @@ export interface FleetCryptoInventory {
 }
 
 /** Key of a finding, as the ?finding= filter takes it. */
-export function findingKey(f: CryptoFinding): string {
+export function findingKey(f: Pick<CryptoFinding, "category" | "component" | "usage" | "algorithm" | "parameter">): string {
   return [f.category, f.component, f.usage, f.algorithm, f.parameter ?? ""].join("|");
 }
 
@@ -128,7 +128,14 @@ export async function fetchNodeCryptoInventory(nodeId: string): Promise<NodeCryp
   return res.json();
 }
 
-export type CryptoExportFormat = "csv" | "json" | "cyclonedx";
+/**
+ * The policy type that stands for the cryptography inventory in the scope
+ * of a compliance report.
+ */
+export const CRYPTO_REPORT_TYPE = "CryptoInventory";
+export const CRYPTO_REPORT_TYPE_LABEL = "Cryptography inventory";
+
+export type CryptoExportFormat = "csv" | "json" | "cyclonedx" | "poam";
 
 /**
  * Downloads the fleet's cryptography inventory (an enterprise feature) and
@@ -159,4 +166,83 @@ export async function downloadCryptoInventory(format: CryptoExportFormat): Promi
   a.click();
   URL.revokeObjectURL(url);
   return filename;
+}
+
+/** How a finding is going to be dealt with. */
+export type CryptoPlanPath = "reconfigure" | "upgrade" | "replace" | "accept_risk";
+export type CryptoPlanCriticality = "low" | "medium" | "high" | "critical";
+export type CryptoPlanStatus = "open" | "in_progress" | "done";
+
+export const CRYPTO_PLAN_PATH_LABELS: Record<CryptoPlanPath, string> = {
+  reconfigure: "Reconfigure",
+  upgrade: "Upgrade the software",
+  replace: "Replace the hardware or product",
+  accept_risk: "Accept the risk",
+};
+
+export const CRYPTO_PLAN_CRITICALITY_LABELS: Record<CryptoPlanCriticality, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  critical: "Critical",
+};
+
+export const CRYPTO_PLAN_STATUS_LABELS: Record<CryptoPlanStatus, string> = {
+  open: "Open",
+  in_progress: "In progress",
+  done: "Done",
+};
+
+/** The remediation plan entry of one finding (an enterprise feature). */
+export interface CryptoPlan {
+  id?: string;
+  category: string;
+  component: string;
+  usage: string;
+  algorithm: string;
+  parameter: string;
+  owner: string;
+  criticality: CryptoPlanCriticality;
+  path_forward: CryptoPlanPath;
+  status: CryptoPlanStatus;
+  /** YYYY-MM-DD, or empty. */
+  due_date: string;
+  notes: string;
+  updated_by?: string;
+  updated_at?: string;
+}
+
+const PLAN_URL = "/api/v1/ext/reports/crypto-inventory/plan";
+
+async function planRequest(url: string, init: RequestInit): Promise<Response> {
+  const res = await fetch(url, { credentials: "same-origin", ...init });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const b = await res.json();
+      if (b.error) detail = b.error;
+    } catch {
+      /* swallow */
+    }
+    throw new Error(detail);
+  }
+  return res;
+}
+
+export async function fetchCryptoPlans(): Promise<CryptoPlan[]> {
+  const res = await planRequest(PLAN_URL, { headers: authHeaders() });
+  return (await res.json()).items ?? [];
+}
+
+export async function saveCryptoPlan(plan: CryptoPlan): Promise<CryptoPlan> {
+  const res = await planRequest(PLAN_URL, {
+    method: "PUT",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(plan),
+  });
+  return res.json();
+}
+
+export async function deleteCryptoPlan(id: string): Promise<void> {
+  await planRequest(`${PLAN_URL}?id=${encodeURIComponent(id)}`, { method: "DELETE", headers: authHeaders() });
 }
