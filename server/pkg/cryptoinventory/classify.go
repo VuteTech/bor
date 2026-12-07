@@ -38,6 +38,12 @@ var Statuses = []string{StatusLegacy, StatusVulnerable, StatusUnknown, StatusInt
 func Classify(usage, algorithm, parameter string) string {
 	switch usage {
 	case "library":
+		switch algorithm {
+		case "firefox":
+			return classifyBrowser(parameter, firefoxMLKEMVersion)
+		case "chromium":
+			return classifyBrowser(parameter, chromiumMLKEMVersion)
+		}
 		switch parameter {
 		case "mlkem":
 			return StatusPQ
@@ -48,6 +54,9 @@ func Classify(usage, algorithm, parameter string) string {
 	case "policy":
 		return classifyCryptoPolicy(parameter)
 	case "protocol":
+		if algorithm == "wifi-key-mgmt" {
+			return classifyWifi(parameter)
+		}
 		return classifyMinVersion(parameter)
 	case "symmetric":
 		return classifySymmetric(algorithm, parameter)
@@ -73,6 +82,43 @@ func Classify(usage, algorithm, parameter string) string {
 		return StatusLegacy
 	case "extension":
 		return StatusInfo
+	case "tls":
+		// A VPN that runs over TLS: its key exchange is whatever the TLS
+		// library is configured with, which is classified on its own.
+		return StatusInfo
+	}
+	return StatusUnknown
+}
+
+// The first major versions that offer the X25519MLKEM768 hybrid key
+// exchange by default.
+const (
+	firefoxMLKEMVersion  = 132
+	chromiumMLKEMVersion = 131
+)
+
+// classifyBrowser classifies a browser by its major version.
+func classifyBrowser(major string, mlkemSince int) string {
+	v, err := strconv.Atoi(major)
+	switch {
+	case err != nil:
+		return StatusUnknown
+	case v >= mlkemSince:
+		return StatusPQ
+	}
+	return StatusVulnerable
+}
+
+// classifyWifi classifies a Wi-Fi security mode. None of the modes has a
+// post-quantum key exchange; the 192-bit enterprise mode is CNSA 1.0.
+func classifyWifi(mode string) string {
+	switch mode {
+	case "open", "wep", "ieee8021x": // no encryption, WEP, dynamic WEP
+		return StatusLegacy
+	case "wpa-eap-suite-b-192":
+		return StatusInterim
+	case "wpa-psk", "sae", "owe", "wpa-eap", "wpa-eap-suite-b":
+		return StatusVulnerable
 	}
 	return StatusUnknown
 }
@@ -82,7 +128,7 @@ func Classify(usage, algorithm, parameter string) string {
 // data that is not encrypted at all.
 func classifySymmetric(algorithm, parameter string) string {
 	switch algorithm {
-	case "none":
+	case "none", "rc4", "des", "3des":
 		return StatusLegacy
 	case "aes", "serpent", "twofish", "chacha20":
 		bits, err := strconv.Atoi(parameter)

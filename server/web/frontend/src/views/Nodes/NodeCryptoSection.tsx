@@ -6,7 +6,8 @@
  * NodeCryptoSection - the "Cryptography" block of the node drawer: the
  * make, model and firmware of the machine and every use of cryptography
  * the agent reported (system crypto policy, TLS libraries, SSH, package
- * signing keys), each classified against CNSA 2.0. Self-contained:
+ * signing keys, VPN and Wi-Fi profiles, certificates, Secure Boot keys,
+ * Kerberos, browsers), each classified against CNSA 2.0. Self-contained:
  * fetches its own data.
  */
 
@@ -55,6 +56,11 @@ export const CATEGORY_LABELS: Record<string, string> = {
   ssh: "SSH",
   code_signing: "Package signing",
   disk_encryption: "Disk encryption",
+  vpn: "VPN",
+  wifi: "Wi-Fi",
+  secure_boot: "Secure Boot",
+  kerberos: "Kerberos",
+  browser: "Browsers",
   bor: "Bor agent",
 };
 
@@ -82,7 +88,25 @@ const ALGORITHM_LABELS: Record<string, string> = {
   x448: "X448",
   ed25519: "Ed25519",
   ed448: "Ed448",
+  rc4: "RC4",
+  des: "DES",
+  "3des": "3DES",
+  camellia: "Camellia",
+  tls: "TLS (uses the TLS library settings)",
 };
+
+const WIFI_MODE_LABELS: Record<string, string> = {
+  open: "Open (not encrypted)",
+  wep: "WEP",
+  "wpa-psk": "WPA2 Personal",
+  sae: "WPA3 Personal",
+  owe: "Enhanced Open (OWE)",
+  "wpa-eap": "WPA Enterprise",
+  "wpa-eap-suite-b-192": "WPA3 Enterprise 192-bit",
+  ieee8021x: "Dynamic WEP (802.1X)",
+};
+
+const BROWSER_ENGINES = ["firefox", "chromium"];
 
 export function describe(a: Pick<CryptoAsset, "usage" | "algorithm" | "parameter" | "attrs">): string {
   const name = a.attrs?.name;
@@ -95,12 +119,34 @@ export function describe(a: Pick<CryptoAsset, "usage" | "algorithm" | "parameter
     : squash(a.parameter).includes(squash(a.algorithm))
       ? a.parameter
       : `${label} ${a.parameter}`;
+  if (a.usage === "library" && BROWSER_ENGINES.includes(a.algorithm)) return `version ${a.parameter ?? ""}`;
+  if (a.algorithm === "wifi-key-mgmt") {
+    const mode = WIFI_MODE_LABELS[a.parameter ?? ""] ?? a.parameter ?? "";
+    return a.attrs?.eap ? `${mode} (EAP ${a.attrs.eap.toUpperCase()})` : mode;
+  }
   if (a.usage === "library") return a.parameter === "mlkem" ? "offers ML-KEM" : a.parameter === "classical" ? "no ML-KEM" : "";
   if (a.usage === "policy" || a.usage === "protocol") return a.parameter ?? "";
   if (a.usage === "symmetric" && a.algorithm === "none") return "not encrypted";
+  if (a.usage === "symmetric" && !a.parameter) return name ? `${label} (${name})` : label;
+  if (a.usage === "symmetric" && name) return `${label}-${a.parameter} (${name})`;
   if (a.usage === "symmetric" && a.parameter) return `${a.algorithm.toUpperCase()}-${a.parameter}${a.attrs?.mode ? ` ${a.attrs.mode.toUpperCase()}` : ""}`;
   if (a.usage === "kdf") return `key derivation ${a.algorithm}`;
   return name && name !== a.parameter ? `${alg} (${name})` : alg;
+}
+
+/** Where an asset was found and how many: the certificate subject and
+ * expiry, the connection profile, or the number of keys or networks. */
+function detail(a: CryptoAsset): string {
+  const at = a.attrs ?? {};
+  return [
+    at.subject,
+    at.connection ? `connection ${at.connection}` : "",
+    at.count ? `${at.count} found` : "",
+    at.not_after ? `expires ${at.not_after}` : "",
+    at.preshared_key === "true" ? "with a pre-shared key" : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 export const NodeCryptoSection: React.FC<{ nodeId: string }> = ({ nodeId }) => {
@@ -215,7 +261,10 @@ export const NodeCryptoSection: React.FC<{ nodeId: string }> = ({ nodeId }) => {
                   {a.component}
                   {a.version ? <span className="bor-text-secondary"> {a.version}</span> : null}
                 </Td>
-                <Td dataLabel="Algorithm">{describe(a)}</Td>
+                <Td dataLabel="Algorithm">
+                  {describe(a)}
+                  {detail(a) ? <div className="bor-text-secondary">{detail(a)}</div> : null}
+                </Td>
                 <Td dataLabel="Status"><CryptoStatusLabel status={a.status} /></Td>
                 <Td dataLabel="Source" style={{ fontFamily: "monospace", fontSize: "0.8rem", wordBreak: "break-all" }}>
                   {a.source}

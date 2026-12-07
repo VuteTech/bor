@@ -3,8 +3,9 @@
 // Copyright (C) 2026 Bor contributors
 
 // Package cryptoinv collects the cryptography a node uses: the system
-// crypto policy, TLS libraries, OpenSSH, package signing keys and the
-// hardware identity. It reports facts only; the server classifies them.
+// crypto policy, TLS libraries, OpenSSH, package signing keys, VPN and
+// Wi-Fi profiles, Secure Boot trust anchors,
+// Kerberos encryption types, browsers and the hardware identity. It reports facts only; the server classifies them.
 //
 // Every collector is best-effort: a missing file or tool yields no
 // assets, never an error. No key material, secrets or user names are
@@ -29,6 +30,7 @@ const (
 	UsagePolicy           = "policy"
 	UsageLibrary          = "library"
 	UsageProtocol         = "protocol"
+	UsageSymmetric        = "symmetric"
 )
 
 // Category values of CryptoAsset.category.
@@ -37,6 +39,11 @@ const (
 	CategorySSH          = "ssh"
 	CategoryCodeSigning  = "code_signing"
 	CategorySystemPolicy = "system_policy"
+	CategoryVPN          = "vpn"
+	CategoryWifi         = "wifi"
+	CategorySecureBoot   = "secure_boot"
+	CategoryKerberos     = "kerberos"
+	CategoryBrowser      = "browser"
 )
 
 // Collector reads the system. Root prefixes every file path (tests point
@@ -101,7 +108,12 @@ func (c *Collector) Collect(ctx context.Context) *pb.CryptoInventory {
 	assets = append(assets, c.SystemPolicy(ctx)...)
 	assets = append(assets, c.TLSLibraries(ctx)...)
 	assets = append(assets, c.OpenSSH(ctx)...)
+	assets = append(assets, c.UserSSHKeys(ctx)...)
 	assets = append(assets, c.SigningKeys(ctx)...)
+	assets = append(assets, c.Network(ctx)...)
+	assets = append(assets, c.SecureBoot(ctx)...)
+	assets = append(assets, c.Kerberos(ctx)...)
+	assets = append(assets, c.Browsers(ctx)...)
 	sortAssets(assets)
 	return &pb.CryptoInventory{Assets: assets}
 }
