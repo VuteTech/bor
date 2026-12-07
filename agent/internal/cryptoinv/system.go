@@ -58,9 +58,10 @@ func parseOpenSSLConf(text, source string) []*pb.CryptoAsset {
 		key, value = strings.TrimSpace(key), strings.TrimSpace(value)
 		switch strings.ToLower(key) {
 		case "groups", "curves":
-			for _, g := range strings.Split(value, ":") {
+			// ":" separates groups and "/" tiers of equal preference.
+			for _, g := range strings.FieldsFunc(value, func(r rune) bool { return r == ':' || r == '/' }) {
 				// "?" marks an optional group, "*" a key share to send.
-				g = strings.TrimLeft(strings.TrimSpace(g), "?*/")
+				g = strings.TrimLeft(strings.TrimSpace(g), "?*")
 				if g == "" || seen[g] {
 					continue
 				}

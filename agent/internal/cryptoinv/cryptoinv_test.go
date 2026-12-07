@@ -73,7 +73,7 @@ func TestParseOpenSSLConf(t *testing.T) {
 	conf := `[openssl_init]
 # comment
 MinProtocol = TLSv1.2
-Groups = *X25519MLKEM768:?SecP384r1MLKEM1024:X25519:secp256r1:/secp384r1:ffdhe3072
+Groups = *X25519MLKEM768:?SecP384r1MLKEM1024/*X25519:secp256r1:/secp384r1:ffdhe3072
 `
 	assets := parseOpenSSLConf(conf, "/etc/ssl/openssl.cnf")
 	got := map[string]string{}
