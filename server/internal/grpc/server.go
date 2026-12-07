@@ -6,6 +6,7 @@ package grpc
 
 import (
 	"context"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
@@ -49,6 +50,8 @@ type PolicyServer struct {
 	macActions macActionSink
 	// updatesRepo stores the Software updates inventory.
 	updatesRepo updatesRepository
+	// factsRepo records every section of a node facts report.
+	factsRepo nodeFactsRepository
 	// updatesActions receives on-demand Software updates action results.
 	updatesActions updatesActionSink
 	hub            *PolicyHub
@@ -183,6 +186,29 @@ func peerIssuerFingerprint(ctx context.Context) string {
 	}
 	chain := tlsInfo.State.VerifiedChains[0]
 	return pki.CertFingerprint(chain[len(chain)-1])
+}
+
+// peerConnectionCrypto describes the TLS connection of the calling agent,
+// or nil when it is not a verified TLS connection.
+func peerConnectionCrypto(ctx context.Context) *models.ConnectionCrypto {
+	p, ok := peer.FromContext(ctx)
+	if !ok {
+		return nil
+	}
+	tlsInfo, ok := p.AuthInfo.(credentials.TLSInfo)
+	if !ok || len(tlsInfo.State.PeerCertificates) == 0 {
+		return nil
+	}
+	state := tlsInfo.State
+	group := ""
+	if state.CurveID != 0 { // 0 when no key exchange was negotiated
+		group = state.CurveID.String()
+	}
+	return &models.ConnectionCrypto{
+		TLSVersion:       tls.VersionName(state.Version),
+		Group:            group,
+		CertKeyAlgorithm: pki.KeyAlgorithm(state.PeerCertificates[0].PublicKey),
+	}
 }
 
 // complianceListener receives reported compliance results
@@ -651,12 +677,18 @@ func (s *PolicyServer) Heartbeat(ctx context.Context, req *pb.HeartbeatRequest) 
 		info.LSMMode = ni.GetLsmMode()
 	}
 
+	info.Connection = peerConnectionCrypto(ctx)
+
 	if err := s.nodeSvc.ProcessHeartbeat(ctx, node.ID, info); err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to process heartbeat: %v", err)
 	}
 
-	log.Printf("Heartbeat from %s: OS=%s %s, DE=%v, agent=%s",
-		clientID, info.OSName, info.OSVersion, info.DesktopEnvs, info.AgentVersion)
+	if req.GetInfo() != nil {
+		log.Printf("Heartbeat from %s: OS=%s %s, DE=%v, agent=%s",
+			clientID, info.OSName, info.OSVersion, info.DesktopEnvs, info.AgentVersion)
+	} else {
+		log.Printf("Heartbeat from %s", clientID)
+	}
 
 	resp := &pb.HeartbeatResponse{Accepted: true}
 	s.syncCATrust(ctx, node.ID, clientID, req.GetTrustBundleSha256(), req.GetSupportsMldsa(), resp)
@@ -896,6 +928,20 @@ func modelToProto(p *models.Policy) *pb.Policy {
 			log.Printf("WARNING: failed to unmarshal DiskEncryption typed_content for policy %s: %v", p.ID, err)
 		} else {
 			pol.TypedContent = &pb.Policy_DiskEncryptionPolicy{DiskEncryptionPolicy: &dePol}
+		}
+	case "CryptoPolicy":
+		var cpPol pb.CryptoPolicy
+		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal([]byte(p.Content), &cpPol); err != nil {
+			log.Printf("WARNING: failed to unmarshal CryptoPolicy typed_content for policy %s: %v", p.ID, err)
+		} else {
+			pol.TypedContent = &pb.Policy_CryptoPolicy{CryptoPolicy: &cpPol}
+		}
+	case "SshServer":
+		var sshPol pb.SshServerPolicy
+		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal([]byte(p.Content), &sshPol); err != nil {
+			log.Printf("WARNING: failed to unmarshal SshServer typed_content for policy %s: %v", p.ID, err)
+		} else {
+			pol.TypedContent = &pb.Policy_SshServerPolicy{SshServerPolicy: &sshPol}
 		}
 	case "Systemd":
 		var sdPol pb.SystemdPolicy

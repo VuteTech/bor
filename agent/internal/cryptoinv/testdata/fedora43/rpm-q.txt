@@ -1,0 +1,5 @@
+openssh-server	10.0p1-12.fc43
+openssl-libs	3.5.9-1.fc43
+gnutls	3.8.13-1.fc43
+nss	3.115.1-1.fc43
+package libssl3 is not installed

@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Vute Tech LTD
+// Copyright (C) 2026 Bor contributors
+
+syntax = "proto3";
+
+package bor.policy.v1;
+
+option go_package = "github.com/VuteTech/Bor/server/pkg/grpc/policy;policy";
+
+// CryptoAsset is one use of cryptography on a node: a key, a configured
+// algorithm, a library. The agent reports facts only; the server
+// classifies them, so classification rules change without an agent
+// upgrade.
+message CryptoAsset {
+  // tls, ssh, pki, code_signing, firmware, system_policy, ...
+  string category = 1;
+  // What uses it, e.g. "sshd", "crypto-policies", "rpm".
+  string component = 2;
+  // Package or vendor/model the asset belongs to.
+  string product = 3;
+  // Package version or firmware revision.
+  string version = 4;
+  // key_establishment, signature, certificate, symmetric, hash, policy,
+  // library.
+  string usage = 5;
+  // Normalized algorithm: "rsa", "ecdsa", "ed25519", "mlkem", "dh", ...
+  string algorithm = 6;
+  // Size, curve or variant: "3072", "P-256", "mlkem768x25519", ...
+  string parameter = 7;
+  // File path or command the fact came from.
+  string source = 8;
+  // Further facts, e.g. listen addresses.
+  map<string, string> attrs = 9;
+}
+
+// HardwareInfo identifies the machine and its firmware: the make, model
+// and patch level of the endpoint.
+message HardwareInfo {
+  string sys_vendor = 1;
+  string product_name = 2;
+  string product_version = 3;
+  string bios_vendor = 4;
+  string bios_version = 5;
+  string bios_date = 6;
+  // TPM specification major version ("2"), empty without a TPM.
+  string tpm_version = 7;
+}
+
+// CryptoInventory is the cryptography a node uses: system crypto policy,
+// TLS libraries, SSH, package signing keys.
+message CryptoInventory {
+  repeated CryptoAsset assets = 1;
+}

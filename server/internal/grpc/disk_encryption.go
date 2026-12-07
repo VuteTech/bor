@@ -80,6 +80,7 @@ func (s *PolicyServer) ReportDiskEncryptionState(ctx context.Context, req *pb.Re
 	if err != nil {
 		return nil, diskEncError("process disk encryption state", err)
 	}
+	s.recordLegacyFact(ctx, node, models.FactDiskEncryption, diskEncryptionFacts(req))
 	return &pb.ReportDiskEncryptionStateResponse{Tasks: tasks}, nil
 }
 

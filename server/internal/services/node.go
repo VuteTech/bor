@@ -147,6 +147,11 @@ func (s *NodeService) ProcessHeartbeat(ctx context.Context, nodeID string, info 
 		"lsm":           info.LSM,
 		"lsm_mode":      info.LSMMode,
 	}
+	if c := info.Connection; c != nil {
+		facts["tls_version"] = c.TLSVersion
+		facts["tls_group"] = c.Group
+		facts["cert_key_algorithm"] = c.CertKeyAlgorithm
+	}
 	// Omit empty values so we don't overwrite existing data with blanks.
 	for k, v := range facts {
 		if v == "" {
@@ -157,6 +162,12 @@ func (s *NodeService) ProcessHeartbeat(ctx context.Context, nodeID string, info 
 		return fmt.Errorf("failed to update heartbeat: %w", err)
 	}
 	return nil
+}
+
+// CryptoReadinessSummary counts nodes by the cryptography of their latest
+// policy port connection.
+func (s *NodeService) CryptoReadinessSummary(ctx context.Context, scope *models.GroupScopeFilter) (*models.CryptoReadinessSummary, error) {
+	return s.nodeRepo.CryptoReadinessSummary(ctx, scope)
 }
 
 // UpdateNodeStatus sets the cached status of a node. Used by the gRPC

@@ -17,7 +17,7 @@ grouped in the editor as follows:
 |---|---|
 | Updates | **Disable App Update**, **App Auto Update**, **App Update Pin** |
 | Privacy & Telemetry | **Disable Telemetry**, **Disable Firefox Studies**, **Disable Pocket**, **Disable Firefox Accounts**, **Disable Form History** |
-| Security | **Password Manager Enabled**, **Offer To Save Logins**, **Disable Password Reveal**, **Disable Security Bypass**, **SSLVersion Min** / **SSLVersion Max** |
+| Security | **Password Manager Enabled**, **Offer To Save Logins**, **Disable Password Reveal**, **Disable Security Bypass**, **SSLVersion Min** / **SSLVersion Max**, **Post-Quantum Key Agreement Enabled**, **CNSA 2.0 Key Agreement Enabled** |
 | Restrictions | **Block About Config**, **Block About Addons**, **Block About Profiles**, **Block About Support**, **Disable Safe Mode**, **Disable Profile Import** |
 | General | **Dont Check Default Browser**, **Default Download Directory**, **Prompt For Download Location**, **No Default Bookmarks**, first-run and post-update pages |
 | Homepage & New Tab | **Homepage** (URL, lock, additional pages, start page), **Firefox Home** sections, **New Tab Page** |

@@ -76,6 +76,14 @@ message FirefoxPolicy {
   optional FirefoxProxy              Proxy                    = 44 [json_name = "Proxy",                    (bor.ui.field) = {group: "Network"}];
   optional FirefoxPopupBlocking      PopupBlocking            = 45 [json_name = "PopupBlocking",            (bor.ui.field) = {group: "Cookies & Popups"}];
   optional FirefoxPermissions        Permissions              = 46 [json_name = "Permissions",              (bor.ui.field) = {group: "Permissions"}];
+
+  // Post-quantum key agreement (the X25519 + ML-KEM-768 hybrid) for TLS,
+  // HTTP/3 and WebRTC. Firefox offers it by default; setting the policy
+  // locks it on or off. Firefox 127, ESR 128.
+  optional bool PostQuantumKeyAgreementEnabled = 47 [json_name = "PostQuantumKeyAgreementEnabled", (bor.ui.field) = {group: "Security", label: "Post-Quantum Key Agreement Enabled"}];
+  // Offers the CNSA 2.0 ML-KEM-1024 key agreement for TLS, which Firefox
+  // does not offer by default. Firefox 154; not in ESR.
+  optional bool CNSA2KeyAgreementEnabled       = 48 [json_name = "CNSA2KeyAgreementEnabled",       (bor.ui.field) = {group: "Security", label: "CNSA 2.0 Key Agreement Enabled"}];
 }
 
 // FirefoxHomepage configures the browser homepage

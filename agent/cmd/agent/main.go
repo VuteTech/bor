@@ -601,6 +601,7 @@ To follow the agent logs:
 	}
 	defer stopUpdatesReconciler()
 	defer stopUpdatesInventoryTicker()
+	defer stopFactsTicker()
 
 	// Run the policy enforcement loop - prefer streaming, fall back to polling.
 	runStreamingLoop(ctx, client, cfg)
@@ -762,6 +763,7 @@ func runStreamingLoop(ctx context.Context, client *policyclient.Client, cfg *con
 		}
 		startMacInventoryTicker(ctx, client, cfg)
 		startUpdatesInventoryTicker(ctx, client, cfg)
+		startFactsTicker(ctx, client)
 
 		var postInitialSync bool
 		streamStart := time.Now()
@@ -815,6 +817,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 		go reportSystemdCatalogue(ctx, client, cfg)
 		go reportMacInventory(ctx, client, cfg)
 		go reportUpdatesInventory(ctx, client, cfg)
+		go reportAllFacts(ctx, client, true)
 		return
 
 	case "DISK_ENCRYPTION_TASK":
@@ -882,6 +885,10 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				systemdSnapshotStaging = nil
 				selinuxCacheReplace(nil)
 				selinuxSnapshotStaging = nil
+				cryptoPolicyCacheReplace(nil)
+				cryptoPolicySnapshotStaging = nil
+				sshServerCacheReplace(nil)
+				sshServerSnapshotStaging = nil
 				apparmorCacheReplace(nil)
 				apparmorSnapshotStaging = nil
 				updatesCacheReplace(nil)
@@ -902,6 +909,8 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				go triggerDiskEncryptionSync(ctx, client, cfg)
 				go triggerSystemdSync(ctx, client, cfg)
 				go triggerSelinuxSync(ctx, client, cfg)
+				go triggerCryptoPolicySync(ctx, client, cfg)
+				go triggerSSHServerSync(ctx, client, cfg)
 				go triggerApparmorSync(ctx, client, cfg)
 				go triggerUpdatesSync(ctx, client, cfg)
 				if *postInitialSync {
@@ -995,6 +1004,16 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				systemdSnapshotStaging = make(map[string]systemdCacheEntry)
 			}
 			systemdSnapshotStaging[pi.ID] = systemdCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SystemdPolicy}
+		case "CryptoPolicy":
+			if cryptoPolicySnapshotStaging == nil {
+				cryptoPolicySnapshotStaging = make(map[string]cryptoPolicyCacheEntry)
+			}
+			cryptoPolicySnapshotStaging[pi.ID] = cryptoPolicyCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.CryptoPolicy}
+		case "SshServer":
+			if sshServerSnapshotStaging == nil {
+				sshServerSnapshotStaging = make(map[string]sshServerCacheEntry)
+			}
+			sshServerSnapshotStaging[pi.ID] = sshServerCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SSHServer}
 		case "Selinux":
 			if selinuxSnapshotStaging == nil {
 				selinuxSnapshotStaging = make(map[string]selinuxCacheEntry)
@@ -1118,6 +1137,10 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 			// Swap SELinux and AppArmor staging into their caches.
 			selinuxCacheReplace(selinuxSnapshotStaging)
 			selinuxSnapshotStaging = nil
+			cryptoPolicyCacheReplace(cryptoPolicySnapshotStaging)
+			cryptoPolicySnapshotStaging = nil
+			sshServerCacheReplace(sshServerSnapshotStaging)
+			sshServerSnapshotStaging = nil
 			apparmorCacheReplace(apparmorSnapshotStaging)
 			apparmorSnapshotStaging = nil
 			updatesCacheReplace(updatesSnapshotStaging)
@@ -1141,6 +1164,8 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 			go triggerDiskEncryptionSync(ctx, client, cfg)
 			go triggerSystemdSync(ctx, client, cfg)
 			go triggerSelinuxSync(ctx, client, cfg)
+			go triggerCryptoPolicySync(ctx, client, cfg)
+			go triggerSSHServerSync(ctx, client, cfg)
 			go triggerApparmorSync(ctx, client, cfg)
 			go triggerUpdatesSync(ctx, client, cfg)
 
@@ -1222,6 +1247,12 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 		case "Systemd":
 			systemdCachePut(systemdCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SystemdPolicy})
 			go triggerSystemdSync(ctx, client, cfg)
+		case "CryptoPolicy":
+			cryptoPolicyCachePut(cryptoPolicyCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.CryptoPolicy})
+			go triggerCryptoPolicySync(ctx, client, cfg)
+		case "SshServer":
+			sshServerCachePut(sshServerCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SSHServer})
+			go triggerSSHServerSync(ctx, client, cfg)
 		case "Selinux":
 			selinuxCachePut(selinuxCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SelinuxPolicy})
 			go triggerSelinuxSync(ctx, client, cfg)
@@ -1293,6 +1324,10 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				go triggerSystemdSync(ctx, client, cfg)
 			case selinuxCacheRemove(pi.ID):
 				go triggerSelinuxSync(ctx, client, cfg)
+			case cryptoPolicyCacheRemove(pi.ID):
+				go triggerCryptoPolicySync(ctx, client, cfg)
+			case sshServerCacheRemove(pi.ID):
+				go triggerSSHServerSync(ctx, client, cfg)
 			case apparmorCacheRemove(pi.ID):
 				go triggerApparmorSync(ctx, client, cfg)
 			case updatesCacheRemove(pi.ID):
@@ -2034,6 +2069,9 @@ func syncAllFirefox(ctx context.Context, client *policyclient.Client, cfg *confi
 	for _, id := range ids {
 		_ = client.ReportCompliance(ctx, id, true, "Deployed")
 	}
+	// The policies can turn the browser's post-quantum key agreement on
+	// or off, which the cryptography inventory reports.
+	go reportFacts(ctx, client, false, factCollectors...)
 	return true
 }
 
@@ -2097,43 +2135,25 @@ func syncAllThunderbird(ctx context.Context, client *policyclient.Client, cfg *c
 	return true
 }
 
-// sendHeartbeat collects current system metadata and sends it to the server.
+// sendHeartbeat tells the server the agent is alive and keeps its CA
+// trust current; the node metadata goes with the system facts.
 func sendHeartbeat(ctx context.Context, client *policyclient.Client) {
-	si := sysinfo.Collect()
-
-	desktopEnvs := make([]string, 0, len(si.DesktopEnvs))
-	for _, de := range si.DesktopEnvs {
-		desktopEnvs = append(desktopEnvs, de.String())
-	}
-
-	lsm, lsmMode := macLSM()
-	info := &policyclient.NodeInfo{
-		FQDN:         si.FQDN,
-		IPAddress:    si.IPAddress,
-		OSName:       si.OS.Name,
-		OSVersion:    si.OS.Version,
-		DesktopEnvs:  desktopEnvs,
-		AgentVersion: Version,
-		MachineID:    si.MachineID,
-		LSM:          lsm,
-		LSMMode:      lsmMode,
-	}
-
-	res, err := client.Heartbeat(ctx, info, agentCreds.trustFingerprint())
+	res, err := client.Heartbeat(ctx, nil, agentCreds.trustFingerprint())
 	if err != nil {
 		log.Printf("Heartbeat failed: %v", err)
 		return
 	}
-	log.Printf("Heartbeat sent (os=%s %s, de=%v)", info.OSName, info.OSVersion, info.DesktopEnvs)
+	log.Printf("Heartbeat sent")
 	if agentCreds.apply(res) {
 		// Tell the server that the new CA certificates are in place; it
 		// waits for every agent before it starts to use a new CA.
-		if confirm, confirmErr := client.Heartbeat(ctx, info, agentCreds.trustFingerprint()); confirmErr != nil {
+		if confirm, confirmErr := client.Heartbeat(ctx, nil, agentCreds.trustFingerprint()); confirmErr != nil {
 			log.Printf("Heartbeat failed: %v", confirmErr)
 		} else {
 			agentCreds.apply(confirm)
 		}
 	}
+	reportFacts(ctx, client, false, systemFacts)
 }
 
 // syncAllChrome re-merges all cached Chrome proto policies and syncs
@@ -2959,6 +2979,8 @@ func getManagedPaths(cfg *config.Config) []string {
 	// SELinux and AppArmor: Bor's module sources and profiles, the files
 	// they edit and their state records.
 	paths = append(paths, selinuxManagedPaths(cfg)...)
+	paths = append(paths, cryptoPolicyManagedPaths()...)
+	paths = append(paths, sshServerManagedPaths()...)
 	paths = append(paths, apparmorManagedPaths(cfg)...)
 
 	// Software updates: the engine configuration, the timer drop-in and the
@@ -3065,6 +3087,10 @@ func onTamperedFile(ctx context.Context, client *policyclient.Client, cfg *confi
 		go triggerSystemdSync(ctx, client, cfg)
 	case isSelinuxManagedPath(cfg, path):
 		go triggerSelinuxSync(ctx, client, cfg)
+	case isCryptoPolicyManagedPath(path):
+		go triggerCryptoPolicySync(ctx, client, cfg)
+	case isSSHServerManagedPath(path):
+		go triggerSSHServerSync(ctx, client, cfg)
 	case isApparmorManagedPath(cfg, path):
 		go triggerApparmorSync(ctx, client, cfg)
 	case isUpdatesManagedPath(cfg, path):

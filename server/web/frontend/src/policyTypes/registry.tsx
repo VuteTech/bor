@@ -16,6 +16,7 @@
  * hand-written "which types exist" list, which is deliberately kept manual.
  */
 
+import { CRYPTO_REPORT_TYPE, CRYPTO_REPORT_TYPE_LABEL } from "../apiClient/cryptoInventoryApi";
 import type { ComponentType } from "react";
 import type { SVGIconProps } from "@patternfly/react-icons/dist/esm/createIcon";
 import EdgeIcon from "@patternfly/react-icons/dist/esm/icons/edge-icon";
@@ -27,6 +28,8 @@ import FingerprintIcon from "@patternfly/react-icons/dist/esm/icons/fingerprint-
 import SyncAltIcon from "@patternfly/react-icons/dist/esm/icons/sync-alt-icon";
 import UserClockIcon from "@patternfly/react-icons/dist/esm/icons/user-clock-icon";
 import CubesIcon from "@patternfly/react-icons/dist/esm/icons/cubes-icon";
+import CertificateIcon from "@patternfly/react-icons/dist/esm/icons/certificate-icon";
+import TerminalIcon from "@patternfly/react-icons/dist/esm/icons/terminal-icon";
 import CogIcon from "@patternfly/react-icons/dist/esm/icons/cog-icon";
 import StopwatchIcon from "@patternfly/react-icons/dist/esm/icons/stopwatch-icon";
 
@@ -52,6 +55,8 @@ export type PolicyTypeId =
   | "Firewalld"
   | "Systemd"
   | "Selinux"
+  | "CryptoPolicy"
+  | "SshServer"
   | "Apparmor"
   | "Updates"
   | "SessionAccess"
@@ -137,6 +142,118 @@ const requireNonEmptyList =
     if (!Array.isArray(list) || list.length === 0) return message;
     return null;
   };
+
+function validateCryptoPolicy(content: string): string | null {
+  const parsed = parseObject(content);
+  if (!parsed) return "Crypto policy content is not valid JSON";
+  const name = /^[A-Z0-9][A-Z0-9_-]{0,63}$/;
+  const profile = parsed.profile;
+  if (typeof profile !== "string" || profile === "") return "Choose a profile before saving";
+  if (!name.test(profile)) return `Profile "${profile}": use capital letters, digits, - and _`;
+  if (profile === "FIPS") return "The FIPS profile is not managed here";
+  const seen = new Set<string>();
+  for (const field of ["subpolicies", "optionalSubpolicies"]) {
+    const list = parsed[field];
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) return "Subpolicies must be a list";
+    for (const sub of list) {
+      if (typeof sub !== "string" || !name.test(sub)) return `Subpolicy "${String(sub)}": use capital letters, digits, - and _`;
+      if (seen.has(sub)) return `Subpolicy "${sub}" is listed more than once`;
+      seen.add(sub);
+    }
+  }
+  return null;
+}
+
+const SSH_PUBLIC_KEY_RE =
+  /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]{32,}={0,2}( [A-Za-z0-9@._:+-]{1,128})?$/;
+
+function validateSshServer(content: string): string | null {
+  const parsed = parseObject(content);
+  if (!parsed) return "SSH server policy content is not valid JSON";
+  const name = /^[a-z0-9][a-z0-9@._+-]{0,79}$/;
+  let set = false;
+  for (const field of ["kexAlgorithms", "ciphers", "macs", "hostKeyAlgorithms", "pubkeyAcceptedAlgorithms"]) {
+    const list = parsed[field];
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) return "Algorithm lists must be lists";
+    const seen = new Set<string>();
+    for (const alg of list) {
+      if (typeof alg !== "string" || !name.test(alg)) return `"${String(alg)}" is not an algorithm name`;
+      if (seen.has(alg)) return `"${alg}" is listed more than once`;
+      seen.add(alg);
+    }
+    set = set || list.length > 0;
+  }
+  const size = parsed.requiredRsaSize;
+  if (size !== undefined && size !== 0) {
+    if (typeof size !== "number" || size < 2048 || size > 16384) return "The smallest RSA key size must be between 2048 and 16384 bits";
+    set = true;
+  }
+  const choices: [string, string[]][] = [
+    ["permitRootLogin", ["yes", "prohibit-password", "forced-commands-only", "no"]],
+    ["allowTcpForwarding", ["yes", "local", "remote", "no"]],
+    ["logLevel", ["QUIET", "FATAL", "ERROR", "INFO", "VERBOSE", "DEBUG"]],
+    ["authorizedKeysLocation", ["home", "system", "none"]],
+  ];
+  for (const [field, allowed] of choices) {
+    const v = parsed[field];
+    if (v === undefined || v === "") continue;
+    if (typeof v !== "string" || !allowed.includes(v)) return `${field} has an unknown value`;
+    set = true;
+  }
+  if (parsed.banner !== undefined && parsed.banner !== "") {
+    if (typeof parsed.banner !== "string" || parsed.banner.length > 4096) return "The banner is too long (at most 4096 characters)";
+    set = true;
+  }
+  if (parsed.replaceWeakHostKeys === true) set = true;
+  for (const field of [
+    "pubkeyAuthentication",
+    "passwordAuthentication",
+    "kbdInteractiveAuthentication",
+    "gssapiAuthentication",
+    "permitEmptyPasswords",
+    "allowAgentForwarding",
+    "x11Forwarding",
+    "permitTunnel",
+  ]) {
+    if (parsed[field] === undefined) continue;
+    if (typeof parsed[field] !== "boolean") return `${field} must be true or false`;
+    set = true;
+  }
+  if (parsed.permitEmptyPasswords === true) return "Empty passwords cannot be allowed by policy";
+  const method = "(publickey|password|keyboard-interactive|gssapi-with-mic|hostbased)";
+  const methods = new RegExp(`^${method}(,${method})*$`);
+  const lists: [string, RegExp, string][] = [
+    ["authenticationMethods", methods, "is not a combination of authentication methods"],
+    ["allowGroups", /^[A-Za-z0-9_][A-Za-z0-9_.@$-]{0,63}$/, "is not a group name"],
+    ["trustedUserCaKeys", SSH_PUBLIC_KEY_RE, "is not a public key (type, key and an optional comment without spaces)"],
+    ["revokedKeys", SSH_PUBLIC_KEY_RE, "is not a public key (type, key and an optional comment without spaces)"],
+  ];
+  for (const [field, pattern, message] of lists) {
+    const list = parsed[field];
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) return `${field} must be a list`;
+    for (const item of list) {
+      if (typeof item !== "string" || !pattern.test(item)) return `"${String(item)}" ${message}`;
+    }
+    set = set || list.length > 0;
+  }
+  const limits: [string, number, number, string][] = [
+    ["maxAuthTries", 1, 100, "Authentication attempts must be between 1 and 100"],
+    ["loginGraceTimeSeconds", 10, 3600, "The time allowed to log in must be between 10 and 3600 seconds"],
+    ["clientAliveIntervalSeconds", 15, 3600, "The idle probe interval must be between 15 and 3600 seconds"],
+    ["clientAliveCountMax", 1, 10, "Unanswered probes must be between 1 and 10"],
+    ["maxSessions", 1, 100, "Sessions per connection must be between 1 and 100"],
+  ];
+  for (const [field, min, max, message] of limits) {
+    const n = parsed[field];
+    if (n === undefined || n === 0) continue;
+    if (typeof n !== "number" || n < min || n > max) return message;
+    set = true;
+  }
+  return set ? null : "Set at least one setting before saving";
+}
 
 function validateSessionAccess(content: string): string | null {
   type SaWin = { days?: string[]; start?: string; end?: string };
@@ -370,6 +487,68 @@ export const POLICY_TYPES: Record<PolicyTypeId, PolicyTypeDef> = {
       if (!parseObject(content)) return "Systemd policy content is not valid JSON";
       return validateSystemdContent(parseSystemdContent(content));
     },
+  },
+  CryptoPolicy: {
+    id: "CryptoPolicy",
+    label: "System crypto policy",
+    technicalName: "crypto-policies",
+    category: "system",
+    tagline: "The system-wide cryptography profile",
+    description:
+      "Set the system-wide cryptographic policy that OpenSSL, GnuTLS, NSS, OpenSSH and other libraries follow: a base profile such as DEFAULT or FUTURE, with subpolicies on top, for example the post-quantum one. A node has one crypto policy, so the policy with the highest binding priority applies. Nodes without crypto-policies report the policy as inapplicable.",
+    manages: [
+      "The active policy, through update-crypto-policies --set",
+      "/etc/crypto-policies/config",
+      "/var/lib/bor/agent/crypto-policy-state.json (the previous policy, restored on removal)",
+    ],
+    appliesTo: ["Nodes that ship crypto-policies (Fedora, RHEL, Rocky, AlmaLinux, openSUSE)"],
+    examples: [
+      "Turn on post-quantum key exchange on every desktop that offers it",
+      "Move a department to the FUTURE profile ahead of the rest of the fleet",
+      "Stop anyone from switching a workstation to LEGACY",
+    ],
+    docsHref: `${DOCS_BASE}/crypto-policy.md`,
+    Icon: CertificateIcon,
+    defaultContent: () => pretty({ profile: "DEFAULT", optionalSubpolicies: ["PQ"] }),
+    validateContent: validateCryptoPolicy,
+  },
+  SshServer: {
+    id: "SshServer",
+    label: "SSH server",
+    technicalName: "sshd",
+    category: "system",
+    tagline: "Logins, access, certificates and algorithms of the OpenSSH server",
+    description:
+      "Control how users authenticate to the OpenSSH server (root login, passwords, keys, required method combinations), which groups may log in, which certificate authorities and keys are trusted or revoked, session limits and forwarding, and which key exchange algorithms, ciphers, MACs and signature algorithms it offers. Weak host keys can be replaced. The agent writes a drop-in file, checks it with sshd -t before reloading the server and takes it back if sshd refuses it. Policies bound to the same node are merged per setting by binding priority. Nodes without an SSH server report the policy as inapplicable.",
+    manages: [
+      "/etc/ssh/sshd_config.d/00-bor.conf",
+      "/etc/ssh/bor-banner, /etc/ssh/bor-user-ca.pub and /etc/ssh/bor-revoked-keys, when the policy sets them",
+      "Weak host keys in /etc/ssh, when the policy asks to replace them",
+      "A reload of the running SSH server after a change",
+    ],
+    appliesTo: ["Nodes with the OpenSSH server whose sshd_config includes /etc/ssh/sshd_config.d/*.conf"],
+    examples: [
+      "Turn off password and root logins and let only the IT support group in",
+      "Require a key and a one-time code for every login",
+      "Offer post-quantum key exchange first and refuse RSA keys below 3072 bits",
+    ],
+    docsHref: `${DOCS_BASE}/ssh-server.md`,
+    Icon: TerminalIcon,
+    defaultContent: () =>
+      pretty({
+        kexAlgorithms: [
+          "mlkem768x25519-sha256",
+          "sntrup761x25519-sha512",
+          "sntrup761x25519-sha512@openssh.com",
+          "curve25519-sha256",
+          "curve25519-sha256@libssh.org",
+          "ecdh-sha2-nistp384",
+          "ecdh-sha2-nistp521",
+          "diffie-hellman-group16-sha512",
+          "diffie-hellman-group18-sha512",
+        ],
+      }),
+    validateContent: validateSshServer,
   },
   Selinux: {
     id: "Selinux",
@@ -612,6 +791,8 @@ export const POLICY_TYPE_ORDER: PolicyTypeId[] = [
   "Systemd",
   "Selinux",
   "Apparmor",
+  "CryptoPolicy",
+  "SshServer",
   "Updates",
   "SessionAccess",
   "Package",
@@ -634,6 +815,7 @@ export function getPolicyType(id: string): PolicyTypeDef | undefined {
 
 /** Label for any type string; unknown types fall back to the raw identifier. */
 export function policyTypeLabel(id: string): string {
+  if (id === CRYPTO_REPORT_TYPE) return CRYPTO_REPORT_TYPE_LABEL;
   return getPolicyType(id)?.label ?? id;
 }
 

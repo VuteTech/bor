@@ -26,6 +26,8 @@ import {
 import { boolDisplay, groupPathLabel, targetLabel } from "./editors/kconfigCatalogue";
 import { describeTaskEntry, describeUnitEntry, parseSystemdContent } from "./systemdModel";
 import { parseSelinuxContent } from "./selinuxModel";
+import { cryptoPolicyCommand, parseCryptoPolicyContent } from "./CryptoPolicyEditor";
+import { SSH_SERVER_CHOICES, SSH_SERVER_LISTS, SSH_SERVER_SWITCHES, parseSshServerContent } from "./SshServerPolicyEditor";
 import { apparmorModeLabel, parseApparmorContent } from "./apparmorModel";
 import { parseUpdatesContent, updatesModeLabel, updatesRebootLabel } from "./updatesModel";
 
@@ -496,6 +498,45 @@ export function buildSettingsRows(policyType: string, content: string): Settings
       locked: null,
     });
     if (de.adoptExisting === false) rows.push({ setting: "Adopt existing enrollments", value: "No", locked: null });
+    return rows;
+  }
+
+  if (policyType === "CryptoPolicy") {
+    const cp = parseCryptoPolicyContent(content);
+    rows.push({ setting: "Profile", value: cp.profile || "(none)", locked: null });
+    if (cp.subpolicies?.length) rows.push({ setting: "Subpolicies", value: cp.subpolicies.join(", "), locked: null });
+    if (cp.optionalSubpolicies?.length) {
+      rows.push({ setting: "Subpolicies where available", value: cp.optionalSubpolicies.join(", "), locked: null });
+    }
+    rows.push({ setting: "Command", value: cryptoPolicyCommand(cp), locked: null });
+    return rows;
+  }
+
+  if (policyType === "SshServer") {
+    const ssh = parseSshServerContent(content);
+    for (const { field, keyword, options } of SSH_SERVER_CHOICES) {
+      if (ssh[field]) rows.push({ setting: keyword, value: options.find((o) => o.value === ssh[field])?.label ?? ssh[field], locked: null });
+    }
+    if (ssh.trustedUserCaKeys?.length) rows.push({ setting: "TrustedUserCAKeys", value: `${ssh.trustedUserCaKeys.length} keys`, locked: null });
+    if (ssh.revokedKeys?.length) rows.push({ setting: "RevokedKeys", value: `${ssh.revokedKeys.length} keys`, locked: null });
+    if (ssh.clientAliveIntervalSeconds) rows.push({ setting: "ClientAliveInterval", value: `${ssh.clientAliveIntervalSeconds} seconds`, locked: null });
+    if (ssh.clientAliveCountMax) rows.push({ setting: "ClientAliveCountMax", value: String(ssh.clientAliveCountMax), locked: null });
+    if (ssh.maxSessions) rows.push({ setting: "MaxSessions", value: String(ssh.maxSessions), locked: null });
+    if (ssh.banner) rows.push({ setting: "Banner", value: ssh.banner, locked: null });
+    if (ssh.replaceWeakHostKeys) rows.push({ setting: "Weak host keys", value: "Replaced", locked: null });
+    for (const { field, keyword } of SSH_SERVER_SWITCHES) {
+      if (ssh[field] !== undefined) rows.push({ setting: keyword, value: ssh[field] ? "yes" : "no", locked: null });
+    }
+    if (ssh.authenticationMethods?.length) {
+      rows.push({ setting: "AuthenticationMethods", value: ssh.authenticationMethods.join(" or "), locked: null });
+    }
+    if (ssh.maxAuthTries) rows.push({ setting: "MaxAuthTries", value: String(ssh.maxAuthTries), locked: null });
+    if (ssh.loginGraceTimeSeconds) rows.push({ setting: "LoginGraceTime", value: `${ssh.loginGraceTimeSeconds} seconds`, locked: null });
+    if (ssh.allowGroups?.length) rows.push({ setting: "AllowGroups", value: ssh.allowGroups.join(", "), locked: null });
+    for (const { field, keyword } of SSH_SERVER_LISTS) {
+      if (ssh[field]?.length) rows.push({ setting: keyword, value: ssh[field].join(", "), locked: null });
+    }
+    if (ssh.requiredRsaSize) rows.push({ setting: "RequiredRSASize", value: `${ssh.requiredRsaSize} bits`, locked: null });
     return rows;
   }
 

@@ -45,6 +45,11 @@ export interface Node {
   last_seen?: string;
   cert_serial?: string;
   cert_not_after?: string;
+  /** Cryptography of the node's latest policy port connection. */
+  tls_version?: string;
+  tls_group?: string;
+  cert_key_algorithm?: string;
+  crypto_readiness?: CryptoReadiness;
   created_at: string;
   updated_at: string;
   /** The node's last Software updates report; absent until it reports. */
@@ -149,6 +154,29 @@ export async function updateNode(id: string, req: UpdateNodeRequest): Promise<No
 
 export async function fetchNodeStatusCounts(): Promise<NodeStatusCounts> {
   return apiRequest<NodeStatusCounts>("/api/v1/nodes/status-counts", {
+    headers: authHeaders(),
+  });
+}
+
+/** Quantum readiness of a node's connection to the server. */
+export type CryptoReadiness = "post_quantum" | "pq_key_exchange" | "classical" | "unknown";
+
+export const CRYPTO_READINESS_LABELS: Record<CryptoReadiness, string> = {
+  post_quantum: "Post-quantum",
+  pq_key_exchange: "Post-quantum key exchange",
+  classical: "Classical",
+  unknown: "Not reported",
+};
+
+export interface CryptoReadinessSummary {
+  readiness: Partial<Record<CryptoReadiness, number>>;
+  groups: Record<string, number>;
+  key_algorithms: Record<string, number>;
+  tls_versions: Record<string, number>;
+}
+
+export async function fetchCryptoReadiness(): Promise<CryptoReadinessSummary> {
+  return apiRequest<CryptoReadinessSummary>("/api/v1/nodes/crypto-readiness", {
     headers: authHeaders(),
   });
 }

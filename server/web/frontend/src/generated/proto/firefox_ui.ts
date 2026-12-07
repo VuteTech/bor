@@ -712,6 +712,20 @@ export const FIREFOX_ALL_POLICIES: readonly PolicyFieldDef[] = [
       },
     ],
   },
+  {
+    key: "PostQuantumKeyAgreementEnabled",
+    label: "Post-Quantum Key Agreement Enabled",
+    group: "Security",
+    description: "Post-quantum key agreement (the X25519 + ML-KEM-768 hybrid) for TLS, HTTP/3 and WebRTC. Firefox offers it by default; setting the policy locks it on or off. Firefox 127, ESR 128.",
+    type: "boolean",
+  },
+  {
+    key: "CNSA2KeyAgreementEnabled",
+    label: "CNSA 2.0 Key Agreement Enabled",
+    group: "Security",
+    description: "Offers the CNSA 2.0 ML-KEM-1024 key agreement for TLS, which Firefox does not offer by default. Firefox 154; not in ESR.",
+    type: "boolean",
+  },
 ];
 
 export const FIREFOX_PERMISSION_ALL_POLICIES: readonly PolicyFieldDef[] = [

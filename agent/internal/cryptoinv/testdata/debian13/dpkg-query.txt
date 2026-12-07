@@ -1,0 +1,7 @@
+dpkg-query: no packages found matching openssh
+dpkg-query: no packages found matching openssl-libs
+libgnutls30t64	3.8.9-3+deb13u4	installed
+libnss3	2:3.110-1+deb13u4	installed
+libssl3		not-installed
+libssl3t64	3.5.7-1~deb13u3	installed
+openssh-server	1:10.0p1-7+deb13u4	installed

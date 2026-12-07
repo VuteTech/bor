@@ -20,6 +20,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/VuteTech/Bor/server/pkg/outboundtls"
+
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/tang"
@@ -62,7 +64,7 @@ func NewTangServerService(repo *database.LuksRepository, policySvc *PolicyServic
 	// bypass the address policy in tangDialContext and break access to the
 	// internal networks Tang lives on.
 	tr.Proxy = nil
-	tr.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	tr.TLSClientConfig = outboundtls.Observe(&tls.Config{MinVersion: tls.VersionTLS12}, "Tang")
 	return &TangServerService{
 		repo:      repo,
 		policySvc: policySvc,

@@ -26,6 +26,7 @@ type Client struct {
 	conn     *grpc.ClientConn
 	client   pb.PolicyServiceClient
 	clientID string
+	facts    factsState
 }
 
 // New creates a gRPC client connection to the given server address.
@@ -137,6 +138,8 @@ type PolicyInfo struct {
 	FlatpakPolicy        *pb.FlatpakPolicy        // populated from typed_content for Flatpak type
 	DiskEncryptionPolicy *pb.DiskEncryptionPolicy // populated from typed_content for DiskEncryption type
 	SystemdPolicy        *pb.SystemdPolicy        // populated from typed_content for Systemd type
+	CryptoPolicy         *pb.CryptoPolicy         // populated from typed_content for CryptoPolicy type
+	SSHServer            *pb.SshServerPolicy      // populated from typed_content for SshServer type
 	SelinuxPolicy        *pb.SelinuxPolicy        // populated from typed_content for Selinux type
 	ApparmorPolicy       *pb.ApparmorPolicy       // populated from typed_content for Apparmor type
 	UpdatesPolicy        *pb.UpdatesPolicy        // populated from typed_content for Updates type
@@ -246,8 +249,14 @@ func (c *Client) Heartbeat(ctx context.Context, info *NodeInfo, trustBundleSHA25
 	defer cancel()
 
 	req := &pb.HeartbeatRequest{
-		ClientId: c.clientID,
-		Info: &pb.NodeInfo{
+		ClientId:          c.clientID,
+		TrustBundleSha256: trustBundleSHA256,
+		SupportsMldsa:     SupportsMLDSA(),
+	}
+	// The node metadata travels in the system section of ReportNodeFacts;
+	// it is in the heartbeat only when a caller passes it.
+	if info != nil {
+		req.Info = &pb.NodeInfo{
 			Fqdn:         info.FQDN,
 			IpAddress:    info.IPAddress,
 			OsName:       info.OSName,
@@ -257,9 +266,7 @@ func (c *Client) Heartbeat(ctx context.Context, info *NodeInfo, trustBundleSHA25
 			MachineId:    info.MachineID,
 			Lsm:          info.LSM,
 			LsmMode:      info.LSMMode,
-		},
-		TrustBundleSha256: trustBundleSHA256,
-		SupportsMldsa:     SupportsMLDSA(),
+		}
 	}
 
 	resp, err := c.client.Heartbeat(ctx, req)
@@ -441,6 +448,12 @@ func (c *Client) SubscribePolicyUpdates(ctx context.Context, lastKnownRevision i
 			if sdp := p.GetSystemdPolicy(); sdp != nil {
 				pi.SystemdPolicy = sdp
 			}
+			if cpp := p.GetCryptoPolicy(); cpp != nil {
+				pi.CryptoPolicy = cpp
+			}
+			if ssp := p.GetSshServerPolicy(); ssp != nil {
+				pi.SSHServer = ssp
+			}
 			if sep := p.GetSelinuxPolicy(); sep != nil {
 				pi.SelinuxPolicy = sep
 			}
@@ -580,24 +593,16 @@ func clampInt32(v int) int32 {
 
 // ReportMacInventory sends the mandatory access control inventory of the
 // node (status, booleans or profiles, denial summary).
+// It is always sent in full: the server keeps its rows, and the time they
+// were reported, in tables of their own.
 func (c *Client) ReportMacInventory(ctx context.Context, req *pb.ReportMacInventoryRequest) error {
-	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
-	defer cancel()
-	req.ClientId = c.clientID
-	if _, err := c.client.ReportMacInventory(ctx, req); err != nil {
-		return fmt.Errorf("ReportMacInventory RPC failed: %w", err)
-	}
-	return nil
+	return c.ReportFact(ctx, true, &pb.NodeFactSection{Body: &pb.NodeFactSection_Mac{Mac: req}})
 }
 
 // ReportUpdatesInventory sends the Software updates state of the node.
+// It is always sent in full, like the MAC inventory.
 func (c *Client) ReportUpdatesInventory(ctx context.Context, inv *pb.UpdatesInventory) error {
-	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
-	defer cancel()
-	if _, err := c.client.ReportUpdatesInventory(ctx, &pb.ReportUpdatesInventoryRequest{ClientId: c.clientID, Inventory: inv}); err != nil {
-		return fmt.Errorf("ReportUpdatesInventory RPC failed: %w", err)
-	}
-	return nil
+	return c.ReportFact(ctx, true, &pb.NodeFactSection{Body: &pb.NodeFactSection_Updates{Updates: inv}})
 }
 
 // ReportMacActionResult answers a MAC_ACTION command with the proposal

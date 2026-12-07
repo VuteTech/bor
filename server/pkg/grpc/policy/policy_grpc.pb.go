@@ -34,6 +34,7 @@ const (
 	PolicyService_ReportSystemdUnitActionResult_FullMethodName = "/bor.policy.v1.PolicyService/ReportSystemdUnitActionResult"
 	PolicyService_ReportMacInventory_FullMethodName            = "/bor.policy.v1.PolicyService/ReportMacInventory"
 	PolicyService_ReportUpdatesInventory_FullMethodName        = "/bor.policy.v1.PolicyService/ReportUpdatesInventory"
+	PolicyService_ReportNodeFacts_FullMethodName               = "/bor.policy.v1.PolicyService/ReportNodeFacts"
 	PolicyService_ReportMacActionResult_FullMethodName         = "/bor.policy.v1.PolicyService/ReportMacActionResult"
 	PolicyService_ReportUpdatesActionResult_FullMethodName     = "/bor.policy.v1.PolicyService/ReportUpdatesActionResult"
 	PolicyService_ReportDiskEncryptionState_FullMethodName     = "/bor.policy.v1.PolicyService/ReportDiskEncryptionState"
@@ -82,18 +83,31 @@ type PolicyServiceClient interface {
 	// (start, stop or restart of a unit requested from the node page) with
 	// the job result and the unit's state afterwards.
 	ReportSystemdUnitActionResult(ctx context.Context, in *ReportSystemdUnitActionResultRequest, opts ...grpc.CallOption) (*ReportSystemdUnitActionResultResponse, error)
+	// Deprecated: Do not use.
 	// ReportMacInventory sends the SELinux or AppArmor status, booleans,
 	// modules or profiles and the denial summary of a node.
+	// Deprecated: agents send this in ReportNodeFacts; kept for agents
+	// older than 0.11.0.
 	ReportMacInventory(ctx context.Context, in *ReportMacInventoryRequest, opts ...grpc.CallOption) (*ReportMacInventoryResponse, error)
+	// Deprecated: Do not use.
 	// ReportUpdatesInventory carries the update state of a node: engine,
 	// pending updates, reboot state.
+	// Deprecated: agents send this in ReportNodeFacts; kept for agents
+	// older than 0.11.0.
 	ReportUpdatesInventory(ctx context.Context, in *ReportUpdatesInventoryRequest, opts ...grpc.CallOption) (*ReportUpdatesInventoryResponse, error)
+	// ReportNodeFacts is how an agent reports what it found on its node:
+	// one message for every kind of data, each section replacing the
+	// server's copy of that kind.
+	ReportNodeFacts(ctx context.Context, in *ReportNodeFactsRequest, opts ...grpc.CallOption) (*ReportNodeFactsResponse, error)
 	// ReportMacActionResult answers a MAC_ACTION command.
 	ReportMacActionResult(ctx context.Context, in *ReportMacActionResultRequest, opts ...grpc.CallOption) (*ReportMacActionResultResponse, error)
 	// ReportUpdatesActionResult answers an UPDATES_ACTION command.
 	ReportUpdatesActionResult(ctx context.Context, in *ReportUpdatesActionResultRequest, opts ...grpc.CallOption) (*ReportUpdatesActionResultResponse, error)
+	// Deprecated: Do not use.
 	// ReportDiskEncryptionState publishes the node's LUKS volume inventory
 	// and platform facts. The response piggybacks pending tasks.
+	// Deprecated: agents send this in ReportNodeFacts; kept for agents
+	// older than 0.11.0.
 	ReportDiskEncryptionState(ctx context.Context, in *ReportDiskEncryptionStateRequest, opts ...grpc.CallOption) (*ReportDiskEncryptionStateResponse, error)
 	// GetDiskEncryptionTasks returns pending disk-encryption tasks for the node.
 	GetDiskEncryptionTasks(ctx context.Context, in *GetDiskEncryptionTasksRequest, opts ...grpc.CallOption) (*GetDiskEncryptionTasksResponse, error)
@@ -254,6 +268,7 @@ func (c *policyServiceClient) ReportSystemdUnitActionResult(ctx context.Context,
 	return out, nil
 }
 
+// Deprecated: Do not use.
 func (c *policyServiceClient) ReportMacInventory(ctx context.Context, in *ReportMacInventoryRequest, opts ...grpc.CallOption) (*ReportMacInventoryResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ReportMacInventoryResponse)
@@ -264,10 +279,21 @@ func (c *policyServiceClient) ReportMacInventory(ctx context.Context, in *Report
 	return out, nil
 }
 
+// Deprecated: Do not use.
 func (c *policyServiceClient) ReportUpdatesInventory(ctx context.Context, in *ReportUpdatesInventoryRequest, opts ...grpc.CallOption) (*ReportUpdatesInventoryResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ReportUpdatesInventoryResponse)
 	err := c.cc.Invoke(ctx, PolicyService_ReportUpdatesInventory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *policyServiceClient) ReportNodeFacts(ctx context.Context, in *ReportNodeFactsRequest, opts ...grpc.CallOption) (*ReportNodeFactsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportNodeFactsResponse)
+	err := c.cc.Invoke(ctx, PolicyService_ReportNodeFacts_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -294,6 +320,7 @@ func (c *policyServiceClient) ReportUpdatesActionResult(ctx context.Context, in 
 	return out, nil
 }
 
+// Deprecated: Do not use.
 func (c *policyServiceClient) ReportDiskEncryptionState(ctx context.Context, in *ReportDiskEncryptionStateRequest, opts ...grpc.CallOption) (*ReportDiskEncryptionStateResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ReportDiskEncryptionStateResponse)
@@ -383,18 +410,31 @@ type PolicyServiceServer interface {
 	// (start, stop or restart of a unit requested from the node page) with
 	// the job result and the unit's state afterwards.
 	ReportSystemdUnitActionResult(context.Context, *ReportSystemdUnitActionResultRequest) (*ReportSystemdUnitActionResultResponse, error)
+	// Deprecated: Do not use.
 	// ReportMacInventory sends the SELinux or AppArmor status, booleans,
 	// modules or profiles and the denial summary of a node.
+	// Deprecated: agents send this in ReportNodeFacts; kept for agents
+	// older than 0.11.0.
 	ReportMacInventory(context.Context, *ReportMacInventoryRequest) (*ReportMacInventoryResponse, error)
+	// Deprecated: Do not use.
 	// ReportUpdatesInventory carries the update state of a node: engine,
 	// pending updates, reboot state.
+	// Deprecated: agents send this in ReportNodeFacts; kept for agents
+	// older than 0.11.0.
 	ReportUpdatesInventory(context.Context, *ReportUpdatesInventoryRequest) (*ReportUpdatesInventoryResponse, error)
+	// ReportNodeFacts is how an agent reports what it found on its node:
+	// one message for every kind of data, each section replacing the
+	// server's copy of that kind.
+	ReportNodeFacts(context.Context, *ReportNodeFactsRequest) (*ReportNodeFactsResponse, error)
 	// ReportMacActionResult answers a MAC_ACTION command.
 	ReportMacActionResult(context.Context, *ReportMacActionResultRequest) (*ReportMacActionResultResponse, error)
 	// ReportUpdatesActionResult answers an UPDATES_ACTION command.
 	ReportUpdatesActionResult(context.Context, *ReportUpdatesActionResultRequest) (*ReportUpdatesActionResultResponse, error)
+	// Deprecated: Do not use.
 	// ReportDiskEncryptionState publishes the node's LUKS volume inventory
 	// and platform facts. The response piggybacks pending tasks.
+	// Deprecated: agents send this in ReportNodeFacts; kept for agents
+	// older than 0.11.0.
 	ReportDiskEncryptionState(context.Context, *ReportDiskEncryptionStateRequest) (*ReportDiskEncryptionStateResponse, error)
 	// GetDiskEncryptionTasks returns pending disk-encryption tasks for the node.
 	GetDiskEncryptionTasks(context.Context, *GetDiskEncryptionTasksRequest) (*GetDiskEncryptionTasksResponse, error)
@@ -460,6 +500,9 @@ func (UnimplementedPolicyServiceServer) ReportMacInventory(context.Context, *Rep
 }
 func (UnimplementedPolicyServiceServer) ReportUpdatesInventory(context.Context, *ReportUpdatesInventoryRequest) (*ReportUpdatesInventoryResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ReportUpdatesInventory not implemented")
+}
+func (UnimplementedPolicyServiceServer) ReportNodeFacts(context.Context, *ReportNodeFactsRequest) (*ReportNodeFactsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ReportNodeFacts not implemented")
 }
 func (UnimplementedPolicyServiceServer) ReportMacActionResult(context.Context, *ReportMacActionResultRequest) (*ReportMacActionResultResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ReportMacActionResult not implemented")
@@ -766,6 +809,24 @@ func _PolicyService_ReportUpdatesInventory_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PolicyService_ReportNodeFacts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReportNodeFactsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PolicyServiceServer).ReportNodeFacts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PolicyService_ReportNodeFacts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PolicyServiceServer).ReportNodeFacts(ctx, req.(*ReportNodeFactsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _PolicyService_ReportMacActionResult_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ReportMacActionResultRequest)
 	if err := dec(in); err != nil {
@@ -954,6 +1015,10 @@ var PolicyService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReportUpdatesInventory",
 			Handler:    _PolicyService_ReportUpdatesInventory_Handler,
+		},
+		{
+			MethodName: "ReportNodeFacts",
+			Handler:    _PolicyService_ReportNodeFacts_Handler,
 		},
 		{
 			MethodName: "ReportMacActionResult",

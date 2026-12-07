@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Vute Tech LTD
+// Copyright (C) 2026 Bor contributors
+
+syntax = "proto3";
+
+package bor.policy.v1;
+
+option go_package = "github.com/VuteTech/Bor/server/pkg/grpc/policy;policy";
+
+// CryptoPolicy sets the system-wide cryptographic policy of a node, the
+// profile that OpenSSL, GnuTLS, NSS, OpenSSH and other libraries follow.
+// The agent applies it with update-crypto-policies, so it works on nodes
+// that ship crypto-policies (Fedora, RHEL and its rebuilds, openSUSE);
+// other nodes report the policy as not applicable.
+//
+// A node has one crypto policy: when several CryptoPolicies reach a node,
+// the one with the highest binding priority applies. When the policy no
+// longer reaches the node, the agent puts back the profile the node had
+// before.
+message CryptoPolicy {
+  // The base profile, for example DEFAULT, FUTURE or LEGACY, or the name
+  // of a custom profile installed on the nodes. FIPS is not accepted:
+  // FIPS mode is more than a profile and is not managed here.
+  string profile = 1;
+
+  // Subpolicies applied on top of the profile, in order, for example
+  // NO-SHA1. Every node must have them: a node that lacks one reports an
+  // error and keeps its current policy.
+  repeated string subpolicies = 2;
+
+  // Subpolicies applied only on the nodes that have them, after
+  // subpolicies. Use it for names that differ between releases, such as
+  // the post-quantum subpolicy, which is PQ on some releases and built
+  // into the profiles on newer ones.
+  repeated string optional_subpolicies = 3;
+}

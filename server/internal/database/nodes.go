@@ -31,7 +31,7 @@ const nodeSelect = `
 	n.id, n.name, n.fqdn, n.machine_id, n.ip_address, n.os_name, n.os_version, n.desktop_env,
 	n.agent_version, n.status_cached, n.status_reason, n.groups, n.notes,
 	n.last_seen, n.created_at, n.updated_at, n.cert_serial, n.cert_not_after,
-	n.lsm, n.lsm_mode`
+	n.lsm, n.lsm_mode, n.tls_version, n.tls_group, n.cert_key_algorithm`
 
 const nodeFrom = `FROM nodes n`
 
@@ -47,7 +47,9 @@ func scanNode(row interface {
 		&node.LastSeen, &node.CreatedAt, &node.UpdatedAt,
 		&node.CertSerial, &node.CertNotAfter,
 		&node.LSM, &node.LSMMode,
+		&node.TLSVersion, &node.TLSGroup, &node.CertKeyAlgorithm,
 	)
+	node.CryptoReadiness = models.CryptoReadiness(node.TLSGroup, node.CertKeyAlgorithm)
 	return node, err
 }
 
@@ -602,6 +604,13 @@ func (r *NodeRepository) UpdateHeartbeat(ctx context.Context, id string, facts m
 		args = append(args, v)
 		argIdx++
 	}
+	for _, col := range []string{"tls_version", "tls_group", "cert_key_algorithm"} {
+		if v, ok := facts[col]; ok {
+			setClauses = append(setClauses, fmt.Sprintf("%s = $%d", col, argIdx))
+			args = append(args, v)
+			argIdx++
+		}
+	}
 
 	args = append(args, id)
 	query := fmt.Sprintf("UPDATE nodes SET %s WHERE id = $%d",
@@ -641,6 +650,42 @@ func (r *NodeRepository) CountByStatus(ctx context.Context, scope *models.GroupS
 	}
 
 	return counts, rows.Err()
+}
+
+// CryptoReadinessSummary counts nodes by the cryptography of their latest
+// policy port connection. A non-nil scope limits it to nodes the delegated
+// administrator can see.
+func (r *NodeRepository) CryptoReadinessSummary(ctx context.Context, scope *models.GroupScopeFilter) (*models.CryptoReadinessSummary, error) {
+	scopeCond, scopeArgs := "TRUE", []interface{}(nil)
+	if scope != nil {
+		scopeCond, scopeArgs = nodeScopeCondition(scope, 0)
+	}
+	query := `SELECT n.tls_version, n.tls_group, n.cert_key_algorithm, COUNT(*) FROM nodes n WHERE ` +
+		scopeCond + ` GROUP BY n.tls_version, n.tls_group, n.cert_key_algorithm`
+	rows, err := r.db.QueryContext(ctx, query, scopeArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count nodes by connection cryptography: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	sum := &models.CryptoReadinessSummary{
+		Readiness:     map[string]int{},
+		Groups:        map[string]int{},
+		KeyAlgorithms: map[string]int{},
+		TLSVersions:   map[string]int{},
+	}
+	for rows.Next() {
+		var version, group, keyAlg string
+		var count int
+		if err = rows.Scan(&version, &group, &keyAlg, &count); err != nil {
+			return nil, fmt.Errorf("failed to scan connection cryptography: %w", err)
+		}
+		sum.Readiness[models.CryptoReadiness(group, keyAlg)] += count
+		sum.Groups[group] += count
+		sum.KeyAlgorithms[keyAlg] += count
+		sum.TLSVersions[version] += count
+	}
+	return sum, rows.Err()
 }
 
 // GetByName retrieves a node by name (returns the first match)

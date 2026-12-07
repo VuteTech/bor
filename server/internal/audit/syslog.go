@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/VuteTech/Bor/server/pkg/outboundtls"
+
 	auditpb "github.com/VuteTech/Bor/server/pkg/grpc/audit"
 )
 
@@ -236,7 +238,7 @@ func (s *SyslogSink) dial() (net.Conn, error) {
 	network := s.cfg.Network
 	switch network {
 	case "tcp+tls":
-		tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
+		tlsCfg := outboundtls.Observe(&tls.Config{MinVersion: tls.VersionTLS12}, "Syslog")
 		if s.cfg.TLSCAFile != "" {
 			pem, err := os.ReadFile(s.cfg.TLSCAFile) //nolint:gosec // admin-controlled path
 			if err != nil {

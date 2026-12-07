@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/VuteTech/Bor/server/internal/database"
+	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/services"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 	"github.com/VuteTech/Bor/server/pkg/macrules"
@@ -67,25 +68,28 @@ var (
 // ReportMacInventory accepts the SELinux or AppArmor inventory of an
 // agent's node and replaces the node's rows.
 func (s *PolicyServer) ReportMacInventory(ctx context.Context, req *pb.ReportMacInventoryRequest) (*pb.ReportMacInventoryResponse, error) {
-	clientID, err := requireClientIdentity(ctx, req.GetClientId())
+	node, err := s.resolveNode(ctx, req.GetClientId())
 	if err != nil {
 		return nil, err
 	}
-	if s.macRepo == nil {
-		return &pb.ReportMacInventoryResponse{}, nil
+	if err := s.storeMacInventory(ctx, node, req); err != nil {
+		return nil, err
 	}
+	s.recordLegacyFact(ctx, node, models.FactMac, nil)
+	return &pb.ReportMacInventoryResponse{}, nil
+}
+
+// storeMacInventory replaces a node's MAC inventory rows.
+func (s *PolicyServer) storeMacInventory(ctx context.Context, node *models.Node, req *pb.ReportMacInventoryRequest) error {
+	if s.macRepo == nil {
+		return nil
+	}
+	clientID := node.Name
 	lsm := req.GetLsm()
 	switch lsm {
 	case "selinux", "apparmor", "none":
 	default:
-		return nil, status.Errorf(codes.InvalidArgument, "lsm must be selinux, apparmor or none")
-	}
-	node, err := s.nodeSvc.GetNodeByName(ctx, clientID)
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to look up node: %v", err)
-	}
-	if node == nil {
-		return nil, status.Errorf(codes.NotFound, "node not found for client_id: %s", clientID)
+		return status.Errorf(codes.InvalidArgument, "lsm must be selinux, apparmor or none")
 	}
 
 	inv := &database.MacInventory{LSM: lsm}
@@ -110,11 +114,11 @@ func (s *PolicyServer) ReportMacInventory(ctx context.Context, req *pb.ReportMac
 	}
 	if err := s.macRepo.ReplaceNodeInventory(ctx, node.ID, inv); err != nil {
 		log.Printf("WARNING: mac inventory: failed to store inventory for node %s: %v", clientID, err)
-		return nil, status.Errorf(codes.Internal, "failed to store inventory")
+		return status.Errorf(codes.Internal, "failed to store inventory")
 	}
 	log.Printf("mac inventory: node %s reported %s (%s): %d booleans, %d modules, %d profiles, %d denial groups",
 		clientID, lsm, inv.Mode, len(inv.Booleans), len(inv.Modules), len(inv.Profiles), len(inv.Denials))
-	return &pb.ReportMacInventoryResponse{}, nil
+	return nil
 }
 
 func macWord(s string) string {

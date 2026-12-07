@@ -40,6 +40,7 @@ import (
 	"github.com/VuteTech/Bor/server/internal/pki"
 	"github.com/VuteTech/Bor/server/internal/ratelimit"
 	"github.com/VuteTech/Bor/server/internal/services"
+	"github.com/VuteTech/Bor/server/pkg/cryptoinventory"
 	"github.com/VuteTech/Bor/server/pkg/edition"
 	"github.com/VuteTech/Bor/server/pkg/ext"
 	enrollpb "github.com/VuteTech/Bor/server/pkg/grpc/enrollment"
@@ -262,6 +263,7 @@ func Run(opts Options) {
 	systemdRepo := database.NewSystemdRepository(db)
 	macRepo := database.NewMacRepository(db)
 	updatesRepo := database.NewUpdatesRepository(db)
+	factsRepo := database.NewNodeFactsRepository(db)
 	polkitRepo := database.NewPolkitRepository(db)
 	go seedPolkitBuiltinActions(context.Background(), polkitRepo)
 	settingsRepo := database.NewSettingsRepository(db)
@@ -451,7 +453,9 @@ func Run(opts Options) {
 		WithAuditService(auditSvc).
 		WithNodeGroupScopes(nodeGroupRepo, nodeGroupScopes)
 	policyHandler := api.NewPolicyHandler(policySvc).WithBindings(policyBindingSvc).WithExecGate(az, auditSvc)
-	nodeHandler := api.NewNodeHandler(nodeSvc, enrollSvc, policyHub)
+	webTLSHandshakes := metrics.NewWebTLSHandshakes()
+	nodeHandler := api.NewNodeHandler(nodeSvc, enrollSvc, policyHub).WithNodeFacts(factsRepo).
+		WithCryptoInventory(cryptoinventory.NewStore(db.DB)).WithWebTLS(webTLSHandshakes.Snapshot)
 	nodeGroupHandler := api.NewNodeGroupHandler(nodeGroupSvc, enrollSvc)
 	nodeGroupMembersHandler := api.NewNodeGroupMembersHandler(nodeHandler, nodeGroupSvc)
 	userGroupHandler := api.NewUserGroupHandler(userGroupSvc, userGroupMemberRepo, userGroupRoleBindingRepo).
@@ -676,6 +680,8 @@ func Run(opts Options) {
 
 	mux.Handle("/api/v1/nodes", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.List))))
 	mux.Handle("/api/v1/nodes/status-counts", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.CountByStatus))))
+	mux.Handle("/api/v1/nodes/crypto-inventory", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.FleetCryptoInventory))))
+	mux.Handle("/api/v1/nodes/crypto-readiness", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.CryptoReadiness))))
 	mux.Handle("/api/v1/nodes/filter-options", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.FilterOptions))))
 	mux.Handle("/api/v1/nodes/", authMiddleware(nodePerms(auditMw(http.HandlerFunc(nodeHandler.ServeHTTP)))))
 	// The Services & timers section of the node details. The unit list is
@@ -1051,6 +1057,7 @@ func Run(opts Options) {
 			WithSystemdActions(systemdActions).
 			WithMacRepository(macRepo).
 			WithUpdatesRepository(updatesRepo).
+			WithNodeFactsRepository(factsRepo).
 			WithMacActions(macActions).
 			WithUpdatesActions(updatesActions).
 			WithComplianceListener(extLogins).
@@ -1071,6 +1078,13 @@ func Run(opts Options) {
 		NextProtos:       uiNextProtos, // includes ACME ALPNProto when ACME is enabled
 		CipherSuites:     tlsprofile.TLS12CipherSuites(),
 		CurvePreferences: tlsprofile.WebCurves(strictCrypto),
+	}
+
+	// Count what clients negotiate, to tell when strict cryptography can
+	// be turned on. No client addresses are recorded.
+	uiTLSConfig.VerifyConnection = func(state tls.ConnectionState) error { //nolint:gocritic // hugeParam: signature set by crypto/tls
+		webTLSHandshakes.Observe(state)
+		return nil
 	}
 
 	uiTLSConfig.GetConfigForClient = withCurrentClientCAs(uiTLSConfig, caTrust)
@@ -1130,7 +1144,7 @@ func Run(opts Options) {
 		nodeRepo, policyRepo, policyBindingRepo,
 		auditLogRepo, userRepo, dconfRepo, flatpakRepo, luksRepo,
 	)
-	metricsServer := metrics.NewServer(cfg.Metrics.ListenAddr, cfg.Metrics.BearerToken, extLogins.Collectors(), metricsCollector, agentPackageDownloads, flatpakRefreshes, luksEscrowOps, luksReveals)
+	metricsServer := metrics.NewServer(cfg.Metrics.ListenAddr, cfg.Metrics.BearerToken, extLogins.Collectors(), metricsCollector, agentPackageDownloads, flatpakRefreshes, luksEscrowOps, luksReveals, webTLSHandshakes)
 
 	// Start both servers.
 	go func() {

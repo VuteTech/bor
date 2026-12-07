@@ -142,6 +142,11 @@ or the file deleted.
 | SELinux | The `SELINUX=` line of `/etc/selinux/config` | Yes | `selinux.config_path` |
 | SELinux | CIL sources `/etc/bor/selinux/bor-*.cil` of the modules Bor installs at semodule priority 450 | Yes | `selinux.modules_dir`, `selinux.module_priority` |
 | SELinux | `/var/lib/bor/agent/selinux-state.json` (original mode, boolean values, module flags and login mappings, restored when they leave every policy) | Yes | `selinux.state_path` |
+| System crypto policy | The active policy, set with `update-crypto-policies --set` (which rewrites `/etc/crypto-policies/config`, `state/` and `back-ends/`) | Yes (`config`) | - |
+| System crypto policy | `/var/lib/bor/agent/crypto-policy-state.json` (the previous policy, restored when no policy applies) | Yes | - |
+| SSH server | `/etc/ssh/sshd_config.d/00-bor.conf` | Yes | - |
+| SSH server | `/etc/ssh/bor-banner`, `/etc/ssh/bor-user-ca.pub`, `/etc/ssh/bor-revoked-keys` (only when a policy sets them) | Yes | - |
+| SSH server | `/var/lib/bor/agent/ssh-host-keys/` (host keys moved away by "Replace weak host keys") | No | - |
 | AppArmor | Symlinks `/etc/apparmor.d/disable/<file>` and `/etc/apparmor.d/force-complain/<file>`, profiles `/etc/apparmor.d/bor-<name>`, the Bor block in `/etc/apparmor.d/local/<file>`, `/etc/apparmor.d/tunables/home.d/bor`; with vendor flag edits, the complain flag of a vendor profile file | Yes | `apparmor.profiles_dir` |
 | AppArmor | `/etc/sysctl.d/zz-bor-apparmor.conf` (user namespace switches) | Yes | `apparmor.sysctl_path` |
 | AppArmor | `/var/lib/bor/agent/apparmor-state.json` and backups of edited vendor files under `/var/lib/bor/agent/apparmor-backups/` | Yes | `apparmor.state_path`, `apparmor.backup_dir` |

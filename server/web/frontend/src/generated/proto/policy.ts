@@ -7,6 +7,7 @@
 /* eslint-disable */
 import type { ApparmorPolicy } from "./apparmor";
 import type { ChromePolicy } from "./chrome";
+import type { CryptoPolicy } from "./crypto_policy";
 import type { DConfPolicy } from "./dconf";
 import type { DiskEncryptionPolicy } from "./disk_encryption";
 import type { EdgePolicy } from "./edge";
@@ -19,6 +20,7 @@ import type { PackagePolicy } from "./package";
 import type { PolkitPolicy } from "./polkit";
 import type { SelinuxPolicy } from "./selinux";
 import type { SessionAccessPolicy } from "./session_access";
+import type { SshServerPolicy } from "./ssh_server_policy";
 import type { SystemdPolicy, SystemdUnitAction } from "./systemd";
 import type { ThunderbirdPolicy } from "./thunderbird";
 import type { UpdatesAction, UpdatesPolicy } from "./updates";
@@ -79,8 +81,10 @@ export interface Policy {
   systemd_policy?: SystemdPolicy | undefined;
   selinux_policy?: SelinuxPolicy | undefined;
   apparmor_policy?: ApparmorPolicy | undefined;
-  updates_policy?:
-    | UpdatesPolicy
+  updates_policy?: UpdatesPolicy | undefined;
+  crypto_policy?: CryptoPolicy | undefined;
+  ssh_server_policy?:
+    | SshServerPolicy
     | undefined;
   /**
    * Binding priority delivered to the agent. Equals the maximum priority

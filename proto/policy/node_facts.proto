@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Vute Tech LTD
+// Copyright (C) 2026 Bor contributors
+
+syntax = "proto3";
+
+package bor.policy.v1;
+
+option go_package = "github.com/VuteTech/Bor/server/pkg/grpc/policy;policy";
+
+import "crypto_inventory.proto";
+import "disk_encryption.proto";
+import "mac.proto";
+import "updates.proto";
+
+// SystemFacts identifies the node: name, address, operating system,
+// desktops, agent version and the active MAC system.
+message SystemFacts {
+  string fqdn = 1;
+  string ip_address = 2;
+  string os_name = 3;
+  string os_version = 4;
+  repeated string desktop_envs = 5;
+  string agent_version = 6;
+  string machine_id = 7;
+  string lsm = 8;
+  string lsm_mode = 9;
+}
+
+// NodeFactSection is one kind of data about a node. A section replaces
+// the server's copy of its kind.
+message NodeFactSection {
+  // system | hardware | mac | updates | disk_encryption | crypto
+  string kind = 1;
+  // SHA-256 of the section body as the agent serialised it.
+  string sha256 = 2;
+  // The body equals the one last sent with this sha256 and is left out;
+  // the server only records that the data is still current.
+  bool unchanged = 3;
+  oneof body {
+    SystemFacts system = 10;
+    HardwareInfo hardware = 11;
+    // client_id is ignored inside a section.
+    ReportMacInventoryRequest mac = 12;
+    UpdatesInventory updates = 13;
+    // client_id is ignored inside a section.
+    ReportDiskEncryptionStateRequest disk_encryption = 14;
+    CryptoInventory crypto = 15;
+  }
+}
+
+message ReportNodeFactsRequest {
+  string client_id = 1;
+  repeated NodeFactSection sections = 2;
+}
+
+// NodeFactResult is the outcome of one section.
+message NodeFactResult {
+  string kind = 1;
+  // Empty when the section was stored.
+  string error = 2;
+  // The section was marked unchanged but the server has no copy with
+  // that sha256: the agent sends the full body again.
+  bool resend = 3;
+}
+
+message ReportNodeFactsResponse {
+  repeated NodeFactResult results = 1;
+}

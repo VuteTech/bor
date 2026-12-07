@@ -194,6 +194,50 @@ type Node struct {
 	Name       string  `json:"name"`
 	Status     string  `json:"status"`
 	CertSerial *string `json:"cert_serial"`
+	// Reported in the system section of the node facts.
+	OSName       *string `json:"os_name"`
+	AgentVersion *string `json:"agent_version"`
+	// Cryptography of the node's latest policy port connection.
+	TLSGroup         string `json:"tls_group"`
+	CertKeyAlgorithm string `json:"cert_key_algorithm"`
+	CryptoReadiness  string `json:"crypto_readiness"`
+}
+
+// CryptoAsset is one asset of a node's cryptography inventory.
+type CryptoAsset struct {
+	Category  string `json:"category"`
+	Component string `json:"component"`
+	Usage     string `json:"usage"`
+	Algorithm string `json:"algorithm"`
+	Parameter string `json:"parameter"`
+	Status    string `json:"status"`
+}
+
+// NodeCryptoInventory returns the classified assets a node reported, or
+// nil before it reported any.
+func (a *API) NodeCryptoInventory(ctx context.Context, nodeID string) ([]CryptoAsset, error) {
+	var resp struct {
+		Assets []CryptoAsset `json:"assets"`
+	}
+	if err := a.Do(ctx, "GET", "/api/v1/nodes/"+nodeID+"/crypto", nil, &resp); err != nil {
+		return nil, err
+	}
+	return resp.Assets, nil
+}
+
+// NodeFact is when a node last reported one kind of data.
+type NodeFact struct {
+	Kind   string `json:"kind"`
+	SHA256 string `json:"sha256"`
+}
+
+// NodeFacts lists the kinds of data a node reported.
+func (a *API) NodeFacts(ctx context.Context, nodeID string) ([]NodeFact, error) {
+	var facts []NodeFact
+	if err := a.Do(ctx, http.MethodGet, "/api/v1/nodes/"+nodeID+"/facts", nil, &facts); err != nil {
+		return nil, err
+	}
+	return facts, nil
 }
 
 // NodeByName returns the node with exactly this name, or nil.

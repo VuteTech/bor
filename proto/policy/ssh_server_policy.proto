@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Vute Tech LTD
+// Copyright (C) 2026 Bor contributors
+
+syntax = "proto3";
+
+package bor.policy.v1;
+
+option go_package = "github.com/VuteTech/Bor/server/pkg/grpc/policy;policy";
+
+// SshServerPolicy sets the cryptographic algorithms the OpenSSH server of
+// a node offers, how users authenticate and which groups may log in. The
+// agent writes the settings to a drop-in file in /etc/ssh/sshd_config.d,
+// checks the configuration with sshd -t and reloads the server. Nodes
+// without an SSH server report the policy as not applicable.
+//
+// A setting that is left unset (an empty list, zero, or an absent
+// optional field) is left to the node. Every list is the complete list
+// for its setting. Algorithms the node's OpenSSH does not know are left
+// out there, so one policy fits several releases. Host keys are left
+// alone unless replace_weak_host_keys is set.
+//
+// When several SshServerPolicies reach a node they are merged setting by
+// setting: each setting takes its value from the policy with the highest
+// binding priority that sets it. Policies of the same priority that give
+// a setting different values leave that setting alone and report an
+// error.
+message SshServerPolicy {
+  // KexAlgorithms: key exchange algorithms, most preferred first.
+  repeated string kex_algorithms = 1;
+  // Ciphers.
+  repeated string ciphers = 2;
+  // MACs: message authentication codes.
+  repeated string macs = 3;
+  // HostKeyAlgorithms: signature algorithms the server offers for its
+  // host keys.
+  repeated string host_key_algorithms = 4;
+  // PubkeyAcceptedAlgorithms: signature algorithms accepted for user
+  // public key authentication.
+  repeated string pubkey_accepted_algorithms = 5;
+  // RequiredRSASize: the smallest RSA key accepted, in bits. Zero leaves
+  // it to the node. Needs OpenSSH 9.1 or later; older servers ignore it.
+  uint32 required_rsa_size = 6;
+
+  // PermitRootLogin: "yes", "prohibit-password", "forced-commands-only"
+  // or "no". Empty leaves it to the node.
+  string permit_root_login = 7;
+  // PasswordAuthentication.
+  optional bool password_authentication = 8;
+  // KbdInteractiveAuthentication (ChallengeResponseAuthentication before
+  // OpenSSH 8.7): prompts from PAM, such as one-time codes.
+  optional bool kbd_interactive_authentication = 9;
+  // PubkeyAuthentication.
+  optional bool pubkey_authentication = 10;
+  // PermitEmptyPasswords.
+  optional bool permit_empty_passwords = 11;
+  // GSSAPIAuthentication: Kerberos single sign-on.
+  optional bool gssapi_authentication = 12;
+  // AuthenticationMethods: each entry is one accepted combination, a
+  // comma-separated list of methods that must all succeed, for example
+  // "publickey,keyboard-interactive". A login needs one of the entries.
+  repeated string authentication_methods = 13;
+  // MaxAuthTries: authentication attempts per connection. Zero leaves it
+  // to the node.
+  uint32 max_auth_tries = 14;
+  // LoginGraceTime in seconds: how long a connection may take to
+  // authenticate. Zero leaves it to the node.
+  uint32 login_grace_time_seconds = 15;
+  // AllowGroups: only members of these groups may log in. A node that has
+  // none of the groups keeps its own setting and reports an error.
+  repeated string allow_groups = 16;
+
+  // ClientAliveInterval in seconds: how often an idle client is probed.
+  // Zero leaves it to the node.
+  uint32 client_alive_interval_seconds = 17;
+  // ClientAliveCountMax: unanswered probes after which the session is
+  // closed. Zero leaves it to the node.
+  uint32 client_alive_count_max = 18;
+  // MaxSessions: sessions per connection. Zero leaves it to the node.
+  uint32 max_sessions = 19;
+  // AllowTcpForwarding: "yes", "local", "remote" or "no". Empty leaves it
+  // to the node.
+  string allow_tcp_forwarding = 20;
+  // AllowAgentForwarding.
+  optional bool allow_agent_forwarding = 21;
+  // X11Forwarding.
+  optional bool x11_forwarding = 22;
+  // PermitTunnel: tun device forwarding.
+  optional bool permit_tunnel = 23;
+  // Banner: text shown before authentication. The agent keeps it in
+  // /etc/ssh/bor-banner. Empty leaves the banner to the node.
+  string banner = 24;
+  // LogLevel: "QUIET", "FATAL", "ERROR", "INFO", "VERBOSE" or "DEBUG".
+  // Empty leaves it to the node.
+  string log_level = 25;
+
+  // TrustedUserCAKeys: public keys of the certificate authorities whose
+  // user certificates are accepted, one key per entry in authorized_keys
+  // format. The agent keeps them in /etc/ssh/bor-user-ca.pub.
+  repeated string trusted_user_ca_keys = 26;
+  // RevokedKeys: public keys that are refused, one per entry. The agent
+  // keeps them in /etc/ssh/bor-revoked-keys.
+  repeated string revoked_keys = 27;
+  // AuthorizedKeysFile: where the keys of a user are read from. "home"
+  // is .ssh/authorized_keys in the home directory; "system" is
+  // /etc/ssh/authorized_keys/<user>, which users cannot change; "none"
+  // accepts no keys, only certificates. Empty leaves it to the node.
+  string authorized_keys_location = 28;
+
+  // Replace weak host keys: RSA host keys below 3072 bits are replaced by
+  // a new 4096-bit key and DSA host keys are removed. The old keys are
+  // moved to /var/lib/bor/agent/ssh-host-keys. The node's host key
+  // fingerprints change, so clients that know the node see a warning.
+  // Removing the policy does not put the old keys back.
+  bool replace_weak_host_keys = 29;
+}

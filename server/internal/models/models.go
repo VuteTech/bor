@@ -130,6 +130,15 @@ type Node struct {
 	UpdatedAt      time.Time  `json:"updated_at" db:"updated_at"`
 	CertSerial     *string    `json:"cert_serial,omitempty" db:"cert_serial"`
 	CertNotAfter   *time.Time `json:"cert_not_after,omitempty" db:"cert_not_after"`
+	// TLSVersion, TLSGroup and CertKeyAlgorithm describe the node's latest
+	// policy port connection (see ConnectionCrypto); empty until the node
+	// sends a heartbeat on a server that records them.
+	TLSVersion       string `json:"tls_version,omitempty" db:"tls_version"`
+	TLSGroup         string `json:"tls_group,omitempty" db:"tls_group"`
+	CertKeyAlgorithm string `json:"cert_key_algorithm,omitempty" db:"cert_key_algorithm"`
+	// CryptoReadiness classifies the three fields above, one of the
+	// Readiness* constants.
+	CryptoReadiness string `json:"crypto_readiness"`
 	// Updates is the node's last Software updates report, attached to
 	// list rows; nil when the node has not reported.
 	Updates *NodeUpdatesSummary `json:"updates,omitempty"`
@@ -603,6 +612,9 @@ type NodeHeartbeatInfo struct {
 	MachineID    string
 	LSM          string
 	LSMMode      string
+	// Connection is the cryptography of the connection the heartbeat came
+	// in on; nil when it is not known.
+	Connection *ConnectionCrypto
 }
 
 // ─── MFA Models ───────────────────────────────────────────────────────────────

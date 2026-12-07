@@ -101,6 +101,7 @@ nav:
       - Policy bindings: user-guide/bindings.md
       - Compliance: user-guide/compliance.md
       - Compliance reports (Enterprise): user-guide/reports.md
+      - Quantum readiness: user-guide/cryptography.md
       - Users, groups and roles: user-guide/users-and-roles.md
       - Audit log: user-guide/audit-log.md
       - Settings: user-guide/settings.md
@@ -117,6 +118,8 @@ nav:
       - Services and timers (systemd): policy-types/systemd.md
       - SELinux: policy-types/selinux.md
       - AppArmor: policy-types/apparmor.md
+      - System crypto policy: policy-types/crypto-policy.md
+      - SSH server: policy-types/ssh-server.md
       - Software updates: policy-types/updates.md
       - Flatpak: policy-types/flatpak.md
       - Packages and repositories: policy-types/packages.md
