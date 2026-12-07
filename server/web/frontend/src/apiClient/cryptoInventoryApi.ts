@@ -80,6 +80,31 @@ export interface WebTlsCount {
   connections: number;
 }
 
+/** The last TLS handshake of the server with a service it connects to. */
+export interface OutboundTls {
+  integration: string;
+  /** Server name of the service; empty when it is addressed by IP address. */
+  endpoint: string;
+  tls_version: string;
+  group: string;
+  status: CryptoStatus;
+  cert_key_algorithm?: string;
+  last_seen: string;
+  connections: number;
+}
+
+/** Asset flags the fleet inventory can be limited to. */
+export type CryptoFlag = "network_exposed" | "root_of_trust";
+
+export interface FleetCryptoFilter {
+  /** Keep only the nodes with this finding (see findingKey). */
+  finding?: string;
+  /** Keep only the nodes of this node group, by name. */
+  nodeGroup?: string;
+  /** Keep only the assets carrying this flag. */
+  flag?: CryptoFlag | "";
+}
+
 export interface FleetCryptoInventory {
   nodes: NodeCryptoInventory[];
   findings: CryptoFinding[];
@@ -87,6 +112,10 @@ export interface FleetCryptoInventory {
   assets_by_status: Partial<Record<CryptoStatus, number>>;
   /** TLS handshakes on the server's web interface port since it started. */
   web_tls?: WebTlsCount[];
+  /** What the server negotiated with the services it connects to; null for callers limited to some node groups. */
+  outbound_tls?: OutboundTls[] | null;
+  /** Names of the node groups of the nodes in scope, whatever the filter. */
+  node_groups?: string[];
 }
 
 /** Key of a finding, as the ?finding= filter takes it. */
@@ -113,9 +142,13 @@ async function getJSON<T>(url: string): Promise<T> {
  * The cryptography of every node the user may view. With finding, the
  * node list holds only the nodes with that finding.
  */
-export function fetchFleetCryptoInventory(finding?: string): Promise<FleetCryptoInventory> {
-  const q = finding ? `?finding=${encodeURIComponent(finding)}` : "";
-  return getJSON<FleetCryptoInventory>(`/api/v1/nodes/crypto-inventory${q}`);
+export function fetchFleetCryptoInventory(filter: FleetCryptoFilter = {}): Promise<FleetCryptoInventory> {
+  const params = new URLSearchParams();
+  if (filter.finding) params.set("finding", filter.finding);
+  if (filter.nodeGroup) params.set("node_group", filter.nodeGroup);
+  if (filter.flag) params.set("flag", filter.flag);
+  const q = params.toString();
+  return getJSON<FleetCryptoInventory>(`/api/v1/nodes/crypto-inventory${q ? `?${q}` : ""}`);
 }
 
 /** The node's cryptography inventory, or null when it has not reported one. */

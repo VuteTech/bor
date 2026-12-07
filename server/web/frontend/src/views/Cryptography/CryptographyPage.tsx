@@ -16,6 +16,9 @@ import {
   Dropdown,
   DropdownItem,
   DropdownList,
+  FormSelect,
+  FormSelectOption,
+  Title,
   Grid,
   GridItem,
   Label,
@@ -56,6 +59,7 @@ import {
   CRYPTO_WORST_LABELS,
   type CryptoExportFormat,
   type CryptoFinding,
+  type CryptoFlag,
   type CryptoPlan,
   type CryptoStatus,
   type CryptoWorst,
@@ -84,6 +88,7 @@ const USAGE_LABELS: Record<string, string> = {
   policy: "Policy",
   protocol: "Protocol",
   library: "Library",
+  trust_anchor: "Trusted authorities",
 };
 
 const WorstLabel: React.FC<{ worst: CryptoWorst }> = ({ worst }) =>
@@ -139,6 +144,8 @@ export const CryptographyPage: React.FC = () => {
   const [status, setStatus] = useState<CryptoWorst | "all">("all");
   // The finding whose nodes the Nodes tab lists; null lists every node.
   const [finding, setFinding] = useState<CryptoFinding | null>(null);
+  const [nodeGroup, setNodeGroup] = useState("");
+  const [flag, setFlag] = useState<CryptoFlag | "">("");
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(20);
   const [exportOpen, setExportOpen] = useState(false);
@@ -206,10 +213,11 @@ export const CryptographyPage: React.FC = () => {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    fetchFleetCryptoInventory(finding ? findingKey(finding) : undefined)
+    fetchFleetCryptoInventory({ finding: finding ? findingKey(finding) : undefined, nodeGroup, flag })
       .then((f) => {
         if (cancelled) return;
-        // The summary and findings always describe the whole fleet.
+        // The summary and findings describe every node the filters keep,
+        // not only the nodes of the selected finding.
         setFleet((prev) => (finding && prev ? prev : f));
         setNodes(f.nodes);
         setError(null);
@@ -219,11 +227,13 @@ export const CryptographyPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [finding]);
+  }, [finding, nodeGroup, flag]);
 
   const clearAll = useCallback(() => {
     setSearch("");
     setStatus("all");
+    setNodeGroup("");
+    setFlag("");
     setFinding(null);
     setPage(1);
   }, []);
@@ -270,6 +280,8 @@ export const CryptographyPage: React.FC = () => {
 
   const byWorst = fleet.nodes_by_worst;
   const webTls = fleet.web_tls ?? [];
+  const outbound = fleet.outbound_tls ?? [];
+  const nodeGroups = fleet.node_groups ?? [];
   const filtered = term !== "" || status !== "all" || finding !== null;
 
   return (
@@ -325,6 +337,39 @@ export const CryptographyPage: React.FC = () => {
               />
             ))}
           </ToggleGroup>
+        </ToolbarItem>
+        {nodeGroups.length > 0 && (
+          <ToolbarItem>
+            <FormSelect
+              aria-label="Filter by node group"
+              value={nodeGroup}
+              onChange={(_e, v) => {
+                setNodeGroup(v);
+                setFinding(null);
+                setPage(1);
+              }}
+            >
+              <FormSelectOption value="" label="All node groups" />
+              {nodeGroups.map((g) => (
+                <FormSelectOption key={g} value={g} label={g} />
+              ))}
+            </FormSelect>
+          </ToolbarItem>
+        )}
+        <ToolbarItem>
+          <FormSelect
+            aria-label="Filter by kind of asset"
+            value={flag}
+            onChange={(_e, v) => {
+              setFlag(v as CryptoFlag | "");
+              setFinding(null);
+              setPage(1);
+            }}
+          >
+            <FormSelectOption value="" label="All assets" />
+            <FormSelectOption value="network_exposed" label="Reachable from the network" />
+            <FormSelectOption value="root_of_trust" label="Roots of trust" />
+          </FormSelect>
         </ToolbarItem>
         {reportsOn && (
           <ToolbarItem align={{ default: "alignEnd" }} style={{ display: "flex", gap: "0.5rem", flexWrap: "nowrap" }}>
@@ -531,8 +576,11 @@ export const CryptographyPage: React.FC = () => {
             </>
           )}
         </Tab>
-        <Tab eventKey="server" title={<TabTitleText>Web interface ({webTls.length})</TabTitleText>}>
-          <p className="bor-text-secondary" style={{ margin: "0.75rem 0" }}>
+        <Tab eventKey="server" title={<TabTitleText>Server ({webTls.length + outbound.length})</TabTitleText>}>
+          <Title headingLevel="h2" size="md" style={{ marginTop: "1rem" }}>
+            Web interface
+          </Title>
+          <p className="bor-text-secondary" style={{ margin: "0.5rem 0 0.75rem" }}>
             What browsers, API clients and enrolling agents negotiated with this server's web interface port since it started. Client
             addresses are not recorded. When every connection is post-quantum, strict cryptography can be turned on without locking
             clients out.
@@ -564,6 +612,56 @@ export const CryptographyPage: React.FC = () => {
                 ))}
               </Tbody>
             </Table>
+          )}
+          {fleet.outbound_tls != null && (
+            <>
+              <Title headingLevel="h2" size="md" style={{ marginTop: "1.5rem" }}>
+                Connections to other services
+              </Title>
+              <p className="bor-text-secondary" style={{ margin: "0.5rem 0 0.75rem" }}>
+                What this server negotiated the last time it connected to each service it is configured to use, since it started. A
+                service that is not post-quantum has to be upgraded or reconfigured on its own side.
+              </p>
+              {outbound.length === 0 ? (
+                <BorEmptyState
+                  isEmptyData
+                  itemsLabel="connections"
+                  emptyTitle="No connections yet"
+                  emptyBody="The server has not connected to another service over TLS since it started."
+                />
+              ) : (
+                <Table aria-label="TLS connections to other services" variant="compact">
+                  <Thead>
+                    <Tr>
+                      <Th>Service</Th>
+                      <Th>Server name</Th>
+                      <Th>
+                        <abbr title="Transport Layer Security">TLS</abbr> version
+                      </Th>
+                      <Th>Key exchange</Th>
+                      <Th>Status</Th>
+                      <Th>Certificate key</Th>
+                      <Th>Last connection</Th>
+                    </Tr>
+                  </Thead>
+                  <Tbody>
+                    {outbound.map((c) => (
+                      <Tr key={`${c.integration}|${c.endpoint}`}>
+                        <Td dataLabel="Service">{c.integration}</Td>
+                        <Td dataLabel="Server name">{c.endpoint || "By address"}</Td>
+                        <Td dataLabel="TLS version">{c.tls_version}</Td>
+                        <Td dataLabel="Key exchange">{c.group || "None reported"}</Td>
+                        <Td dataLabel="Status">
+                          <CryptoStatusLabel status={c.status} />
+                        </Td>
+                        <Td dataLabel="Certificate key">{c.cert_key_algorithm || ""}</Td>
+                        <Td dataLabel="Last connection">{new Date(c.last_seen).toLocaleString()}</Td>
+                      </Tr>
+                    ))}
+                  </Tbody>
+                </Table>
+              )}
+            </>
           )}
         </Tab>
       </Tabs>

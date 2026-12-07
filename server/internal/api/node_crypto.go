@@ -9,10 +9,12 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/pkg/cryptoinventory"
+	"github.com/VuteTech/Bor/server/pkg/outboundtls"
 )
 
 // NodeFactsReader loads what nodes reported, by kind.
@@ -59,6 +61,22 @@ func (h *NodeHandler) Facts(w http.ResponseWriter, r *http.Request, id string) {
 func (h *NodeHandler) WithCryptoInventory(s *cryptoinventory.Store) *NodeHandler {
 	h.cryptoInv = s
 	return h
+}
+
+// outboundConnections returns the recorded outbound handshakes,
+// classified.
+func outboundConnections() []cryptoinventory.OutboundTLS {
+	conns := outboundtls.Snapshot()
+	out := make([]cryptoinventory.OutboundTLS, 0, len(conns))
+	for i := range conns {
+		c := &conns[i]
+		out = append(out, cryptoinventory.OutboundTLS{
+			Integration: c.Integration, Endpoint: c.Endpoint, TLSVersion: c.TLSVersion,
+			Group: c.Group, Status: cryptoinventory.ClassifyTLSGroup(c.Group),
+			CertKeyAlgorithm: c.CertKeyAlgorithm, LastSeen: c.LastSeen, Connections: c.Connections,
+		})
+	}
+	return out
 }
 
 // WithWebTLS adds the handshake counts of the web interface port to the
@@ -115,12 +133,21 @@ func (h *NodeHandler) FleetCryptoInventory(w http.ResponseWriter, r *http.Reques
 	if f := requestScope(r, "node", "view").Filter(); f != nil {
 		scope = cryptoinventory.Scope{NodeGroupIDs: f.GroupIDs}
 	}
+	unscoped := scope.All
 	fleet, err := h.cryptoInv.Fleet(r.Context(), scope)
 	if err != nil {
 		log.Printf("Failed to load the fleet crypto inventory: %v", err)
 		http.Error(w, `{"error":"failed to load the cryptography inventory"}`, http.StatusInternalServerError)
 		return
 	}
+	// ?node_group=NAME keeps the nodes of one node group and ?flag=NAME
+	// the assets carrying a flag; the summary describes what is kept.
+	flag := r.URL.Query().Get("flag")
+	if flag != "" && !slices.Contains(cryptoinventory.Flags, flag) {
+		http.Error(w, `{"error":"unknown flag"}`, http.StatusBadRequest)
+		return
+	}
+	fleet = fleet.Filter(r.URL.Query().Get("node_group"), flag)
 	// ?finding=category|component|usage|algorithm|parameter keeps only
 	// the nodes with such an asset.
 	if finding := r.URL.Query().Get("finding"); finding != "" {
@@ -128,6 +155,11 @@ func (h *NodeHandler) FleetCryptoInventory(w http.ResponseWriter, r *http.Reques
 	}
 	if h.webTLS != nil {
 		fleet.WebTLS = h.webTLS()
+	}
+	// The services the server connects to are server configuration:
+	// callers limited to some node groups do not see them.
+	if unscoped {
+		fleet.OutboundTLS = outboundConnections()
 	}
 	// The fleet view lists nodes and findings; the assets of one node
 	// are served by its own endpoint.

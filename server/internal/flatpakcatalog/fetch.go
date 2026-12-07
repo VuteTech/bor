@@ -16,6 +16,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/VuteTech/Bor/server/pkg/outboundtls"
 )
 
 // maxRedirects caps redirect chains for catalog fetches.
@@ -162,7 +164,7 @@ func NewFetcher(maxDownloadMB int, allowPrivateNetworks bool) *Fetcher {
 	}
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.DialContext = f.dialContext
-	tr.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	tr.TLSClientConfig = outboundtls.Observe(&tls.Config{MinVersion: tls.VersionTLS12}, "Flatpak catalog")
 	f.transport = tr
 	return f
 }

@@ -20,9 +20,9 @@ inventory only when something changed.
 | Area | What is reported |
 |---|---|
 | System crypto policy | The active crypto-policies profile (Fedora, RHEL, openSUSE) |
-| TLS | The key exchange groups and minimum protocol version OpenSSL is configured with; the installed TLS libraries (OpenSSL, GnuTLS, NSS) and whether OpenSSL offers ML-KEM |
+| TLS | The key exchange groups and minimum protocol version OpenSSL is configured with; the installed TLS libraries (OpenSSL, GnuTLS, NSS) and whether OpenSSL offers ML-KEM; the certificate authorities in the system CA bundle, as counts per key algorithm (informational: the authorities choose their algorithms) |
 | SSH | The SSH server's host key types, the key exchange algorithms it offers and whether it listens on the network; the types of the users' authorized keys and key pairs, as counts |
-| Package signing | The algorithm and size of each key the package manager trusts (rpm keyring, apt keyrings) |
+| Package signing | The algorithm and size of each key the package manager trusts (rpm keyring, apt keyrings, apk keys, the keys of system Flatpak remotes) |
 | Disk encryption | The cipher and key size of the encrypted volumes |
 | VPN | The algorithms of the configured WireGuard, IPsec (Libreswan, strongSwan) and NetworkManager VPN connections |
 | Wi-Fi | The security mode of the saved networks |
@@ -60,6 +60,17 @@ the fallbacks in the order your environment allows.
 The cards at the top count the nodes by their overall status, including
 the nodes that have not reported an inventory.
 
+The toolbar limits what the cards and both lists describe:
+
+- **Search** and the status buttons narrow the rows shown.
+- **Node group** keeps the nodes of one node group.
+- **Reachable from the network** keeps only the assets of services that
+  listen on a network address, such as an SSH server that is not bound
+  to the loopback address. These are the ones an outside party can
+  record traffic of today.
+- **Roots of trust** keeps only the keys other trust derives from:
+  package signing keys and the Secure Boot key databases.
+
 **Findings**
 :   One row per distinct algorithm in use: the area, the component, the
     use (key exchange, signature, encryption), the algorithm, its status
@@ -77,8 +88,8 @@ the nodes that have not reported an inventory.
     lists every asset with its source, such as the file or command it was
     read from.
 
-**Web interface**
-:   What browsers, API clients and enrolling agents negotiated with the
+**Server**
+:   Under **Web interface**: what browsers, API clients and enrolling agents negotiated with the
     server's web interface port since the server started: the TLS version,
     the key exchange group, its status and the number of connections.
     Client addresses are not recorded. When every row is post-quantum,
@@ -87,6 +98,18 @@ the nodes that have not reported an inventory.
     at zero when the server restarts; the
     `bor_web_tls_handshakes_total` metric keeps the history in your
     monitoring system.
+
+    Under **Connections to other services**: what the server negotiated
+    the last time it connected to each service it is configured to use,
+    such as the LDAP directory, the syslog collector, Tang servers and
+    Flatpak repositories, and in the Enterprise edition the identity
+    providers, the mail relay, report webhooks, the time stamp authority
+    and the CA renewal service. Each row has the TLS version, the key
+    exchange group with its status and the key of the certificate the
+    service presented. A service that is not post-quantum has to be
+    upgraded or reconfigured on its own side. The list starts empty when
+    the server restarts and fills as the server connects. Users whose
+    access is limited to some node groups do not see it.
 
 Nodes that run an agent older than this feature, or that have not
 reported yet, are listed without an inventory.

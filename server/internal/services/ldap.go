@@ -11,6 +11,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/VuteTech/Bor/server/pkg/outboundtls"
+
 	"github.com/go-ldap/ldap/v3"
 )
 
@@ -295,10 +297,10 @@ func (s *LDAPService) connect() (*ldap.Conn, error) {
 // cert is signed by the trusted CA) while allowing CN-based hostname matching
 // via VerifyHostname on the parsed certificate.
 func (s *LDAPService) tlsConfig() (*tls.Config, error) {
-	cfg := &tls.Config{
+	cfg := outboundtls.Observe(&tls.Config{
 		MinVersion: tls.VersionTLS12,
 		ServerName: s.config.Host,
-	}
+	}, "LDAP")
 
 	if s.config.TLSSkipVerify {
 		cfg.InsecureSkipVerify = true //nolint:gosec // G402: admin-configured, dev/testing use
