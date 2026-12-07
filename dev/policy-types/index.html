@@ -1098,6 +1098,8 @@
       
         
       
+        
+      
     
     
     
@@ -1346,6 +1348,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../user-guide/cryptography/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quantum readiness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../user-guide/users-and-roles/" class="md-nav__link">
         
   
@@ -1443,6 +1473,10 @@
       
         
           
+        
+      
+        
+      
         
       
         
@@ -1829,6 +1863,62 @@
     
   
     AppArmor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="crypto-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System crypto policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ssh-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SSH server
   
 
     
@@ -3266,6 +3356,18 @@ policy stops applying to a node.</p>
 <td>AppArmor enabled (Ubuntu, Debian, SLES 15); <code>apparmor_parser</code></td>
 </tr>
 <tr>
+<td><a href="crypto-policy/">System crypto policy</a> (crypto-policies)</td>
+<td>The system-wide cryptographic profile (DEFAULT, FUTURE, a custom one) and its subpolicies, for example the post-quantum one</td>
+<td>The active policy through <code>update-crypto-policies --set</code>; <code>/etc/crypto-policies/config</code>; <code>/var/lib/bor/agent/crypto-policy-state.json</code></td>
+<td><code>update-crypto-policies</code> (Fedora, RHEL and rebuilds, openSUSE)</td>
+</tr>
+<tr>
+<td><a href="ssh-server/">SSH server</a> (sshd)</td>
+<td>Authentication (root, password, key and Kerberos logins, required method combinations), allowed groups, trusted certificate authorities and revoked keys, session limits and forwarding, the algorithms the OpenSSH server offers, and replacement of weak host keys</td>
+<td><code>/etc/ssh/sshd_config.d/00-bor.conf</code>, <code>/etc/ssh/bor-banner</code>, <code>/etc/ssh/bor-user-ca.pub</code>, <code>/etc/ssh/bor-revoked-keys</code>, weak host keys in <code>/etc/ssh</code> (opt-in), then a reload of the SSH server</td>
+<td>OpenSSH server whose <code>sshd_config</code> includes <code>/etc/ssh/sshd_config.d/*.conf</code></td>
+</tr>
+<tr>
 <td><a href="updates/">Software updates</a></td>
 <td>What the node installs unattended (nothing, check only, security, all), the schedule, holds, the reboot after updates with a window, a logged-in users rule and a warning, age limits for compliance, and fwupd's metadata refresh</td>
 <td>The engine configuration (<code>/etc/dnf/automatic.conf</code>, <code>/etc/apt/apt.conf.d/90bor-updates</code>, <code>/etc/os-update.conf</code>, <code>/etc/rpm-ostreed.conf</code>), a <code>90-bor.conf</code> drop-in of the engine timer, zypper locks; <code>/var/lib/bor/agent/updates-state.json</code></td>
@@ -3487,6 +3589,14 @@ agent:</p>
 <tr>
 <td>AppArmor</td>
 <td>The <code>disable/</code> and <code>force-complain/</code> links, <code>bor-*</code> profiles, the managed blocks in <code>local/</code> files and the home tunable under <code>/etc/apparmor.d</code>, the sysctl file and the state file; loaded profile modes and sysctls are re-asserted by the reconcile pass and on the kernel's profile-change records</td>
+</tr>
+<tr>
+<td>System crypto policy</td>
+<td><code>/etc/crypto-policies/config</code> and the state file <code>/var/lib/bor/agent/crypto-policy-state.json</code></td>
+</tr>
+<tr>
+<td>SSH server</td>
+<td><code>/etc/ssh/sshd_config.d/00-bor.conf</code>, <code>/etc/ssh/bor-banner</code>, <code>/etc/ssh/bor-user-ca.pub</code> and <code>/etc/ssh/bor-revoked-keys</code></td>
 </tr>
 <tr>
 <td>Flatpak apps</td>

@@ -1098,6 +1098,8 @@
       
         
       
+        
+      
     
     
     
@@ -1346,6 +1348,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../user-guide/cryptography/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quantum readiness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../user-guide/users-and-roles/" class="md-nav__link">
         
   
@@ -1441,6 +1471,10 @@
       
         
           
+        
+      
+        
+      
         
       
         
@@ -1824,6 +1858,62 @@
     
   
     AppArmor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/crypto-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System crypto policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/ssh-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SSH server
   
 
     
@@ -3901,6 +3991,36 @@ or the file deleted.</p>
 <td><code>/var/lib/bor/agent/selinux-state.json</code> (original mode, boolean values, module flags and login mappings, restored when they leave every policy)</td>
 <td>Yes</td>
 <td><code>selinux.state_path</code></td>
+</tr>
+<tr>
+<td>System crypto policy</td>
+<td>The active policy, set with <code>update-crypto-policies --set</code> (which rewrites <code>/etc/crypto-policies/config</code>, <code>state/</code> and <code>back-ends/</code>)</td>
+<td>Yes (<code>config</code>)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>System crypto policy</td>
+<td><code>/var/lib/bor/agent/crypto-policy-state.json</code> (the previous policy, restored when no policy applies)</td>
+<td>Yes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>SSH server</td>
+<td><code>/etc/ssh/sshd_config.d/00-bor.conf</code></td>
+<td>Yes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>SSH server</td>
+<td><code>/etc/ssh/bor-banner</code>, <code>/etc/ssh/bor-user-ca.pub</code>, <code>/etc/ssh/bor-revoked-keys</code> (only when a policy sets them)</td>
+<td>Yes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>SSH server</td>
+<td><code>/var/lib/bor/agent/ssh-host-keys/</code> (host keys moved away by "Replace weak host keys")</td>
+<td>No</td>
+<td>-</td>
 </tr>
 <tr>
 <td>AppArmor</td>
