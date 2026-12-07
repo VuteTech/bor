@@ -3516,8 +3516,9 @@ that node. If they differ, the agent applies nothing and both report an
 <p>Applications that were already running keep their old settings until they
 restart. The compliance message says so while the node has not been
 rebooted since the change, so plan a reboot.</p>
-<p>After a change the agent sends its cryptography inventory again, so the
-<strong>Quantum Readiness</strong> page shows the new policy within moments.</p>
+<p>After a change the agent sends its
+<a href="../../user-guide/cryptography/">cryptography inventory</a> again, so the
+node's <strong>Cryptography</strong> section shows the new policy within moments.</p>
 <h3 id="tamper-protection">Tamper protection<a class="headerlink" href="#tamper-protection" title="Permanent link">&para;</a></h3>
 <p>The agent watches <code>/etc/crypto-policies/config</code> and its own state file. If
 either is changed by hand, the agent sets the policy again and reports a

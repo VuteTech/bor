@@ -1435,10 +1435,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-page" class="md-nav__link">
+  <a href="#the-quantum-readiness-page" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The page
+        The Quantum Readiness page
       
     </span>
   </a>
@@ -3318,10 +3318,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-page" class="md-nav__link">
+  <a href="#the-quantum-readiness-page" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The page
+        The Quantum Readiness page
       
     </span>
   </a>
@@ -3388,14 +3388,23 @@
 
 
 <h1 id="quantum-readiness">Quantum readiness<a class="headerlink" href="#quantum-readiness" title="Permanent link">&para;</a></h1>
-<p>The <strong>Quantum Readiness</strong> page is an inventory of the cryptography in use
-on the managed nodes, classified against the NSA Commercial National
-Security Algorithm Suite 2.0 (<abbr title="Commercial National Security Algorithm Suite">CNSA</abbr> 2.0).
-It answers three questions: which algorithms the fleet relies on, which of
-them a quantum computer would break, and on which nodes they are.</p>
-<p>Open it from <strong>Fleet -&gt; Quantum Readiness</strong> in the sidebar. It requires
-<code>node:view</code>; a user whose role is limited to node groups sees the nodes of
-those groups.</p>
+<p>Bor keeps an inventory of the cryptography in use on the managed nodes,
+classified against the NSA Commercial National Security Algorithm Suite
+2.0 (<abbr title="Commercial National Security Algorithm Suite">CNSA</abbr> 2.0).
+It answers three questions: which algorithms a node relies on, which of
+them a quantum computer would break, and where they are configured.</p>
+<ul>
+<li><strong>Each node</strong> has a <strong>Cryptography</strong> section in its details
+  (<strong>Fleet -&gt; Nodes</strong>, select a node): every asset the agent reported,
+  with its status and the file or command it was read from. This is part
+  of every edition.</li>
+<li><strong>The fleet</strong> has the <strong>Quantum Readiness</strong> page
+  (<strong>Fleet -&gt; Quantum Readiness</strong>) in Bor Enterprise: the findings across
+  all nodes, filters, what the server itself negotiates, exports, a
+  signed readiness report and a remediation plan.</li>
+</ul>
+<p>Both require <code>node:view</code>; a user whose role is limited to node groups
+sees the nodes of those groups.</p>
 <h2 id="what-the-agent-collects">What the agent collects<a class="headerlink" href="#what-the-agent-collects" title="Permanent link">&para;</a></h2>
 <p>The agent reads the node's cryptographic configuration when it connects,
 once an hour after that, and right after it applies a
@@ -3497,10 +3506,18 @@ by security mode, without their names.</p>
 <p>A node's overall status is the worst status among its findings.</p>
 <p>Most nodes show quantum-vulnerable findings even when post-quantum key
 exchange is on: servers and clients keep classical algorithms as a
-fallback for peers that do not support the new ones. Treat the page as a
+fallback for peers that do not support the new ones. Treat the inventory as a
 list of where classical cryptography can still be negotiated, and remove
 the fallbacks in the order your environment allows.</p>
-<h2 id="the-page">The page<a class="headerlink" href="#the-page" title="Permanent link">&para;</a></h2>
+<h2 id="the-quantum-readiness-page">The Quantum Readiness page<a class="headerlink" href="#the-quantum-readiness-page" title="Permanent link">&para;</a></h2>
+<div class="admonition info">
+<p class="admonition-title">Bor Enterprise only</p>
+<p>The Quantum Readiness page is a Bor Enterprise feature, available
+while the license includes the <code>reports</code> feature. The community
+server collects and classifies the same inventory and shows it per
+node; moving to Bor Enterprise of the same version makes the page
+appear with the data already collected.</p>
+</div>
 <p>The cards at the top count the nodes by their overall status, including
 the nodes that have not reported an inventory.</p>
 <p>The toolbar limits what the cards and both lists describe:</p>
@@ -3540,8 +3557,8 @@ at zero when the server restarts; the
 monitoring system.</p>
 <p>Under <strong>Connections to other services</strong>: what the server negotiated
 the last time it connected to each service it is configured to use,
-such as the LDAP directory, the syslog collector, Tang servers and
-Flatpak repositories, and in the Enterprise edition the identity
+such as the LDAP directory, the syslog collector, Tang servers,
+Flatpak repositories, the identity
 providers, the mail relay, report webhooks, the time stamp authority
 and the CA renewal service. Each row has the TLS version, the key
 exchange group with its status and the key of the certificate the
@@ -3585,7 +3602,8 @@ reported yet, are listed without an inventory.</p>
 </tbody>
 </table>
 <h3 id="from-a-finding-to-a-policy">From a finding to a policy<a class="headerlink" href="#from-a-finding-to-a-policy" title="Permanent link">&para;</a></h3>
-<p>On the <strong>Findings</strong> list, a row links to the policy type that deals with
+<p>On the <strong>Findings</strong> list of the Quantum Readiness page (Bor Enterprise),
+a row links to the policy type that deals with
 it. What a policy can do differs, and the link says which case it is.</p>
 <table>
 <thead>
@@ -3632,10 +3650,7 @@ it. What a policy can do differs, and the link says which case it is.</p>
 package signing keys, have no policy type yet or depend on a third party
 (the firmware vendor, the distribution, the network).</p>
 <h2 id="exports-readiness-report-and-remediation-plan">Exports, readiness report and remediation plan<a class="headerlink" href="#exports-readiness-report-and-remediation-plan" title="Permanent link">&para;</a></h2>
-<div class="admonition info">
-<p class="admonition-title">Bor Enterprise only</p>
-<p>The features in this section are part of Bor Enterprise.</p>
-</div>
+<p>These are on the Quantum Readiness page.</p>
 <dl>
 <dt><strong>Export</strong></dt>
 <dd>Downloads the inventory as CSV (one row per finding on each node),
