@@ -26,6 +26,7 @@ type Client struct {
 	conn     *grpc.ClientConn
 	client   pb.PolicyServiceClient
 	clientID string
+	facts    factsState
 }
 
 // New creates a gRPC client connection to the given server address.
@@ -246,8 +247,14 @@ func (c *Client) Heartbeat(ctx context.Context, info *NodeInfo, trustBundleSHA25
 	defer cancel()
 
 	req := &pb.HeartbeatRequest{
-		ClientId: c.clientID,
-		Info: &pb.NodeInfo{
+		ClientId:          c.clientID,
+		TrustBundleSha256: trustBundleSHA256,
+		SupportsMldsa:     SupportsMLDSA(),
+	}
+	// The node metadata travels in the system section of ReportNodeFacts;
+	// it is in the heartbeat only when a caller passes it.
+	if info != nil {
+		req.Info = &pb.NodeInfo{
 			Fqdn:         info.FQDN,
 			IpAddress:    info.IPAddress,
 			OsName:       info.OSName,
@@ -257,9 +264,7 @@ func (c *Client) Heartbeat(ctx context.Context, info *NodeInfo, trustBundleSHA25
 			MachineId:    info.MachineID,
 			Lsm:          info.LSM,
 			LsmMode:      info.LSMMode,
-		},
-		TrustBundleSha256: trustBundleSHA256,
-		SupportsMldsa:     SupportsMLDSA(),
+		}
 	}
 
 	resp, err := c.client.Heartbeat(ctx, req)
@@ -580,24 +585,16 @@ func clampInt32(v int) int32 {
 
 // ReportMacInventory sends the mandatory access control inventory of the
 // node (status, booleans or profiles, denial summary).
+// It is always sent in full: the server keeps its rows, and the time they
+// were reported, in tables of their own.
 func (c *Client) ReportMacInventory(ctx context.Context, req *pb.ReportMacInventoryRequest) error {
-	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
-	defer cancel()
-	req.ClientId = c.clientID
-	if _, err := c.client.ReportMacInventory(ctx, req); err != nil {
-		return fmt.Errorf("ReportMacInventory RPC failed: %w", err)
-	}
-	return nil
+	return c.ReportFact(ctx, true, &pb.NodeFactSection{Body: &pb.NodeFactSection_Mac{Mac: req}})
 }
 
 // ReportUpdatesInventory sends the Software updates state of the node.
+// It is always sent in full, like the MAC inventory.
 func (c *Client) ReportUpdatesInventory(ctx context.Context, inv *pb.UpdatesInventory) error {
-	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
-	defer cancel()
-	if _, err := c.client.ReportUpdatesInventory(ctx, &pb.ReportUpdatesInventoryRequest{ClientId: c.clientID, Inventory: inv}); err != nil {
-		return fmt.Errorf("ReportUpdatesInventory RPC failed: %w", err)
-	}
-	return nil
+	return c.ReportFact(ctx, true, &pb.NodeFactSection{Body: &pb.NodeFactSection_Updates{Updates: inv}})
 }
 
 // ReportMacActionResult answers a MAC_ACTION command with the proposal

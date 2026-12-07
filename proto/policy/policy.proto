@@ -15,6 +15,7 @@ import "firewalld.proto";
 import "flatpak.proto";
 import "kconfig.proto";
 import "mac.proto";
+import "node_facts.proto";
 import "package.proto";
 import "polkit.proto";
 import "selinux.proto";
@@ -78,13 +79,26 @@ service PolicyService {
 
   // ReportMacInventory sends the SELinux or AppArmor status, booleans,
   // modules or profiles and the denial summary of a node.
+  // Deprecated: agents send this in ReportNodeFacts; kept for agents
+  // older than 0.11.0.
   rpc ReportMacInventory(ReportMacInventoryRequest)
-      returns (ReportMacInventoryResponse);
+      returns (ReportMacInventoryResponse) {
+    option deprecated = true;
+  }
 
   // ReportUpdatesInventory carries the update state of a node: engine,
   // pending updates, reboot state.
+  // Deprecated: agents send this in ReportNodeFacts; kept for agents
+  // older than 0.11.0.
   rpc ReportUpdatesInventory(ReportUpdatesInventoryRequest)
-      returns (ReportUpdatesInventoryResponse);
+      returns (ReportUpdatesInventoryResponse) {
+    option deprecated = true;
+  }
+  // ReportNodeFacts is how an agent reports what it found on its node:
+  // one message for every kind of data, each section replacing the
+  // server's copy of that kind.
+  rpc ReportNodeFacts(ReportNodeFactsRequest)
+      returns (ReportNodeFactsResponse);
   // ReportMacActionResult answers a MAC_ACTION command.
   rpc ReportMacActionResult(ReportMacActionResultRequest)
       returns (ReportMacActionResultResponse);
@@ -99,8 +113,12 @@ service PolicyService {
 
   // ReportDiskEncryptionState publishes the node's LUKS volume inventory
   // and platform facts. The response piggybacks pending tasks.
+  // Deprecated: agents send this in ReportNodeFacts; kept for agents
+  // older than 0.11.0.
   rpc ReportDiskEncryptionState(ReportDiskEncryptionStateRequest)
-      returns (ReportDiskEncryptionStateResponse);
+      returns (ReportDiskEncryptionStateResponse) {
+    option deprecated = true;
+  }
 
   // GetDiskEncryptionTasks returns pending disk-encryption tasks for the node.
   rpc GetDiskEncryptionTasks(GetDiskEncryptionTasksRequest)

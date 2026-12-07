@@ -13,6 +13,7 @@ import (
 
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/services"
+	"github.com/VuteTech/Bor/server/pkg/cryptoinventory"
 )
 
 // MetadataRequestSender can push a metadata refresh request to a named agent.
@@ -30,6 +31,9 @@ type NodeHandler struct {
 	// from a group, so the agent can be told to take a fresh policy
 	// snapshot. May be nil.
 	OnMembershipChange func(nodeID string)
+
+	facts     NodeFactsReader        // may be nil
+	cryptoInv *cryptoinventory.Store // may be nil
 }
 
 // NewNodeHandler creates a new NodeHandler
@@ -395,6 +399,16 @@ func (h *NodeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if action == "crypto" {
+		h.CryptoInventory(w, r, id)
+		return
+	}
+
+	if action == "facts" {
+		h.Facts(w, r, id)
+		return
+	}
+
 	if action == "revoke" {
 		if r.Method != http.MethodPost {
 			http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
@@ -475,7 +489,7 @@ func parseNodePath(path string) (id, action, subAction string) {
 	}
 	rest := strings.TrimPrefix(path, prefix)
 	rest = strings.TrimSuffix(rest, "/")
-	if rest == "status-counts" || rest == "crypto-readiness" {
+	if rest == "status-counts" || rest == "crypto-readiness" || rest == "crypto-inventory" {
 		return "", "", ""
 	}
 	parts := strings.SplitN(rest, "/", 3)

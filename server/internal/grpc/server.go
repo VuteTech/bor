@@ -50,6 +50,8 @@ type PolicyServer struct {
 	macActions macActionSink
 	// updatesRepo stores the Software updates inventory.
 	updatesRepo updatesRepository
+	// factsRepo records every section of a node facts report.
+	factsRepo nodeFactsRepository
 	// updatesActions receives on-demand Software updates action results.
 	updatesActions updatesActionSink
 	hub            *PolicyHub
@@ -681,8 +683,12 @@ func (s *PolicyServer) Heartbeat(ctx context.Context, req *pb.HeartbeatRequest) 
 		return nil, status.Errorf(codes.Internal, "failed to process heartbeat: %v", err)
 	}
 
-	log.Printf("Heartbeat from %s: OS=%s %s, DE=%v, agent=%s",
-		clientID, info.OSName, info.OSVersion, info.DesktopEnvs, info.AgentVersion)
+	if req.GetInfo() != nil {
+		log.Printf("Heartbeat from %s: OS=%s %s, DE=%v, agent=%s",
+			clientID, info.OSName, info.OSVersion, info.DesktopEnvs, info.AgentVersion)
+	} else {
+		log.Printf("Heartbeat from %s", clientID)
+	}
 
 	resp := &pb.HeartbeatResponse{Accepted: true}
 	s.syncCATrust(ctx, node.ID, clientID, req.GetTrustBundleSha256(), req.GetSupportsMldsa(), resp)

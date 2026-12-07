@@ -18,15 +18,12 @@ import (
 // duration of the call.
 
 // ReportDiskEncryptionState publishes the inventory and returns pending tasks.
+// It is always sent in full: the server runs drift detection on each one.
 func (c *Client) ReportDiskEncryptionState(ctx context.Context, req *pb.ReportDiskEncryptionStateRequest) ([]*pb.DiskEncryptionTask, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	req.ClientId = c.clientID
-	resp, err := c.client.ReportDiskEncryptionState(ctx, req)
-	if err != nil {
-		return nil, fmt.Errorf("ReportDiskEncryptionState RPC failed: %w", err)
+	if err := c.ReportFact(ctx, true, &pb.NodeFactSection{Body: &pb.NodeFactSection_DiskEncryption{DiskEncryption: req}}); err != nil {
+		return nil, err
 	}
-	return resp.GetTasks(), nil
+	return c.GetDiskEncryptionTasks(ctx)
 }
 
 // GetDiskEncryptionTasks fetches the node's pending disk-encryption tasks.

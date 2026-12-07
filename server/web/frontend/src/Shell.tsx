@@ -61,9 +61,10 @@ import { AuditLogsPage } from "./views/AuditLogs";
 import { CompliancePage } from "./views/Compliance";
 import { ReportsPage, ReportDetailPage, EditionNotice } from "./views/Reports";
 import { DiskEncryptionPage } from "./views/DiskEncryption";
+import { CryptographyPage } from "./views/Cryptography";
 import logoWhite from "./assets/logo-white.svg";
 
-type ScreenKey = "dashboard" | "policies" | "nodes" | "node-groups" | "policy-bindings" | "compliance" | "reports" | "disk-encryption" | "audit-logs" | "settings";
+type ScreenKey = "dashboard" | "policies" | "nodes" | "node-groups" | "policy-bindings" | "compliance" | "reports" | "disk-encryption" | "cryptography" | "audit-logs" | "settings";
 type ThemeMode = "light" | "dark" | "system";
 
 const PAGE_NAMES: Record<ScreenKey, string> = {
@@ -75,6 +76,7 @@ const PAGE_NAMES: Record<ScreenKey, string> = {
   compliance:        "Compliance",
   reports:           "Reports",
   "disk-encryption": "Disk Encryption",
+  cryptography:      "Quantum Readiness",
   "audit-logs":      "Audit Logs",
   settings:          "Settings",
 };
@@ -88,6 +90,7 @@ const PAGE_SUBTITLES: Record<ScreenKey, string> = {
   compliance:         "Track policy enforcement status across your fleet.",
   reports:            "Point-in-time compliance reports: immutable evidence of what the fleet looked like when they were generated.",
   "disk-encryption":  "The fleet's LUKS volumes and escrowed recovery keys - reveal or rotate a key when a device needs recovery.",
+  cryptography:       "The cryptography in use across the fleet, classified against CNSA 2.0: what is post-quantum, what is not, and where.",
   "audit-logs":       "Track system changes and security events.",
   settings:           "Manage users, roles, and system configuration.",
 };
@@ -102,6 +105,7 @@ const SCREEN_PATH: Record<ScreenKey, string> = {
   compliance:        "/compliance",
   reports:           "/reports",
   "disk-encryption": "/disk-encryption",
+  cryptography:      "/cryptography",
   "audit-logs":      "/audit-logs",
   settings:          "/settings",
 };
@@ -479,6 +483,7 @@ export const Shell: React.FC = () => {
             {navItem("compliance", "Compliance")}
             {hasFeature(FEATURE_COMPLIANCE_REPORTS) && hasPermission("report:view") && navItem("reports", "Reports")}
             {hasPermission("disk_encryption:view") && navItem("disk-encryption", "Disk Encryption")}
+            {hasPermission("node:view") && navItem("cryptography", "Quantum Readiness")}
           </NavGroup>
           <NavGroup title="Policy">
             {navItem("policies", "Policies")}
@@ -600,6 +605,7 @@ export const Shell: React.FC = () => {
           <Route path="/reports" element={hasFeature(FEATURE_COMPLIANCE_REPORTS) ? <ReportsPage /> : <EditionNotice />} />
           <Route path="/reports/:id" element={hasFeature(FEATURE_COMPLIANCE_REPORTS) ? <ReportDetailPage /> : <EditionNotice />} />
           <Route path="/disk-encryption" element={<DiskEncryptionPage />} />
+          <Route path="/cryptography" element={<CryptographyPage />} />
           <Route path="/audit-logs" element={<AuditLogsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           {/* Unknown paths fall back to the dashboard. */}

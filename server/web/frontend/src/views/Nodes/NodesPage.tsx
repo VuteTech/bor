@@ -79,6 +79,7 @@ import { NodeSystemdSection } from "./NodeSystemdSection";
 import { ChangeGroupsModal } from "./ChangeGroupsModal";
 import { NodeMacSection } from "./NodeMacSection";
 import { NodeUpdatesSection } from "./NodeUpdatesSection";
+import { NodeCryptoSection } from "./NodeCryptoSection";
 import { macLsmLabel } from "../../apiClient/macApi";
 import { NODE_UPDATES_FILTERS, CRYPTO_READINESS_LABELS } from "../../apiClient/nodesApi";
 import { downloadUpdatesExport } from "../../apiClient/updatesApi";
@@ -162,12 +163,14 @@ export const NodesPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Search
-  const [searchValue, setSearchValue] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
-
-  // Filters — status can be seeded from the URL (?status=) for dashboard drill-down.
+  // Filters and the search can be seeded from the URL (?status=, ?search=)
+  // for drill-down from other pages.
   const [searchParams] = useSearchParams();
+
+  // Search
+  const [searchValue, setSearchValue] = useState(() => searchParams.get("search") ?? "");
+  const [appliedSearch, setAppliedSearch] = useState(() => searchParams.get("search") ?? "");
+
   const [statusFilter, setStatusFilter] = useState<string>(() => {
     const s = searchParams.get("status");
     return s && (STATUS_OPTIONS as string[]).includes(s) ? s : "All";
@@ -740,6 +743,8 @@ export const NodesPage: React.FC = () => {
               </DescriptionList>
             </>
           )}
+
+          <NodeCryptoSection nodeId={selectedNode.id} />
 
           {hasPermission("disk_encryption:view") && (
             <NodeDiskEncryptionSection nodeId={selectedNode.id} />

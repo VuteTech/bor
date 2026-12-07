@@ -601,6 +601,7 @@ To follow the agent logs:
 	}
 	defer stopUpdatesReconciler()
 	defer stopUpdatesInventoryTicker()
+	defer stopFactsTicker()
 
 	// Run the policy enforcement loop - prefer streaming, fall back to polling.
 	runStreamingLoop(ctx, client, cfg)
@@ -762,6 +763,7 @@ func runStreamingLoop(ctx context.Context, client *policyclient.Client, cfg *con
 		}
 		startMacInventoryTicker(ctx, client, cfg)
 		startUpdatesInventoryTicker(ctx, client, cfg)
+		startFactsTicker(ctx, client)
 
 		var postInitialSync bool
 		streamStart := time.Now()
@@ -815,6 +817,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 		go reportSystemdCatalogue(ctx, client, cfg)
 		go reportMacInventory(ctx, client, cfg)
 		go reportUpdatesInventory(ctx, client, cfg)
+		go reportAllFacts(ctx, client, true)
 		return
 
 	case "DISK_ENCRYPTION_TASK":
@@ -2097,43 +2100,25 @@ func syncAllThunderbird(ctx context.Context, client *policyclient.Client, cfg *c
 	return true
 }
 
-// sendHeartbeat collects current system metadata and sends it to the server.
+// sendHeartbeat tells the server the agent is alive and keeps its CA
+// trust current; the node metadata goes with the system facts.
 func sendHeartbeat(ctx context.Context, client *policyclient.Client) {
-	si := sysinfo.Collect()
-
-	desktopEnvs := make([]string, 0, len(si.DesktopEnvs))
-	for _, de := range si.DesktopEnvs {
-		desktopEnvs = append(desktopEnvs, de.String())
-	}
-
-	lsm, lsmMode := macLSM()
-	info := &policyclient.NodeInfo{
-		FQDN:         si.FQDN,
-		IPAddress:    si.IPAddress,
-		OSName:       si.OS.Name,
-		OSVersion:    si.OS.Version,
-		DesktopEnvs:  desktopEnvs,
-		AgentVersion: Version,
-		MachineID:    si.MachineID,
-		LSM:          lsm,
-		LSMMode:      lsmMode,
-	}
-
-	res, err := client.Heartbeat(ctx, info, agentCreds.trustFingerprint())
+	res, err := client.Heartbeat(ctx, nil, agentCreds.trustFingerprint())
 	if err != nil {
 		log.Printf("Heartbeat failed: %v", err)
 		return
 	}
-	log.Printf("Heartbeat sent (os=%s %s, de=%v)", info.OSName, info.OSVersion, info.DesktopEnvs)
+	log.Printf("Heartbeat sent")
 	if agentCreds.apply(res) {
 		// Tell the server that the new CA certificates are in place; it
 		// waits for every agent before it starts to use a new CA.
-		if confirm, confirmErr := client.Heartbeat(ctx, info, agentCreds.trustFingerprint()); confirmErr != nil {
+		if confirm, confirmErr := client.Heartbeat(ctx, nil, agentCreds.trustFingerprint()); confirmErr != nil {
 			log.Printf("Heartbeat failed: %v", confirmErr)
 		} else {
 			agentCreds.apply(confirm)
 		}
 	}
+	reportFacts(ctx, client, false, systemFacts)
 }
 
 // syncAllChrome re-merges all cached Chrome proto policies and syncs

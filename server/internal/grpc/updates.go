@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/services"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 	"google.golang.org/grpc/codes"
@@ -165,28 +166,30 @@ func sanitizeUpdatesInventory(in *pb.UpdatesInventory) *pb.UpdatesInventory {
 // ReportUpdatesInventory accepts the update state of an agent's node and
 // replaces the node's rows.
 func (s *PolicyServer) ReportUpdatesInventory(ctx context.Context, req *pb.ReportUpdatesInventoryRequest) (*pb.ReportUpdatesInventoryResponse, error) {
-	clientID, err := requireClientIdentity(ctx, req.GetClientId())
+	node, err := s.resolveNode(ctx, req.GetClientId())
 	if err != nil {
 		return nil, err
 	}
+	if err := s.storeUpdatesInventory(ctx, node, req.GetInventory()); err != nil {
+		return nil, err
+	}
+	s.recordLegacyFact(ctx, node, models.FactUpdates, nil)
+	return &pb.ReportUpdatesInventoryResponse{}, nil
+}
+
+// storeUpdatesInventory replaces a node's update state rows.
+func (s *PolicyServer) storeUpdatesInventory(ctx context.Context, node *models.Node, in *pb.UpdatesInventory) error {
 	if s.updatesRepo == nil {
-		return &pb.ReportUpdatesInventoryResponse{}, nil
+		return nil
 	}
-	node, err := s.nodeSvc.GetNodeByName(ctx, clientID)
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to look up node: %v", err)
-	}
-	if node == nil {
-		return nil, status.Errorf(codes.NotFound, "node not found for client_id: %s", clientID)
-	}
-	inv := sanitizeUpdatesInventory(req.GetInventory())
+	inv := sanitizeUpdatesInventory(in)
 	if err := s.updatesRepo.ReplaceNodeInventory(ctx, node.ID, inv); err != nil {
-		log.Printf("WARNING: updates inventory: failed to store inventory for node %s: %v", clientID, err)
-		return nil, status.Errorf(codes.Internal, "failed to store inventory")
+		log.Printf("WARNING: updates inventory: failed to store inventory for node %s: %v", node.Name, err)
+		return status.Errorf(codes.Internal, "failed to store inventory")
 	}
 	log.Printf("updates inventory: node %s reported %s (%s): %d pending, %d security, reboot required=%v",
-		clientID, inv.Engine, inv.EffectiveMode, inv.PendingTotal, inv.PendingSecurity, inv.GetReboot().GetRequired())
-	return &pb.ReportUpdatesInventoryResponse{}, nil
+		node.Name, inv.Engine, inv.EffectiveMode, inv.PendingTotal, inv.PendingSecurity, inv.GetReboot().GetRequired())
+	return nil
 }
 
 // ReportUpdatesActionResult hands the outcome of a check, install or
