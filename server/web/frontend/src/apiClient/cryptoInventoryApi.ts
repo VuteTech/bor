@@ -70,6 +70,18 @@ export interface CryptoFinding {
   status: CryptoStatus;
   nodes: number;
   assets: number;
+  /** The policy type that deals with the finding, where Bor has one. */
+  remediation?: CryptoRemediation;
+}
+
+export interface CryptoRemediation {
+  policy_type: string;
+  /**
+   * set: the policy sets it; update: keeping the software up to date fixes
+   * it; require: the policy states the requirement and reports nodes that
+   * do not meet it.
+   */
+  action: "set" | "update" | "require";
 }
 
 export interface WebTlsCount {

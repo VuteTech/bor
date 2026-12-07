@@ -58,6 +58,15 @@ func DiskEncryptionAssets(d *DiskEncryptionFacts) []Asset {
 			Category: "disk_encryption", Component: "luks", Usage: "symmetric",
 			Algorithm: alg, Parameter: param, Source: name, Attrs: attrs,
 		})
+		if v.TangServers > 0 {
+			// A Tang binding derives the volume key from an exchange with
+			// the server's P-521 key; the public half is in the LUKS header.
+			out = append(out, Asset{
+				Category: "disk_encryption", Component: "clevis-tang", Usage: "key_establishment",
+				Algorithm: "ecdh", Parameter: "P-521", Source: name,
+				Attrs: map[string]string{"role": "network_unlock", "count": strconv.Itoa(v.TangServers)},
+			})
+		}
 		for _, kdf := range v.KDFs {
 			out = append(out, Asset{
 				Category: "disk_encryption", Component: "luks", Usage: "kdf",
@@ -228,6 +237,7 @@ func NewFleet(nodes []NodeInventory) *Fleet {
 		}
 	}
 	for _, fd := range found {
+		fd.Remediation = RemediationFor(fd)
 		f.Findings = append(f.Findings, *fd)
 	}
 	sort.Slice(f.Findings, func(i, j int) bool {

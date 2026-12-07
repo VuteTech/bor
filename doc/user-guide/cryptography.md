@@ -23,12 +23,12 @@ inventory only when something changed.
 | TLS | The key exchange groups and minimum protocol version OpenSSL is configured with; the installed TLS libraries (OpenSSL, GnuTLS, NSS) and whether OpenSSL offers ML-KEM; the certificate authorities in the system CA bundle, as counts per key algorithm (informational: the authorities choose their algorithms) |
 | SSH | The SSH server's host key types, the key exchange algorithms it offers and whether it listens on the network; the types of the users' authorized keys and key pairs, as counts |
 | Package signing | The algorithm and size of each key the package manager trusts (rpm keyring, apt keyrings, apk keys, the keys of system Flatpak remotes) |
-| Disk encryption | The cipher and key size of the encrypted volumes |
+| Disk encryption | The cipher and key size of the encrypted volumes; system file systems that are not encrypted; volumes that unlock through a Tang server |
 | VPN | The algorithms of the configured WireGuard, IPsec (Libreswan, strongSwan) and NetworkManager VPN connections |
 | Wi-Fi | The security mode of the saved networks |
 | Secure Boot | The signature algorithms of the certificates in the firmware key databases |
 | Kerberos | The encryption types allowed in `krb5.conf` and present in keytabs |
-| Browsers | Installed Firefox and Chromium-based browsers with their versions |
+| Browsers | Installed Firefox and Chromium-based browsers with their versions; for Firefox, whether an enterprise policy turns the post-quantum key agreement off or the CNSA 2.0 one (ML-KEM-1024) on |
 | Bor agent | The key exchange and certificate of the agent's own connection to the server |
 
 The inventory describes algorithms, never secrets. No key material,
@@ -75,12 +75,9 @@ The toolbar limits what the cards and both lists describe:
 :   One row per distinct algorithm in use: the area, the component, the
     use (key exchange, signature, encryption), the algorithm, its status
     and the number of nodes. Select the node count to see those nodes.
-    Where a policy type can change a finding, **Set with a policy**
-    starts a new policy of that type: a
-    [System crypto policy](../policy-types/crypto-policy.md) for the
-    system crypto policy, an [SSH server](../policy-types/ssh-server.md)
-    policy for the algorithms and host keys of the SSH server. It needs
-    `policy:create`.
+    Where a policy type deals with a finding, the row links to a new
+    policy of that type (see [From a finding to a policy](#from-a-finding-to-a-policy)).
+    The links need `policy:create`.
 
 **Nodes**
 :   One row per node with its counts per status. Select a node to open
@@ -123,6 +120,24 @@ reported yet, are listed without an inventory.
 | Old browsers | Update them, for example with a [Software updates](../policy-types/updates.md) policy. Current Firefox and Chromium releases negotiate ML-KEM. |
 | Package signing keys, Secure Boot certificates | These depend on the distribution and the hardware vendor. Record them in the remediation plan with the vendor's date. |
 | Wi-Fi and VPN | Change the network or gateway configuration; the node only reflects it. |
+
+### From a finding to a policy
+
+On the **Findings** list, a row links to the policy type that deals with
+it. What a policy can do differs, and the link says which case it is.
+
+| Finding | Link | What the policy does |
+|---|---|---|
+| System crypto policy that is not post-quantum | **Set with a policy** -> [System crypto policy](../policy-types/crypto-policy.md) | Sets the profile on the nodes |
+| SSH server key exchange or host key | **Set with a policy** -> [SSH server](../policy-types/ssh-server.md) | Sets the algorithms and replaces weak host keys |
+| Firefox with the post-quantum key agreement turned off by policy | **Set with a policy** -> [Firefox](../policy-types/firefox.md) | **Post-Quantum Key Agreement Enabled** locks the hybrid on; **CNSA 2.0 Key Agreement Enabled** adds ML-KEM-1024 (Firefox 154 and later, not ESR) |
+| Browser too old to offer the hybrid (Firefox before 132, Chromium-based before 131) | **Update with a policy** -> [Software updates](../policy-types/updates.md) | Keeps the packages up to date. Chrome, Chromium and Edge have no policy for the key agreement: current versions always offer the hybrid |
+| Volume that unlocks through a Tang server | **Set with a policy** -> [Disk encryption](../policy-types/disk-encryption.md) | Chooses how volumes unlock, for example a TPM together with Tang. The Tang exchange uses a P-521 key, which is CNSA 1.0 |
+| Volume with a cipher below AES-256, or a system file system that is not encrypted | **Require with a policy** -> [Disk encryption](../policy-types/disk-encryption.md) | States the requirement (encryption, minimum key size), so the node is reported as not compliant. Bor does not encrypt or re-encrypt a disk; that is done by hand or at installation |
+
+Findings without a link, such as VPN, Wi-Fi, Kerberos, Secure Boot and
+package signing keys, have no policy type yet or depend on a third party
+(the firmware vendor, the distribution, the network).
 
 ## Exports, readiness report and remediation plan
 

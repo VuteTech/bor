@@ -63,6 +63,9 @@ type DiskEncryptionVol struct {
 	KeyBits     uint32   `json:"key_bits"`
 	// KDFs are the key derivation functions of the keyslots.
 	KDFs []string `json:"kdfs,omitempty"`
+	// TangServers counts the Tang servers the volume's keyslots are
+	// bound to.
+	TangServers int `json:"tang_servers,omitempty"`
 }
 
 // StatusNotReported is the worst status of a node without any asset.
@@ -100,6 +103,9 @@ type Finding struct {
 	Nodes int `json:"nodes"`
 	// Assets is the number of such assets on all nodes.
 	Assets int `json:"assets"`
+	// Remediation names the policy type that deals with the finding;
+	// nil when Bor has none.
+	Remediation *Remediation `json:"remediation,omitempty"`
 }
 
 // Fleet is the inventory of every node in scope.

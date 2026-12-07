@@ -38,6 +38,7 @@ import { Table, Thead, Tr, Th, Tbody, Td } from "@patternfly/react-table";
 import DownloadIcon from "@patternfly/react-icons/dist/esm/icons/download-icon";
 import MinusCircleIcon from "@patternfly/react-icons/dist/esm/icons/minus-circle-icon";
 
+import { isPolicyTypeId } from "../../policyTypes/registry";
 import { BorEmptyState } from "../../components/BorEmptyState";
 import { BorToolbar } from "../../components/BorToolbar";
 import { ConfirmModal } from "../../components/ConfirmModal";
@@ -101,13 +102,12 @@ const WorstLabel: React.FC<{ worst: CryptoWorst }> = ({ worst }) =>
   );
 
 /** The plan entry of a finding in the findings table. */
-/** The policy type that changes a finding, where Bor has one. */
-function remediationType(f: CryptoFinding): string | null {
-  if (f.category === "system_policy" && f.component === "crypto-policies") return "CryptoPolicy";
-  // The SSH server's own algorithms and host keys; user keys are not set by policy.
-  if (f.category === "ssh" && f.component === "sshd" && f.status !== "pq" && f.status !== "info") return "SshServer";
-  return null;
-}
+/** What the link to the policy type of a finding says, by what the type can do. */
+const REMEDIATION_LABELS: Record<string, string> = {
+  set: "Set with a policy",
+  update: "Update with a policy",
+  require: "Require with a policy",
+};
 
 const PlanCell: React.FC<{ plan?: CryptoPlan; canEdit: boolean; label: string; onEdit: () => void }> = ({
   plan,
@@ -458,15 +458,15 @@ export const CryptographyPage: React.FC = () => {
                     <Td dataLabel="Use">{USAGE_LABELS[f.usage] ?? f.usage}</Td>
                     <Td dataLabel="Algorithm">
                       {describe(f)}
-                      {canSetPolicy && remediationType(f) && (
+                      {canSetPolicy && f.remediation && isPolicyTypeId(f.remediation.policy_type) && (
                         <>
                           {" "}
                           <Link
-                            to={`/policies/new?type=${remediationType(f)}`}
+                            to={`/policies/new?type=${f.remediation.policy_type}`}
                             state={{ from: "/cryptography" }}
-                            aria-label={`Create a policy that replaces ${f.component} ${describe(f)}`}
+                            aria-label={`${REMEDIATION_LABELS[f.remediation.action] ?? REMEDIATION_LABELS.set}: ${f.component} ${describe(f)}`}
                           >
-                            Set with a policy
+                            {REMEDIATION_LABELS[f.remediation.action] ?? REMEDIATION_LABELS.set}
                           </Link>
                         </>
                       )}

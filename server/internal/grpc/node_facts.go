@@ -8,6 +8,7 @@ import (
 	"context"
 	"log"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/VuteTech/Bor/server/internal/models"
@@ -235,12 +236,20 @@ func diskEncryptionFacts(req *pb.ReportDiskEncryptionStateRequest) *models.DiskE
 			vol.Mountpoints = append(vol.Mountpoints, f(m))
 		}
 		seen := map[string]bool{}
+		tang := map[string]bool{}
 		for _, ks := range v.GetKeyslots() {
+			for _, u := range ks.GetTangUrls() {
+				tang[u] = true
+			}
+			if len(ks.GetTangUrls()) == 0 && strings.Contains(ks.GetClevisPin(), "tang") {
+				tang["slot "+strconv.FormatUint(uint64(ks.GetIndex()), 10)] = true
+			}
 			if kdf := f(ks.GetKdf()); kdf != "" && !seen[kdf] && len(vol.KDFs) < 8 {
 				seen[kdf] = true
 				vol.KDFs = append(vol.KDFs, kdf)
 			}
 		}
+		vol.TangServers = min(len(tang), 64)
 		out.Volumes = append(out.Volumes, vol)
 	}
 	for i, m := range req.GetUnencryptedSystemMounts() {
