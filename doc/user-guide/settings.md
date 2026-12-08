@@ -20,6 +20,7 @@ you can bookmark it.
 | **MFA Policy** | `settings:manage` | Whether multi-factor authentication is mandatory |
 | **Flatpak Repositories** | `flatpak_repo:view` | Repository catalog for the Flatpak policy editor |
 | **Tang Servers** | `tang_server:view` | Tang servers for network-bound disk unlocking |
+| **Secrets** | `secret:view` | Passwords, keys and tokens that policies use |
 
 !!! note "Your own password and MFA"
     Changing your own password and setting up your own authenticator app
@@ -189,6 +190,12 @@ and **Last check**.
   its bound-volume count on this tab reaches zero.
 - **Delete** removes the server from the registry (type the name to
   confirm; needs `tang_server:delete`).
+
+## Secrets
+
+The secrets manager: named, write-only values that policies refer to
+instead of holding a password or key themselves. See
+[Secrets](secrets.md).
 
 ## Extension panels
 

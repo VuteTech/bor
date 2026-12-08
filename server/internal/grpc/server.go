@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/VuteTech/Bor/server/internal/database"
@@ -72,6 +73,13 @@ type PolicyServer struct {
 	// networkRepo keeps WireGuard peers, issued device certificates and
 	// staged rollouts of Network policies.
 	networkRepo networkRepository
+	// secretStore resolves the secrets policies refer to. Nil: policies
+	// with references are delivered without content.
+	secretStore secretResolver
+	// secretRetryGroups are the node groups that fetch their policies
+	// again once the external secret store had time to come back.
+	secretRetryMu     sync.Mutex
+	secretRetryGroups map[string]bool
 }
 
 // caTrustSource is what the server currently tells agents to trust
@@ -263,7 +271,7 @@ func (s *PolicyServer) GetPolicy(ctx context.Context, req *pb.GetPolicyRequest) 
 	}
 
 	return &pb.GetPolicyResponse{
-		Policy: modelToProto(policy),
+		Policy: withoutSecrets(modelToProto(policy)),
 	}, nil
 }
 
@@ -304,7 +312,7 @@ func (s *PolicyServer) ListPolicies(ctx context.Context, req *pb.ListPoliciesReq
 		if typeFilter != "" && p.Type != typeFilter {
 			continue
 		}
-		result = append(result, modelToProto(p))
+		result = append(result, withoutSecrets(modelToProto(p)))
 	}
 
 	return &pb.ListPoliciesResponse{
@@ -434,10 +442,11 @@ func (s *PolicyServer) SubscribePolicyUpdates(req *pb.SubscribePolicyUpdatesRequ
 				}
 			} else {
 				update := ev.update
-				if update.GetPolicy().GetNetworkPolicy() != nil {
+				if update.GetPolicy().GetNetworkPolicy() != nil || policyHasSecretRefs(update.GetPolicy()) {
 					// The event is shared by all streams; this node gets
 					// its own copy.
 					update, _ = proto.Clone(ev.update).(*pb.PolicyUpdate)
+					s.resolveSecrets(ctx, node, update.GetPolicy())
 					s.networkForNode(ctx, node, update.GetPolicy())
 				}
 				if err := stream.Send(update); err != nil {
@@ -510,6 +519,7 @@ func (s *PolicyServer) sendSnapshot(ctx context.Context, stream pb.PolicyService
 	for i, p := range policies {
 		isLast := i == len(policies)-1
 		pol := modelToProto(p)
+		s.resolveSecrets(ctx, node, pol)
 		s.networkForNode(ctx, node, pol)
 		update := &pb.PolicyUpdate{
 			Type:             pb.PolicyUpdate_SNAPSHOT,

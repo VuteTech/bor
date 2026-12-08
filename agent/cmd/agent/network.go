@@ -172,6 +172,22 @@ func triggerNetworkSync(ctx context.Context, client *policyclient.Client, cfg *c
 	defer networkSyncMu.Unlock()
 
 	entries := networkCacheEntries()
+	// The server sends a policy without content when it cannot open the
+	// secrets of the policy for this node. Treating that as "no
+	// connections" would remove the profiles the node is using, so the
+	// network is left as it is until the content arrives.
+	if withheld := networkWithheld(entries); len(withheld) > 0 {
+		for _, e := range entries {
+			if e.Policy != nil {
+				continue
+			}
+			log.Printf("Network policy %q arrived without content: the server could not open its secrets for this node; the network is left unchanged", e.Name)
+			if err := client.ReportComplianceForVersion(ctx, e.ID, e.Version, pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, networkWithheldMessage, nil); err != nil {
+				log.Printf("Failed to report compliance for Network policy %q: %v", e.Name, err)
+			}
+		}
+		return
+	}
 	deps := networkDeps(cfg)
 	state := policy.LoadNetworkState(deps.StatePath)
 	if len(entries) == 0 && len(state.Profiles) == 0 && len(state.Certs) == 0 {
@@ -447,4 +463,18 @@ func networkFactsConfig() *config.Config {
 		return cfg
 	}
 	return &config.Config{}
+}
+
+const networkWithheldMessage = "The server did not send the content of this policy: its secrets could not be opened for this node. The network settings are left unchanged."
+
+// networkWithheld returns the ids of the policies that arrived without
+// content.
+func networkWithheld(entries []policy.NetworkEntry) []string {
+	var out []string
+	for _, e := range entries {
+		if e.Policy == nil {
+			out = append(out, e.ID)
+		}
+	}
+	return out
 }

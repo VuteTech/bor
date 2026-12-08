@@ -87,6 +87,10 @@ func (s *PolicyServer) boundNetworkPolicy(ctx context.Context, node *models.Node
 		if err := policysecret.OpenNetwork(&pol); err != nil {
 			return nil, status.Errorf(codes.FailedPrecondition, "the secrets of the policy cannot be opened")
 		}
+		if err := s.resolveNetworkSecrets(ctx, node, &pol); err != nil {
+			log.Printf("WARNING: the secrets of Network policy %s cannot be resolved for node %s: %v", p.ID, node.ID, err)
+			return nil, status.Errorf(codes.FailedPrecondition, "the secrets of the policy cannot be opened")
+		}
 		return &pol, nil
 	}
 	return nil, status.Errorf(codes.PermissionDenied, "the policy is not assigned to this node")

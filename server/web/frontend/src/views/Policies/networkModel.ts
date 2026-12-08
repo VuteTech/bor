@@ -8,6 +8,8 @@
  * the registry share. The server stays authoritative.
  */
 
+import { isSecretRef } from "../../apiClient/secretsApi";
+
 export type ConnectionKind =
   | "NETWORK_CONNECTION_KIND_WIFI"
   | "NETWORK_CONNECTION_KIND_ETHERNET"
@@ -370,7 +372,12 @@ export const UNMANAGED_ACTIONS: Option[] = [
 
 /** Prefix of a secret the server stores encrypted. */
 export const SEALED_PREFIX = "bor-sealed:v1:";
-export const isSealed = (v: string | undefined): boolean => !!v && v.startsWith(SEALED_PREFIX);
+/**
+ * Whether v is protected: a reference to a secret of the secrets
+ * manager, or a value an earlier version of the server sealed in place.
+ * Either way the editor has no value to check.
+ */
+export const isSealed = (v: string | undefined): boolean => !!v && (v.startsWith(SEALED_PREFIX) || isSecretRef(v));
 
 export const optionLabel = (options: Option[], value: string | undefined): string =>
   options.find((o) => o.value === (value ?? ""))?.label ?? value ?? "";

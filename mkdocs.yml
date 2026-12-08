@@ -103,6 +103,7 @@ nav:
       - Compliance reports (Enterprise): user-guide/reports.md
       - Quantum readiness: user-guide/cryptography.md
       - Users, groups and roles: user-guide/users-and-roles.md
+      - Secrets: user-guide/secrets.md
       - Audit log: user-guide/audit-log.md
       - Settings: user-guide/settings.md
   - Policy types:

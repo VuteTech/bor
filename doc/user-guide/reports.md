@@ -217,7 +217,9 @@ After each run a schedule can deliver the report:
   `X-Bor-Signature: sha256=<HMAC-SHA256 of "<timestamp>.<body>">`; verify
   it before trusting the payload. `X-Bor-Delivery` identifies the delivery
   and stays the same when it is retried, so a receiver can discard
-  duplicates. Redirects are not followed.
+  duplicates. Redirects are not followed. The signing secret is kept in
+  the [secrets manager](secrets.md#other-secrets-the-server-keeps): it
+  cannot be read back, and it can be replaced there or in the schedule.
 - **Email.** One message to all recipients with the summary and the
   selected formats attached (PDF, HTML, JSON, CSV results, signature; at
   most 20 MB in total), sent through the relay configured under

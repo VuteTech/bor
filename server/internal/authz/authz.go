@@ -42,6 +42,9 @@ var scopableResources = map[string]bool{
 	// updates:operate runs a Software updates check, install or reboot on
 	// one node.
 	"updates": true,
+	// A secret belongs to node groups; the store confines every
+	// operation, and the delivery of the value, to them.
+	"secret": true,
 }
 
 // scopableMu guards scopableResources against registrations by extension

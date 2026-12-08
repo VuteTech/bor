@@ -6,13 +6,20 @@ package exthost
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/VuteTech/Bor/server/internal/escrow"
+	"github.com/VuteTech/Bor/server/internal/secrets"
+	"github.com/VuteTech/Bor/server/internal/secrets/secretstest"
 	"github.com/VuteTech/Bor/server/pkg/ext"
 )
 
@@ -217,5 +224,152 @@ func TestHost_RegisterMetrics(t *testing.T) {
 	}
 	if got := reg.Collectors(); len(got) != 1 || got[0] != g {
 		t.Errorf("Collectors() = %v", got)
+	}
+}
+
+func testKEK(t *testing.T, id string, previous map[string]string) (svc *escrow.Service, path string) {
+	t.Helper()
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		t.Fatal(err)
+	}
+	path = filepath.Join(t.TempDir(), "kek")
+	if err := os.WriteFile(path, key, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w, err := escrow.NewFileWrapper(escrow.FileKEKConfig{Path: path, ID: id, PreviousFiles: previous})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return escrow.NewService(w), path
+}
+
+func TestSecretStore_ProtectsModuleDataWithTheKeyEncryptionKey(t *testing.T) {
+	deps := testDeps()
+	legacy, err := (&host{name: "sso", deps: deps}).Secrets().Seal([]byte("old-key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Without a key-encryption key the data is sealed as before.
+	plain := (&host{name: "sso", deps: deps}).SecretStore()
+	sealed, err := plain.Protect([]byte("k"), "row-1")
+	if err != nil || strings.HasPrefix(sealed, protectedPrefix) {
+		t.Fatalf("Protect without a key = %q, %v", sealed, err)
+	}
+	if got, current, uerr := plain.Unprotect(sealed, "row-1"); uerr != nil || string(got) != "k" || !current {
+		t.Fatalf("Unprotect = %q, %v, %v", got, current, uerr)
+	}
+
+	kek, path := testKEK(t, "k1", nil)
+	deps.Keyring = kek
+	sso := (&host{name: "sso", deps: deps}).SecretStore()
+	protected, err := sso.Protect([]byte("private-key"), "row-1")
+	if err != nil || !strings.HasPrefix(protected, protectedPrefix) || strings.Contains(protected, "private-key") {
+		t.Fatalf("Protect = %q, %v", protected, err)
+	}
+	got, current, err := sso.Unprotect(protected, "row-1")
+	if err != nil || string(got) != "private-key" || !current {
+		t.Fatalf("Unprotect = %q, %v, %v", got, current, err)
+	}
+	if _, _, err = sso.Unprotect(protected, "row-2"); err == nil {
+		t.Error("a value must not open with another binding")
+	}
+	if _, _, err = (&host{name: "reports", deps: deps}).SecretStore().Unprotect(protected, "row-1"); err == nil {
+		t.Error("a value must not open for another module")
+	}
+
+	// What the secret box sealed earlier is still read, and reported as
+	// due for protection.
+	got, current, err = sso.Unprotect(legacy, "row-1")
+	if err != nil || string(got) != "old-key" || current {
+		t.Fatalf("legacy Unprotect = %q, %v, %v", got, current, err)
+	}
+
+	// After the key-encryption key was replaced the value still opens,
+	// and is reported as due for protection.
+	rotated, _ := testKEK(t, "k2", map[string]string{"k1": path})
+	deps.Keyring = rotated
+	got, current, err = (&host{name: "sso", deps: deps}).SecretStore().Unprotect(protected, "row-1")
+	if err != nil || string(got) != "private-key" || current {
+		t.Fatalf("Unprotect after rotation = %q, %v, %v", got, current, err)
+	}
+}
+
+func TestSecretStore_NamedSecrets(t *testing.T) {
+	ctx := context.Background()
+	store, _ := secretstest.NewStore(t)
+	var events []string
+	store.OnAudit(func(_ context.Context, e *secrets.Event) { events = append(events, e.Action+" "+e.Actor) })
+	deps := testDeps()
+	deps.SecretStore = store
+	h := &host{name: "reports", deps: deps}
+	st := h.SecretStore()
+
+	if !st.Available(ctx) {
+		t.Fatal("a store with a key must be available")
+	}
+	if (&host{name: "x", deps: testDeps()}).SecretStore().Available(ctx) {
+		t.Fatal("no store must not be available")
+	}
+	value := []byte("hook-secret")
+	ref, err := st.Create(ctx, &ext.NewSecret{Name: "Hook", Value: value, Actor: "alice"})
+	if err != nil || !st.IsReference(ref) {
+		t.Fatalf("Create = %q, %v", ref, err)
+	}
+	// The caller may wipe its value: the store keeps its own.
+	for i := range value {
+		value[i] = 0
+	}
+	if got, rerr := st.Resolve(ctx, ref); rerr != nil || string(got) != "hook-secret" {
+		t.Fatalf("Resolve = %q, %v", got, rerr)
+	}
+	// The same name again gets a number instead of an error.
+	second, err := st.Create(ctx, &ext.NewSecret{Name: "Hook", Value: []byte("b")})
+	if err != nil || second == ref {
+		t.Fatalf("second Create = %q, %v", second, err)
+	}
+	if err = st.Replace(ctx, ref, []byte("rotated"), ""); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.Resolve(ctx, ref); string(got) != "rotated" {
+		t.Fatalf("Resolve after Replace = %q", got)
+	}
+
+	// A secret the module says it uses is listed and cannot be deleted
+	// by an administrator.
+	uses := []ext.SecretUse{{Ref: ref, Name: "Report schedule Weekly"}}
+	if err = h.RegisterSecretUsers(func(context.Context) ([]ext.SecretUse, error) { return uses, nil }); err != nil {
+		t.Fatal(err)
+	}
+	id, _ := secrets.RefID(ref)
+	used, err := store.UsedBy(ctx)
+	if err != nil || len(used[id]) != 1 || used[id][0].Name != "Report schedule Weekly" || used[id][0].Type != "ext:reports" || used[id][0].ID != "" {
+		t.Fatalf("UsedBy = %+v, %v", used, err)
+	}
+	var inUse *secrets.InUseError
+	if err = store.Delete(ctx, secrets.System("admin"), id); !errors.As(err, &inUse) {
+		t.Fatalf("Delete of a secret in use = %v", err)
+	}
+	// Replacing the value of a secret used outside policies works.
+	if _, err = store.Replace(ctx, secrets.System("admin"), id, secrets.NewValue("by-admin")); err != nil {
+		t.Fatal(err)
+	}
+	uses = nil
+	if err = st.Delete(ctx, ref, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = st.Resolve(ctx, ref); err == nil {
+		t.Fatal("a deleted secret resolved")
+	}
+	if _, err = st.Resolve(ctx, "not-a-reference"); err == nil {
+		t.Fatal("a value that is no reference resolved")
+	}
+	joined := strings.Join(events, " | ")
+	if !strings.Contains(joined, "secret.create alice") || !strings.Contains(joined, "secret.replace ext:reports") || !strings.Contains(joined, "secret.delete alice") {
+		t.Fatalf("audit events: %s", joined)
+	}
+	if strings.Contains(joined, "hook-secret") || strings.Contains(joined, "rotated") {
+		t.Fatalf("an audit event carries a value: %s", joined)
 	}
 }

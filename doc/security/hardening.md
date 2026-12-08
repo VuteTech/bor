@@ -59,8 +59,14 @@ The server rejects certificate signing requests with RSA keys shorter than
 - Web sessions: HS256-signed JWTs with `jwt_secret`; access tokens last 1 hour
   (`security.jwt_lifetime`), refresh tokens 24 hours
   (`security.refresh_lifetime`).
-- TOTP secrets: AES-256-GCM at rest, key derived from `BOR_MFA_SECRET` (or
-  `jwt_secret` if unset).
+- TOTP secrets: AES-256-GCM at rest, under the key-encryption key
+  (`security.master_key_file`) when one is configured, otherwise under a key
+  derived from `BOR_MFA_SECRET` (or `jwt_secret` if unset).
+- Secrets used by policies (passwords, keys, tokens): kept by the
+  [secrets manager](../user-guide/secrets.md), envelope-encrypted under the
+  key-encryption key or protected by an external secret store; write-only,
+  never logged, and delivered only to nodes of the node groups a secret
+  belongs to.
 - Escrowed LUKS recovery keys: envelope-encrypted under a KEK kept outside the
   database.
 

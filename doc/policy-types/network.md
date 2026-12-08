@@ -36,16 +36,30 @@ out the company VPN with a certificate per machine.
 
 ## Server prerequisites
 
-A passphrase or password stored in a policy is encrypted with the server's
-key-encryption key, the same one that protects escrowed disk recovery keys
-(`disk_encryption.escrow_kek_file`, see
-[Server configuration](../configuration/server.md)). Without that key the
-server refuses to save a policy that contains a secret. Policies in which
-users enter their password themselves, or that use client certificates,
-need no key.
+A passphrase, password or key that a policy needs is kept by the
+[secrets manager](../user-guide/secrets.md), not in the policy. Typing a
+value into a secret field creates a secret when the policy is saved;
+**Use a stored secret** chooses an existing one, which several policies
+can share. Either way the policy holds only a reference, the value cannot
+be shown again, and replacing it under **Settings -> Secrets** updates
+the nodes without a new version of the policy.
 
-Back the key file up together with the database: without it the stored
+The secrets manager needs the server's key-encryption key
+(`security.master_key_file`, see
+[Server configuration](../configuration/server.md#security)), the same one
+that protects escrowed disk recovery keys. Without that key the server
+refuses to save a policy that contains a secret. Policies in which users
+enter their password themselves, or that use client certificates, need no
+key.
+
+Back the key file up separately from the database: without it the stored
 secrets cannot be decrypted and have to be entered again.
+
+A secret can be limited to node groups. If a policy refers to a secret
+that is not available to a node's groups, or the secret cannot be opened,
+that node leaves its network settings unchanged and reports the policy as
+**Error**; see
+[When a value cannot be delivered](../user-guide/secrets.md#when-a-value-cannot-be-delivered).
 
 ## The editor
 
@@ -63,7 +77,7 @@ VPN or MACsec connection, or
 | Network name (SSID) | Up to 32 bytes. |
 | The network does not announce its name | For hidden networks. |
 | Security | **WPA2/WPA3-Enterprise (802.1X)**, **WPA3-Enterprise 192-bit**, **WPA3-Personal (passphrase)**, **WPA2-Personal (passphrase)**, **Enhanced Open** or **Open**. |
-| Passphrase | 8 to 63 characters, for the personal modes. Encrypted when the policy is saved and never shown again; **Replace** enters a new one. |
+| Passphrase | 8 to 63 characters, for the personal modes. Stored as a secret when the policy is saved and never shown again; **Change** enters a new one or chooses a stored secret. |
 | Protected management frames | **Required**, **Optional**, **Off** or NetworkManager's default. |
 
 A passphrase reaches every node the policy is bound to and is stored there

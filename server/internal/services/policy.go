@@ -96,7 +96,7 @@ func (s *PolicyService) CreatePolicy(ctx context.Context, req *models.CreatePoli
 		return nil, fmt.Errorf("policy type is required")
 	}
 
-	content, err := policysecret.SealContent(req.Type, req.Content)
+	content, err := policysecret.SealContent(ctx, req.Type, req.Name, req.Content)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +149,7 @@ func (s *PolicyService) UpdatePolicy(ctx context.Context, id string, req *models
 		policy.Content = *req.Content
 	}
 	// Secrets never reach the database in plain text.
-	sealed, err := policysecret.SealContent(policy.Type, policy.Content)
+	sealed, err := policysecret.SealContent(ctx, policy.Type, policy.Name, policy.Content)
 	if err != nil {
 		return nil, err
 	}

@@ -19,6 +19,7 @@ import { AgentNotificationsTab } from "./AgentNotificationsTab";
 import { MFAPolicyTab } from "./MFAPolicyTab";
 import { FlatpakRepositoriesTab } from "./FlatpakRepositoriesTab";
 import { TangServersTab } from "./TangServersTab";
+import { SecretsTab } from "./SecretsTab";
 import { ExtensionPanelTab } from "./ExtensionPanelTab";
 import { ExtSettingsPanel, fetchExtPanels } from "../../apiClient/extPanelsApi";
 
@@ -29,6 +30,7 @@ export const SettingsPage: React.FC = () => {
   const canSettings = hasPermission("settings:manage");
   const canFlatpak = hasPermission("flatpak_repo:view");
   const canTang = hasPermission("tang_server:view");
+  const canSecrets = hasPermission("secret:view");
 
   // Settings pages contributed by server extensions (e.g. single sign-on).
   const [extPanels, setExtPanels] = useState<ExtSettingsPanel[]>([]);
@@ -52,7 +54,9 @@ export const SettingsPage: React.FC = () => {
     ? "agent-notifications"
     : canFlatpak
     ? "flatpak-repos"
-    : "tang-servers";
+    : canTang
+    ? "tang-servers"
+    : "secrets";
   const activeTab = searchParams.get("tab") ?? defaultTab;
   const setActiveTab = (key: string) =>
     setSearchParams((prev) => {
@@ -60,7 +64,7 @@ export const SettingsPage: React.FC = () => {
       return prev;
     }, { replace: true });
 
-  if (!canUsers && !canRoles && !canUserGroups && !canSettings && !canFlatpak && !canTang) {
+  if (!canUsers && !canRoles && !canUserGroups && !canSettings && !canFlatpak && !canTang && !canSecrets) {
     return (
       <PageSection>
         <Title headingLevel="h1">Access Denied</Title>
@@ -122,6 +126,13 @@ export const SettingsPage: React.FC = () => {
             <Tab key="tang-servers" eventKey="tang-servers" title={<TabTitleText>Tang Servers</TabTitleText>}>
               <div style={{ paddingTop: 16 }}>
                 <TangServersTab />
+              </div>
+            </Tab>
+          ),
+          canSecrets && (
+            <Tab key="secrets" eventKey="secrets" title={<TabTitleText>Secrets</TabTitleText>}>
+              <div style={{ paddingTop: 16 }}>
+                <SecretsTab />
               </div>
             </Tab>
           ),

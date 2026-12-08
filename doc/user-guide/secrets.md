@@ -1,0 +1,308 @@
+# Secrets
+
+Passwords, passphrases, keys and tokens that policies need are kept by
+the secrets manager of the server. A policy never holds such a value: it
+holds a reference to a secret, and the value joins the policy only at the
+moment the policy is sent to a node.
+
+What this gives you:
+
+- **Encrypted in the database.** Every value is encrypted with its own
+  key (AES-256-GCM), and that key is wrapped by the server's
+  key-encryption key, which lives outside the database. Optionally the
+  values are protected by, or kept in, HashiCorp Vault or OpenBao.
+- **Write-only.** A value can be set and replaced. Nothing shows it
+  again: not the web interface, not the
+  <abbr title="Application Programming Interface">API</abbr>, not an
+  export, and there is no permission that changes this. A lost value is
+  replaced, not recovered.
+- **Not in logs.** Values do not appear in the server log, the audit
+  log, error messages or metrics. The audit log records who created,
+  replaced, changed or deleted which secret, and from where.
+- **Named and reusable.** One secret can serve several policies.
+  Replacing its value updates every node that uses it within seconds,
+  without a new version of any policy.
+- **Limited to node groups.** A secret can belong to selected node
+  groups. Then only nodes of those groups ever receive the value, and
+  only administrators of those groups see the secret.
+
+Open the list from **System -> Settings -> Secrets**.
+
+## Prerequisite
+
+The server needs its key-encryption key (`security.master_key_file`, see
+[Server configuration](../configuration/server.md#security)). Without
+it, secrets cannot be stored and the **Secrets** tab says so. This is the
+same key that protects escrowed disk recovery keys; an installation that
+already sets `disk_encryption.escrow_kek_file` needs nothing more.
+
+!!! danger "Back up the key-encryption key"
+    The values cannot be decrypted without the key file. Back it up
+    separately from the database. See
+    [Backup and restore](../operations/backup.md).
+
+## The list
+
+| Column | Meaning |
+|---|---|
+| **Name** | The name policy authors choose the secret by, with its description. Secrets created by typing a value into a policy are named after the policy and the field and described as "Entered in a policy". |
+| **Kind** | Password, Passphrase, Key, Token or Other. A label for people; it changes nothing about how the value is handled. |
+| **Available to** | **All node groups**, or the node groups the secret is limited to. |
+| **Used by** | The policies that refer to the secret. |
+| **Version** | Starts at 1 and goes up with every replaced value. |
+| **Last changed** | When the value or the description last changed, and by whom. |
+| **Last used** | When the value was last sent to a node, to the hour. |
+
+## Add a secret
+
+1. Select **Add secret**.
+2. Enter a **Name**, choose the **Kind**, and optionally a
+   **Description**.
+3. Enter the **Value**. For a key file or another value with several
+   lines, tick **The value has several lines**.
+4. Under **Available to**, choose **All node groups** or **Selected node
+   groups** and tick the groups.
+5. Select **Add secret**.
+
+The value is at most 64 KiB of text.
+
+You do not have to come here first. Typing a value into a secret field of
+a policy editor creates a secret when the policy is saved, named
+`<policy>: <field>`, and the policy keeps the reference.
+
+## Use a secret in a policy
+
+In the [Network](../policy-types/network.md) policy editor every secret
+field (Wi-Fi passphrase, 802.1X and VPN passwords, WireGuard and OpenVPN
+keys, MACsec key, enrolment passwords) offers two ways:
+
+- type the value, which becomes a new secret on save, or
+- **Use a stored secret**, and choose one from the list.
+
+A field that refers to a secret shows the name of the secret and
+**Change**. The value is never loaded into the editor.
+
+In the stored policy the field holds `bor-secret:` followed by the id of
+the secret. **Copy reference** in the row menu of the list copies that
+text. It can be pasted into any text setting of any policy type, for
+example an enrollment token in a browser policy; the server replaces a
+setting that consists of exactly this reference by the value when it
+sends the policy to a node. A reference holds no value and is safe to
+share.
+
+The server refuses to save a policy that refers to a secret which does
+not exist or which the author may not use.
+
+## Replace a value
+
+Choose **Replace value** in the row menu, enter the new value and
+confirm. The version of the secret goes up by one and every node whose
+policies use the secret receives its policies again at once. The policy
+itself does not change and needs no new release.
+
+The old value is gone. Nodes that are offline pick the new value up when
+they reconnect.
+
+## Limit a secret to node groups
+
+**Edit** in the row menu changes the name, kind, description and the node
+groups.
+
+- A secret for **All node groups** is sent to any node whose policy
+  refers to it. Only users whose role is not limited to node groups can
+  create or change such a secret.
+- A secret for **Selected node groups** is sent only to nodes that are
+  members of at least one of those groups. If a policy that refers to it
+  is bound to another group, the nodes of that group do not get the
+  value; see [When a value cannot be delivered](#when-a-value-cannot-be-delivered).
+
+With node-group-scoped roles, a user sees a secret when it belongs to at
+least one of their node groups, and can replace, edit or delete it when
+all of its node groups are theirs. The node groups of other
+administrators are not shown. A secret created by typing a value into a
+policy belongs to the node groups in which its author may edit policies.
+
+Narrowing the node groups stops future deliveries. It does not recall a
+value that nodes already hold; replace the value as well if it must no
+longer be valid there.
+
+If every node group of a secret is deleted, the list shows **No node
+group** and no node receives the value until groups are chosen again.
+
+## Delete a secret
+
+**Delete** asks you to type the name of the secret. A secret that
+policies use cannot be deleted; remove it from those policies first
+(drafts count too).
+
+## When a value cannot be delivered
+
+If the server cannot open a secret for a node (the secret is limited to
+other node groups, was deleted, or the external secret store does not
+answer), it sends the policy to that node without its content and logs
+the reason. The node then:
+
+- leaves its network settings exactly as they are, and
+- reports the policy as **Error** with the message that the server did
+  not send the content.
+
+Other nodes are not affected. After an outage of the external secret
+store the server asks the affected nodes to fetch their policies again
+by itself, about two minutes later.
+
+## Key rotation
+
+To change the key-encryption key, configure the new key file and list
+the old one in `security.master_key_previous_files`, restart the server,
+then select **Re-encrypt with the current key** on the **Secrets** tab.
+It encrypts every stored value again with the current key; values and
+nodes are untouched. When it reports no failures the old key file is no
+longer needed for secrets (escrowed recovery keys are re-wrapped by
+their own background job).
+
+## External secret store (Vault, OpenBao)
+
+Optional. The connector speaks the HTTP API of HashiCorp Vault, which
+OpenBao shares. It is configured in the `secrets` section of
+[Server configuration](../configuration/server.md#secrets). Three ways
+to use it, which can be combined:
+
+| Use | Setting | Where the value is | What Bor holds |
+|---|---|---|---|
+| The store encrypts for Bor | `secrets.backend: vault-transit` | In Bor's database, encrypted by the transit engine | No key at all |
+| Bor writes its values into the store | `secrets.backend: vault-kv` | In a key-value (version 2) mount, under `kv_prefix/<id>` | Only the path |
+| Bor reads a value somebody else maintains | **Read it from the external secret store** when adding a secret | Wherever that team keeps it | Only the path |
+
+`secrets.backend` decides how **new** values are protected. Existing
+secrets keep working with the backend they were stored with, as long as
+that backend stays configured.
+
+For a value that somebody else maintains, enter the path below the
+key-value mount, optionally followed by `#` and the field name, for
+example `team/wifi#psk` (the field `value` when left out). Bor reads it
+each time a policy needs it, so a change in the store reaches nodes with
+their next policy delivery; Bor never writes or deletes it, and
+**Replace value** is not offered. Because such a path can name anything
+the server's token may read, only users whose role is not limited to
+node groups can add one.
+
+A minimal policy for the server's token:
+
+```hcl
+# vault-transit
+path "transit/encrypt/bor" { capabilities = ["update"] }
+path "transit/decrypt/bor" { capabilities = ["update"] }
+path "transit/rewrap/bor"  { capabilities = ["update"] }
+
+# vault-kv, values written by Bor
+path "secret/data/bor/*"     { capabilities = ["create", "update", "read"] }
+path "secret/metadata/bor/*" { capabilities = ["delete"] }
+
+# values maintained by others, read only
+path "secret/data/network/*" { capabilities = ["read"] }
+```
+
+After rotating the transit key (`transit/keys/bor/rotate`), **Re-encrypt
+with the current key** rewraps the stored ciphertexts under the newest
+key version without the values ever leaving the store.
+
+While the store is unreachable, saving or replacing a secret fails with
+an error, nodes that already have their policies keep working, and
+nodes that connect are handled as described in
+[When a value cannot be delivered](#when-a-value-cannot-be-delivered).
+
+## Secrets in the server configuration
+
+Two settings of `server.yaml` accept a reference instead of the value:
+`ldap.bind_password` and `metrics.bearer_token`. Create a secret for
+**All node groups**, copy its reference and use it as the setting:
+
+```yaml
+ldap:
+  bind_password: "bor-secret:0b4ad2a6-5b1e-4c6e-9d3f-0123456789ab"
+```
+
+The server reads the value when it starts, so restart it after replacing
+such a secret.
+
+Three settings of the Enterprise edition take a reference in a setting
+of their own, next to the file and environment variants:
+
+| Setting | Holds |
+|---|---|
+| `sso.oidc[].client_secret_ref` | Client secret of an OpenID Connect connection |
+| `reports.smtp.password_ref` | Password of the mail relay for report delivery |
+| `ca_renewal.est.password_ref` | Password for the EST server that renews the certificate authority |
+
+```yaml
+reports:
+  smtp:
+    username: "bor"
+    password_ref: "bor-secret:0b4ad2a6-5b1e-4c6e-9d3f-0123456789ab"
+```
+
+These are read every time they are needed: a replaced value is used at
+the next sign-in, mail or renewal request, without a restart. The server
+does not start when such a reference points to a secret that does not
+exist or cannot be read.
+
+The **Used by** column names the Enterprise setting that refers to a
+secret, and such a secret cannot be deleted while the setting refers to
+it.
+
+The database password, `jwt_secret`, the key-encryption
+key and the credentials for the external secret store cannot be
+references: the server needs them before it can read a secret.
+
+## Other secrets the server keeps
+
+- **Authenticator (TOTP) secrets** of users are encrypted with the
+  key-encryption key when one is configured, and no longer depend on
+  `jwt_secret`. Existing enrolments are converted the next time the
+  user signs in.
+- **Webhook signing secrets** of report schedules (Enterprise edition)
+  are secrets of the manager. Entering a signing secret in a schedule
+  creates a secret named after the schedule; setting a new one in the
+  schedule, or replacing the value here, takes effect with the next
+  delivery. The secret is removed with the schedule, or when the
+  schedule's signing secret is cleared. Signing secrets saved by earlier
+  versions are moved at the first start after the upgrade. Without a
+  key-encryption key and without an external store they stay encrypted
+  in the schedule, as before.
+- **Private keys the server generates for itself** in the Enterprise
+  edition (SAML signing keys, the report signing key) stay in their own
+  tables and do not appear in the list. They are encrypted with the
+  key-encryption key when one is configured, and no longer depend on
+  `jwt_secret`; existing keys are converted when the server starts or
+  first uses them.
+- **Disk recovery keys** stay in the
+  [recovery-key escrow](../policy-types/disk-encryption.md). They are
+  meant to be revealed in an emergency, with re-authentication and an
+  audit record, which is the opposite of a write-only secret. They share
+  the key-encryption key.
+
+## Policies saved by earlier versions
+
+Earlier versions encrypted the secrets of a Network policy inside the
+policy. At the first start after the upgrade the server moves them into
+the secrets manager, one secret per field, and logs each policy it
+converted. Nothing has to be entered again.
+
+## Permissions
+
+| Permission | Allows |
+|---|---|
+| `secret:view` | See the list of secrets (never a value) and choose a secret in a policy editor. Granted to every role that holds `policy:edit`. |
+| `secret:manage` | Add secrets, replace values, edit and delete secrets, and re-encrypt. |
+
+Both can be delegated per node group. Typing a value into a policy needs
+neither: whoever may edit the policy may give it a secret.
+
+## Audit
+
+Every change is recorded in the [audit log](audit-log.md) with the
+actor, the address, the secret and what happened: `secret.create`,
+`secret.replace` (with the new version number), `secret.update`,
+`secret.delete` and `secret.rewrap`. Values are never part of a record.
+Policy changes are recorded as before; secret fields in them show
+`[REDACTED]` or a reference.

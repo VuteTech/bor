@@ -36,6 +36,37 @@ type Config struct {
 	AgentRepo      AgentRepoConfig
 	FlatpakCatalog FlatpakCatalogConfig
 	DiskEncryption DiskEncryptionConfig
+	Secrets        SecretsConfig
+}
+
+// SecretsConfig configures where the secrets manager keeps values. The
+// key that encrypts them in the database is the server's key-encryption
+// key (DiskEncryptionConfig.EscrowKEKFile, also BOR_MASTER_KEY_FILE).
+type SecretsConfig struct {
+	// Backend protects new secrets: builtin (default), vault-transit or
+	// vault-kv.
+	Backend string // BOR_SECRETS_BACKEND
+	Vault   VaultConfig
+}
+
+// VaultConfig reaches a HashiCorp Vault or OpenBao server. It is used
+// when Address is set.
+type VaultConfig struct {
+	Address           string // BOR_VAULT_ADDR
+	Namespace         string // BOR_VAULT_NAMESPACE
+	CAFile            string // BOR_VAULT_CA_FILE
+	AuthMethod        string // BOR_VAULT_AUTH_METHOD: token (default), approle, kubernetes
+	AuthMount         string // BOR_VAULT_AUTH_MOUNT
+	TokenFile         string // BOR_VAULT_TOKEN_FILE
+	RoleID            string // BOR_VAULT_ROLE_ID
+	SecretIDFile      string // BOR_VAULT_SECRET_ID_FILE
+	KubernetesRole    string // BOR_VAULT_KUBERNETES_ROLE
+	KubernetesJWTFile string // BOR_VAULT_KUBERNETES_JWT_FILE
+	TransitMount      string // BOR_VAULT_TRANSIT_MOUNT (default transit)
+	TransitKey        string // BOR_VAULT_TRANSIT_KEY
+	KVMount           string // BOR_VAULT_KV_MOUNT (default secret)
+	KVPrefix          string // BOR_VAULT_KV_PREFIX (default bor)
+	TimeoutSeconds    int    // BOR_VAULT_TIMEOUT_SECONDS (default 10)
 }
 
 // DiskEncryptionConfig configures LUKS recovery-key escrow and (Phase 2) the
@@ -387,6 +418,11 @@ type fileConfig struct {
 		AdminPassword   string `yaml:"admin_password"`
 		EnrollRateLimit *int   `yaml:"enroll_rate_limit"`
 		CryptoStrict    bool   `yaml:"crypto_strict"`
+		// The key-encryption key of the secrets manager and the
+		// recovery-key escrow (same as disk_encryption.escrow_kek_*).
+		MasterKeyFile          string   `yaml:"master_key_file"`
+		MasterKeyID            string   `yaml:"master_key_id"`
+		MasterKeyPreviousFiles []string `yaml:"master_key_previous_files"`
 	} `yaml:"security"`
 	TLS struct {
 		CertFile   string `yaml:"cert_file"`
@@ -459,6 +495,26 @@ type fileConfig struct {
 		MaxDownloadMB        int  `yaml:"max_download_mb"`
 		AllowPrivateNetworks bool `yaml:"allow_private_networks"`
 	} `yaml:"flatpak_catalog"`
+	Secrets struct {
+		Backend string `yaml:"backend"`
+		Vault   struct {
+			Address           string `yaml:"address"`
+			Namespace         string `yaml:"namespace"`
+			CAFile            string `yaml:"ca_file"`
+			AuthMethod        string `yaml:"auth_method"`
+			AuthMount         string `yaml:"auth_mount"`
+			TokenFile         string `yaml:"token_file"`
+			RoleID            string `yaml:"role_id"`
+			SecretIDFile      string `yaml:"secret_id_file"`
+			KubernetesRole    string `yaml:"kubernetes_role"`
+			KubernetesJWTFile string `yaml:"kubernetes_jwt_file"`
+			TransitMount      string `yaml:"transit_mount"`
+			TransitKey        string `yaml:"transit_key"`
+			KVMount           string `yaml:"kv_mount"`
+			KVPrefix          string `yaml:"kv_prefix"`
+			TimeoutSeconds    int    `yaml:"timeout_seconds"`
+		} `yaml:"vault"`
+	} `yaml:"secrets"`
 	DiskEncryption struct {
 		EscrowKEKFile          string   `yaml:"escrow_kek_file"`
 		EscrowKEKID            string   `yaml:"escrow_kek_id"`
@@ -693,9 +749,25 @@ func Load() (*Config, error) {
 	}
 
 	// ─── Disk encryption / recovery-key escrow ─────────────────────────────
+	// The key-encryption key protects escrowed recovery keys and the
+	// secrets manager alike; BOR_MASTER_KEY_* and security.master_key_*
+	// are the neutral names of the same settings.
 	escrowPreviousFiles := fc.DiskEncryption.EscrowKEKPreviousFiles
+	if len(escrowPreviousFiles) == 0 {
+		escrowPreviousFiles = fc.Security.MasterKeyPreviousFiles
+	}
 	if v := os.Getenv("BOR_ESCROW_KEK_PREVIOUS_FILES"); v != "" {
 		escrowPreviousFiles = splitComma(v)
+	} else if v := os.Getenv("BOR_MASTER_KEY_PREVIOUS_FILES"); v != "" {
+		escrowPreviousFiles = splitComma(v)
+	}
+	kekFile := getEnv("BOR_ESCROW_KEK_FILE", getEnv("BOR_MASTER_KEY_FILE", firstNonEmpty(fc.DiskEncryption.EscrowKEKFile, fc.Security.MasterKeyFile)))
+	kekID := getEnv("BOR_ESCROW_KEK_ID", getEnv("BOR_MASTER_KEY_ID", firstNonEmpty(fc.DiskEncryption.EscrowKEKID, fc.Security.MasterKeyID)))
+	vaultTimeout := fc.Secrets.Vault.TimeoutSeconds
+	if v := os.Getenv("BOR_VAULT_TIMEOUT_SECONDS"); v != "" {
+		if n, convErr := strconv.Atoi(v); convErr == nil {
+			vaultTimeout = n
+		}
 	}
 	escrowRequireMFA := true
 	if fc.DiskEncryption.RequireMFAForReveal != nil {
@@ -824,9 +896,29 @@ func Load() (*Config, error) {
 			MaxDownloadMB:        flatpakMaxDownloadMB,
 			AllowPrivateNetworks: getEnvBool("BOR_FLATPAK_CATALOG_ALLOW_PRIVATE_NETWORKS", fc.FlatpakCatalog.AllowPrivateNetworks),
 		},
+		Secrets: SecretsConfig{
+			Backend: getEnv("BOR_SECRETS_BACKEND", fc.Secrets.Backend),
+			Vault: VaultConfig{
+				Address:           getEnv("BOR_VAULT_ADDR", fc.Secrets.Vault.Address),
+				Namespace:         getEnv("BOR_VAULT_NAMESPACE", fc.Secrets.Vault.Namespace),
+				CAFile:            getEnv("BOR_VAULT_CA_FILE", fc.Secrets.Vault.CAFile),
+				AuthMethod:        getEnv("BOR_VAULT_AUTH_METHOD", fc.Secrets.Vault.AuthMethod),
+				AuthMount:         getEnv("BOR_VAULT_AUTH_MOUNT", fc.Secrets.Vault.AuthMount),
+				TokenFile:         getEnv("BOR_VAULT_TOKEN_FILE", fc.Secrets.Vault.TokenFile),
+				RoleID:            getEnv("BOR_VAULT_ROLE_ID", fc.Secrets.Vault.RoleID),
+				SecretIDFile:      getEnv("BOR_VAULT_SECRET_ID_FILE", fc.Secrets.Vault.SecretIDFile),
+				KubernetesRole:    getEnv("BOR_VAULT_KUBERNETES_ROLE", fc.Secrets.Vault.KubernetesRole),
+				KubernetesJWTFile: getEnv("BOR_VAULT_KUBERNETES_JWT_FILE", fc.Secrets.Vault.KubernetesJWTFile),
+				TransitMount:      getEnv("BOR_VAULT_TRANSIT_MOUNT", fc.Secrets.Vault.TransitMount),
+				TransitKey:        getEnv("BOR_VAULT_TRANSIT_KEY", fc.Secrets.Vault.TransitKey),
+				KVMount:           getEnv("BOR_VAULT_KV_MOUNT", fc.Secrets.Vault.KVMount),
+				KVPrefix:          getEnv("BOR_VAULT_KV_PREFIX", fc.Secrets.Vault.KVPrefix),
+				TimeoutSeconds:    vaultTimeout,
+			},
+		},
 		DiskEncryption: DiskEncryptionConfig{
-			EscrowKEKFile:          getEnv("BOR_ESCROW_KEK_FILE", fc.DiskEncryption.EscrowKEKFile),
-			EscrowKEKID:            getEnv("BOR_ESCROW_KEK_ID", fc.DiskEncryption.EscrowKEKID),
+			EscrowKEKFile:          kekFile,
+			EscrowKEKID:            kekID,
 			EscrowKEKPreviousFiles: escrowPreviousFiles,
 			EscrowPKCS11KeyLabel:   getEnv("BOR_ESCROW_PKCS11_KEY_LABEL", fc.DiskEncryption.EscrowPKCS11KeyLabel),
 			RequireMFAForReveal:    escrowRequireMFA,
@@ -928,6 +1020,15 @@ func resolveJWTSecret(secret string) string {
 	// Secret was set explicitly but is too short.
 	log.Fatalf("JWT_SECRET is too short (%d bytes); minimum 32 bytes required", len(secret))
 	return "" // unreachable
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func getEnv(key, defaultValue string) string {
