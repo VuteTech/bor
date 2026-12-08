@@ -418,3 +418,73 @@ func TestSyncPortalsInapplicable(t *testing.T) {
 		t.Error("nothing is created for software that is not installed")
 	}
 }
+
+// On a desktop whose portal backend has no lockdown interface the
+// switches are enforced with what the portal offers everywhere.
+func TestSyncPortalsLockdownFallback(t *testing.T) {
+	f := newPortalsFixture(t)
+	vendor := f.opts.VendorDirs[0]
+	mustWrite(t, filepath.Join(vendor, "portals", "gtk.portal"), "[portal]\nDBusName=org.freedesktop.impl.portal.desktop.gtk\nInterfaces=org.freedesktop.impl.portal.FileChooser;\n")
+	f.session.Perms["devices/camera"] = map[string][]string{"org.a.Meet": {"yes"}}
+
+	lock := PortalsEntry{ID: "l", Name: "Lock", Priority: 1, Policy: &pb.PortalsPolicy{
+		Lockdown: &pb.PortalLockdown{DisableCamera: true, DisablePrinting: true, DisableSaveToDisk: true, DisableApplicationHandlers: true},
+	}}
+	allow := PortalsEntry{ID: "a", Name: "Allow", Priority: 50, Policy: &pb.PortalsPolicy{
+		Rules: []*pb.PortalAppRule{{AppIds: []string{"org.a.Meet"}, Permission: pb.PortalPermission_PORTAL_PERMISSION_CAMERA, Decision: pb.PortalDecision_PORTAL_DECISION_ALLOW}},
+	}}
+	res := f.sync(t, lock, allow)
+
+	// The camera is denied for every application and for the ones without
+	// an ID, whatever a rule of a higher priority allows.
+	for _, app := range []string{"org.a.Meet", "org.a.Maps", "org.b.UserApp", ""} {
+		if got, _ := f.session.Get("devices", "camera", app); strings.Join(got, ",") != "no" {
+			t.Errorf("camera of %q = %v, want no", app, got)
+		}
+	}
+	conf := mustRead(t, filepath.Join(f.opts.ConfDir, "portals.conf"))
+	for _, want := range []string{"org.freedesktop.impl.portal.Print=none", "org.freedesktop.impl.portal.AppChooser=none"} {
+		if !strings.Contains(conf, want) {
+			t.Errorf("portals.conf %q lacks %q", conf, want)
+		}
+	}
+	if strings.Contains(conf, "Lockdown=") || strings.Contains(conf, "FileChooser=none") {
+		t.Errorf("portals.conf = %q", conf)
+	}
+	for key, want := range map[string]string{
+		"camera":               "denied in 4 application entries in 1 user sessions",
+		"printing":             "switching the Print portal off",
+		"application handlers": "switching the AppChooser portal off",
+		"save to disk":         "sandboxed applications are not covered",
+	} {
+		st, msg, ok := portalsItemStatus(res.Items["l"], PortalsSchemaLockdown, key)
+		if !ok || st != pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT || !strings.Contains(msg, want) {
+			t.Errorf("lockdown %s: %v %q %v", key, st, msg, ok)
+		}
+	}
+	if st, msg, _ := portalsItemStatus(res.Items["a"], PortalsSchemaRule, PortalsRuleItemKey(PortalsRuleKey{App: "org.a.Meet", Perm: pb.PortalPermission_PORTAL_PERMISSION_CAMERA})); st != pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE || !strings.Contains(msg, `lockdown switch of the policy "Lock"`) {
+		t.Errorf("the allow rule must report the lockdown: %v %q", st, msg)
+	}
+
+	// A user who gives the camera back is reported under the lockdown
+	// policy's name.
+	if err := f.session.SetPermission(context.Background(), "devices", "camera", "org.a.Maps", []string{"yes"}); err != nil {
+		t.Fatal(err)
+	}
+	res = f.sync(t, lock, allow)
+	if len(res.Events) != 1 || !strings.Contains(res.Events[0].Description, `the policy "Lock"`) {
+		t.Errorf("events = %+v", res.Events)
+	}
+
+	// Unbinding puts the earlier grant back and the portals on again.
+	f.sync(t)
+	if got, _ := f.session.Get("devices", "camera", "org.a.Meet"); strings.Join(got, ",") != "yes" {
+		t.Errorf("camera of org.a.Meet after unbinding = %v", got)
+	}
+	if _, has := f.session.Get("devices", "camera", "org.a.Maps"); has {
+		t.Error("entries Bor added must be gone after unbinding")
+	}
+	if _, err := os.Stat(filepath.Join(f.opts.ConfDir, "portals.conf")); !os.IsNotExist(err) {
+		t.Error("portals.conf must be gone after unbinding")
+	}
+}

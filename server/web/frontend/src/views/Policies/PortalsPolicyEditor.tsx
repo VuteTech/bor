@@ -223,8 +223,9 @@ export const PortalsPolicyEditor: React.FC<PortalsPolicyEditorProps> = ({ conten
             <h3 className="pf-v6-c-title pf-m-md" style={{ marginBottom: "0.5rem" }}>Lockdown</h3>
             <Strength>
               Switch an access off for every application. The switches are written as locked <abbr title="GNU Network Object Model Environment">GNOME</abbr> settings:
-              users cannot change them and GNOME Settings shows them as unavailable. GNOME applications honour them directly; sandboxed
-              applications are covered where a portal backend that reads them is installed (the GNOME backend, or the GTK backend on distributions that build it with lockdown support).
+              users cannot change them and GNOME Settings shows them as unavailable. On other desktops (KDE Plasma) the agent denies the camera and
+              the location for every application in the permission store and switches the printing and open-with portals off; saving files cannot be
+              disabled there. A lockdown switch goes before every application rule.
             </Strength>
             {PORTAL_LOCKDOWN_SWITCHES.map((s) => (
               <Switch

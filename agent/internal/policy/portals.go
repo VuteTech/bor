@@ -78,6 +78,13 @@ type PortalsRule struct {
 type PortalsPlan struct {
 	Rules    map[PortalsRuleKey]PortalsRule
 	Lockdown *pb.PortalLockdown
+	// LockdownBy names, per lockdown switch, the first policy that turns
+	// it on.
+	LockdownBy map[string]string
+	// Fallback is set by the sync on a node whose portal has no backend
+	// for the lockdown interface: the switches are then enforced with
+	// what the portal offers everywhere, see portalsLockdownFallbacks.
+	Fallback bool
 	// DisabledPortals are short portal names, sorted.
 	DisabledPortals []string
 	Pin             bool
@@ -175,10 +182,11 @@ func mergeFileDesired(a, b portals.FileDesired) portals.FileDesired {
 // denials are unions. Policies that fail validation take no part.
 func MergePortals(entries []PortalsEntry) *PortalsPlan {
 	plan := &PortalsPlan{
-		Rules:     map[PortalsRuleKey]PortalsRule{},
-		Lockdown:  &pb.PortalLockdown{},
-		Overrides: map[string]portals.FileDesired{},
-		Invalid:   map[string]string{},
+		Rules:      map[PortalsRuleKey]PortalsRule{},
+		Lockdown:   &pb.PortalLockdown{},
+		LockdownBy: map[string]string{},
+		Overrides:  map[string]portals.FileDesired{},
+		Invalid:    map[string]string{},
 	}
 	sorted := append([]PortalsEntry(nil), entries...)
 	sort.SliceStable(sorted, func(i, j int) bool {
@@ -217,6 +225,11 @@ func MergePortals(entries []PortalsEntry) *PortalsPlan {
 		plan.Lockdown.DisablePrinting = plan.Lockdown.DisablePrinting || l.GetDisablePrinting()
 		plan.Lockdown.DisableSaveToDisk = plan.Lockdown.DisableSaveToDisk || l.GetDisableSaveToDisk()
 		plan.Lockdown.DisableApplicationHandlers = plan.Lockdown.DisableApplicationHandlers || l.GetDisableApplicationHandlers()
+		for _, k := range portalsLockdownKeys(l) {
+			if _, named := plan.LockdownBy[k.Name]; k.Wanted && !named {
+				plan.LockdownBy[k.Name] = e.Name
+			}
+		}
 		for _, p := range e.Policy.GetDisabledPortals() {
 			disabled[p] = struct{}{}
 		}
@@ -285,6 +298,11 @@ func (p *PortalsPlan) Permissions() []pb.PortalPermission {
 	for k := range p.Rules {
 		seen[k.Perm] = struct{}{}
 	}
+	for _, fb := range portalsLockdownFallbacks {
+		if _, _, ok := p.LockdownDeny(fb.Perm); ok {
+			seen[fb.Perm] = struct{}{}
+		}
+	}
 	out := make([]pb.PortalPermission, 0, len(seen))
 	for perm := range seen {
 		out = append(out, perm)
@@ -316,6 +334,65 @@ type portalsLockdownKey struct {
 	Key    string
 	Value  string // the value that switches the access off
 	Wanted bool
+}
+
+// portalsLockdownFallback is how a lockdown switch is enforced for
+// sandboxed applications where no portal backend reads the GNOME
+// settings (KDE Plasma and others): a denial in the permission store for
+// every application, or a portal that is switched off. A switch without
+// either has no equivalent.
+type portalsLockdownFallback struct {
+	Perm   pb.PortalPermission
+	Portal string
+}
+
+var portalsLockdownFallbacks = map[string]portalsLockdownFallback{
+	"camera":   {Perm: pb.PortalPermission_PORTAL_PERMISSION_CAMERA},
+	"location": {Perm: pb.PortalPermission_PORTAL_PERMISSION_LOCATION},
+	"printing": {Portal: "Print"},
+	// Without a backend to choose an application the portal does not
+	// offer opening files and links at all.
+	"application handlers": {Portal: "AppChooser"},
+}
+
+// portalsLockdownApp is the rule key target of a lockdown fallback.
+const portalsLockdownApp = "\x00lockdown"
+
+// LockdownDeny reports whether the lockdown fallback denies perm for
+// every application, and the rule that stands for the switch.
+func (p *PortalsPlan) LockdownDeny(perm pb.PortalPermission) (PortalsRule, PortalsRuleKey, bool) {
+	if !p.Fallback {
+		return PortalsRule{}, PortalsRuleKey{}, false
+	}
+	for _, k := range portalsLockdownKeys(p.Lockdown) {
+		if fb := portalsLockdownFallbacks[k.Name]; k.Wanted && fb.Perm == perm && fb.Perm != pb.PortalPermission_PORTAL_PERMISSION_UNSPECIFIED {
+			return PortalsRule{Decision: pb.PortalDecision_PORTAL_DECISION_DENY, Name: p.LockdownBy[k.Name]},
+				PortalsRuleKey{App: portalsLockdownApp, Perm: perm}, true
+		}
+	}
+	return PortalsRule{}, PortalsRuleKey{}, false
+}
+
+// EffectiveDisabledPortals are the portals to switch off: the ones the
+// policies name and the ones the lockdown fallback adds, sorted.
+func (p *PortalsPlan) EffectiveDisabledPortals() []string {
+	seen := map[string]struct{}{}
+	for _, d := range p.DisabledPortals {
+		seen[d] = struct{}{}
+	}
+	if p.Fallback {
+		for _, k := range portalsLockdownKeys(p.Lockdown) {
+			if fb := portalsLockdownFallbacks[k.Name]; k.Wanted && fb.Portal != "" {
+				seen[fb.Portal] = struct{}{}
+			}
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for d := range seen {
+		out = append(out, d)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // portalsLockdownKeys maps the lockdown switches to GNOME settings. The
@@ -360,7 +437,7 @@ func PortalsLockdownFiles(l *pb.PortalLockdown) (keyfile, locks []byte) {
 // disabled portal and, when lockdown is on, the backends that provide it.
 func portalsConfKeys(plan *PortalsPlan, lockdownBackends []string) []portals.KeySet {
 	var keys []portals.KeySet
-	for _, p := range plan.DisabledPortals {
+	for _, p := range plan.EffectiveDisabledPortals() {
 		keys = append(keys, portals.KeySet{Group: portalsPreferredGroup, Key: portalrules.ImplInterfacePrefix + p, Value: portalsNone})
 	}
 	if portalrules.LockdownAny(plan.Lockdown) && len(lockdownBackends) > 0 {

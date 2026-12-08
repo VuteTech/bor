@@ -81,10 +81,27 @@ users cannot change them and GNOME Settings shows them as unavailable.
 GNOME applications honour them directly. Sandboxed applications are
 covered when a portal backend that implements the lockdown interface is
 installed: `xdg-desktop-portal-gnome`, or `xdg-desktop-portal-gtk` on
-distributions whose build declares it (Fedora's does not). On a node
-without such a backend, for example a plain KDE Plasma desktop, the item
-reports compliant with the message that sandboxed applications are not
-covered; use application permissions or switch the portal off there.
+distributions whose build declares it (Fedora's does not).
+
+On a node without such a backend, for example a KDE Plasma desktop, the
+agent enforces the switches for sandboxed applications with what the
+portal offers everywhere:
+
+| Switch | Without a lockdown backend |
+|---|---|
+| Disable the camera | The camera is denied in the permission store for every application, also the ones outside a sandbox, and whatever an application rule allows |
+| Disable location services | The same, for the location |
+| Disable printing | The Print portal is switched off |
+| Disable opening files and links in other applications | The AppChooser portal is switched off; the portal then does not offer opening files and links at all |
+| Disable saving files | No equivalent: switching the file dialog off would also stop opening files. The item says that sandboxed applications are not covered |
+
+The camera and location denials are permission store entries like those
+of an application rule: a user can change one, and the agent puts it back
+and reports it. The compliance message of each switch says how it is
+enforced on the node. The GNOME settings are written and locked on these
+nodes as well, for the GTK and GNOME applications that read them. For
+KDE's own applications use the action restrictions of the
+[KDE Plasma](kconfig.md) type.
 
 ### Portals switched off
 
@@ -202,7 +219,7 @@ the lockdown switches are shown as unavailable by the desktop itself.
 | Setting | Field | Values | What the agent does |
 |---|---|---|---|
 | Rule | `rules[].permission`, `.decision`, `.appIds[]`, `.includeHostApps` | `PORTAL_PERMISSION_CAMERA`, `_LOCATION`, `_BACKGROUND`, `_NOTIFICATIONS`, `_SCREENSHOT`, `_WALLPAPER`, `_USB`; `PORTAL_DECISION_DENY`, `_ALLOW`, `_ASK` | sets the entry in the permission store of every logged-in user |
-| Lockdown | `lockdown.disableCamera`, `.disableLocation`, `.disablePrinting`, `.disableSaveToDisk`, `.disableApplicationHandlers` | bool | writes `/etc/dconf/db/local.d/90-bor-portals` and `locks/bor-portals`, runs `dconf update` |
+| Lockdown | `lockdown.disableCamera`, `.disableLocation`, `.disablePrinting`, `.disableSaveToDisk`, `.disableApplicationHandlers` | bool | writes `/etc/dconf/db/local.d/90-bor-portals` and `locks/bor-portals`, runs `dconf update`; without a lockdown backend also denies the permission for every application or switches the portal off |
 | Portals switched off | `disabledPortals[]` | portal names | writes `<interface>=none` into the portal configuration |
 | Pin | `pinPortalConfig` | bool | renders `/etc/bor/portals` and the service drop-in |
 | Sandbox override | `overrides[].appIds[]`, `.denyFilesystems[]`, `.denyDevices[]`, `.denySockets[]`, `.denyShared[]`, `.denyTalkNames[]`, `.denySystemTalkNames[]` | see above | edits the system-wide Flatpak override files |
@@ -249,7 +266,8 @@ the portal.
   permission differently are a conflict: nothing is applied for that
   entry and both policies report an Error until one of them changes.
 - **Lockdown switches, switched-off portals and sandbox overrides** are
-  unions: every policy adds to the set.
+  unions: every policy adds to the set. A lockdown switch goes before
+  every application rule, whatever its priority.
 - **Pin**, **Counter personal Flatpak overrides** and the notification
   are on when any policy turns them on.
 
@@ -306,9 +324,10 @@ deleted. Denials written into personal overrides stay.
 :   The store of a user is reachable only while the user has a session.
     The entries are written when the user logs in.
 
-**A lockdown item says sandboxed applications are not covered**
-:   No installed portal backend implements the lockdown interface.
-    Install `xdg-desktop-portal-gnome`, or use application permissions.
+**The "save to disk" lockdown item says sandboxed applications are not covered**
+:   No installed portal backend implements the lockdown interface, and
+    this switch has no other means. Install `xdg-desktop-portal-gnome`,
+    or take the filesystem access away with a sandbox override.
 
 **A portal is still offered after it was switched off**
 :   Check for `~/.config/xdg-desktop-portal/portals.conf` in the user's

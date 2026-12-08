@@ -160,6 +160,7 @@ func SyncPortals(ctx context.Context, entries []PortalsEntry, opts *PortalsOptio
 		}
 	}
 	s.lockdownBack = portalsLockdownBackends(opts.VendorDirs)
+	s.plan.Fallback = s.portal && len(s.lockdownBack) == 0
 
 	s.syncOverrides()
 	s.syncConf()
@@ -648,11 +649,17 @@ func (s *portalsSync) storeWants(u systemd.UserSession) []portalsStoreWant {
 	for _, perm := range s.plan.Permissions() {
 		entry, _ := portalrules.StoreEntryFor(perm)
 		targets := apps
-		if _, ok := s.plan.Rules[PortalsRuleKey{App: PortalsHostApps, Perm: perm}]; ok {
+		// A lockdown switch covers every application, also the ones
+		// without an ID, and goes before any rule.
+		lockRule, lockKey, locked := s.plan.LockdownDeny(perm)
+		if _, ok := s.plan.Rules[PortalsRuleKey{App: PortalsHostApps, Perm: perm}]; ok || locked {
 			targets = append(append([]string(nil), apps...), PortalsHostApps)
 		}
 		for _, app := range targets {
 			rule, key, ok := s.plan.RuleFor(app, perm)
+			if locked {
+				rule, key, ok = lockRule, lockKey, true
+			}
 			if !ok || rule.Conflict {
 				continue
 			}
@@ -907,6 +914,10 @@ func (s *portalsSync) items(e PortalsEntry) []*pb.ComplianceItemResult {
 			if !k.Wanted {
 				continue
 			}
+			if item := s.fallbackItem(k.Name); item != nil {
+				items = append(items, item)
+				continue
+			}
 			switch {
 			case s.opts.DConfUpdate == nil:
 				items = append(items, portalsItem(PortalsSchemaLockdown, k.Name, inapp, "dconf is not installed on this node"))
@@ -1013,6 +1024,10 @@ func (s *portalsSync) ruleItem(e PortalsEntry, key PortalsRuleKey, decision pb.P
 	case s.opts.Sessions == nil:
 		return portalsItem(PortalsSchemaRule, itemKey, inapp, "user sessions cannot be reached on this node")
 	}
+	if lock, _, locked := s.plan.LockdownDeny(key.Perm); locked && decision != pb.PortalDecision_PORTAL_DECISION_DENY {
+		return portalsItem(PortalsSchemaRule, itemKey, inapp,
+			fmt.Sprintf("overridden by the lockdown switch of the policy %q", lock.Name))
+	}
 	if key.App != PortalsAllApps && key.App != PortalsHostApps {
 		if all, has := s.plan.Rules[PortalsRuleKey{App: PortalsAllApps, Perm: key.Perm}]; has && all.Priority > winner.Priority {
 			return portalsItem(PortalsSchemaRule, itemKey, inapp,
@@ -1030,6 +1045,43 @@ func (s *portalsSync) ruleItem(e PortalsEntry, key PortalsRuleKey, decision pb.P
 	}
 	return portalsItem(PortalsSchemaRule, itemKey, ok,
 		fmt.Sprintf("%s for %d application entries in %d user sessions", label, o.entries, len(o.users)))
+}
+
+// fallbackItem reports a lockdown switch that is enforced without a
+// lockdown backend, or nil when the switch is not enforced that way.
+func (s *portalsSync) fallbackItem(name string) *pb.ComplianceItemResult {
+	const (
+		ok   = pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT
+		bad  = pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT
+		fail = pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR
+	)
+	fb, has := portalsLockdownFallbacks[name]
+	if !s.plan.Fallback || !has {
+		return nil
+	}
+	const why = "the portal backend of this desktop has no lockdown support"
+	if fb.Portal != "" {
+		if problem, missing := s.confMissing[portalrules.ImplInterfacePrefix+fb.Portal]; missing {
+			return portalsItem(PortalsSchemaLockdown, name, bad, "the "+fb.Portal+" portal is not switched off: "+problem)
+		}
+		return portalsItem(PortalsSchemaLockdown, name, ok, "enforced by switching the "+fb.Portal+" portal off; "+why)
+	}
+	const weak = "; " + why + ", so a user can change an entry and the agent puts it back"
+	o := s.ruleOutcome[PortalsRuleKey{App: portalsLockdownApp, Perm: fb.Perm}]
+	switch {
+	case s.opts.Sessions == nil:
+		return nil
+	case o != nil && len(o.errs) > 0:
+		return portalsItem(PortalsSchemaLockdown, name, fail, strings.Join(o.errs, "; "))
+	case len(s.sessions) == 0:
+		return portalsItem(PortalsSchemaLockdown, name, ok, "denied for every application at login"+weak)
+	}
+	entries, users := 0, 0
+	if o != nil {
+		entries, users = o.entries, len(o.users)
+	}
+	return portalsItem(PortalsSchemaLockdown, name, ok,
+		fmt.Sprintf("denied in %d application entries in %d user sessions", entries, users)+weak)
 }
 
 // PortalsManagedPaths lists the files the type currently manages, for the
