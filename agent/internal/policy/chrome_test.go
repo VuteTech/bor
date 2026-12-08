@@ -25,7 +25,7 @@ func TestSyncChromeFromProto_SinglePolicy(t *testing.T) {
 		HomepageIsNewTabPage: &homepageIsNewTab,
 	}
 
-	if syncErr := SyncChromeFromProto([]*pb.ChromePolicy{pol}, []string{managedDir}); syncErr != nil {
+	if _, syncErr := SyncChromeFromProto(browserTestEntries([]*pb.ChromePolicy{pol}), []string{managedDir}); syncErr != nil {
 		t.Fatal(syncErr)
 	}
 
@@ -71,7 +71,7 @@ func TestSyncChromeFromProto_MultiplePolicies(t *testing.T) {
 		{ExtensionSettings: extMap},
 	}
 
-	if syncErr := SyncChromeFromProto(policies, []string{managedDir}); syncErr != nil {
+	if _, syncErr := SyncChromeFromProto(browserTestEntries(policies), []string{managedDir}); syncErr != nil {
 		t.Fatal(syncErr)
 	}
 
@@ -114,7 +114,7 @@ func TestSyncChromeFromProto_EmptyInput(t *testing.T) {
 	managedDir := filepath.Join(dir, "policies", "managed")
 
 	// With no policies and no pre-existing file, removal is a no-op.
-	if err := SyncChromeFromProto(nil, []string{managedDir}); err != nil {
+	if _, err := SyncChromeFromProto(browserTestEntries([]*pb.ChromePolicy(nil)), []string{managedDir}); err != nil {
 		t.Fatalf("SyncChromeFromProto with nil policies failed: %v", err)
 	}
 
@@ -131,7 +131,7 @@ func TestSyncChromeFromProto_NoCommentKey(t *testing.T) {
 	homepageLoc := "https://example.com"
 	pol := &pb.ChromePolicy{HomepageLocation: &homepageLoc}
 
-	if syncErr := SyncChromeFromProto([]*pb.ChromePolicy{pol}, []string{managedDir}); syncErr != nil {
+	if _, syncErr := SyncChromeFromProto(browserTestEntries([]*pb.ChromePolicy{pol}), []string{managedDir}); syncErr != nil {
 		t.Fatal(syncErr)
 	}
 
@@ -158,7 +158,7 @@ func TestSyncChromeFromProto_WritesFile(t *testing.T) {
 	homepageLoc := "https://example.com"
 	pol := &pb.ChromePolicy{HomepageLocation: &homepageLoc}
 
-	if syncErr := SyncChromeFromProto([]*pb.ChromePolicy{pol}, []string{managedDir}); syncErr != nil {
+	if _, syncErr := SyncChromeFromProto(browserTestEntries([]*pb.ChromePolicy{pol}), []string{managedDir}); syncErr != nil {
 		t.Fatal(syncErr)
 	}
 
@@ -194,7 +194,7 @@ func TestSyncChromeFromProto_RemovesFileOnEmpty(t *testing.T) {
 	// First write a file.
 	homepageLoc := "https://example.com"
 	pol := &pb.ChromePolicy{HomepageLocation: &homepageLoc}
-	if syncErr := SyncChromeFromProto([]*pb.ChromePolicy{pol}, []string{managedDir}); syncErr != nil {
+	if _, syncErr := SyncChromeFromProto(browserTestEntries([]*pb.ChromePolicy{pol}), []string{managedDir}); syncErr != nil {
 		t.Fatal(syncErr)
 	}
 
@@ -204,7 +204,7 @@ func TestSyncChromeFromProto_RemovesFileOnEmpty(t *testing.T) {
 	}
 
 	// Now sync with nil policies — file should be removed.
-	if err := SyncChromeFromProto(nil, []string{managedDir}); err != nil {
+	if _, err := SyncChromeFromProto(browserTestEntries([]*pb.ChromePolicy(nil)), []string{managedDir}); err != nil {
 		t.Fatalf("SyncChromeFromProto with nil policies failed: %v", err)
 	}
 
@@ -218,7 +218,7 @@ func TestSyncChromeFromProto_RemovesFileOnEmpty_NoErrorIfMissing(t *testing.T) {
 	managedDir := filepath.Join(dir, "policies", "managed")
 
 	// Sync with nil policies when no file exists — should not error.
-	if err := SyncChromeFromProto(nil, []string{managedDir}); err != nil {
+	if _, err := SyncChromeFromProto(browserTestEntries([]*pb.ChromePolicy(nil)), []string{managedDir}); err != nil {
 		t.Fatalf("SyncChromeFromProto with nil policies and no existing file failed: %v", err)
 	}
 }
@@ -230,7 +230,7 @@ func TestSyncChromeFromProto_CreatesDir(t *testing.T) {
 
 	searchEnabled := true
 	pol := &pb.ChromePolicy{DefaultSearchProviderEnabled: &searchEnabled}
-	if syncErr := SyncChromeFromProto([]*pb.ChromePolicy{pol}, []string{managedDir}); syncErr != nil {
+	if _, syncErr := SyncChromeFromProto(browserTestEntries([]*pb.ChromePolicy{pol}), []string{managedDir}); syncErr != nil {
 		t.Fatal(syncErr)
 	}
 
@@ -257,7 +257,7 @@ func TestSyncChromeFromProto_MultipleDirs(t *testing.T) {
 	homepageLoc := "https://example.com"
 	pol := &pb.ChromePolicy{HomepageLocation: &homepageLoc}
 
-	if err := SyncChromeFromProto([]*pb.ChromePolicy{pol}, []string{dir1, dir2}); err != nil {
+	if _, err := SyncChromeFromProto(browserTestEntries([]*pb.ChromePolicy{pol}), []string{dir1, dir2}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -285,7 +285,7 @@ func TestSyncChromeFromProto_NilPoliciesAreSkipped(t *testing.T) {
 	pol := &pb.ChromePolicy{HomepageLocation: &homepageLoc}
 
 	// Mix of nil and non-nil policies — nil entries must be silently skipped.
-	if err := SyncChromeFromProto([]*pb.ChromePolicy{nil, pol, nil}, []string{managedDir}); err != nil {
+	if _, err := SyncChromeFromProto(browserTestEntries([]*pb.ChromePolicy{nil, pol, nil}), []string{managedDir}); err != nil {
 		t.Fatal(err)
 	}
 

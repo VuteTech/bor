@@ -775,6 +775,13 @@ func (s *systemdSyncer) taskItem(e SystemdEntry, t *pb.SystemdTask) *pb.Complian
 	if !systemdTaskWellFormed(t) {
 		return set(pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, "task definition is incomplete or invalid; nothing applied")
 	}
+	if c := s.desired.TaskConflicts[name]; c != nil {
+		if c.Involves(e.ID) {
+			return set(pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, c.Message())
+		}
+		return set(pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
+			fmt.Sprintf("overridden by policies of a higher priority (%d) that are in conflict about this task; nothing is deployed", c.Priority))
+	}
 	d := s.desired.Tasks[name]
 	run := s.tasks[name]
 	if d == nil || run == nil {

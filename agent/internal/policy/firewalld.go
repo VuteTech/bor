@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 )
 
 // FirewalldZonesDir is the directory holding admin-overridable firewalld zone
@@ -47,14 +48,19 @@ var lookPath = func(file string) error {
 // FirewalldEntry pairs a FirewalldPolicy with its binding priority so scalar
 // fields (e.g. target) can be resolved highest-priority-wins on merge.
 type FirewalldEntry struct {
+	ID       string
+	Name     string
 	Priority int32
 	Policy   *pb.FirewalldPolicy
 }
 
+// firewalldItemTarget is the compliance item schema of a zone target; the
+// key is the zone name.
+const firewalldItemTarget = "firewalld:target"
+
 // firewalldDesired is the merged, rendered-ready ruleset for a single zone.
 type firewalldDesired struct {
 	target             string // "", "ACCEPT", "REJECT", "DROP"
-	targetPriority     int32
 	services           []string
 	ports              []*pb.FirewalldPort
 	sourcePorts        []*pb.FirewalldPort
@@ -84,7 +90,7 @@ func ValidateFirewalldZoneName(zone string) error {
 // given entries target (resolving empty zones to defaultZone). Used by the
 // caller to pre-suppress the file watcher for the files about to be written.
 func FirewalldTargetZones(entries []FirewalldEntry, defaultZone string) []string {
-	byZone := mergeFirewalldEntries(entries, defaultZone)
+	byZone, _ := mergeFirewalldEntries(entries, defaultZone)
 	zones := make([]string, 0, len(byZone))
 	for z := range byZone {
 		zones = append(zones, z)
@@ -95,14 +101,21 @@ func FirewalldTargetZones(entries []FirewalldEntry, defaultZone string) []string
 
 // mergeFirewalldEntries groups entries by target zone and merges them. List
 // fields are unioned (deduplicated); boolean fields are OR-ed; the string
-// target is won by the highest-priority entry that sets it. An empty zone on an
-// entry resolves to defaultZone.
-func mergeFirewalldEntries(entries []FirewalldEntry, defaultZone string) map[string]*firewalldDesired {
-	// Process highest priority first so target resolution is deterministic.
+// target is won by the highest-priority entry that sets it. A zone whose
+// target policies of the same priority set differently keeps the target it
+// has on the node, and the disagreement is returned as a conflict. An empty
+// zone on an entry resolves to defaultZone.
+func mergeFirewalldEntries(entries []FirewalldEntry, defaultZone string) (map[string]*firewalldDesired, []prioritymerge.Conflict) {
+	// Process highest priority first, then by name, so the order of the
+	// unioned lists is the same on every node.
 	sorted := make([]FirewalldEntry, len(entries))
 	copy(sorted, entries)
-	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Priority > sorted[j].Priority })
+	source := func(e FirewalldEntry) prioritymerge.Source {
+		return prioritymerge.Source{ID: e.ID, Name: e.Name, Priority: e.Priority}
+	}
+	sort.SliceStable(sorted, func(i, j int) bool { return prioritymerge.Less(source(sorted[i]), source(sorted[j])) })
 
+	targets := prioritymerge.New(firewalldItemTarget, func(a, b string) bool { return a == b })
 	byZone := make(map[string]*firewalldDesired)
 	for _, e := range sorted {
 		if e.Policy == nil {
@@ -122,10 +135,7 @@ func mergeFirewalldEntries(entries []FirewalldEntry, defaultZone string) map[str
 			byZone[zone] = d
 		}
 		if t := e.Policy.GetTarget(); t != "" && t != "default" {
-			if d.target == "" || e.Priority > d.targetPriority {
-				d.target = t
-				d.targetPriority = e.Priority
-			}
+			targets.Set(zone, source(e), t)
 		}
 		d.services = appendUnique(d.services, e.Policy.GetServices()...)
 		d.protocols = appendUnique(d.protocols, e.Policy.GetProtocols()...)
@@ -137,7 +147,18 @@ func mergeFirewalldEntries(entries []FirewalldEntry, defaultZone string) map[str
 		d.masquerade = d.masquerade || e.Policy.GetMasquerade()
 		d.icmpBlockInversion = d.icmpBlockInversion || e.Policy.GetIcmpBlockInversion()
 	}
-	return byZone
+	values, conflicts := targets.Resolve()
+	for _, v := range values {
+		byZone[v.Key].target = v.Value
+	}
+	return byZone, conflicts
+}
+
+// FirewalldConflicts returns the zone targets that policies of the same
+// priority set differently. Such a target is not written.
+func FirewalldConflicts(entries []FirewalldEntry, defaultZone string) []prioritymerge.Conflict {
+	_, conflicts := mergeFirewalldEntries(entries, defaultZone)
+	return conflicts
 }
 
 func appendUnique(dst []string, vals ...string) []string {
@@ -406,7 +427,7 @@ func SyncFirewalldFromProto(entries []FirewalldEntry, zonesDir string) Firewalld
 		return FirewalldSyncResult{pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, err.Error()}
 	}
 
-	byZone := mergeFirewalldEntries(entries, defaultZone)
+	byZone, _ := mergeFirewalldEntries(entries, defaultZone)
 
 	// Restore any previously managed zone that is no longer targeted (stale).
 	if err := restoreUnusedZones(zonesDir, byZone); err != nil {

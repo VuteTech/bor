@@ -47,6 +47,8 @@ Further consequences of the naming:
   pads but does not truncate, and negative numbers keep their sign), so
   they no longer sort numerically.
 - Two policies with the same priority are ordered by their short IDs.
+  `PolkitConflicts` finds the actions such policies decide differently;
+  the agent reports them as error items and still writes both files.
 - polkitd also loads files from its other rules directory
   (`/usr/share/polkit-1/rules.d`), sorted together with these by name.
 

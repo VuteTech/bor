@@ -38,6 +38,8 @@ import { Table, Thead, Tbody, Tr, Th, Td } from "@patternfly/react-table";
 import type { Policy, UpdatePolicyRequest } from "../../apiClient/policiesApi";
 import { updatePolicy, setPolicyState, deletePolicy } from "../../apiClient/policiesApi";
 import { LiveAlert } from "../../components/LiveAlert";
+import { useBindingConflictGuard } from "../../components/BindingConflictGuard";
+import { enabledBindingChecks } from "../../apiClient/bindingsApi";
 import { PolicyTypeIcon } from "../../components/PolicyTypeIcon";
 import {
   POLICY_TYPE_LIST,
@@ -86,6 +88,7 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
   const [activeTab, setActiveTab] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { guard, conflictModal } = useBindingConflictGuard();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   // Track whether the policy was modified in this session (state transition or save)
   const [dirty, setDirty] = useState(false);
@@ -206,6 +209,18 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
 
   /* ── State transition handler ── */
   const handleStateTransition = async (newState: string) => {
+    if (newState === "released") {
+      // A release can put this policy's enabled bindings in conflict with
+      // another policy of the same priority: warn first.
+      setSaving(true);
+      await guard(() => enabledBindingChecks([policy.id]), "Release anyway", () => applyStateTransition(newState));
+      setSaving(false);
+      return;
+    }
+    await applyStateTransition(newState);
+  };
+
+  const applyStateTransition = async (newState: string) => {
     try {
       setSaving(true);
       setError(null);
@@ -618,6 +633,8 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
           </Button>
         </ModalFooter>
       </Modal>
+
+      {conflictModal}
     </>
   );
 };

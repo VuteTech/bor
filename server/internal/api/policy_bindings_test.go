@@ -58,3 +58,27 @@ func TestExtractBindingIDFromPath(t *testing.T) {
 		})
 	}
 }
+
+func TestPolicyBindingHandler_Conflicts_Validation(t *testing.T) {
+	tests := []struct {
+		name   string
+		method string
+		url    string
+		want   int
+	}{
+		{"method not allowed", http.MethodPost, "/api/v1/policy-bindings/conflicts?policy_id=p&group_id=g", http.StatusMethodNotAllowed},
+		{"missing policy", http.MethodGet, "/api/v1/policy-bindings/conflicts?group_id=g", http.StatusBadRequest},
+		{"missing group", http.MethodGet, "/api/v1/policy-bindings/conflicts?policy_id=p", http.StatusBadRequest},
+		{"bad priority", http.MethodGet, "/api/v1/policy-bindings/conflicts?policy_id=p&group_id=g&priority=x", http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler := &PolicyBindingHandler{}
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, httptest.NewRequest(tt.method, tt.url, http.NoBody))
+			if rr.Code != tt.want {
+				t.Errorf("status = %d, want %d", rr.Code, tt.want)
+			}
+		})
+	}
+}

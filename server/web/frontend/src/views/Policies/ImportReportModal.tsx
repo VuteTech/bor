@@ -14,6 +14,8 @@ import {
   FormSelect,
   FormSelectOption,
   Label,
+  List,
+  ListItem,
   Modal,
   ModalBody,
   ModalFooter,
@@ -24,6 +26,7 @@ import {
 import { Table, Thead, Tbody, Tr, Th, Td } from "@patternfly/react-table";
 
 import { LiveAlert } from "../../components/LiveAlert";
+import { ConflictItem } from "../../components/BindingConflictGuard";
 import type { ImportReport, OnConflict } from "../../apiClient/exportApi";
 
 interface ImportReportModalProps {
@@ -112,6 +115,35 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
               ))}
             </Tbody>
           </Table>
+        </div>
+      )}
+      {report && !completedMessage && report.ok && (report.conflicts?.length ?? 0) > 0 && (
+        <div style={{ marginTop: "1rem" }}>
+          <LiveAlert
+            variant="warning"
+            isInline
+            id="import-conflict-alert"
+            title="Warning: some bindings would set conflicting values at the same priority"
+          >
+            New policies are imported as drafts and new bindings are disabled, so these conflicts take
+            effect once the policies are released and the bindings enabled; a changed priority of a
+            binding that is already enabled takes effect with the import. Nodes then apply neither value
+            for the conflicting settings and report an error on both policies. You can import anyway and
+            give one binding a different priority afterwards.
+          </LiveAlert>
+          <List aria-label="Bindings with conflicts" style={{ marginTop: "0.5rem" }}>
+            {(report.conflicts ?? []).map((w) => (
+              <ListItem key={`${w.doc}-${w.name}`}>
+                Document {w.doc}: <strong>{w.policy_name}</strong> bound to <strong>{w.group_name}</strong> conflicts
+                with:
+                <List aria-label={`Conflicts of document ${w.doc}`}>
+                  {w.conflicts.map((c, i) => (
+                    <ConflictItem key={`${c.policy_name}-${c.group_id}-${i}`} conflict={c} />
+                  ))}
+                </List>
+              </ListItem>
+            ))}
+          </List>
         </div>
       )}
       {report && !completedMessage && (

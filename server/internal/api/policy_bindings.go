@@ -6,10 +6,13 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 
+	"github.com/VuteTech/Bor/server/internal/bindingconflict"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/services"
 )
@@ -158,6 +161,11 @@ func (h *PolicyBindingHandler) Create(w http.ResponseWriter, r *http.Request) {
 func (h *PolicyBindingHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	id := extractBindingIDFromPath(r.URL.Path)
 
+	if id == "conflicts" {
+		h.Conflicts(w, r)
+		return
+	}
+
 	if id == "" {
 		switch r.Method {
 		case http.MethodGet:
@@ -180,6 +188,81 @@ func (h *PolicyBindingHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	default:
 		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
 	}
+}
+
+// Conflicts handles GET /api/v1/policy-bindings/conflicts. It answers
+// which other policies would set a key differently on the same nodes at
+// the same priority if policy_id were bound to group_id at priority.
+// The answer is advice for the console: nothing is refused because of it.
+func (h *PolicyBindingHandler) Conflicts(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+		return
+	}
+	q := r.URL.Query()
+	policyID, groupID := q.Get("policy_id"), q.Get("group_id")
+	if policyID == "" || groupID == "" {
+		http.Error(w, `{"error":"policy_id and group_id are required"}`, http.StatusBadRequest)
+		return
+	}
+	priority := 0
+	if raw := q.Get("priority"); raw != "" {
+		p, err := strconv.Atoi(raw)
+		if err != nil {
+			http.Error(w, `{"error":"priority must be a number"}`, http.StatusBadRequest)
+			return
+		}
+		priority = p
+	}
+
+	viewScope := requestScope(r, "binding", "view")
+	if !viewScope.Allows(groupID) {
+		http.Error(w, `{"error":"node group not found"}`, http.StatusNotFound)
+		return
+	}
+	canBind, err := h.callerCanBindPolicy(r, policyID)
+	if err != nil {
+		log.Printf("Failed to check policy visibility for binding conflicts: %v", err)
+		http.Error(w, `{"error":"failed to check policy scope"}`, http.StatusInternalServerError)
+		return
+	}
+	if !canBind {
+		http.Error(w, `{"error":"policy not found"}`, http.StatusNotFound)
+		return
+	}
+
+	conflicts, err := h.findConflicts(r, policyID, groupID, priority, q.Get("exclude_binding_id"))
+	if err != nil {
+		log.Printf("Failed to find binding conflicts: %v", err)
+		http.Error(w, `{"error":"failed to find binding conflicts"}`, http.StatusInternalServerError)
+		return
+	}
+	visible := make([]models.BindingConflict, 0, len(conflicts))
+	for i := range conflicts {
+		if viewScope.Allows(conflicts[i].GroupID) {
+			visible = append(visible, conflicts[i])
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(visible); err != nil {
+		log.Printf("Failed to encode binding conflicts response: %v", err)
+	}
+}
+
+// findConflicts returns the released policies of the same type that reach
+// nodes of the group through an enabled binding of the same priority and
+// set at least one key differently from the policy.
+func (h *PolicyBindingHandler) findConflicts(r *http.Request, policyID, groupID string, priority int, excludeBindingID string) ([]models.BindingConflict, error) {
+	in, err := h.bindingSvc.LoadConflictInputs(r.Context(), policyID, groupID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load conflict inputs: %w", err)
+	}
+	return bindingconflict.Detect(
+		bindingconflict.Query{Policy: in.Policy, GroupID: groupID, Priority: priority, ExcludeBindingID: excludeBindingID},
+		in.Bindings, in.SharedNodes,
+		func(id string) (*models.Policy, error) { return h.bindingSvc.GetPolicy(r.Context(), id) },
+	)
 }
 
 // Get handles GET /api/v1/policy-bindings/{id}

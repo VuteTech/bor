@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -577,5 +578,79 @@ func TestScanSystemdUnits(t *testing.T) {
 	}
 	if !proto.Equal(fstrim, fstrim) {
 		t.Error("sanity")
+	}
+}
+
+func TestMergeSystemdPoliciesTies(t *testing.T) {
+	task := func(cmd string) *pb.SystemdTask {
+		return &pb.SystemdTask{Name: "cleanup", Trigger: trBoot, ExecStart: []string{cmd}}
+	}
+	a := SystemdEntry{ID: "a", Name: "A", Priority: 5, Policy: &pb.SystemdPolicy{
+		Units: []*pb.SystemdUnit{
+			{Name: "fstrim.timer", DropIn: &pb.SystemdDropIn{Timer: &pb.SystemdTimerSettings{OnCalendar: []string{"daily"}}}},
+			{Name: "cups.service", DropIn: &pb.SystemdDropIn{
+				Service: &pb.SystemdServiceSettings{Restart: "always", MemoryMax: "1G", NoNewPrivileges: boolPtr(true), Environment: []string{"A=one", "B=same"}},
+				Raw:     []*pb.SystemdDirective{{Section: "Unit", Key: "Description", Values: []string{"from a"}}},
+			}},
+		},
+		Tasks: []*pb.SystemdTask{task("/usr/bin/true")},
+	}}
+	b := SystemdEntry{ID: "b", Name: "B", Priority: 5, Policy: &pb.SystemdPolicy{
+		Units: []*pb.SystemdUnit{
+			{Name: "fstrim.timer", DropIn: &pb.SystemdDropIn{Timer: &pb.SystemdTimerSettings{OnCalendar: []string{"weekly"}}}},
+			{Name: "cups.service", DropIn: &pb.SystemdDropIn{
+				Service: &pb.SystemdServiceSettings{Restart: "on-failure", MemoryMax: "1G", NoNewPrivileges: boolPtr(false), Environment: []string{"A=two", "B=same"}},
+				Raw:     []*pb.SystemdDirective{{Section: "Unit", Key: "Description", Values: []string{"from b"}}},
+			}},
+		},
+		Tasks: []*pb.SystemdTask{task("/usr/bin/false")},
+	}}
+	low := SystemdEntry{ID: "low", Name: "Low", Priority: 1, Policy: &pb.SystemdPolicy{
+		Units: []*pb.SystemdUnit{{Name: "cups.service", DropIn: &pb.SystemdDropIn{Service: &pb.SystemdServiceSettings{Restart: "no", TasksMax: "10"}}}},
+	}}
+
+	// The order of the entries must not change the result.
+	for _, entries := range [][]SystemdEntry{{a, b, low}, {low, b, a}} {
+		d := MergeSystemdPolicies(entries)
+
+		if d.Tasks["cleanup"] != nil || d.TaskConflicts["cleanup"] == nil {
+			t.Fatalf("a task defined differently at the same priority must not be deployed: %+v", d.Tasks["cleanup"])
+		}
+		if c := d.TaskConflicts["cleanup"]; len(c.Policies) != 2 || c.Policies[0].ID != "a" || c.Policies[1].ID != "b" {
+			t.Errorf("task conflict policies = %+v", c.Policies)
+		}
+
+		ft := d.Units["fstrim.timer"]
+		if ft.Timer != nil || len(ft.Conflicts) != 1 || ft.Conflicts[0].Key != "timer settings" {
+			t.Errorf("fstrim: timer blocks in conflict must not apply: %+v conflicts %+v", ft.Timer, ft.Conflicts)
+		}
+
+		cs := d.Units["cups.service"]
+		if cs.Service.GetRestart() != "" || cs.Service.NoNewPrivileges != nil || len(cs.Raw) != 0 {
+			t.Errorf("cups: settings in conflict must not apply: %+v raw %+v", cs.Service, cs.Raw)
+		}
+		if cs.Service.GetMemoryMax() != "1G" || cs.Service.GetTasksMax() != "10" {
+			t.Errorf("cups: settings without a conflict must apply: %+v", cs.Service)
+		}
+		if len(cs.Service.GetEnvironment()) != 1 || cs.Service.GetEnvironment()[0] != "B=same" {
+			t.Errorf("cups: environment = %v, want only B=same", cs.Service.GetEnvironment())
+		}
+		if _, ok := cs.ServiceBy["Restart"]; ok {
+			t.Error("cups: nobody wins a directive in conflict")
+		}
+		keys := map[string]bool{}
+		for _, c := range cs.Conflicts {
+			keys[c.Key] = true
+		}
+		want := map[string]bool{"Restart": true, "NoNewPrivileges": true, "Environment A": true, "Unit/Description": true}
+		if !reflect.DeepEqual(keys, want) {
+			t.Errorf("cups conflicts = %v, want %v", keys, want)
+		}
+		if note := systemdConflictNote(cs.Conflicts, "a"); !strings.Contains(note, `Restart: conflicting values from policies "A" and "B" at the same priority 5`) {
+			t.Errorf("conflict note = %q", note)
+		}
+		if note := systemdConflictNote(cs.Conflicts, "low"); note != "" {
+			t.Errorf("a lower-priority policy is not part of the conflict, got %q", note)
+		}
 	}
 }

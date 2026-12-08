@@ -556,9 +556,12 @@ All KDE Plasma policies that apply to a node are written into the same set
 of files:
 
 - Each key is written once. When two policies set the same key, the policy
-  with the **higher** binding priority wins; with equal priority the
-  policy with the lexically smaller ID wins, so the result does not depend
-  on the order in which changes arrive.
+  with the **higher** binding priority wins.
+- When policies of the **same** priority set a key to different values,
+  the key is not written and both policies report an **Error** for it, so
+  the result never depends on the order in which changes arrive. The same
+  holds for two different desktop layouts and two different Konsole
+  profiles of one scope: neither is deployed.
 - The losing policy reports that setting as **Inapplicable** with the
   message "Overridden by higher-priority policy *name*; applied value:
   ..." on the compliance page. If both policies set the same value, both

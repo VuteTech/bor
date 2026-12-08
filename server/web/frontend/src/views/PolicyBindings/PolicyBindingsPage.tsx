@@ -7,6 +7,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { LiveAlert } from "../../components/LiveAlert";
 import { BorEmptyState } from "../../components/BorEmptyState";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { useBindingConflictGuard } from "../../components/BindingConflictGuard";
 import { useToast } from "../../components/ToastHost";
 import {
   PageSection,
@@ -73,6 +74,7 @@ export const PolicyBindingsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const { addToast } = useToast();
+  const { guard, conflictModal } = useBindingConflictGuard();
 
   // Search + client-side sort
   const [searchText, setSearchText] = useState("");
@@ -231,38 +233,72 @@ export const PolicyBindingsPage: React.FC = () => {
     await loadFormData();
   };
 
+  const saveEditedBinding = async (binding: PolicyBinding) => {
+    try {
+      setFormSaving(true);
+      setFormError(null);
+      await updateBinding(binding.id, {
+        state: formState,
+        priority: formPriority,
+      });
+      setIsFormOpen(false);
+      addToast({ variant: "success", title: "Binding updated" });
+      loadBindings();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to save");
+    } finally {
+      setFormSaving(false);
+    }
+  };
+
+  const saveNewBinding = async () => {
+    try {
+      setFormSaving(true);
+      setFormError(null);
+      await createBinding({ policy_id: formPolicyId, group_id: formGroupId, priority: formPriority });
+      setIsFormOpen(false);
+      addToast({ variant: "success", title: "Binding created" });
+      loadBindings();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to save");
+    } finally {
+      setFormSaving(false);
+    }
+  };
+
+  // Both saves first ask whether another policy of the same type would set
+  // different values at this priority on the same nodes; the answer is a
+  // warning the administrator can pass.
   const handleFormSave = async () => {
     if (editingBinding) {
-      try {
-        setFormSaving(true);
-        setFormError(null);
-        await updateBinding(editingBinding.id, {
-          state: formState,
-          priority: formPriority,
-        });
-        setIsFormOpen(false);
-        addToast({ variant: "success", title: "Binding updated" });
-        loadBindings();
-      } catch (err) {
-        setFormError(err instanceof Error ? err.message : "Failed to save");
-      } finally {
-        setFormSaving(false);
+      const binding = editingBinding;
+      const changed = formPriority !== binding.priority || formState !== binding.state;
+      if (!changed || formState !== "enabled") {
+        await saveEditedBinding(binding);
+        return;
       }
+      setFormSaving(true);
+      await guard(
+        [{
+          policy_id: binding.policy_id,
+          group_id: binding.group_id,
+          priority: formPriority,
+          exclude_binding_id: binding.id,
+        }],
+        "Save anyway",
+        () => saveEditedBinding(binding),
+      );
+      setFormSaving(false);
     } else {
       if (!formPolicyId) { setFormError("Policy is required"); return; }
       if (!formGroupId)  { setFormError("Group is required"); return; }
-      try {
-        setFormSaving(true);
-        setFormError(null);
-        await createBinding({ policy_id: formPolicyId, group_id: formGroupId, priority: formPriority });
-        setIsFormOpen(false);
-        addToast({ variant: "success", title: "Binding created" });
-        loadBindings();
-      } catch (err) {
-        setFormError(err instanceof Error ? err.message : "Failed to save");
-      } finally {
-        setFormSaving(false);
-      }
+      setFormSaving(true);
+      await guard(
+        [{ policy_id: formPolicyId, group_id: formGroupId, priority: formPriority }],
+        "Bind anyway",
+        saveNewBinding,
+      );
+      setFormSaving(false);
     }
   };
 
@@ -334,13 +370,26 @@ export const PolicyBindingsPage: React.FC = () => {
       applyToggle(binding, "disabled");
       return;
     }
-    // Enabling delivers the policy to every node in the group — confirm first
-    // when that affects one or more nodes.
-    if (binding.node_count > 0) {
-      setPendingEnable(binding);
-      return;
-    }
-    applyToggle(binding, "enabled");
+    // A conflict with another policy of the same priority is confirmed in
+    // its own dialog. Otherwise enabling delivers the policy to every node in
+    // the group: confirm first when that affects one or more nodes.
+    void guard(
+      [{
+        policy_id: binding.policy_id,
+        group_id: binding.group_id,
+        priority: binding.priority,
+        exclude_binding_id: binding.id,
+      }],
+      "Enable anyway",
+      () => applyToggle(binding, "enabled"),
+      () => {
+        if (binding.node_count > 0) {
+          setPendingEnable(binding);
+          return;
+        }
+        return applyToggle(binding, "enabled");
+      },
+    );
   };
 
   /* ── Open the policy in the full-page editor ──
@@ -688,6 +737,7 @@ export const PolicyBindingsPage: React.FC = () => {
         )}
       </ConfirmModal>
 
+      {conflictModal}
     </>
   );
 };

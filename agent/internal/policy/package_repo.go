@@ -14,7 +14,9 @@ import (
 	"time"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 	"github.com/godbus/dbus/v5"
+	"google.golang.org/protobuf/proto"
 )
 
 const repoManagedComment = "# This file is managed by Bor. Do not edit manually.\n# Generated: %s\n\n"
@@ -35,28 +37,26 @@ type ComplianceItem struct {
 	Message string
 }
 
-// MergePackageRepos deduplicates RepositoryEntry slices by id.
-// Entries are expected sorted ascending by priority; later (higher-priority)
-// entries overwrite earlier ones for the same id.
-func MergePackageRepos(policies []*pb.PackagePolicy) []*pb.RepositoryEntry {
-	seen := make(map[string]*pb.RepositoryEntry)
-	var order []string
-	for _, pol := range policies {
-		if pol == nil {
-			continue
-		}
-		for _, repo := range pol.GetRepositories() {
-			if _, exists := seen[repo.GetId()]; !exists {
-				order = append(order, repo.GetId())
-			}
-			seen[repo.GetId()] = repo
+// MergePackageRepos merges the repositories of the bound policies by id.
+// The entry of the policy with the highest binding priority wins; a
+// repository that policies of the same priority define differently is not
+// written and is returned as a conflict.
+func MergePackageRepos(sources []PackagePolicySource) ([]*pb.RepositoryEntry, []prioritymerge.Conflict) {
+	r := prioritymerge.New("", func(a, b *pb.RepositoryEntry) bool { return proto.Equal(a, b) })
+	for _, s := range sortPackageSources(sources) {
+		for _, repo := range s.Policy.GetRepositories() {
+			r.Set("repo:"+repo.GetId(), s.Source, repo)
 		}
 	}
-	result := make([]*pb.RepositoryEntry, 0, len(order))
-	for _, id := range order {
-		result = append(result, seen[id])
+	values, conflicts := r.Resolve()
+	result := make([]*pb.RepositoryEntry, 0, len(values))
+	for _, v := range values {
+		result = append(result, v.Value)
 	}
-	return result
+	for i := range conflicts {
+		conflicts[i].Schema = conflicts[i].Key
+	}
+	return result, conflicts
 }
 
 // SyncAllRepos writes managed repository and GPG key files for the given

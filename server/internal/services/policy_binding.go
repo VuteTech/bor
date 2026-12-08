@@ -146,3 +146,51 @@ func (s *PolicyBindingService) HasEnabledBinding(ctx context.Context, policyID s
 	}
 	return count > 0, nil
 }
+
+// ConflictInputs is what a conflict check for one binding needs: the
+// policy, every binding, and for each node group the number of nodes it
+// shares with the binding's group.
+type ConflictInputs struct {
+	Policy      *models.Policy
+	Bindings    []*models.PolicyBindingWithDetails
+	SharedNodes map[string]int
+}
+
+// LoadConflictInputs gathers the data for a conflict check of policyID
+// bound to groupID.
+func (s *PolicyBindingService) LoadConflictInputs(ctx context.Context, policyID, groupID string) (*ConflictInputs, error) {
+	if policyID == "" {
+		return nil, fmt.Errorf("policy_id is required")
+	}
+	if groupID == "" {
+		return nil, fmt.Errorf("group_id is required")
+	}
+	policy, err := s.policyRepo.GetByID(ctx, policyID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load policy: %w", err)
+	}
+	if policy == nil {
+		return nil, fmt.Errorf("policy not found")
+	}
+	bindings, err := s.repo.ListAll(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list bindings: %w", err)
+	}
+	shared, err := s.repo.SharedNodeCounts(ctx, groupID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to find overlapping groups: %w", err)
+	}
+	return &ConflictInputs{Policy: policy, Bindings: bindings, SharedNodes: shared}, nil
+}
+
+// SharedNodeCounts returns, for every node group that has a node in common
+// with groupID, the number of nodes they share.
+func (s *PolicyBindingService) SharedNodeCounts(ctx context.Context, groupID string) (map[string]int, error) {
+	return s.repo.SharedNodeCounts(ctx, groupID)
+}
+
+// GetPolicy returns a policy with its content, or nil when it does not
+// exist.
+func (s *PolicyBindingService) GetPolicy(ctx context.Context, id string) (*models.Policy, error) {
+	return s.policyRepo.GetByID(ctx, id)
+}

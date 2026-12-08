@@ -302,8 +302,11 @@ merged:
 - Packages are deduplicated by **name**; the higher-priority entry wins for
   state, version and optional (so a higher-priority **Absent** overrides a
   lower-priority **Present**).
-- **Refresh package cache** and **Allow downgrade** are taken from the
-  highest-priority policy.
+- When policies of the **same** priority define a package or a repository
+  differently, both report an **Error** for it. The package is left as it
+  is on the node; the repository file is not written.
+- **Refresh package cache** and **Allow downgrade** are on when a policy of
+  the highest priority turns them on.
 
 ## Compliance
 
@@ -375,7 +378,7 @@ After each sync the agent logs
 | `failed to render repo file: baseurl or mirrorlist is required` (or `apt_uri is required`) | A repository entry of another distribution family reached this node. Split the policy by family. |
 | Package not found right after adding its repository | Keep **Refresh package cache** on so the new repository's metadata is downloaded first. Check that the repository's key is correct. |
 | Install fails with a signature or trust error | The repository's key is missing or wrong. The agent only installs trusted packages. |
-| A package keeps flipping between versions | Two policies disagree; check binding priorities. |
+| **Error**: "conflicting values from policies ..." | Two policies of the same priority want the package or repository in different states. Raise the priority of one binding. |
 | PPA or COPR import shows a warning | The key could not be fetched. Retry later or attach the key manually. |
 
 ## Security considerations

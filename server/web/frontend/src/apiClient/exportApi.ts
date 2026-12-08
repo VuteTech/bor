@@ -6,6 +6,7 @@
 // (docs/policy-export-import-plan.md).
 
 import { authHeaders } from "./authApi";
+import type { BindingConflict } from "./bindingsApi";
 
 export interface ImportDocResult {
   doc: number;
@@ -13,6 +14,15 @@ export interface ImportDocResult {
   name: string;
   status: "created" | "updated" | "skipped" | "error";
   message?: string;
+}
+
+/** A binding of the bundle that would conflict with other policies. */
+export interface ImportConflictWarning {
+  doc: number;
+  name: string;
+  policy_name: string;
+  group_name: string;
+  conflicts: BindingConflict[];
 }
 
 export interface ImportReport {
@@ -23,6 +33,8 @@ export interface ImportReport {
   skipped: number;
   errors: number;
   results: ImportDocResult[];
+  /** Dry runs only: bindings that would set conflicting values. */
+  conflicts?: ImportConflictWarning[];
 }
 
 export type OnConflict = "error" | "skip" | "new-version";

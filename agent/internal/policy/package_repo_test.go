@@ -15,14 +15,14 @@ import (
 // ── MergePackageRepos ─────────────────────────────────────────────────────────
 
 func TestMergePackageRepos_Empty(t *testing.T) {
-	result := MergePackageRepos(nil)
+	result, _ := MergePackageRepos(nil)
 	if len(result) != 0 {
 		t.Errorf("expected 0 repos, got %d", len(result))
 	}
 }
 
 func TestMergePackageRepos_NilPolicySkipped(t *testing.T) {
-	result := MergePackageRepos([]*pb.PackagePolicy{nil})
+	result, _ := MergePackageRepos(packageTestSources(nil))
 	if len(result) != 0 {
 		t.Errorf("expected 0 repos for nil policy, got %d", len(result))
 	}
@@ -34,7 +34,7 @@ func TestMergePackageRepos_SinglePolicy(t *testing.T) {
 			{Id: "chrome", Name: "Google Chrome"},
 		},
 	}
-	result := MergePackageRepos([]*pb.PackagePolicy{pol})
+	result, _ := MergePackageRepos(packageTestSources(pol))
 	if len(result) != 1 {
 		t.Fatalf("expected 1 repo, got %d", len(result))
 	}
@@ -54,7 +54,7 @@ func TestMergePackageRepos_LaterEntryOverrides(t *testing.T) {
 			{Id: "chrome", Name: "New Name"},
 		},
 	}
-	result := MergePackageRepos([]*pb.PackagePolicy{p1, p2})
+	result, _ := MergePackageRepos(packageTestSources(p1, p2))
 	if len(result) != 1 {
 		t.Fatalf("expected 1 repo after merge, got %d", len(result))
 	}
@@ -70,7 +70,7 @@ func TestMergePackageRepos_DifferentIDsPreserved(t *testing.T) {
 	p2 := &pb.PackagePolicy{
 		Repositories: []*pb.RepositoryEntry{{Id: "firefox"}},
 	}
-	result := MergePackageRepos([]*pb.PackagePolicy{p1, p2})
+	result, _ := MergePackageRepos(packageTestSources(p1, p2))
 	if len(result) != 2 {
 		t.Errorf("expected 2 repos, got %d", len(result))
 	}
@@ -83,7 +83,7 @@ func TestMergePackageRepos_OrderPreservedFirstSeen(t *testing.T) {
 			{Id: "a-repo"},
 		},
 	}
-	result := MergePackageRepos([]*pb.PackagePolicy{pol})
+	result, _ := MergePackageRepos(packageTestSources(pol))
 	if len(result) != 2 {
 		t.Fatalf("expected 2 repos, got %d", len(result))
 	}

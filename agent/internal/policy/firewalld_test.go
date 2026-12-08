@@ -145,7 +145,10 @@ func TestMergeFirewalldEntries(t *testing.T) {
 			Zone: "", Services: []string{"dns"}, // resolves to default zone
 		}},
 	}
-	byZone := mergeFirewalldEntries(entries, "home")
+	byZone, conflicts := mergeFirewalldEntries(entries, "home")
+	if len(conflicts) != 0 {
+		t.Errorf("unexpected conflicts: %+v", conflicts)
+	}
 
 	pub := byZone["public"]
 	if pub == nil {
@@ -190,5 +193,32 @@ func TestListBorManagedFirewalldFiles(t *testing.T) {
 	}
 	if len(got) != 1 || got[0] != managed {
 		t.Errorf("got %v, want [%s]", got, managed)
+	}
+}
+
+func TestMergeFirewalldEntriesTargetTie(t *testing.T) {
+	entries := []FirewalldEntry{
+		{ID: "b", Name: "B", Priority: 10, Policy: &pb.FirewalldPolicy{Zone: "public", Services: []string{"ssh"}, Target: "DROP"}},
+		{ID: "a", Name: "A", Priority: 10, Policy: &pb.FirewalldPolicy{Zone: "public", Services: []string{"http"}, Target: "REJECT"}},
+		{ID: "low", Name: "Low", Priority: 1, Policy: &pb.FirewalldPolicy{Zone: "public", Target: "ACCEPT"}},
+		{ID: "c", Name: "C", Priority: 10, Policy: &pb.FirewalldPolicy{Zone: "work", Target: "DROP"}},
+		{ID: "d", Name: "D", Priority: 10, Policy: &pb.FirewalldPolicy{Zone: "work", Target: "DROP"}},
+	}
+	byZone, conflicts := mergeFirewalldEntries(entries, "home")
+	if got := byZone["public"].target; got != "" {
+		t.Errorf("public target = %q, want none on a conflict", got)
+	}
+	if len(byZone["public"].services) != 2 {
+		t.Errorf("services must still be a union, got %v", byZone["public"].services)
+	}
+	if got := byZone["work"].target; got != "DROP" {
+		t.Errorf("work target = %q, want DROP (same value twice)", got)
+	}
+	if len(conflicts) != 1 || conflicts[0].Schema != firewalldItemTarget || conflicts[0].Key != "public" ||
+		len(conflicts[0].Policies) != 2 || conflicts[0].Policies[0].ID != "a" || conflicts[0].Policies[1].ID != "b" {
+		t.Errorf("conflicts = %+v", conflicts)
+	}
+	if got := FirewalldConflicts(entries, "home"); len(got) != 1 {
+		t.Errorf("FirewalldConflicts = %+v", got)
 	}
 }

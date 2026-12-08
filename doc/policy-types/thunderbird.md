@@ -120,9 +120,10 @@ This lets Thunderbird use Kerberos (SPNEGO) with servers under
 ## How multiple Thunderbird policies are merged
 
 Merging works exactly as for [Firefox](firefox.md#how-multiple-firefox-policies-are-merged):
-composite settings are merged field by field, lists are concatenated, and
-when two policies set the same single value differently the result is not
-defined. Binding priority is not used. Keep each setting in one policy.
+composite settings are merged field by field, lists are combined, and when
+two policies set the same single value differently the policy with the
+higher binding priority wins. With the same priority the setting is not
+written and both policies report an **Error**.
 
 ## What users see
 

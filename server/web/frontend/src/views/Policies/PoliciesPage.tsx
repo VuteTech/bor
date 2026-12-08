@@ -43,6 +43,8 @@ import { downloadPolicyExport, importPolicies, ImportReport, OnConflict } from "
 import { ImportReportModal } from "./ImportReportModal";
 import { useToast } from "../../components/ToastHost";
 import { LiveAlert } from "../../components/LiveAlert";
+import { useBindingConflictGuard } from "../../components/BindingConflictGuard";
+import { enabledBindingChecks } from "../../apiClient/bindingsApi";
 import { BorEmptyState } from "../../components/BorEmptyState";
 import { BorToolbar } from "../../components/BorToolbar";
 import { PolicyTypeIcon } from "../../components/PolicyTypeIcon";
@@ -142,6 +144,7 @@ export const PoliciesPage: React.FC = () => {
 
   // Export / import (bor.dev/v1 YAML bundles)
   const { addToast } = useToast();
+  const { guard, conflictModal } = useBindingConflictGuard();
   const importFileRef = useRef<HTMLInputElement>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importFileName, setImportFileName] = useState("");
@@ -276,6 +279,22 @@ export const PoliciesPage: React.FC = () => {
     setConfirmLifecycle(null);
     confirmTriggerRef.current?.focus();
     confirmTriggerRef.current = null;
+  };
+
+  // A release can put enabled bindings of these policies in conflict with
+  // another policy of the same priority: warn before it happens.
+  const confirmedLifecycle = async (c: { action: LifecycleAction; policies: Policy[]; skipped: number }) => {
+    if (c.action !== "release") {
+      await runLifecycle(c.action, c.policies, c.skipped);
+      return;
+    }
+    setLifecycleLoading(true);
+    await guard(
+      () => enabledBindingChecks(c.policies.map((p) => p.id)),
+      "Release anyway",
+      () => runLifecycle(c.action, c.policies, c.skipped),
+    );
+    setLifecycleLoading(false);
   };
 
   const runLifecycle = async (action: LifecycleAction, targets: Policy[], skipped = 0) => {
@@ -958,10 +977,7 @@ export const PoliciesPage: React.FC = () => {
             variant={confirmLifecycle?.action === "archive" ? "warning" : "primary"}
             isLoading={lifecycleLoading}
             isDisabled={lifecycleLoading || !confirmLifecycle}
-            onClick={() =>
-              confirmLifecycle &&
-              runLifecycle(confirmLifecycle.action, confirmLifecycle.policies, confirmLifecycle.skipped)
-            }
+            onClick={() => confirmLifecycle && confirmedLifecycle(confirmLifecycle)}
           >
             {confirmLifecycle?.action === "release" ? "Release" : "Archive"}
           </Button>
@@ -970,6 +986,8 @@ export const PoliciesPage: React.FC = () => {
           </Button>
         </ModalFooter>
       </Modal>
+
+      {conflictModal}
     </>
   );
 };

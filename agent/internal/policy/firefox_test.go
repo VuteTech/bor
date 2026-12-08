@@ -12,60 +12,9 @@ import (
 	"testing"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
-	"google.golang.org/protobuf/proto"
 )
 
 func boolPtr(b bool) *bool { return &b }
-
-func TestMergeFirefoxProtos_SinglePolicy(t *testing.T) {
-	policies := []*pb.FirefoxPolicy{
-		{DisableTelemetry: boolPtr(true), DisablePocket: boolPtr(true)},
-	}
-	merged := MergeFirefoxProtos(policies)
-	if !merged.GetDisableTelemetry() {
-		t.Error("expected DisableTelemetry to be true")
-	}
-	if !merged.GetDisablePocket() {
-		t.Error("expected DisablePocket to be true")
-	}
-}
-
-func TestMergeFirefoxProtos_LaterOverwritesEarlier(t *testing.T) {
-	policies := []*pb.FirefoxPolicy{
-		{DisableTelemetry: boolPtr(false)},
-		{DisableTelemetry: boolPtr(true)},
-	}
-	merged := MergeFirefoxProtos(policies)
-	if !merged.GetDisableTelemetry() {
-		t.Error("expected later policy to overwrite earlier")
-	}
-}
-
-func TestMergeFirefoxProtos_RepeatedFieldsAppended(t *testing.T) {
-	policies := []*pb.FirefoxPolicy{
-		{Extensions: &pb.FirefoxExtensions{Install: []string{"ext1@example.com"}}},
-		{Extensions: &pb.FirefoxExtensions{Install: []string{"ext2@example.com"}}},
-	}
-	merged := MergeFirefoxProtos(policies)
-	if len(merged.GetExtensions().GetInstall()) != 2 {
-		t.Errorf("expected 2 extensions, got %d", len(merged.GetExtensions().GetInstall()))
-	}
-}
-
-func TestMergeFirefoxProtos_NilSkipped(t *testing.T) {
-	policies := []*pb.FirefoxPolicy{nil, {DisableTelemetry: boolPtr(true)}, nil}
-	merged := MergeFirefoxProtos(policies)
-	if !merged.GetDisableTelemetry() {
-		t.Error("expected DisableTelemetry to be true")
-	}
-}
-
-func TestMergeFirefoxProtos_Empty(t *testing.T) {
-	merged := MergeFirefoxProtos(nil)
-	if !proto.Equal(merged, &pb.FirefoxPolicy{}) {
-		t.Error("expected empty merged policy")
-	}
-}
 
 func TestSyncFirefoxPoliciesFromProto_WritesPoliciesJSON(t *testing.T) {
 	dir := t.TempDir()
@@ -74,7 +23,7 @@ func TestSyncFirefoxPoliciesFromProto_WritesPoliciesJSON(t *testing.T) {
 	policies := []*pb.FirefoxPolicy{
 		{DisableTelemetry: boolPtr(true), DisablePocket: boolPtr(false)},
 	}
-	if err := SyncFirefoxPoliciesFromProto(target, policies); err != nil {
+	if _, err := SyncFirefoxPoliciesFromProto(target, browserTestEntries(policies)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -114,7 +63,7 @@ func TestSyncFirefoxPoliciesFromProto_PascalCaseKeys(t *testing.T) {
 			},
 		},
 	}
-	if err := SyncFirefoxPoliciesFromProto(target, policies); err != nil {
+	if _, err := SyncFirefoxPoliciesFromProto(target, browserTestEntries(policies)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -158,14 +107,14 @@ func TestSyncFirefoxPoliciesFromProto_RestoresOnEmpty(t *testing.T) {
 	}
 
 	// Write managed policies first so a backup is created
-	if err := SyncFirefoxPoliciesFromProto(target, []*pb.FirefoxPolicy{
+	if _, err := SyncFirefoxPoliciesFromProto(target, browserTestEntries([]*pb.FirefoxPolicy{
 		{DisableTelemetry: boolPtr(true)},
-	}); err != nil {
+	})); err != nil {
 		t.Fatal(err)
 	}
 
 	// Now sync with empty list — should restore original
-	if err := SyncFirefoxPoliciesFromProto(target, nil); err != nil {
+	if _, err := SyncFirefoxPoliciesFromProto(target, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -183,9 +132,9 @@ func TestSyncFirefoxFlatpakPoliciesFromProto_RemovesOnEmpty(t *testing.T) {
 	target := filepath.Join(dir, "policies.json")
 
 	// Write a managed file first
-	if err := SyncFirefoxFlatpakPoliciesFromProto(target, []*pb.FirefoxPolicy{
+	if err := SyncFirefoxFlatpakPoliciesFromProto(target, browserTestEntries([]*pb.FirefoxPolicy{
 		{DisableTelemetry: boolPtr(true)},
-	}); err != nil {
+	})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(target); err != nil {

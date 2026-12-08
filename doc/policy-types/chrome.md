@@ -152,12 +152,15 @@ All Chrome policies that apply to a node are combined into one
 - Settings set by only one policy are copied as they are.
 - Object settings (for example **Extension Settings**) are merged key by
   key.
-- Lists are concatenated: two policies with URL block lists produce one
-  list with all entries.
-- When two policies set the same single value differently, the result is
-  **not defined**; binding priority is not used for this type.
+- Lists are combined: two policies with URL block lists produce one
+  list with all entries, each once, whatever the priorities.
+- When two policies set the same single value differently, the policy with
+  the **higher** binding priority wins.
+- When those two policies have the **same** priority, the setting is not
+  written at all and both policies report an **Error** naming the setting
+  and the other policy. Raise the priority of one binding.
 
-Keep each setting in exactly one policy. See
+See
 [merging and conflicts](index.md#merging-and-conflicts).
 
 ## What users see

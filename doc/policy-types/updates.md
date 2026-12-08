@@ -233,8 +233,10 @@ wins as a whole (always over when needed over never, with its window and
 switches), holds are a union, **Remove unused dependencies** and
 **Treat nodes without an engine as non-compliant** are on when any policy
 sets them, and the engine is installed unless a policy switches it off.
-Two schedules with different expressions at equal priority are a conflict:
-neither applies and both policies report an error item. The fwupd refresh
+Two different schedules at equal priority are a conflict: neither applies
+and both policies report an error item. The same holds for two reboot
+rules that reboot equally often but differ in their window or switches,
+and for different fwupd refresh settings. Otherwise the fwupd refresh
 setting of the highest priority policy applies; pending firmware is
 reported when any policy asks. Limits are evaluated per policy: each
 policy reports its own thresholds, so two policies with different limits

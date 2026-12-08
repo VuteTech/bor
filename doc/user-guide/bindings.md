@@ -112,24 +112,56 @@ If the same policy reaches a node through several enabled bindings (the
 node is in several bound groups), the highest of those binding priorities
 is used for that policy on that node.
 
+**The rule**
+
+- For a setting that takes one value, the policy with the **higher**
+  priority wins.
+- When policies of the **same** priority set the same setting to different
+  values, nothing is applied for that setting. Both policies report an
+  **Error** on the Compliance page: `conflicting values from policies "A"
+  and "B" at the same priority N; raise one binding's priority`.
+- Lists (browser extensions, firewall services, package holds and similar)
+  are combined from all policies and cannot conflict.
+
 **How each policy type uses priority**
 
 | Policy type | Merge behavior |
 |---|---|
-| **Dconf** | Policies are applied in ascending priority, so for the same schema, path and key the policy with the **higher** priority wins. |
-| **Package** | Applied in ascending priority; for the same package or repository the **higher** priority wins. |
-| **Flatpak apps** | Higher priority wins: remotes are de-duplicated by name and apps by app ID and scope, keeping the higher-priority entry. Auto-update and uninstall-unused are enabled if any policy enables them. Installation, update interval and operation timeout come from the highest-priority policy that sets them. |
-| **Firewall** | List settings (services, ports and so on) are combined from all policies and de-duplicated; boolean settings are on if any policy turns them on; the zone target comes from the **highest**-priority policy that sets it. |
-| **Disk encryption** | `require_*` settings and recovery key escrow are on if any policy turns them on; the rotation interval takes the smallest non-zero value; everything else, including the Tang server list, comes from the **highest**-priority policy that sets it. |
+| **Firefox**, **Thunderbird**, **Chrome**, **Microsoft Edge** | Merged setting by setting into one file per product; the higher priority wins a setting. List values from all policies are combined. |
+| **KDE Plasma** | Merged key by key; the higher priority wins a key, the desktop layout and the Konsole profile. |
+| **Dconf** | For the same schema, path and key the policy with the higher priority wins. |
+| **Package** | For the same package or repository the higher priority wins. |
+| **Flatpak apps** | Remotes are de-duplicated by name and apps by app ID and scope, keeping the higher-priority entry. Auto-update and uninstall-unused are enabled if any policy enables them. Installation, update interval and operation timeout come from the highest-priority policy that sets them. |
+| **Firewall** | List settings (services, ports and so on) are combined from all policies and de-duplicated; boolean settings are on if any policy turns them on; the zone target comes from the highest-priority policy that sets it. |
+| **Disk encryption** | `require_*` settings and recovery key escrow are on if any policy turns them on; the rotation interval takes the smallest non-zero value; everything else, including the Tang server list, comes from the highest-priority policy that sets it. |
 | **Polkit** | Each policy is written to its own rules file named after its priority (`NNN-bor-<id>.rules`, zero-padded). polkitd evaluates rules files in alphabetical order and the first matching rule wins, so the policy with the **lower** priority number is evaluated first. |
 | **Session Access** | All rules from all policies are combined; priority is not used. |
-| **Firefox**, **Thunderbird**, **Chrome**, **Microsoft Edge**, **KDE Plasma** | All policies are merged into one file per product; priority is not used and the merge order is not defined. List values from several policies are combined. |
 
-!!! warning "Avoid overlapping settings"
-    For the types where priority is not used, do not configure the same
-    setting in two policies that can reach the same node: which value wins
-    is not defined. Keep such settings in a single policy, or make sure the
-    groups that receive the conflicting policies do not overlap.
+The other types follow the same rule; see
+[Merging and conflicts](../policy-types/index.md#merging-and-conflicts) for
+the full table and the cases where the stricter value wins instead.
+
+**The conflict warning**
+
+The web UI checks for such conflicts before they reach a node. When you
+create a binding, change its priority, enable it, or release a policy that
+has enabled bindings, and another released policy of the same type is
+bound with the same priority to a group that shares nodes with yours and
+sets something differently, a dialog lists:
+
+- the other policy and its group,
+- the shared priority,
+- the settings both policies set differently (where they can be listed),
+- the number of nodes that are in both groups.
+
+The [import preview](policies.md#import) shows the same information for
+the bindings of a file before it is imported.
+
+**Bind anyway** (or **Save anyway**, **Enable anyway**, **Release anyway**)
+continues; the dialog is a warning and never blocks. It is useful to
+continue while you move a setting from one policy to another. Until the
+conflict is resolved, the affected nodes apply neither value and report
+the Error.
 
 ### Example
 

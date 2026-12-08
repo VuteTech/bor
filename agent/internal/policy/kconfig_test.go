@@ -161,20 +161,107 @@ func TestMergeKConfigPolicies_PriorityWins(t *testing.T) {
 	}
 }
 
-func TestMergeKConfigPolicies_TieBrokenByID(t *testing.T) {
+func TestMergeKConfigPolicies_TieIsConflict(t *testing.T) {
 	sources := []KConfigPolicySource{
-		{ID: "b-policy", Name: "B", Priority: 5, Policy: &pb.KConfigPolicy{IconTheme: kcStr("from-b")}},
+		{ID: "b-policy", Name: "B", Priority: 5, Policy: &pb.KConfigPolicy{IconTheme: kcStr("from-b"), RunCommand: kcBool(false)}},
 		{ID: "a-policy", Name: "A", Priority: 5, Policy: &pb.KConfigPolicy{IconTheme: kcStr("from-a")}},
+		{ID: "low", Name: "Low", Priority: 1, Policy: &pb.KConfigPolicy{IconTheme: kcStr("from-low")}},
 	}
+	want := `conflicting values from policies "A" and "B" at the same priority 5; raise one binding's priority`
 
 	// Run twice with different input order: the result must not change.
-	for _, order := range [][]KConfigPolicySource{sources, {sources[1], sources[0]}} {
+	for _, order := range [][]KConfigPolicySource{sources, {sources[2], sources[1], sources[0]}} {
 		res, err := MergeKConfigPolicies(order, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(res.Files["kdeglobals"]), "Theme=from-a") {
-			t.Errorf("tie should be broken by policy ID (a-policy wins), got:\n%s", res.Files["kdeglobals"])
+		content := string(res.Files["kdeglobals"])
+		if strings.Contains(content, "Theme=") {
+			t.Errorf("a key in conflict must not be written, got:\n%s", content)
+		}
+		if !strings.Contains(content, "run_command") {
+			t.Errorf("keys outside the conflict must still be written, got:\n%s", content)
+		}
+		for _, id := range []string{"a-policy", "b-policy"} {
+			var found bool
+			for _, it := range res.Items[id] {
+				if it.Key != "[Icons] Theme" {
+					continue
+				}
+				found = true
+				if it.Status != pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR || it.Message != want {
+					t.Errorf("policy %s: got %v %q, want an error with %q", id, it.Status, it.Message, want)
+				}
+			}
+			if !found {
+				t.Errorf("policy %s: no item for the key in conflict: %+v", id, res.Items[id])
+			}
+		}
+		low := res.Items["low"]
+		if len(low) != 1 || low[0].Status != pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE || !strings.Contains(low[0].Message, "in conflict") {
+			t.Errorf("lower-priority policy should be inapplicable, got %+v", low)
+		}
+	}
+}
+
+func TestMergeKConfigPolicies_LayoutTieIsConflict(t *testing.T) {
+	sources := []KConfigPolicySource{
+		{ID: "aaaa1111", Name: "Branding A", Priority: 3, Policy: &pb.KConfigPolicy{Layout: &pb.KConfigLayout{WallpaperImage: "/a.png"}}},
+		{ID: "bbbb2222", Name: "Branding B", Priority: 3, Policy: &pb.KConfigPolicy{Layout: &pb.KConfigLayout{WallpaperImage: "/b.png"}}},
+	}
+	res, err := MergeKConfigPolicies(sources, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Layout != nil || res.NodeLayout() != nil {
+		t.Errorf("no layout may be deployed on a conflict, got %+v", res.Layout)
+	}
+	if strings.Contains(string(res.Files["kdeglobals"]), "LookAndFeelPackage") {
+		t.Errorf("the generated package must not be selected, got:\n%s", res.Files["kdeglobals"])
+	}
+	for _, id := range []string{"aaaa1111", "bbbb2222"} {
+		items := res.Items[id]
+		if len(items) != 1 || items[0].SchemaId != "layout" || items[0].Status != pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR ||
+			!strings.Contains(items[0].Message, `"Branding A" and "Branding B"`) {
+			t.Errorf("policy %s: want one layout conflict item, got %+v", id, items)
+		}
+	}
+
+	// The same layout twice is no conflict.
+	sources[1].Policy = &pb.KConfigPolicy{Layout: &pb.KConfigLayout{WallpaperImage: "/a.png"}}
+	res, err = MergeKConfigPolicies(sources, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Layout == nil {
+		t.Error("identical layouts of the same priority must deploy")
+	}
+}
+
+func TestMergeKConfigPolicies_KonsoleProfileTieIsConflict(t *testing.T) {
+	sources := []KConfigPolicySource{
+		{ID: "a", Name: "A", Priority: 3, Policy: &pb.KConfigPolicy{KonsoleProfile: &pb.KonsoleProfile{Name: "Managed", HistoryMode: "0", SetDefault: true}}},
+		{ID: "b", Name: "B", Priority: 3, Policy: &pb.KConfigPolicy{KonsoleProfile: &pb.KonsoleProfile{Name: "Managed", HistoryMode: "2", SetDefault: true}}},
+	}
+	res, err := MergeKConfigPolicies(sources, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Apps.KonsoleProfile != nil {
+		t.Errorf("no profile may be deployed on a conflict, got %+v", res.Apps.KonsoleProfile)
+	}
+	if strings.Contains(string(res.Files["konsolerc"]), "DefaultProfile") {
+		t.Errorf("the profile must not be selected, got:\n%s", res.Files["konsolerc"])
+	}
+	for _, id := range []string{"a", "b"} {
+		var conflict bool
+		for _, it := range res.Items[id] {
+			if it.Key == "profile" && it.Status == pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR && strings.Contains(it.Message, "conflicting values") {
+				conflict = true
+			}
+		}
+		if !conflict {
+			t.Errorf("policy %s: no profile conflict item: %+v", id, res.Items[id])
 		}
 	}
 }

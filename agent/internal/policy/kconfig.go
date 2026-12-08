@@ -15,6 +15,8 @@ import (
 	"strings"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
+	"google.golang.org/protobuf/proto"
 )
 
 // BackupSuffix is appended to the original file path to create a backup.
@@ -241,6 +243,45 @@ type KConfigPolicySource struct {
 type kconfigWinner struct {
 	entry *pb.KConfigEntry
 	src   KConfigPolicySource
+	// conflict is set when a policy of the same priority gives the key a
+	// different value; the key is then not written at all.
+	conflict bool
+}
+
+// kconfigConflict is a key, a desktop layout or a Konsole profile of one
+// scope that policies of the same priority define differently.
+type kconfigConflict struct {
+	schema, key string
+	sources     []KConfigPolicySource
+	// items holds, per policy ID, the compliance item that reports the
+	// conflict on that policy.
+	items map[string]*pb.ComplianceItemResult
+}
+
+func (c *kconfigConflict) add(src KConfigPolicySource, item *pb.ComplianceItemResult) {
+	known := false
+	for _, s := range c.sources {
+		if s.ID == src.ID {
+			known = true
+			break
+		}
+	}
+	if !known {
+		c.sources = append(c.sources, src)
+	}
+	if item != nil {
+		c.items[src.ID] = item
+	}
+}
+
+// message describes the conflict with the names of all its policies.
+func (c *kconfigConflict) message() string {
+	names := make([]string, 0, len(c.sources))
+	for _, s := range c.sources {
+		names = append(names, s.Name)
+	}
+	sort.Strings(names)
+	return prioritymerge.Message(c.sources[0].Priority, names...)
 }
 
 // KConfigMergeResult is the outcome of MergeKConfigPolicies.
@@ -327,11 +368,23 @@ type kconfigScope struct {
 	hiddenBy   map[string]string // desktop file id -> first policy hiding it
 	// Desktop layout of the scope: the first policy in priority order that
 	// has one.
-	layout *KConfigLayoutSelection
+	layout    *KConfigLayoutSelection
+	layoutSrc KConfigPolicySource
+	// conflicts holds the keys policies of the same priority set
+	// differently, by key id; conflictOrder keeps them in order. The
+	// ids kconfigLayoutConflict and kconfigKonsoleConflict stand for the
+	// desktop layout and the Konsole profile.
+	conflicts     map[string]*kconfigConflict
+	conflictOrder []string
 }
 
+const (
+	kconfigLayoutConflict  = "\x00layout"
+	kconfigKonsoleConflict = "\x00konsole"
+)
+
 func newKConfigScope(prefix, group string) *kconfigScope {
-	return &kconfigScope{prefix: prefix, group: group, winners: make(map[string]kconfigWinner), fileImmutable: make(map[string]bool), hiddenBy: make(map[string]string)}
+	return &kconfigScope{prefix: prefix, group: group, winners: make(map[string]kconfigWinner), fileImmutable: make(map[string]bool), hiddenBy: make(map[string]string), conflicts: make(map[string]*kconfigConflict)}
 }
 
 // item builds the compliance item for an entry of this scope.
@@ -343,16 +396,139 @@ func (sc *kconfigScope) item(e *pb.KConfigEntry, status pb.ComplianceStatus, msg
 	return &pb.ComplianceItemResult{SchemaId: sc.prefix + e.File, Key: key, Status: status, Message: msg}
 }
 
+func kconfigEntryID(e *pb.KConfigEntry) string {
+	return e.File + "\x00" + e.Group + "\x00" + e.Key + "\x00" + e.Locale
+}
+
+// conflict returns the conflict record of id, creating it for the first
+// policy involved.
+func (sc *kconfigScope) conflict(id, schema, key string, first KConfigPolicySource) *kconfigConflict {
+	c := sc.conflicts[id]
+	if c == nil {
+		c = &kconfigConflict{schema: schema, key: key, items: make(map[string]*pb.ComplianceItemResult)}
+		c.add(first, nil)
+		sc.conflicts[id] = c
+		sc.conflictOrder = append(sc.conflictOrder, id)
+	}
+	return c
+}
+
 // claim records e as the winner for its key in this scope and returns
-// false when another policy already owns it.
+// false when another policy already owns it. Sources arrive highest
+// priority first, so the owner has the same or a higher priority; an
+// owner of the same priority with a different value is a conflict and
+// the key is not written (see finish).
 func (sc *kconfigScope) claim(e *pb.KConfigEntry, src KConfigPolicySource) (kconfigWinner, bool) {
-	id := e.File + "\x00" + e.Group + "\x00" + e.Key + "\x00" + e.Locale
+	id := kconfigEntryID(e)
 	if w, seen := sc.winners[id]; seen {
+		if w.src.ID != src.ID && w.src.Priority == src.Priority && !sameKConfigEffect(w.entry, e) {
+			it := sc.item(e, pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, "")
+			sc.conflict(id, it.SchemaId, it.Key, w.src).add(src, nil)
+			w.conflict = true
+			sc.winners[id] = w
+		}
 		return w, false
 	}
 	sc.winners[id] = kconfigWinner{entry: e, src: src}
 	sc.entries = append(sc.entries, e)
 	return kconfigWinner{}, true
+}
+
+// lostItem builds the compliance item of an entry whose key another
+// policy owns: the same value, a conflict, or overridden.
+func (sc *kconfigScope) lostItem(e *pb.KConfigEntry, w *kconfigWinner, src KConfigPolicySource) *pb.ComplianceItemResult {
+	switch {
+	case w.conflict && w.src.Priority == src.Priority:
+		it := sc.item(e, pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, "")
+		sc.conflicts[kconfigEntryID(e)].add(src, it)
+		return it
+	case w.conflict:
+		return sc.item(e, pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
+			fmt.Sprintf("Overridden by policies of a higher priority (%d) that are in conflict about this key; nothing is applied", w.src.Priority))
+	case sameKConfigEffect(w.entry, e):
+		return sc.item(e, pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT,
+			fmt.Sprintf("Same value as higher-priority policy %q", w.src.Name))
+	default:
+		return sc.item(e, pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
+			fmt.Sprintf("Overridden by higher-priority policy %q (priority %d); applied value: %s", w.src.Name, w.src.Priority, w.entry.Value))
+	}
+}
+
+// dropEntry takes an entry out of the scope again.
+func (sc *kconfigScope) dropEntry(e *pb.KConfigEntry) {
+	for i, cur := range sc.entries {
+		if cur == e {
+			sc.entries = append(sc.entries[:i], sc.entries[i+1:]...)
+			return
+		}
+	}
+}
+
+// finish applies the conflicts of the scope: the keys, the desktop layout
+// and the Konsole profile that policies of the same priority define
+// differently are taken out, and every policy involved gets an error item
+// in items (policy ID -> compliance items).
+func (sc *kconfigScope) finish(items map[string][]*pb.ComplianceItemResult) {
+	for _, id := range sc.conflictOrder {
+		c := sc.conflicts[id]
+		switch id {
+		case kconfigLayoutConflict:
+			if sel := sc.layout; sel != nil {
+				// The generated package is no longer selected either.
+				lnf := &pb.KConfigEntry{File: KConfigFileGlobals, Group: "KDE", Key: "LookAndFeelPackage"}
+				if w, ok := sc.winners[kconfigEntryID(lnf)]; ok && w.src.ID == sc.layoutSrc.ID && w.entry.Value == sel.PackageID() {
+					sc.dropEntry(w.entry)
+					sc.removeItem(items, w.src.ID, sc.item(w.entry, 0, ""))
+				}
+			}
+			sc.layout = nil
+		case kconfigKonsoleConflict:
+			if p := sc.apps.KonsoleProfile; p != nil {
+				for _, e := range KonsoleProfileEntries(p) {
+					if w, ok := sc.winners[kconfigEntryID(e)]; ok && w.src.ID == sc.konsoleSrc.ID && !w.conflict {
+						sc.dropEntry(w.entry)
+						sc.removeItem(items, w.src.ID, sc.item(w.entry, 0, ""))
+					}
+				}
+			}
+			sc.apps.KonsoleProfile = nil
+			sc.apps.KonsoleProfilePolicy = ""
+		default:
+			sc.dropEntry(sc.winners[id].entry)
+		}
+
+		msg := c.message()
+		for _, src := range c.sources {
+			it := c.items[src.ID]
+			if it == nil {
+				// The policy reported the key as deployed, or not at all.
+				for _, cur := range items[src.ID] {
+					if cur.GetSchemaId() == c.schema && cur.GetKey() == c.key {
+						it = cur
+						break
+					}
+				}
+			}
+			if it == nil {
+				it = &pb.ComplianceItemResult{SchemaId: c.schema, Key: c.key}
+				items[src.ID] = append(items[src.ID], it)
+			}
+			it.Status = pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR
+			it.Message = msg
+		}
+	}
+}
+
+// removeItem deletes the item with the schema and key of like from the
+// items of one policy.
+func (sc *kconfigScope) removeItem(items map[string][]*pb.ComplianceItemResult, policyID string, like *pb.ComplianceItemResult) {
+	cur := items[policyID]
+	for i, it := range cur {
+		if it.GetSchemaId() == like.GetSchemaId() && it.GetKey() == like.GetKey() {
+			items[policyID] = append(cur[:i:i], cur[i+1:]...)
+			return
+		}
+	}
 }
 
 // render turns the scope's entries into files.
@@ -378,8 +554,11 @@ func sameKConfigEffect(a, b *pb.KConfigEntry) bool {
 
 // MergeKConfigPolicies combines all bound KDE Plasma policies into one set
 // of config files per scope. Within a scope each (file, group, key, locale)
-// is written once: the policy with the highest binding priority wins, ties
-// are broken by policy ID so the result never depends on event order. URL
+// is written once: the policy with the highest binding priority wins. A
+// key, a desktop layout or a Konsole profile that policies of the same
+// priority define differently is not written at all and is reported as an
+// error on each of those policies, so the result never depends on event
+// order. URL
 // restriction rules are additive across policies and renumbered. Entries
 // that cannot be written safely (line breaks, odd key characters) are
 // skipped and reported.
@@ -448,6 +627,11 @@ func MergeKConfigPolicies(sources []KConfigPolicySource, installedKCMs []string)
 		res.Items[src.ID] = items
 	}
 
+	nodeScope.finish(res.Items)
+	for _, sc := range groupScopes {
+		sc.finish(res.Items)
+	}
+
 	files, err := nodeScope.render()
 	if err != nil {
 		return nil, err
@@ -512,13 +696,19 @@ func isGlobalThemeEntry(e *pb.KConfigEntry) bool {
 // Global theme when the layout wins (see mergeSourceIntoScope).
 func (sc *kconfigScope) selectLayout(src KConfigPolicySource, base *layoutBase) []*pb.ComplianceItemResult {
 	if sc.layout != nil {
-		return []*pb.ComplianceItemResult{{
+		it := &pb.ComplianceItemResult{
 			SchemaId: sc.prefix + "layout",
 			Key:      "look-and-feel",
 			Status:   pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
 			Message:  fmt.Sprintf("Overridden by higher-priority policy %q, which provides the desktop layout", sc.layout.PolicyName),
-		}}
+		}
+		if sc.layoutSrc.ID != src.ID && sc.layoutSrc.Priority == src.Priority && !proto.Equal(sc.layout.Layout, src.Policy.GetLayout()) {
+			// Two layouts of the same priority: neither is deployed.
+			sc.conflict(kconfigLayoutConflict, it.SchemaId, it.Key, sc.layoutSrc).add(src, it)
+		}
+		return []*pb.ComplianceItemResult{it}
 	}
+	sc.layoutSrc = src
 	sel := &KConfigLayoutSelection{Layout: src.Policy.GetLayout(), PolicyID: src.ID, PolicyName: src.Name, Enforced: src.Policy.GetLayout().GetLockPackage()}
 	if base != nil && base.theme != "" {
 		sel.BaseTheme = base.theme
@@ -577,13 +767,7 @@ func mergeSourceIntoScope(sc *kconfigScope, src KConfigPolicySource, installedKC
 		}
 
 		if w, ok := sc.claim(e, src); !ok {
-			if sameKConfigEffect(w.entry, e) {
-				items = append(items, sc.item(e, pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT,
-					fmt.Sprintf("Same value as higher-priority policy %q", w.src.Name)))
-			} else {
-				items = append(items, sc.item(e, pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
-					fmt.Sprintf("Overridden by higher-priority policy %q (priority %d); applied value: %s", w.src.Name, w.src.Priority, w.entry.Value)))
-			}
+			items = append(items, sc.lostItem(e, &w, src))
 			continue
 		}
 		items = append(items, sc.item(e, pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT, "Deployed"))
@@ -620,12 +804,18 @@ func mergeSourceIntoScope(sc *kconfigScope, src KConfigPolicySource, installedKC
 func mergeKonsoleProfile(sc *kconfigScope, src KConfigPolicySource, p *pb.KonsoleProfile) []*pb.ComplianceItemResult {
 	file := konsoleProfileDir + "/" + KonsoleProfileFile(p)
 	if sc.apps.KonsoleProfile != nil {
-		return []*pb.ComplianceItemResult{{
+		it := &pb.ComplianceItemResult{
 			SchemaId: sc.prefix + file,
 			Key:      "profile",
 			Status:   pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
 			Message:  fmt.Sprintf("Overridden by higher-priority policy %q, which provides the Konsole profile %s", sc.konsoleSrc.Name, KonsoleProfileFile(sc.apps.KonsoleProfile)),
-		}}
+		}
+		if sc.konsoleSrc.ID != src.ID && sc.konsoleSrc.Priority == src.Priority && !proto.Equal(sc.apps.KonsoleProfile, p) {
+			// Two profiles of the same priority: neither is deployed.
+			winnerFile := sc.prefix + konsoleProfileDir + "/" + KonsoleProfileFile(sc.apps.KonsoleProfile)
+			sc.conflict(kconfigKonsoleConflict, winnerFile, "profile", sc.konsoleSrc).add(src, it)
+		}
+		return []*pb.ComplianceItemResult{it}
 	}
 	sc.apps.KonsoleProfile = p
 	sc.apps.KonsoleProfilePolicy = src.Name
@@ -635,12 +825,7 @@ func mergeKonsoleProfile(sc *kconfigScope, src KConfigPolicySource, p *pb.Konsol
 	items := []*pb.ComplianceItemResult{{SchemaId: sc.prefix + file, Key: "profile", Status: pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT, Message: msg}}
 	for _, e := range KonsoleProfileEntries(p) {
 		if w, ok := sc.claim(e, src); !ok {
-			if sameKConfigEffect(w.entry, e) {
-				items = append(items, sc.item(e, pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT, fmt.Sprintf("Same value as higher-priority policy %q", w.src.Name)))
-			} else {
-				items = append(items, sc.item(e, pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
-					fmt.Sprintf("Overridden by higher-priority policy %q (priority %d); applied value: %s", w.src.Name, w.src.Priority, w.entry.Value)))
-			}
+			items = append(items, sc.lostItem(e, &w, src))
 			continue
 		}
 		items = append(items, sc.item(e, pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT, "Deployed"))

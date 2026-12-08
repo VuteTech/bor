@@ -156,10 +156,15 @@ has not changed the setting, and users can still change it.
 Dconf is one of the types where binding priority matters:
 
 - Entries are merged by schema, path and key. If several policies set the
-  same key, the policy with the **higher** binding priority wins. With
-  equal priorities the winner is not defined.
+  same key, the policy with the **higher** binding priority wins.
+- When policies of the **same** priority set a key to different values, or
+  one locks it and the other does not, the key is not written and both
+  policies report an **Error** for it ("conflicting values from policies
+  ... at the same priority ...; raise one binding's priority").
 - All entries go into one database. If several policies set a database
   name, the name from the highest-priority policy that sets one is used.
+  Different names at the same priority are a conflict as well; the
+  database `local` is used until it is resolved.
 - In the compliance report, the losing policy shows the overridden key as
   **Inapplicable** with the message "Overridden by a higher-priority
   policy; applied value: ..." so it does not count against the node.

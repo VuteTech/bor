@@ -7,10 +7,13 @@ package policy
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 	"github.com/godbus/dbus/v5"
+	"google.golang.org/protobuf/proto"
 )
 
 // PackageOptions controls how package installation is performed.
@@ -18,28 +21,59 @@ type PackageOptions struct {
 	AllowDowngrade bool
 }
 
-// MergePackageEntries deduplicates PackageEntry slices by name.
-// Entries are expected sorted ascending by priority; later (higher-priority)
-// entries overwrite earlier ones for the same name.
-func MergePackageEntries(policies []*pb.PackagePolicy) []*pb.PackageEntry {
-	seen := make(map[string]*pb.PackageEntry)
-	var order []string
-	for _, pol := range policies {
-		if pol == nil {
-			continue
-		}
-		for _, pkg := range pol.GetPackages() {
-			if _, exists := seen[pkg.GetName()]; !exists {
-				order = append(order, pkg.GetName())
-			}
-			seen[pkg.GetName()] = pkg
+// PackagePolicySource is one bound Package policy with its binding.
+type PackagePolicySource struct {
+	Source prioritymerge.Source
+	Policy *pb.PackagePolicy
+}
+
+// sortPackageSources returns the sources that have a policy, highest
+// priority first.
+func sortPackageSources(sources []PackagePolicySource) []PackagePolicySource {
+	sorted := make([]PackagePolicySource, 0, len(sources))
+	for _, s := range sources {
+		if s.Policy != nil {
+			sorted = append(sorted, s)
 		}
 	}
-	result := make([]*pb.PackageEntry, 0, len(order))
-	for _, name := range order {
-		result = append(result, seen[name])
+	sort.SliceStable(sorted, func(i, j int) bool { return prioritymerge.Less(sorted[i].Source, sorted[j].Source) })
+	return sorted
+}
+
+// MergePackageEntries merges the packages of the bound policies by name.
+// The entry of the policy with the highest binding priority wins; a
+// package that policies of the same priority want in different states or
+// versions is left untouched and returned as a conflict.
+func MergePackageEntries(sources []PackagePolicySource) ([]*pb.PackageEntry, []prioritymerge.Conflict) {
+	r := prioritymerge.New("", func(a, b *pb.PackageEntry) bool { return proto.Equal(a, b) })
+	for _, s := range sortPackageSources(sources) {
+		for _, pkg := range s.Policy.GetPackages() {
+			r.Set("pkg:"+pkg.GetName(), s.Source, pkg)
+		}
 	}
-	return result
+	values, conflicts := r.Resolve()
+	result := make([]*pb.PackageEntry, 0, len(values))
+	for _, v := range values {
+		result = append(result, v.Value)
+	}
+	for i := range conflicts {
+		conflicts[i].Schema = conflicts[i].Key
+	}
+	return result, conflicts
+}
+
+// MergePackageOptions returns the node-wide switches of the bound
+// policies: each is on when a policy of the highest priority turns it on.
+func MergePackageOptions(sources []PackagePolicySource) (updateCache bool, opts PackageOptions) {
+	sorted := sortPackageSources(sources)
+	for _, s := range sorted {
+		if s.Source.Priority != sorted[0].Source.Priority {
+			break
+		}
+		updateCache = updateCache || s.Policy.GetUpdateCache()
+		opts.AllowDowngrade = opts.AllowDowngrade || s.Policy.GetAllowDowngrade()
+	}
+	return updateCache, opts
 }
 
 // ApplyPackages enforces the desired state for each package entry via

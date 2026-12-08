@@ -9,10 +9,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
+	"google.golang.org/protobuf/proto"
 )
 
 const polkitManagedHeader = `// This file is managed by Bor. Do not edit manually.
@@ -57,6 +60,120 @@ func MergePolkitPolicies(policies []*pb.PolkitPolicy) *pb.PolkitPolicy {
 		Rules:      allRules,
 		FilePrefix: filePrefix,
 	}
+}
+
+// polkitItemAction is the compliance item schema of an action that
+// policies of the same priority decide differently; the key is the action
+// ID, or an action prefix followed by "*".
+const polkitItemAction = "polkit:action"
+
+// PolkitPolicySource is one bound Polkit policy with its binding.
+type PolkitPolicySource struct {
+	Source prioritymerge.Source
+	Policy *pb.PolkitPolicy
+}
+
+// polkitSameDecision reports whether two rules decide an action the same
+// way: the same subjects, conditions and result.
+func polkitSameDecision(a, b *pb.PolkitRule) bool {
+	return a.GetResult() == b.GetResult() &&
+		proto.Equal(a.GetSubject(), b.GetSubject()) &&
+		len(a.GetActionConditions()) == len(b.GetActionConditions()) &&
+		proto.Equal(&pb.PolkitRule{ActionConditions: a.GetActionConditions()}, &pb.PolkitRule{ActionConditions: b.GetActionConditions()})
+}
+
+// polkitOverlap returns the actions both rules cover: a shared action ID,
+// an action ID under a prefix of the other rule, or nested prefixes
+// (written with a trailing "*").
+func polkitOverlap(a, b *pb.PolkitRule) []string {
+	var out []string
+	for _, id := range a.GetActionIds() {
+		for _, other := range b.GetActionIds() {
+			if id == other {
+				out = append(out, id)
+			}
+		}
+		for _, prefix := range b.GetActionPrefixes() {
+			if strings.HasPrefix(id, prefix) {
+				out = append(out, id)
+			}
+		}
+	}
+	for _, prefix := range a.GetActionPrefixes() {
+		for _, id := range b.GetActionIds() {
+			if strings.HasPrefix(id, prefix) {
+				out = append(out, id)
+			}
+		}
+		for _, other := range b.GetActionPrefixes() {
+			switch {
+			case strings.HasPrefix(prefix, other):
+				out = append(out, prefix+"*")
+			case strings.HasPrefix(other, prefix):
+				out = append(out, other+"*")
+			}
+		}
+	}
+	return out
+}
+
+// PolkitConflicts returns the actions that policies of the same binding
+// priority decide differently. Every policy has its own rules file and
+// polkitd takes the first rule that matches, so between files of the same
+// priority the outcome would follow the file names. Both files are still
+// written: leaving one out could open the action to everybody.
+func PolkitConflicts(sources []PolkitPolicySource) []prioritymerge.Conflict {
+	sorted := make([]PolkitPolicySource, 0, len(sources))
+	for _, s := range sources {
+		if s.Policy != nil {
+			sorted = append(sorted, s)
+		}
+	}
+	sort.SliceStable(sorted, func(i, j int) bool { return prioritymerge.Less(sorted[i].Source, sorted[j].Source) })
+
+	type conflictKey struct {
+		priority int32
+		action   string
+	}
+	found := map[conflictKey]*prioritymerge.Conflict{}
+	var order []conflictKey
+	add := func(c *prioritymerge.Conflict, src prioritymerge.Source) {
+		if !c.Involves(src.ID) {
+			c.Policies = append(c.Policies, src)
+		}
+	}
+	for i, a := range sorted {
+		for _, b := range sorted[i+1:] {
+			if a.Source.Priority != b.Source.Priority {
+				continue
+			}
+			for _, ra := range a.Policy.GetRules() {
+				for _, rb := range b.Policy.GetRules() {
+					if polkitSameDecision(ra, rb) {
+						continue
+					}
+					for _, action := range polkitOverlap(ra, rb) {
+						k := conflictKey{a.Source.Priority, action}
+						c := found[k]
+						if c == nil {
+							c = &prioritymerge.Conflict{Schema: polkitItemAction, Key: action, Priority: a.Source.Priority}
+							found[k] = c
+							order = append(order, k)
+						}
+						add(c, a.Source)
+						add(c, b.Source)
+					}
+				}
+			}
+		}
+	}
+	out := make([]prioritymerge.Conflict, 0, len(order))
+	for _, k := range order {
+		c := found[k]
+		sort.SliceStable(c.Policies, func(i, j int) bool { return prioritymerge.Less(c.Policies[i], c.Policies[j]) })
+		out = append(out, *c)
+	}
+	return out
 }
 
 // PolkitPoliciesToJS converts a PolkitPolicy to the content of a
