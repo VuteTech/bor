@@ -8,7 +8,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -23,12 +25,16 @@ type API struct {
 	http *http.Client
 }
 
-// NewAPI returns a client for base (https://host:port). The server uses a
-// certificate from its own CA, which the harness does not need to verify.
-func NewAPI(base string) (*API, error) {
+// NewAPI returns a client for base (https://host:port) that trusts only
+// the server's own CA, given as PEM.
+func NewAPI(base string, caPEM []byte) (*API, error) {
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		return nil, err
+	}
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM(caPEM) {
+		return nil, errors.New("the server CA is not a PEM certificate")
 	}
 	return &API{
 		base: base,
@@ -36,7 +42,7 @@ func NewAPI(base string) (*API, error) {
 			Jar:     jar,
 			Timeout: 30 * time.Second,
 			Transport: &http.Transport{
-				TLSClientConfig: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}, //nolint:gosec // G402: test client against a throwaway server
+				TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
 			},
 		},
 	}, nil
