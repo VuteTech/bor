@@ -149,6 +149,8 @@ type Store struct {
 	changed func(groupIDs []string)
 	// users are the uses of secrets outside policy content.
 	users []func(ctx context.Context) ([]Use, error)
+	// validate runs the checks of a policy type on content.
+	validate func(policyType, content string) error
 }
 
 // NewStore creates a store that protects new values with the backend
@@ -169,6 +171,79 @@ func (s *Store) OnAudit(f func(ctx context.Context, e *Event)) { s.audit = f }
 
 // OnChanged sets the hook that makes nodes fetch their policies again.
 func (s *Store) OnChanged(f func(groupIDs []string)) { s.changed = f }
+
+// OnValidate installs the checks of the policy types. With them the
+// store refuses a value that a policy using the secret could not hold
+// as text, before a node is affected.
+func (s *Store) OnValidate(f func(policyType, content string) error) { s.validate = f }
+
+// passesWithValues reports whether content that passes the checks of
+// its type with references in place also passes them with the values
+// that lookup returns. It is true when that cannot be told: without
+// checks, for content that fails them already, or when a value cannot
+// be read. The reason of a failure can quote a value and is dropped.
+func (s *Store) passesWithValues(policyType, content string, lookup Lookup) bool {
+	if s.validate == nil || s.validate(policyType, content) != nil {
+		return true
+	}
+	resolved, err := ResolveJSON(content, lookup)
+	if err != nil {
+		return true
+	}
+	return s.validate(policyType, resolved) == nil
+}
+
+// peek reads the value of a secret for a check. It does not count as a
+// use of the secret.
+func (s *Store) peek(ctx context.Context, id string) (Value, error) {
+	rec, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return Value{}, err
+	}
+	b, ok := s.backends[rec.Backend]
+	if !ok {
+		return Value{}, fmt.Errorf("the backend %q of the secret is not configured on this server", rec.Backend)
+	}
+	return b.Get(ctx, rec)
+}
+
+// CheckContentValues verifies that the content of a policy passes the
+// checks of its type with the values of its secrets filled in. Nodes
+// would not get such a policy; the author learns it here instead.
+func (s *Store) CheckContentValues(ctx context.Context, policyType, content string) error {
+	if len(FindRefs(content)) == 0 {
+		return nil
+	}
+	if !s.passesWithValues(policyType, content, func(id string) (Value, error) { return s.peek(ctx, id) }) {
+		return invalid("with the values of its secrets filled in, the policy does not pass the checks of its type: " +
+			"a secret holds a value that the setting referring to it does not accept, such as an address that is not http or https")
+	}
+	return nil
+}
+
+// checkUsers refuses a new value for a secret when a policy that uses
+// the secret would no longer pass the checks of its type with it.
+func (s *Store) checkUsers(ctx context.Context, rec *database.SecretRow, v Value) error {
+	if s.validate == nil {
+		return nil
+	}
+	users, err := s.repo.PoliciesWithReferences(ctx, Ref(rec.ID))
+	if err != nil {
+		return err
+	}
+	for _, u := range users {
+		ok := s.passesWithValues(u.Type, u.Content, func(id string) (Value, error) {
+			if id == rec.ID {
+				return v, nil
+			}
+			return s.peek(ctx, id)
+		})
+		if !ok {
+			return invalid("the policy %q (%s) uses this secret in a setting that does not accept this value; nothing was changed", u.Name, u.Type)
+		}
+	}
+	return nil
+}
 
 // DefaultBackend names the backend of new secrets.
 func (s *Store) DefaultBackend() string { return s.def }
@@ -577,6 +652,9 @@ func (s *Store) Replace(ctx context.Context, acc Access, id string, v Value) (*d
 		return nil, ErrExternal
 	}
 	if verr := checkValue(v); verr != nil {
+		return nil, verr
+	}
+	if verr := s.checkUsers(ctx, rec, v); verr != nil {
 		return nil, verr
 	}
 	old := *rec

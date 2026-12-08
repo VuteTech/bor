@@ -65,7 +65,7 @@ are left to VM-based tests.
 | `TestDconfKeysAndLocks` | The dconf keyfile, the lock file and the compiled database. |
 | `TestCertificateRenewalAndRevocation` | The agent renews its certificate (`enrollment.renew_before` above the lifetime); the replaced certificate is refused once the new one is in use; revoking the node closes its open stream. |
 | `TestReconnectAfterServerRestart` | After a server restart the agent reconnects and receives a policy bound afterwards. |
-| `TestSecrets` | A policy setting that refers to a stored secret reaches the node as the value; a replaced value follows without a new release, also after a server restart; a node outside the scope of the secret keeps its settings and reports an error, and so does a node when the value is one the policy type refuses; a secret in use cannot be deleted, a value cannot be read, an unknown reference is refused; the value appears in no log, API response or database dump. |
+| `TestSecrets` | A policy setting that refers to a stored secret reaches the node as the value; a replaced value follows without a new release, also after a server restart; a node outside the scope of the secret keeps its settings and reports an error; a value that the setting referring to the secret does not accept is refused, and so is the release of a policy with such a secret; a secret in use cannot be deleted, a value cannot be read, an unknown reference is refused; the value appears in no log, API response or database dump. |
 
 ## Write a test
 

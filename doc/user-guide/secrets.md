@@ -100,15 +100,24 @@ is safe to share.
 The server refuses to save a policy that refers to a secret which does
 not exist or which the author may not use.
 
-A reference passes the checks of a policy type in place of a value. When
-the server sends the policy to a node it fills in the values and runs
-the checks of the policy type again. If they fail, for example because a
-secret used as an address holds something other than an `http` or
-`https` address, the node gets the policy without its content: it keeps
-the settings it has, and the policy is reported with an error on the
-**Compliance** page. The server log names the policy and the node, not
-the value. Replace the value of the secret to correct it; the nodes
-fetch the policy again.
+A reference passes the checks of a policy type in place of a value, so
+the server checks the values themselves at three moments:
+
+- **Releasing a policy.** The policy is not released when it does not
+  pass the checks of its type with the values of its secrets filled in,
+  for example because a secret used as an address holds something other
+  than an `http` or `https` address.
+- **Replacing a value.** The new value is refused when a policy that
+  uses the secret would no longer pass the checks of its type. The
+  message names the policy; the secret keeps its value.
+- **Sending a policy to a node.** The checks run once more. If they
+  fail, the node gets the policy without its content: it keeps the
+  settings it has, and the policy is reported with an error on the
+  **Compliance** page. This catches what the first two cannot, such as
+  a value that changed in an external secret store. The server log names
+  the policy and the node, never the value.
+
+None of the messages quotes a value.
 
 ## Replace a value
 

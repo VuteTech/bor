@@ -95,6 +95,18 @@ func SetManager(m Manager) {
 	manager = m
 }
 
+// CheckValues verifies that content passes the checks of its policy
+// type with the values of its secrets filled in, when the secrets
+// manager can tell.
+func CheckValues(ctx context.Context, policyType, content string) error {
+	if c, ok := currentManager().(interface {
+		CheckContentValues(ctx context.Context, policyType, content string) error
+	}); ok {
+		return c.CheckContentValues(ctx, policyType, content)
+	}
+	return nil
+}
+
 func currentManager() Manager {
 	mu.RLock()
 	defer mu.RUnlock()

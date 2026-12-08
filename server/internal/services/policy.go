@@ -228,6 +228,11 @@ func (s *PolicyService) SetPolicyState(ctx context.Context, id, newState string)
 		if err := validatePolicyContent(policy.Type, policy.Content); err != nil {
 			return nil, fmt.Errorf("policy content validation failed: %w", err)
 		}
+		// A reference to a secret passes in place of a value; nodes
+		// would not get the policy if the value does not.
+		if err := policysecret.CheckValues(ctx, policy.Type, policy.Content); err != nil {
+			return nil, fmt.Errorf("policy content validation failed: %w", err)
+		}
 
 	case models.PolicyStateArchived:
 		// Check for enabled bindings

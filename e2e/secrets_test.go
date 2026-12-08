@@ -151,25 +151,38 @@ func TestSecrets(t *testing.T) {
 		}
 	})
 
-	t.Run("a value the policy type refuses is not delivered", func(t *testing.T) {
+	t.Run("a value the policy type refuses is not accepted", func(t *testing.T) {
 		// As text in the policy this address is refused at release; a
 		// secret must not bring it in either.
-		if _, err := stack.API.ReplaceSecretValue(ctx, secret.ID, "javascript:alert('third-"+stack.ID+"')"); err != nil {
-			t.Fatalf("replace value: %v", err)
+		refused := "javascript:alert('third-" + stack.ID + "')"
+		if _, err := stack.API.ReplaceSecretValue(ctx, secret.ID, refused); httpStatus(err) != http.StatusBadRequest {
+			t.Fatalf("replace with a refused address: %v, want HTTP 400", err)
 		}
-		waitComplianceStatus(t, ctx, agent, pol.ID, "error", "did not send the content")
+		got, err := stack.API.GetSecret(ctx, secret.ID)
+		if err != nil {
+			t.Fatalf("get secret: %v", err)
+		}
+		// first, second, third, second.
+		if got.Version != 4 {
+			t.Errorf("version = %d, want 4: a refused value must not become a version", got.Version)
+		}
+		// A secret nothing uses takes the value, but a policy that
+		// refers to it is not released.
+		unused, err := stack.API.CreateSecret(ctx, stack.ID+"-refused", refused)
+		if err != nil {
+			t.Fatalf("create secret: %v", err)
+		}
+		_, err = stack.API.CreateReleasedPolicy(ctx, stack.ID+"-secrets-refused", "Firefox", map[string]any{
+			"Homepage": map[string]any{"URL": unused.Ref()},
+		})
+		if httpStatus(err) != http.StatusBadRequest {
+			t.Errorf("release with a refused address in a secret: %v, want HTTP 400", err)
+		}
 		content, err := agent.ReadFile(ctx, firefoxPolicies)
 		if err != nil || homepageURL(content) != second {
-			t.Fatalf("the earlier address must stay in force: %v\n%s", err, content)
-		}
-		if _, err = stack.API.ReplaceSecretValue(ctx, secret.ID, second); err != nil {
-			t.Fatalf("replace value: %v", err)
+			t.Fatalf("the node must be untouched: %v\n%s", err, content)
 		}
 		waitCompliant(t, ctx, agent, pol.ID)
-		content, err = agent.ReadFile(ctx, firefoxPolicies)
-		if err != nil || homepageURL(content) != second {
-			t.Fatalf("after the value is corrected: %v\n%s", err, content)
-		}
 	})
 
 	t.Run("the server guards the secret", func(t *testing.T) {

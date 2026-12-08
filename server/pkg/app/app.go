@@ -296,6 +296,7 @@ func Run(opts Options) {
 	secretRepo := database.NewSecretRepository(db)
 	secretStore := newSecretStore(cfg, secretRepo, escrowSvc)
 	policysecret.SetManager(secretStore)
+	secretStore.OnValidate(services.ValidatePolicyContentByType)
 	// Settings that are secrets may name a secret instead of a value.
 	cfg.LDAP.BindPassword = configSecret(secretStore, "ldap.bind_password", cfg.LDAP.BindPassword)
 	cfg.Metrics.BearerToken = configSecret(secretStore, "metrics.bearer_token", cfg.Metrics.BearerToken)
