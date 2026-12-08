@@ -103,6 +103,7 @@ nav:
       - Compliance reports (Enterprise): user-guide/reports.md
       - Quantum readiness: user-guide/cryptography.md
       - Users, groups and roles: user-guide/users-and-roles.md
+      - Secrets: user-guide/secrets.md
       - Audit log: user-guide/audit-log.md
       - Settings: user-guide/settings.md
   - Policy types:
@@ -120,6 +121,7 @@ nav:
       - AppArmor: policy-types/apparmor.md
       - System crypto policy: policy-types/crypto-policy.md
       - SSH server: policy-types/ssh-server.md
+      - Network: policy-types/network.md
       - Software updates: policy-types/updates.md
       - Flatpak: policy-types/flatpak.md
       - Packages and repositories: policy-types/packages.md

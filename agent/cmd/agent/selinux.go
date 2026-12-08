@@ -107,6 +107,9 @@ func triggerSelinuxSync(ctx context.Context, client *policyclient.Client, cfg *c
 // refreshes the inventory after a change. Must be called with
 // selinuxSyncMu held.
 func syncAllSelinux(ctx context.Context, client *policyclient.Client, cfg *config.Config, reconcile bool, actors []policyclient.TamperProcess) {
+	if policyTypeFrozen("Selinux") {
+		return // a policy came without content: nothing is changed
+	}
 	entries := selinuxCacheEntries()
 	toSuppress := []string{cfg.Selinux.StatePath, cfg.Selinux.ConfigPath}
 	if files, err := policy.ListBorSelinuxSources(cfg.Selinux.ModulesDir); err == nil {

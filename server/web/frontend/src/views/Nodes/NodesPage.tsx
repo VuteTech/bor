@@ -79,6 +79,7 @@ import { NodeSystemdSection } from "./NodeSystemdSection";
 import { ChangeGroupsModal } from "./ChangeGroupsModal";
 import { NodeMacSection } from "./NodeMacSection";
 import { NodeUpdatesSection } from "./NodeUpdatesSection";
+import { NodeNetworkSection } from "./NodeNetworkSection";
 import { NodeCryptoSection } from "./NodeCryptoSection";
 import { macLsmLabel } from "../../apiClient/macApi";
 import { NODE_UPDATES_FILTERS, CRYPTO_READINESS_LABELS } from "../../apiClient/nodesApi";
@@ -755,6 +756,8 @@ export const NodesPage: React.FC = () => {
           <NodeMacSection nodeId={selectedNode.id} nodeName={selectedNode.name} online={selectedNode.status === "online"} />
 
           <NodeUpdatesSection nodeId={selectedNode.id} nodeName={selectedNode.name} />
+
+          <NodeNetworkSection nodeId={selectedNode.id} />
 
           <Title headingLevel="h3" size="md" style={{ marginTop: "1.5rem", marginBottom: "0.5rem" }}>
             Actions

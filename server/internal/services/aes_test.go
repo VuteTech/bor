@@ -7,6 +7,8 @@ package services
 import (
 	"bytes"
 	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/VuteTech/Bor/server/internal/database"
@@ -92,5 +94,72 @@ func TestDecryptSecret_CurrentAndLegacyKeys(t *testing.T) {
 				t.Errorf("secret = %q, want %q", secret, "JBSWY3DPEHPK3PXP")
 			}
 		})
+	}
+}
+
+// xorKeyring is a keyring for tests: it checks the associated data and
+// the key id like the real one.
+type xorKeyring struct{ id string }
+
+func (k xorKeyring) Configured() bool { return true }
+func (k xorKeyring) KEKID() string    { return k.id }
+
+func (k xorKeyring) Seal(plaintext []byte, a, b, c string) (wrapped, ciphertext []byte, kekID string, err error) {
+	ct := make([]byte, len(plaintext))
+	for i := range plaintext {
+		ct[i] = plaintext[i] ^ 0x5a
+	}
+	return []byte(a + "|" + b + "|" + c), ct, k.id, nil
+}
+
+func (k xorKeyring) Open(wrapped, ciphertext []byte, kekID, a, b, c string) ([]byte, error) {
+	if string(wrapped) != a+"|"+b+"|"+c || (kekID != k.id && kekID != "old") {
+		return nil, errors.New("wrong key or associated data")
+	}
+	out := make([]byte, len(ciphertext))
+	for i := range ciphertext {
+		out[i] = ciphertext[i] ^ 0x5a
+	}
+	return out, nil
+}
+
+func TestTOTPSecretUnderTheKeyring(t *testing.T) {
+	const secret = "JBSWY3DPEHPK3PXP"
+	ctx := context.Background()
+	jwt := &MFAService{aesKey: deriveAESKey("jwt-1"), legacyAESKey: deriveLegacyAESKey("jwt-1")}
+	old, err := jwt.encryptSecret("u1", []byte(secret))
+	if err != nil || strings.HasPrefix(old, totpKeyringPrefix) {
+		t.Fatalf("without a keyring: %v %q", err, old)
+	}
+
+	svc := (&MFAService{aesKey: deriveAESKey("jwt-1"), legacyAESKey: deriveLegacyAESKey("jwt-1")}).WithKeyring(xorKeyring{id: "k1"})
+	// A secret from before is still read.
+	if got, derr := svc.decryptSecret(ctx, &database.UserMFARow{UserID: "u1", TOTPSecret: old}); derr != nil || got != secret {
+		t.Fatalf("old secret: %v", derr)
+	}
+	enc, err := svc.encryptSecret("u1", []byte(secret))
+	if err != nil || !strings.HasPrefix(enc, totpKeyringPrefix+"k1:") || strings.Contains(enc, secret) {
+		t.Fatalf("with a keyring: %v %q", err, enc)
+	}
+	if got, derr := svc.decryptSecret(ctx, &database.UserMFARow{UserID: "u1", TOTPSecret: enc}); derr != nil || got != secret {
+		t.Fatalf("round trip: %v", derr)
+	}
+	// It no longer depends on the JWT secret.
+	rotated := (&MFAService{aesKey: deriveAESKey("jwt-2"), legacyAESKey: deriveLegacyAESKey("jwt-2")}).WithKeyring(xorKeyring{id: "k1"})
+	if got, derr := rotated.decryptSecret(ctx, &database.UserMFARow{UserID: "u1", TOTPSecret: enc}); derr != nil || got != secret {
+		t.Errorf("after a change of the JWT secret: %v", derr)
+	}
+	// A row copied onto another user is refused.
+	if _, derr := svc.decryptSecret(ctx, &database.UserMFARow{UserID: "u2", TOTPSecret: enc}); derr == nil {
+		t.Error("a secret copied from another user was accepted")
+	}
+	// Without the key it fails closed instead of guessing.
+	if _, derr := jwt.decryptSecret(ctx, &database.UserMFARow{UserID: "u1", TOTPSecret: enc}); derr == nil {
+		t.Error("a keyring secret was read without the keyring")
+	}
+	for _, bad := range []string{"kek1:", "kek1:k1:x", "kek1:k1:!!:!!", "kek1:k1:AAAA:AAAA:AAAA"} {
+		if _, derr := svc.decryptSecret(ctx, &database.UserMFARow{UserID: "u1", TOTPSecret: bad}); derr == nil {
+			t.Errorf("%q was accepted", bad)
+		}
 	}
 }

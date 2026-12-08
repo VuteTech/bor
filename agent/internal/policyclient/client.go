@@ -27,6 +27,18 @@ type Client struct {
 	client   pb.PolicyServiceClient
 	clientID string
 	facts    factsState
+	// complianceOverride, when set, is asked before every compliance
+	// report; see SetComplianceOverride.
+	complianceOverride func(policyID string) (message string, override bool)
+}
+
+// SetComplianceOverride installs a function that can turn any compliance
+// report for a policy into an error with its own message. The agent uses
+// it for policies whose content the server did not send, so that the
+// result of enforcing earlier content is not taken for the result of the
+// current version. Call it before the client is used.
+func (c *Client) SetComplianceOverride(f func(policyID string) (message string, override bool)) {
+	c.complianceOverride = f
 }
 
 // New creates a gRPC client connection to the given server address.
@@ -119,12 +131,15 @@ func (c *Client) Close() error {
 
 // PolicyInfo holds the policy data returned from the server.
 type PolicyInfo struct {
-	ID                   string
-	Name                 string
-	Type                 string
-	Content              string // kept for compatibility / fallback
-	Version              int32
-	Priority             int32                    // max binding priority across enabled bindings for this node
+	ID       string
+	Name     string
+	Type     string
+	Content  string // kept for compatibility / fallback
+	Version  int32
+	Priority int32 // max binding priority across enabled bindings for this node
+	// Withheld is set when the policy arrived without any content: the
+	// server could not open the secrets it refers to for this node.
+	Withheld             bool
 	KConfigPolicy        *pb.KConfigPolicy        // populated from typed_content for Kconfig type
 	FirefoxPolicy        *pb.FirefoxPolicy        // populated from typed_content for Firefox type
 	ChromePolicy         *pb.ChromePolicy         // populated from typed_content for Chrome type
@@ -140,6 +155,7 @@ type PolicyInfo struct {
 	SystemdPolicy        *pb.SystemdPolicy        // populated from typed_content for Systemd type
 	CryptoPolicy         *pb.CryptoPolicy         // populated from typed_content for CryptoPolicy type
 	SSHServer            *pb.SshServerPolicy      // populated from typed_content for SshServer type
+	Network              *pb.NetworkPolicy        // populated from typed_content for Network type
 	SelinuxPolicy        *pb.SelinuxPolicy        // populated from typed_content for Selinux type
 	ApparmorPolicy       *pb.ApparmorPolicy       // populated from typed_content for Apparmor type
 	UpdatesPolicy        *pb.UpdatesPolicy        // populated from typed_content for Updates type
@@ -154,6 +170,11 @@ type PolicyInfo struct {
 
 // ReportCompliance sends a compliance report for a policy back to the server.
 func (c *Client) ReportCompliance(ctx context.Context, policyID string, compliant bool, message string) error {
+	if c.complianceOverride != nil {
+		if _, override := c.complianceOverride(policyID); override {
+			return c.ReportComplianceForVersion(ctx, policyID, 0, pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, message, nil)
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
@@ -408,6 +429,7 @@ func (c *Client) SubscribePolicyUpdates(ctx context.Context, lastKnownRevision i
 				Content:  p.GetContent(),
 				Version:  p.GetVersion(),
 				Priority: p.GetPriority(),
+				Withheld: p.GetContent() == "" && p.GetTypedContent() == nil,
 			}
 			if kcp := p.GetKconfigPolicy(); kcp != nil {
 				pi.KConfigPolicy = kcp
@@ -454,6 +476,9 @@ func (c *Client) SubscribePolicyUpdates(ctx context.Context, lastKnownRevision i
 			if ssp := p.GetSshServerPolicy(); ssp != nil {
 				pi.SSHServer = ssp
 			}
+			if nwp := p.GetNetworkPolicy(); nwp != nil {
+				pi.Network = nwp
+			}
 			if sep := p.GetSelinuxPolicy(); sep != nil {
 				pi.SelinuxPolicy = sep
 			}
@@ -490,9 +515,21 @@ func (c *Client) SubscribePolicyUpdates(ctx context.Context, lastKnownRevision i
 // ReportComplianceWithStatus sends a four-state compliance report to the server.
 // items may be nil for policy types that do not produce per-entry results.
 func (c *Client) ReportComplianceWithStatus(ctx context.Context, policyID string, status pb.ComplianceStatus, message string, items []*pb.ComplianceItemResult) error {
+	return c.ReportComplianceForVersion(ctx, policyID, 0, status, message, items)
+}
+
+// ReportComplianceForVersion reports the result of one version of a
+// policy, so the server can tell it from a result of the version
+// before. A version of 0 leaves it unstated.
+func (c *Client) ReportComplianceForVersion(ctx context.Context, policyID string, version int32, status pb.ComplianceStatus, message string, items []*pb.ComplianceItemResult) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
+	if c.complianceOverride != nil {
+		if msg, override := c.complianceOverride(policyID); override {
+			status, message, items = pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, msg, nil
+		}
+	}
 	compliant := status == pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT
 	resp, err := c.client.ReportCompliance(ctx, &pb.ReportComplianceRequest{
 		ClientId:   c.clientID,
@@ -502,6 +539,8 @@ func (c *Client) ReportComplianceWithStatus(ctx context.Context, policyID string
 		ReportedAt: timestamppb.Now(),
 		Status:     status,
 		Items:      items,
+
+		PolicyVersion: version,
 	})
 	if err != nil {
 		return fmt.Errorf("ReportCompliance RPC failed: %w", err)

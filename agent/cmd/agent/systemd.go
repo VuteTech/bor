@@ -259,6 +259,9 @@ func triggerSystemdSync(ctx context.Context, client *policyclient.Client, cfg *c
 // reports the corrections it made as tamper events. Must be called with
 // systemdSyncMu held.
 func syncAllSystemd(ctx context.Context, client *policyclient.Client, cfg *config.Config, reconcile bool) {
+	if policyTypeFrozen("Systemd") {
+		return // a policy came without content: nothing is changed
+	}
 	entries := systemdCacheEntries()
 	desired := policy.MergeSystemdPolicies(entries)
 

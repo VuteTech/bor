@@ -38,6 +38,9 @@ var factCollectors = []factCollector{
 	{policyclient.FactCrypto, time.Hour, 2 * time.Minute, func(ctx context.Context) *pb.NodeFactSection {
 		return &pb.NodeFactSection{Body: &pb.NodeFactSection_Crypto{Crypto: cryptoinv.New().Collect(ctx)}}
 	}},
+	{policyclient.FactNetwork, time.Hour, 30 * time.Second, func(context.Context) *pb.NodeFactSection {
+		return collectNetworkFacts(networkFactsConfig())
+	}},
 }
 
 var (

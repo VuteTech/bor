@@ -9,8 +9,10 @@ import (
 	"net/url"
 	"strings"
 
-	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 	"google.golang.org/protobuf/encoding/protojson"
+
+	"github.com/VuteTech/Bor/server/internal/secrets"
+	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 )
 
 var validSSLVersions = map[string]bool{
@@ -81,8 +83,15 @@ func validateFirefoxProto(p *pb.FirefoxPolicy) error {
 	return nil
 }
 
-// validateSafeURL checks that a URL uses http or https scheme.
+// validateSafeURL checks that a URL uses http or https scheme. A
+// reference to a secret is accepted in place of the address: an address
+// can carry a token. What the secret holds is checked when the policy is
+// sent to a node: only then the value is read, and the checks run again
+// on the content with its values.
 func validateSafeURL(rawURL string) error {
+	if secrets.IsRef(rawURL) {
+		return nil
+	}
 	u, err := url.Parse(rawURL)
 	if err != nil {
 		return fmt.Errorf("malformed URL: %w", err)

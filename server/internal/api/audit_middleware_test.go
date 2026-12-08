@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"strings"
 	"testing"
 )
 
@@ -155,5 +156,32 @@ func TestRedactBody(t *testing.T) {
 	item := body["items"].([]interface{})[0].(map[string]interface{})
 	if item["api_key"] != "[REDACTED]" || item["value"] != "kept" {
 		t.Errorf("nested item = %v", item)
+	}
+}
+
+func TestRedactBodyPolicyContent(t *testing.T) {
+	body := map[string]interface{}{
+		"name": "Office network",
+		"type": "Network",
+		"content": `{"connections":[{"name":"Guest","wifi":{"ssid":"Guest","psk":"correct horse"},` +
+			`"ieee8021x":{"identity":"svc","password":"s3cret","privateKeyPassword":"k3y"}}]}`,
+	}
+	redactBody(body)
+	content, _ := body["content"].(string)
+	for _, secret := range []string{"correct horse", "s3cret", "k3y"} {
+		if strings.Contains(content, secret) {
+			t.Errorf("secret %q is still in the audit details: %s", secret, content)
+		}
+	}
+	for _, kept := range []string{"Guest", "svc"} {
+		if !strings.Contains(content, kept) {
+			t.Errorf("%q was lost from the audit details: %s", kept, content)
+		}
+	}
+	// Content that is not a JSON object is left as it is.
+	plain := map[string]interface{}{"content": "not json"}
+	redactBody(plain)
+	if plain["content"] != "not json" {
+		t.Errorf("content = %v", plain["content"])
 	}
 }

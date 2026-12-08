@@ -38,6 +38,7 @@ import (
 	"github.com/VuteTech/Bor/server/internal/metrics"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/pki"
+	"github.com/VuteTech/Bor/server/internal/policysecret"
 	"github.com/VuteTech/Bor/server/internal/ratelimit"
 	"github.com/VuteTech/Bor/server/internal/services"
 	"github.com/VuteTech/Bor/server/pkg/cryptoinventory"
@@ -265,6 +266,7 @@ func Run(opts Options) {
 	macRepo := database.NewMacRepository(db)
 	updatesRepo := database.NewUpdatesRepository(db)
 	factsRepo := database.NewNodeFactsRepository(db)
+	networkRepo := database.NewNetworkRepository(db)
 	polkitRepo := database.NewPolkitRepository(db)
 	go seedPolkitBuiltinActions(context.Background(), polkitRepo)
 	settingsRepo := database.NewSettingsRepository(db)
@@ -278,6 +280,26 @@ func Run(opts Options) {
 	mfaRepo := database.NewMFARepository(db)
 	webauthnRepo := database.NewWebAuthnRepository(db)
 	luksRepo := database.NewLuksRepository(db)
+
+	// Key-encryption key: protects escrowed recovery keys (envelope
+	// encryption under a key outside the database) and the secrets
+	// manager. Without it both fail closed.
+	escrowWrapper := newKeyWrapper(cfg)
+	escrowSvc := escrow.NewService(escrowWrapper)
+	// Values that an earlier version sealed inside policy content are
+	// read with the same key-encryption key.
+	policysecret.SetSealer(escrowSvc)
+
+	// Secrets manager: every secret the server keeps, encrypted in the
+	// database with the key-encryption key or protected by an external
+	// secret store. Policies refer to secrets; values are write-only.
+	secretRepo := database.NewSecretRepository(db)
+	secretStore := newSecretStore(cfg, secretRepo, escrowSvc)
+	policysecret.SetManager(secretStore)
+	secretStore.OnValidate(services.ValidatePolicyContentByType)
+	// Settings that are secrets may name a secret instead of a value.
+	cfg.LDAP.BindPassword = configSecret(secretStore, "ldap.bind_password", cfg.LDAP.BindPassword)
+	cfg.Metrics.BearerToken = configSecret(secretStore, "metrics.bearer_token", cfg.Metrics.BearerToken)
 
 	// Initialize LDAP service
 	var ldapSvc *services.LDAPService
@@ -324,7 +346,7 @@ func Run(opts Options) {
 	}
 
 	// Initialize MFA service
-	mfaSvc := services.NewMFAService(mfaRepo, settingsRepo, cfg.Security.JWTSecret)
+	mfaSvc := services.NewMFAService(mfaRepo, settingsRepo, cfg.Security.JWTSecret).WithKeyring(escrowSvc)
 
 	// Initialize WebAuthn service (optional — only if RPID is configured)
 	var webauthnSvc *services.WebAuthnService
@@ -372,6 +394,8 @@ func Run(opts Options) {
 
 	// Initialize audit service
 	auditSvc := services.NewAuditService(auditLogRepo)
+	secretStore.OnAudit(secretAudit(auditSvc))
+	migrateSealedPolicySecrets(context.Background(), secretRepo)
 
 	// Register DatabaseSink so all Emit() calls persist to the DB.
 	dbSink := auditsink.NewDatabaseSink(func(ctx context.Context, entry *auditsink.DBEntry) error {
@@ -530,32 +554,8 @@ func Run(opts Options) {
 	flatpakCatalogHandler := api.NewFlatpakCatalogHandler(flatpakSvc)
 	flatpakRemoteInfoHandler := api.NewFlatpakRemoteInfoHandler(flatpakSvc)
 
-	// Disk encryption: LUKS volume
-	// inventory, recovery-key escrow (envelope-encrypted under a KEK outside
-	// the database) and the external Tang server registry. Without a KEK the
-	// escrow flows fail closed; inventory still works.
-	var escrowWrapper escrow.KeyWrapper
-	if cfg.DiskEncryption.EscrowKEKFile != "" {
-		previous, prevErr := escrow.ParsePreviousKEKFiles(cfg.DiskEncryption.EscrowKEKPreviousFiles)
-		if prevErr != nil {
-			log.Fatalf("Failed to parse BOR_ESCROW_KEK_PREVIOUS_FILES: %v", prevErr)
-		}
-		escrowWrapper, err = escrow.NewFileWrapper(escrow.FileKEKConfig{
-			Path:          cfg.DiskEncryption.EscrowKEKFile,
-			ID:            cfg.DiskEncryption.EscrowKEKID,
-			PreviousFiles: previous,
-		})
-		if err != nil {
-			log.Fatalf("Failed to load escrow KEK: %v", err)
-		}
-		log.Printf("Recovery-key escrow enabled (KEK %q from %s)", escrowWrapper.KEKID(), cfg.DiskEncryption.EscrowKEKFile)
-	} else {
-		log.Println("Recovery-key escrow disabled: set BOR_ESCROW_KEK_FILE to enable")
-	}
-	if cfg.DiskEncryption.EscrowPKCS11KeyLabel != "" && escrowWrapper == nil {
-		log.Println("WARNING: BOR_ESCROW_PKCS11_KEY_LABEL is set but PKCS#11 escrow KEKs are not implemented yet; escrow stays disabled")
-	}
-	escrowSvc := escrow.NewService(escrowWrapper)
+	// Disk encryption: LUKS volume inventory, recovery-key escrow and the
+	// external Tang server registry. The key service is created earlier.
 	tangSvc := services.NewTangServerService(luksRepo, policySvc, auditSvc)
 	luksEscrowOps := metrics.NewLuksEscrowOperations()
 	luksReveals := metrics.NewLuksReveals()
@@ -848,6 +848,15 @@ func Run(opts Options) {
 	mux.Handle("/api/v1/kconfig/themes", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(kconfigHandler.ListThemes))))
 	mux.Handle("/api/v1/systemd/units", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(systemdHandler.ListUnits))))
 	mux.Handle("/api/v1/systemd/calendar-preview", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(systemdHandler.CalendarPreview))))
+	// Helpers of the network policy editor; neither stores anything.
+	networkHandler := api.NewNetworkHandler().WithStore(networkRepo, policyHub.PublishResync)
+	networkPolicyPerms := gate.RequireScopedMethod([]api.MethodPermission{
+		{Method: http.MethodGet, Resource: "policy", Action: "view"},
+		{Method: http.MethodPost, Resource: "policy", Action: "edit"},
+	})
+	mux.Handle("/api/v1/network/policies/", authMiddleware(networkPolicyPerms(auditMw(http.HandlerFunc(networkHandler.Policy)))))
+	mux.Handle("/api/v1/network/import-profile", authMiddleware(gate.RequireScoped("policy", "edit")(http.HandlerFunc(networkHandler.ImportProfile))))
+	mux.Handle("/api/v1/network/inspect-certificates", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(networkHandler.InspectCertificates))))
 	// SELinux booleans and modules, AppArmor profiles (node-reported and
 	// curated) for the policy editors.
 	mux.Handle("/api/v1/mac/catalogue", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(macHandler.ListCatalogue))))
@@ -866,6 +875,19 @@ func Run(opts Options) {
 
 	// Fedora COPR proxy — resolves chroot baseurl and signing key server-side
 	mux.Handle("/api/v1/copr-info", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(coprHandler.ServeHTTP))))
+
+	// Secrets manager. Not behind the audit middleware, which stores
+	// request bodies: the store audits every change without the value.
+	secretPerms := gate.RequireScopedMethod([]api.MethodPermission{
+		{Method: http.MethodGet, Resource: "secret", Action: "view"},
+		{Method: http.MethodPost, Resource: "secret", Action: "manage"},
+		{Method: http.MethodPut, Resource: "secret", Action: "manage"},
+		{Method: http.MethodPatch, Resource: "secret", Action: "manage"},
+		{Method: http.MethodDelete, Resource: "secret", Action: "manage"},
+	})
+	secretsHandler := api.NewSecretsHandler(secretStore)
+	mux.Handle("/api/v1/secrets", authMiddleware(secretPerms(secretsHandler)))
+	mux.Handle("/api/v1/secrets/", authMiddleware(secretPerms(secretsHandler)))
 
 	// Extension modules mount their routes under /api/v1/ext/<module>/.
 	mux.Handle("/api/v1/sso-link-approvals/", authMiddleware(gate.Require("user", "edit")(auditMw(api.NewSSOLinkApprovalHandler(authSvc, userRepo)))))
@@ -889,6 +911,8 @@ func Run(opts Options) {
 		AuditSvc:        auditSvc,
 		AnonymizeIPs:    cfg.Audit.AnonymizeIPs,
 		SecretRoot:      cfg.Security.JWTSecret,
+		Keyring:         escrowSvc,
+		SecretStore:     secretStore,
 		Agents:          hubAgents{policyHub},
 		SIEM:            siem,
 		CACert:          caCert,
@@ -1049,20 +1073,26 @@ func Run(opts Options) {
 		grpc.UnaryInterceptor(grpcserver.RequireClientCertInterceptor(map[string]bool{}, revocationRepo)),
 		grpc.StreamInterceptor(grpcserver.RequireClientCertStreamInterceptor(map[string]bool{}, revocationRepo)),
 	)...)
-	pb.RegisterPolicyServiceServer(policyGrpcSrv,
-		grpcserver.NewPolicyServer(policySvc, nodeSvc, settingsSvc, auditSvc, enrollSvc, dconfRepo, polkitRepo, policyHub).
-			WithDiskEncryptionService(diskEncSvc).
-			WithKConfigRepository(kconfigRepo).
-			WithSystemdRepository(systemdRepo).
-			WithSystemdActions(systemdActions).
-			WithMacRepository(macRepo).
-			WithUpdatesRepository(updatesRepo).
-			WithNodeFactsRepository(factsRepo).
-			WithMacActions(macActions).
-			WithUpdatesActions(updatesActions).
-			WithComplianceListener(extLogins).
-			WithCATrust(caTrust, nodeRepo).
-			WithPostQuantumIssuing(pqCA != nil && cfg.CA.PostQuantum))
+	policySrv := grpcserver.NewPolicyServer(policySvc, nodeSvc, settingsSvc, auditSvc, enrollSvc, dconfRepo, polkitRepo, policyHub).
+		WithDiskEncryptionService(diskEncSvc).
+		WithKConfigRepository(kconfigRepo).
+		WithSystemdRepository(systemdRepo).
+		WithSystemdActions(systemdActions).
+		WithMacRepository(macRepo).
+		WithUpdatesRepository(updatesRepo).
+		WithNodeFactsRepository(factsRepo).
+		WithNetworkRepository(networkRepo).
+		WithSecrets(secretStore).
+		WithMacActions(macActions).
+		WithUpdatesActions(updatesActions).
+		WithComplianceListener(extLogins).
+		WithCATrust(caTrust, nodeRepo).
+		WithPostQuantumIssuing(pqCA != nil && cfg.CA.PostQuantum)
+	pb.RegisterPolicyServiceServer(policyGrpcSrv, policySrv)
+	// A replaced secret reaches the nodes of the policies that use it.
+	secretStore.OnChanged(func(groupIDs []string) { policyHub.PublishResync(groupIDs...) })
+	// Staged rollouts of Network policies are decided twice a minute.
+	go policySrv.RunNetworkRollouts(context.Background(), 30*time.Second)
 
 	// ─── UI + Enrollment server (:8443) — VerifyClientCertIfGiven ────────
 	// Key exchange prefers post-quantum hybrids (ML-KEM); the only

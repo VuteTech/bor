@@ -660,3 +660,53 @@ func IssueDocumentSigningCert(pub crypto.PublicKey, caCert *x509.Certificate, ca
 	}
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certDER}), nil
 }
+
+// SignNetworkCSR signs the request of a node for a device certificate
+// used to sign in to a network (802.1X, VPN). The names come from the
+// caller, never from the request: commonName and dnsNames are what the
+// policy allows for this node. The certificate carries the client-auth
+// extended key usage only.
+func SignNetworkCSR(csrPEM []byte, caCert *x509.Certificate, caKey crypto.Signer, commonName string, dnsNames []string, validity time.Duration) (certPEM []byte, cert *x509.Certificate, err error) {
+	block, _ := pem.Decode(csrPEM)
+	if block == nil || block.Type != "CERTIFICATE REQUEST" {
+		return nil, nil, fmt.Errorf("failed to decode CSR PEM")
+	}
+	csr, err := x509.ParseCertificateRequest(block.Bytes)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to parse CSR: %w", err)
+	}
+	if err = csr.CheckSignature(); err != nil {
+		return nil, nil, fmt.Errorf("CSR signature verification failed: %w", err)
+	}
+	if kerr := validateCSRPublicKey(csr.PublicKey); kerr != nil {
+		return nil, nil, kerr
+	}
+	if commonName == "" || validity <= 0 {
+		return nil, nil, fmt.Errorf("a network certificate needs a name and a lifetime")
+	}
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to generate serial number: %w", err)
+	}
+	now := time.Now()
+	tmpl := &x509.Certificate{
+		SerialNumber:          serial,
+		Subject:               pkix.Name{CommonName: commonName},
+		DNSNames:              dnsNames,
+		NotBefore:             now.Add(-1 * time.Minute),
+		NotAfter:              now.Add(validity),
+		KeyUsage:              x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+		BasicConstraintsValid: true,
+		SignatureAlgorithm:    signatureAlgorithmFor(caKey),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, caCert, csr.PublicKey, caKey)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to sign CSR: %w", err)
+	}
+	cert, err = x509.ParseCertificate(der)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to parse signed cert: %w", err)
+	}
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), cert, nil
+}

@@ -46,6 +46,9 @@ import {
   validatePolicyContent,
 } from "../../policyTypes/registry";
 import { PolicyContentEditor } from "./editors/PolicyContentEditor";
+import { NetworkPolicyStatus } from "./NetworkPolicyStatus";
+import { KIND_WIREGUARD, parseNetworkContent } from "./networkModel";
+import { hasPermission } from "../../apiClient/permissions";
 import { normalizePolicyContent } from "./editors/policyContentJson";
 import { buildSettingsRows } from "./policySummary";
 
@@ -384,7 +387,13 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
   );
 
   /* ── Configuration tab ── */
+  const wireguardNames =
+    policyType === "Network"
+      ? (parseNetworkContent(policy.content || "{}").connections ?? []).filter((c) => c.kind === KIND_WIREGUARD && !!c.name).map((c) => c.name ?? "")
+      : [];
   const renderConfigurationTab = () => (
+    <>
+    {policyType === "Network" && <NetworkPolicyStatus policyId={policy.id} policyName={policy.name} canEdit={hasPermission("policy:edit")} wireguardNames={wireguardNames} />}
     <PolicyContentEditor
       key={policy.id}
       type={policyType}
@@ -394,6 +403,7 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
       onValidityChange={setContentValid}
       policyName={policy.name}
     />
+    </>
   );
 
   const editorTitle = `Edit Policy: ${policy.name}`;

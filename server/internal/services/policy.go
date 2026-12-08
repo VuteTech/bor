@@ -11,6 +11,7 @@ import (
 
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
+	"github.com/VuteTech/Bor/server/internal/policysecret"
 )
 
 // timeNow is a variable for testing
@@ -95,11 +96,16 @@ func (s *PolicyService) CreatePolicy(ctx context.Context, req *models.CreatePoli
 		return nil, fmt.Errorf("policy type is required")
 	}
 
+	content, err := policysecret.SealContent(ctx, req.Type, req.Name, req.Content)
+	if err != nil {
+		return nil, err
+	}
+
 	policy := &models.Policy{
 		Name:        req.Name,
 		Description: req.Description,
 		Type:        req.Type,
-		Content:     req.Content,
+		Content:     content,
 		Version:     1,
 		State:       models.PolicyStateDraft,
 		CreatedBy:   createdBy,
@@ -142,6 +148,12 @@ func (s *PolicyService) UpdatePolicy(ctx context.Context, id string, req *models
 	if req.Content != nil {
 		policy.Content = *req.Content
 	}
+	// Secrets never reach the database in plain text.
+	sealed, err := policysecret.SealContent(ctx, policy.Type, policy.Name, policy.Content)
+	if err != nil {
+		return nil, err
+	}
+	policy.Content = sealed
 
 	if err := s.policyRepo.Update(ctx, policy); err != nil {
 		return nil, fmt.Errorf("failed to update policy: %w", err)
@@ -214,6 +226,11 @@ func (s *PolicyService) SetPolicyState(ctx context.Context, id, newState string)
 			return nil, fmt.Errorf("policy content is required for release")
 		}
 		if err := validatePolicyContent(policy.Type, policy.Content); err != nil {
+			return nil, fmt.Errorf("policy content validation failed: %w", err)
+		}
+		// A reference to a secret passes in place of a value; nodes
+		// would not get the policy if the value does not.
+		if err := policysecret.CheckValues(ctx, policy.Type, policy.Content); err != nil {
 			return nil, fmt.Errorf("policy content validation failed: %w", err)
 		}
 
@@ -302,6 +319,8 @@ func validatePolicyContent(policyType, content string) error {
 		return ValidateCryptoPolicyContent(content)
 	case "SshServer":
 		return ValidateSSHServerPolicyContent(content)
+	case "Network":
+		return ValidateNetworkContent(content)
 	case "Selinux":
 		return ValidateSelinuxContent(content)
 	case "Apparmor":

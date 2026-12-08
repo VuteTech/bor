@@ -393,6 +393,8 @@ export interface ReportSchedule {
   notes: string;
   webhook_url: string;
   webhook_secret_set: boolean;
+  /** Reference to the signing secret when it was chosen from the secrets manager. */
+  webhook_secret_ref?: string;
   email_to: string[];
   attach_formats: string[];
   created_by: string;
@@ -425,6 +427,8 @@ export interface ScheduleInput {
   notes: string;
   webhook_url: string;
   webhook_secret?: string;
+  /** Use this secret of the secrets manager as the signing secret. */
+  webhook_secret_ref?: string;
   clear_webhook_secret?: boolean;
   email_to: string[];
   attach_formats: string[];

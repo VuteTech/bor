@@ -8,6 +8,7 @@ package bor.policy.v1;
 
 option go_package = "github.com/VuteTech/Bor/server/pkg/grpc/policy;policy";
 
+import "network.proto";
 import "crypto_inventory.proto";
 import "disk_encryption.proto";
 import "mac.proto";
@@ -46,6 +47,7 @@ message NodeFactSection {
     // client_id is ignored inside a section.
     ReportDiskEncryptionStateRequest disk_encryption = 14;
     CryptoInventory crypto = 15;
+    NetworkInventory network = 16;
   }
 }
 

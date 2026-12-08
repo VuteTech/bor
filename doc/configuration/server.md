@@ -180,6 +180,14 @@ Web UI sessions and bootstrap credentials.
 | `security.admin_token` | `BOR_ADMIN_TOKEN` | `""` | Static token that authorizes the `CreateEnrollmentToken` gRPC call (header `x-admin-token`) on the enrollment port, for scripted token creation. Empty disables that call. Enrollment tokens created in the web UI do not need it. |
 | `security.enroll_rate_limit` | `BOR_ENROLL_RATE_LIMIT` | `60` | Most `Enroll`, `KerberosEnroll` and `CreateEnrollmentToken` calls accepted per client IP address per minute on the enrollment port. Further calls fail with `ResourceExhausted` until the minute is over. Raise it when many machines enroll at once from behind one NAT address; `0` turns the limit off. |
 | `security.crypto_strict` | `BOR_CRYPTO_STRICT` | `false` | Accept only post-quantum hybrid key exchange on both server ports, require TLS 1.3 on the web port, and refuse agent certificate requests whose key is not ECDSA P-384/P-521 or RSA 3072+. Agents older than the post-quantum release can no longer connect, renew or enroll. See [Post-quantum key exchange](tls.md#post-quantum-key-exchange). |
+| `security.master_key_file` | `BOR_MASTER_KEY_FILE` | `""` | Key-encryption key file: exactly 32 random bytes, raw or base64, readable by the `bor` service user only (the server refuses to start otherwise). It protects the [secrets manager](../user-guide/secrets.md), users' authenticator (TOTP) secrets and escrowed disk recovery keys. Without it, secrets and recovery keys cannot be stored. The same setting as `disk_encryption.escrow_kek_file`, which takes precedence when both are set. |
+| `security.master_key_id` | `BOR_MASTER_KEY_ID` | `file-1` | Label stored with every record encrypted under the current key. Change it when you rotate the key. Same as `disk_encryption.escrow_kek_id`. |
+| `security.master_key_previous_files` | `BOR_MASTER_KEY_PREVIOUS_FILES` | none | Old keys kept readable during a rotation, as `id=path` entries. Same as `disk_encryption.escrow_kek_previous_files`. See [Key rotation](../user-guide/secrets.md#key-rotation). |
+| `security.master_key_pkcs11.key_label` | `BOR_MASTER_KEY_PKCS11_KEY_LABEL` | `""` | Label of an AES-256 key on a PKCS#11 token that is the key-encryption key in place of a file. Letters, digits, `.`, `_` and `-`. Records carry the id `pkcs11-<label>`. Needs a server built with PKCS#11 support. See [Key on a PKCS#11 token](../user-guide/secrets.md#key-on-a-pkcs11-token). Same as `disk_encryption.escrow_pkcs11_key_label`. |
+| `security.master_key_pkcs11.lib` | `BOR_MASTER_KEY_PKCS11_LIB` | `ca.pkcs11.lib` | Path to the PKCS#11 module of the token. |
+| `security.master_key_pkcs11.token_label` | `BOR_MASTER_KEY_PKCS11_TOKEN_LABEL` | `ca.pkcs11.token_label` | Label of the token. |
+| `security.master_key_pkcs11.pin` | `BOR_MASTER_KEY_PKCS11_PIN` | `ca.pkcs11.pin` | Token user PIN. Set it in `server.env`, not in YAML. |
+| `security.master_key_pkcs11.previous_key_labels` | `BOR_MASTER_KEY_PKCS11_PREVIOUS_KEY_LABELS` | none | Labels of earlier key-encryption keys on the same token, kept readable during a rotation. |
 | `security.admin_password` | `BOR_ADMIN_PASSWORD` | `""` | Password for the initial `admin` account. Used only when the user table is empty, that is on the very first start. The package writes a random value here at install time. Once you have signed in and changed the password, remove the value from the file. |
 
 ```yaml
@@ -373,7 +381,10 @@ editor can search applications by name.
 ## disk_encryption
 
 Escrow of LUKS recovery keys reported by agents. See [Disk
-encryption](../policy-types/disk-encryption.md).
+encryption](../policy-types/disk-encryption.md). The key-encryption key
+configured here is the server's one such key: it also protects the
+[secrets manager](../user-guide/secrets.md) and can equally be set as
+`security.master_key_file`.
 
 | YAML key | Environment variable | Default | Description |
 |----------|----------------------|---------|-------------|
@@ -383,7 +394,7 @@ encryption](../policy-types/disk-encryption.md).
 | `disk_encryption.require_mfa_for_reveal` | `BOR_ESCROW_REQUIRE_MFA` | `true` | Revealing a recovery key requires the user's authenticator (TOTP) code in addition to the password. See [Step-up authentication](mfa.md#step-up-authentication). |
 | `disk_encryption.retired_retention_days` | `BOR_ESCROW_RETIRED_RETENTION_DAYS` | `30` | Days a replaced recovery key stays revealable before it is destroyed. |
 | `disk_encryption.orphan_retention_days` | `BOR_ESCROW_ORPHAN_RETENTION_DAYS` | `90` | Days the keys of a deleted node are kept. |
-| `disk_encryption.escrow_pkcs11_key_label` | `BOR_ESCROW_PKCS11_KEY_LABEL` | `""` | Reserved. HSM-held escrow keys are not implemented yet; setting it only logs a warning. |
+| `disk_encryption.escrow_pkcs11_key_label` | `BOR_ESCROW_PKCS11_KEY_LABEL` | `""` | The same setting as `security.master_key_pkcs11.key_label`, which takes precedence when both are set. |
 
 Create a key file that the `bor` service user can read and nobody else:
 
@@ -397,6 +408,48 @@ sudo chmod 0600 /etc/bor/escrow.kek
     Escrowed recovery keys cannot be decrypted without this file. Back it
     up separately from the database backup. See [Backup and
     restore](../operations/backup.md).
+
+## secrets
+
+Where the [secrets manager](../user-guide/secrets.md) keeps values. With
+no `secrets` section, values are stored in the database, encrypted under
+the key-encryption key (`security.master_key_file`). The `vault` keys
+connect an external secret store: HashiCorp Vault or OpenBao.
+
+| YAML key | Environment variable | Default | Description |
+|----------|----------------------|---------|-------------|
+| `secrets.backend` | `BOR_SECRETS_BACKEND` | `builtin` | How new values are protected. `builtin`: in the database, under the key-encryption key. `vault-transit`: in the database, encrypted by the transit engine of the external store. `vault-kv`: in a key-value (version 2) mount of the external store. A backend other than `builtin` needs `secrets.vault.address`; the server does not start otherwise. |
+| `secrets.vault.address` | `BOR_VAULT_ADDR` | `""` | URL of the external secret store, for example `https://vault.example.org:8200`. Setting it enables the connector. Use `https`. |
+| `secrets.vault.namespace` | `BOR_VAULT_NAMESPACE` | `""` | Namespace sent with every request. |
+| `secrets.vault.ca_file` | `BOR_VAULT_CA_FILE` | system trust store | PEM file with the CA certificates the store's certificate must chain to. |
+| `secrets.vault.auth_method` | `BOR_VAULT_AUTH_METHOD` | `token` | `token`, `approle` or `kubernetes`. |
+| `secrets.vault.auth_mount` | `BOR_VAULT_AUTH_MOUNT` | the method name | Mount path of the auth method. |
+| `secrets.vault.token_file` | `BOR_VAULT_TOKEN_FILE` | `""` | File holding a token (`token`). It is read again every few minutes, so an agent that renews the token can rewrite it. |
+| `secrets.vault.role_id` | `BOR_VAULT_ROLE_ID` | `""` | AppRole role id (`approle`). |
+| `secrets.vault.secret_id_file` | `BOR_VAULT_SECRET_ID_FILE` | `""` | File holding the AppRole secret id (`approle`). |
+| `secrets.vault.kubernetes_role` | `BOR_VAULT_KUBERNETES_ROLE` | `""` | Role to sign in as with the pod's service account (`kubernetes`). |
+| `secrets.vault.kubernetes_jwt_file` | `BOR_VAULT_KUBERNETES_JWT_FILE` | `/var/run/secrets/kubernetes.io/serviceaccount/token` | Service account token file (`kubernetes`). |
+| `secrets.vault.transit_mount` | `BOR_VAULT_TRANSIT_MOUNT` | `transit` | Mount of the transit engine. |
+| `secrets.vault.transit_key` | `BOR_VAULT_TRANSIT_KEY` | `""` | Name of the transit key. Required for `vault-transit`. |
+| `secrets.vault.kv_mount` | `BOR_VAULT_KV_MOUNT` | `secret` | Key-value (version 2) mount. |
+| `secrets.vault.kv_prefix` | `BOR_VAULT_KV_PREFIX` | `bor` | Path below the mount under which Bor writes its own values (`vault-kv`). |
+| `secrets.vault.timeout_seconds` | `BOR_VAULT_TIMEOUT_SECONDS` | `10` | Time limit of one request to the store. |
+
+The credentials for the store (token file, secret id file) stay in files
+that only the `bor` service user can read. They cannot themselves be
+secrets of the secrets manager.
+
+```yaml
+secrets:
+  backend: "vault-transit"
+  vault:
+    address: "https://vault.example.org:8200"
+    ca_file: "/etc/bor/vault-ca.pem"
+    auth_method: "approle"
+    role_id: "5c1f0a5e-0f0e-4d5f-9d4a-2f1f5b6c7d8e"
+    secret_id_file: "/etc/bor/vault-secret-id"
+    transit_key: "bor"
+```
 
 ## reports
 
@@ -426,6 +479,7 @@ part of the normal database backup.
 | `reports.smtp.tls` | `BOR_REPORT_SMTP_TLS` | `starttls` | `starttls` (the relay must offer it) or `implicit`. Mail is never sent in the clear. |
 | `reports.smtp.username` | `BOR_REPORT_SMTP_USERNAME` | (none) | Login for the relay (SMTP AUTH PLAIN over TLS). |
 | `reports.smtp.password_file` / `password_env` | `BOR_REPORT_SMTP_PASSWORD_FILE`, `BOR_REPORT_SMTP_PASSWORD` | (none) | The relay password: read from a file, or from the environment variable `password_env` names. `BOR_REPORT_SMTP_PASSWORD` gives the password itself (for example from a container secret) and wins over every other source. Never in `server.yaml`. |
+| `reports.smtp.password_ref` | `BOR_REPORT_SMTP_PASSWORD_REF` | (none) | A reference to a secret of the [secrets manager](../user-guide/secrets.md#secrets-in-the-server-configuration) that holds the relay password (`bor-secret:<id>`). Read for every mail, so replacing the secret needs no restart. Not together with `password_file` or `password_env`. |
 | `reports.smtp.ca_file` | `BOR_REPORT_SMTP_CA_FILE` | (system CAs) | PEM file of the certificate authorities the relay's certificate is checked against, for a relay with a certificate from a private CA. |
 | `reports.smtp.from` | `BOR_REPORT_SMTP_FROM` | (none) | Sender address, for example `Bor <bor@example.com>`. Required with `host`. |
 | `reports.allow_http_webhooks` | `BOR_REPORT_ALLOW_HTTP_WEBHOOKS` | `false` | Allow `http://` webhook URLs. Keep it off outside test environments. |

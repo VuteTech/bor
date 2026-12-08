@@ -30,9 +30,11 @@ import UserClockIcon from "@patternfly/react-icons/dist/esm/icons/user-clock-ico
 import CubesIcon from "@patternfly/react-icons/dist/esm/icons/cubes-icon";
 import CertificateIcon from "@patternfly/react-icons/dist/esm/icons/certificate-icon";
 import TerminalIcon from "@patternfly/react-icons/dist/esm/icons/terminal-icon";
+import NetworkIcon from "@patternfly/react-icons/dist/esm/icons/network-icon";
 import CogIcon from "@patternfly/react-icons/dist/esm/icons/cog-icon";
 import StopwatchIcon from "@patternfly/react-icons/dist/esm/icons/stopwatch-icon";
 
+import { validateNetworkContent } from "../views/Policies/networkModel";
 import { FirefoxMarkIcon } from "../icons/policyTypes/FirefoxMarkIcon";
 import { ThunderbirdMarkIcon } from "../icons/policyTypes/ThunderbirdMarkIcon";
 import { ChromeMarkIcon } from "../icons/policyTypes/ChromeMarkIcon";
@@ -57,6 +59,7 @@ export type PolicyTypeId =
   | "Selinux"
   | "CryptoPolicy"
   | "SshServer"
+  | "Network"
   | "Apparmor"
   | "Updates"
   | "SessionAccess"
@@ -512,6 +515,30 @@ export const POLICY_TYPES: Record<PolicyTypeId, PolicyTypeDef> = {
     defaultContent: () => pretty({ profile: "DEFAULT", optionalSubpolicies: ["PQ"] }),
     validateContent: validateCryptoPolicy,
   },
+  Network: {
+    id: "Network",
+    label: "Network",
+    technicalName: "NetworkManager",
+    category: "system",
+    tagline: "Wi-Fi, wired, VPN, WireGuard and MACsec profiles, device certificates and NetworkManager settings",
+    description:
+      "Deliver network connection profiles to the nodes: personal and enterprise Wi-Fi, wired 802.1X, MACsec, WireGuard and VPNs (OpenVPN, IKEv2 with strongSwan or Libreswan, OpenConnect, L2TP), with the CA certificates that validate the other side, DNS, routes, proxy and firewall zone per network. Nodes can request a device certificate for themselves, from the Bor server's certificate authority or from the organisation's over EST or SCEP, and renew it in time. Passwords and keys stored in a policy are encrypted on the server and never shown again. The agent creates the profiles through NetworkManager and restores them when they are changed on the node. A change that would cut a node off from the Bor server is undone on that node, and a new version can go to a few nodes first. Policies bound to the same node add up; a connection name defined twice goes to the higher binding priority. Nodes without NetworkManager report the policy as inapplicable.",
+    manages: [
+      "NetworkManager connection profiles (stored by NetworkManager, usually in /etc/NetworkManager/system-connections)",
+      "/etc/bor/network (CA certificates, device certificates and keys, WireGuard and OpenVPN keys)",
+      "/etc/NetworkManager/conf.d/90-bor.conf, when the policy sets NetworkManager settings",
+    ],
+    appliesTo: ["Nodes that run NetworkManager 1.20 or newer"],
+    examples: [
+      "Put the corporate WPA3-Enterprise Wi-Fi on every laptop, with the RADIUS server's CA certificate",
+      "Sign wired ports in with 802.1X and the machine's certificate",
+      "Give the guest Wi-Fi a lower priority and its own firewall zone",
+    ],
+    docsHref: `${DOCS_BASE}/network.md`,
+    Icon: NetworkIcon,
+    defaultContent: () => pretty({ connections: [] }),
+    validateContent: validateNetworkContent,
+  },
   SshServer: {
     id: "SshServer",
     label: "SSH server",
@@ -793,6 +820,7 @@ export const POLICY_TYPE_ORDER: PolicyTypeId[] = [
   "Apparmor",
   "CryptoPolicy",
   "SshServer",
+  "Network",
   "Updates",
   "SessionAccess",
   "Package",

@@ -494,11 +494,12 @@ export const Shell: React.FC = () => {
             hasPermission("role:view") ||
             hasPermission("user_group:view") ||
             hasPermission("settings:manage") ||
+            hasPermission("secret:view") ||
             hasPermission("flatpak_repo:view")) && (
             <NavGroup title="System">
               {hasPermission("audit_log:view") && navItem("audit-logs", "Audit Logs")}
               {(hasPermission("user:view") || hasPermission("role:view") || hasPermission("user_group:view") ||
-                hasPermission("settings:manage") || hasPermission("flatpak_repo:view")) &&
+                hasPermission("settings:manage") || hasPermission("flatpak_repo:view") || hasPermission("secret:view")) &&
                 navItem("settings", "Settings")}
             </NavGroup>
           )}

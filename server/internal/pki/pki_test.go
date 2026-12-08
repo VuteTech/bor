@@ -373,3 +373,45 @@ func TestEnsureServerCert_FilePermissions(t *testing.T) {
 		t.Errorf("Key file has overly permissive mode: %o", perm)
 	}
 }
+
+func TestSignNetworkCSR(t *testing.T) {
+	ca := newTestCA(t, "Bor CA", nil, nil)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The request asks for names of its own; they are not honoured.
+	der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
+		Subject: pkix.Name{CommonName: "someone-else"}, DNSNames: []string{"dc1.example.org"},
+	}, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	csrPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der})
+
+	certPEM, cert, err := SignNetworkCSR(csrPEM, ca.cert, ca.key, "pc1.example.org", []string{"pc1.vpn.example.org"}, 30*24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cert.Subject.CommonName != "pc1.example.org" || len(cert.DNSNames) != 1 || cert.DNSNames[0] != "pc1.vpn.example.org" {
+		t.Errorf("names = %q %v", cert.Subject.CommonName, cert.DNSNames)
+	}
+	if len(cert.ExtKeyUsage) != 1 || cert.ExtKeyUsage[0] != x509.ExtKeyUsageClientAuth || cert.IsCA {
+		t.Errorf("usage = %v, CA %v", cert.ExtKeyUsage, cert.IsCA)
+	}
+	if d := time.Until(cert.NotAfter); d < 29*24*time.Hour || d > 31*24*time.Hour {
+		t.Errorf("lifetime = %v", d)
+	}
+	if err := cert.CheckSignatureFrom(ca.cert); err != nil {
+		t.Errorf("not signed by the CA: %v", err)
+	}
+	if block, _ := pem.Decode(certPEM); block == nil || block.Type != "CERTIFICATE" {
+		t.Error("no PEM certificate")
+	}
+	if _, _, err := SignNetworkCSR(csrPEM, ca.cert, ca.key, "", nil, time.Hour); err == nil {
+		t.Error("a certificate without a name was issued")
+	}
+	if _, _, err := SignNetworkCSR([]byte("junk"), ca.cert, ca.key, "pc1", nil, time.Hour); err == nil {
+		t.Error("junk was signed")
+	}
+}

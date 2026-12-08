@@ -82,6 +82,13 @@ type Host interface {
 	// Secrets encrypts and decrypts data at rest with a key derived for this
 	// module from the server's secret.
 	Secrets() SecretBox
+	// SecretStore is the server's secrets manager: it protects what the
+	// module keeps at rest and holds the named secrets of administrators.
+	SecretStore() SecretStore
+	// RegisterSecretUsers adds a source that reports which named secrets
+	// the module uses. A secret in use is listed as such and cannot be
+	// deleted by an administrator. Call it from Init.
+	RegisterSecretUsers(f func(ctx context.Context) ([]SecretUse, error)) error
 	// PKI issues certificates from the server's certificate authority.
 	PKI() PKI
 	// SIEM forwards messages to the system the audit log is forwarded to.
@@ -396,6 +403,61 @@ type Auditor interface {
 type SecretBox interface {
 	Seal(plaintext []byte) (string, error)
 	Open(sealed string) ([]byte, error)
+}
+
+// SecretStore is the server's secrets manager as modules see it.
+type SecretStore interface {
+	// Protect encrypts data the module keeps in its own tables, such as
+	// a private key, with the server's key-encryption key. binding names
+	// the row the result belongs to; the result cannot be read with
+	// another binding. Without a key-encryption key the data is sealed
+	// like SecretBox does.
+	Protect(plaintext []byte, binding string) (string, error)
+	// Unprotect reads what Protect returned, and what SecretBox sealed
+	// before the module used Protect. current is false when the value
+	// should be protected again, because it is sealed the old way or
+	// with a key-encryption key that was replaced.
+	Unprotect(protected, binding string) (plaintext []byte, current bool, err error)
+
+	// Available reports whether named secrets can be stored now. It is
+	// false when the server has no key-encryption key and no external
+	// secret store.
+	Available(ctx context.Context) bool
+	// IsReference reports whether s refers to a named secret.
+	IsReference(s string) bool
+	// Usable checks that the signed-in user of r, a request to an admin
+	// route, may use the named secret ref for the module: the user can
+	// see the secret and it is a secret for all node groups. Call it
+	// before keeping a reference a user chose.
+	Usable(r *http.Request, ref string) error
+	// Create stores a named secret for all node groups and returns the
+	// reference to keep instead of the value.
+	Create(ctx context.Context, in *NewSecret) (ref string, err error)
+	// Replace sets a new value for a secret the module created.
+	Replace(ctx context.Context, ref string, value []byte, actor string) error
+	// Delete removes a secret the module created and no longer uses.
+	Delete(ctx context.Context, ref, actor string) error
+	// Resolve returns the current value of a named secret. Call it when
+	// the value is needed and do not keep the result: an administrator
+	// can replace the value at any time.
+	Resolve(ctx context.Context, ref string) ([]byte, error)
+}
+
+// NewSecret is a named secret a module creates.
+type NewSecret struct {
+	Name        string
+	Description string
+	Value       []byte
+	// Actor is the user the audit log names; empty means the module.
+	Actor string
+}
+
+// SecretUse says that a module uses a named secret.
+type SecretUse struct {
+	// Ref is the reference to the secret.
+	Ref string
+	// Name says what uses it, e.g. "Report schedule Weekly".
+	Name string
 }
 
 // SettingsPanel is a page in the web UI's Settings.

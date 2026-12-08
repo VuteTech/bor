@@ -161,6 +161,9 @@ operate and the policy editor shows
 4. Once all records are rewrapped, remove the previous entry and restart
    again.
 
+The KEK can also be a key on a PKCS#11 token; see
+[Key on a PKCS#11 token](../user-guide/secrets.md#key-on-a-pkcs11-token).
+
 ### 2. Register Tang servers (optional)
 
 Only needed for the Tang protector. Open **Settings -> Tang Servers** and

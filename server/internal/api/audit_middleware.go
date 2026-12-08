@@ -28,6 +28,13 @@ var sensitiveKeys = []string{
 	"jwt", "auth_token", "access_token", "refresh_token",
 	"recovery_key", // LUKS recovery keys (belt and braces; the reveal route bypasses this middleware anyway)
 	"panel_input",  // values entered in extension settings panels (licenses, keys, IdP metadata); the extension audits what matters
+	"psk",          // Wi-Fi passphrases in Network policy content
+	"privatekey",   // WireGuard keys in Network policy content
+	"presharedkey", // WireGuard preshared keys
+	"cak",          // MACsec keys
+	"tlsauthkey",   // OpenVPN static keys
+	"tlscryptkey",
+	"challenge", // SCEP enrolment passwords
 }
 
 func isSensitiveKey(key string) bool {
@@ -47,6 +54,18 @@ func redactBody(m map[string]interface{}) {
 	for k, v := range m {
 		if isSensitiveKey(k) {
 			m[k] = "[REDACTED]"
+			continue
+		}
+		// Policy content travels as a JSON document inside a string;
+		// its secret fields are redacted like any other.
+		if str, ok := v.(string); ok && k == "content" {
+			var inner map[string]interface{}
+			if json.Unmarshal([]byte(str), &inner) == nil {
+				redactBody(inner)
+				if out, err := json.Marshal(inner); err == nil {
+					m[k] = string(out)
+				}
+			}
 			continue
 		}
 		redactValue(v)

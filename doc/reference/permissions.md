@@ -86,6 +86,8 @@ hold yourself.
 | `tang_server:create` | Add Tang servers. |
 | `tang_server:edit` | Edit Tang servers, confirm keys, and **Check advertisement**. |
 | `tang_server:delete` | Delete Tang servers. |
+| `secret:view` | View the **Secrets** tab (names, node groups and use of secrets, never a value) and choose a stored secret in a policy editor. Can be delegated per node group: a scoped holder sees the secrets of their node groups. |
+| `secret:manage` | Add secrets, replace their values, edit and delete them, and re-encrypt the stored values after a key change. Can be delegated per node group: a scoped holder manages secrets whose node groups are all theirs and cannot create a secret for all node groups. No permission reveals a value. See [Secrets](../user-guide/secrets.md). |
 
 ### Disk encryption
 
@@ -180,6 +182,8 @@ together with the report tables; a community server has neither.
 | `tang_server:create` | Y | Y | | | | |
 | `tang_server:edit` | Y | Y | | | | |
 | `tang_server:delete` | Y | Y | | | | |
+| `secret:view` | Y | Y | Y | | | |
+| `secret:manage` | Y | Y | | | | |
 | `disk_encryption:view` | Y | Y | | | | Y |
 | `disk_encryption:reveal` | Y | | | | | |
 | `disk_encryption:rotate` | Y | | | | | |

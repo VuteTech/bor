@@ -102,6 +102,9 @@ func triggerApparmorSync(ctx context.Context, client *policyclient.Client, cfg *
 // cache and refreshes the inventory after a change. Must be called with
 // apparmorSyncMu held.
 func syncAllApparmor(ctx context.Context, client *policyclient.Client, cfg *config.Config, reconcile bool) {
+	if policyTypeFrozen("Apparmor") {
+		return // a policy came without content: nothing is changed
+	}
 	entries := apparmorCacheEntries()
 	// A reload can take many seconds (a tunable change recompiles every
 	// profile) and the state file is written last: keep the watcher quiet

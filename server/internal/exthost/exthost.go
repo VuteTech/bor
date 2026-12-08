@@ -41,6 +41,7 @@ import (
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/pki"
+	"github.com/VuteTech/Bor/server/internal/secrets"
 	"github.com/VuteTech/Bor/server/internal/services"
 	"github.com/VuteTech/Bor/server/pkg/ext"
 	auditpb "github.com/VuteTech/Bor/server/pkg/grpc/audit"
@@ -65,6 +66,10 @@ type Deps struct {
 	AnonymizeIPs bool
 	// SecretRoot is the server secret module SecretBox keys derive from.
 	SecretRoot string
+	// Keyring is the server's key-encryption key and SecretStore its
+	// secrets manager; both are nil in tests that do not use them.
+	Keyring     secrets.Sealer
+	SecretStore *secrets.Store
 
 	// SIEM forwards module messages with the audit log; nil when audit
 	// forwarding is off.
@@ -389,6 +394,34 @@ func (h *host) Secrets() ext.SecretBox {
 		panic("hkdf: " + err.Error()) // only fails if output exceeds 255*HashLen
 	}
 	return &secretBox{key: key}
+}
+
+func (h *host) SecretStore() ext.SecretStore {
+	return &secretStore{deps: h.deps, module: h.name, box: h.Secrets()}
+}
+
+func (h *host) RegisterSecretUsers(f func(ctx context.Context) ([]ext.SecretUse, error)) error {
+	if f == nil {
+		return errors.New("ext: a source of secret uses is required")
+	}
+	if h.deps.SecretStore == nil {
+		return nil
+	}
+	module := "ext:" + h.name
+	h.deps.SecretStore.AddUsers(func(ctx context.Context) ([]secrets.Use, error) {
+		uses, err := f(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]secrets.Use, 0, len(uses))
+		for _, u := range uses {
+			if id, ok := secrets.RefID(u.Ref); ok {
+				out = append(out, secrets.Use{SecretID: id, Name: u.Name, Type: module})
+			}
+		}
+		return out, nil
+	})
+	return nil
 }
 
 // ─── Identity ────────────────────────────────────────────────────────────
@@ -1002,4 +1035,170 @@ func (s *secretBox) Open(sealed string) ([]byte, error) {
 		return nil, errors.New("ext: malformed sealed value")
 	}
 	return gcm.Open(nil, data[:gcm.NonceSize()], data[gcm.NonceSize():], nil)
+}
+
+// secretStore is the secrets manager of one module.
+type secretStore struct {
+	deps   *Deps
+	module string
+	box    ext.SecretBox
+}
+
+const (
+	// protectedPrefix marks data protected by the key-encryption key:
+	// kek1:<key id>:<wrapped data key>:<ciphertext>.
+	protectedPrefix = "kek1:"
+	// protectedAAD separates module data from everything else the
+	// key-encryption key protects.
+	protectedAAD = "bor-ext-v1"
+)
+
+func (s *secretStore) keyringReady() bool {
+	return s.deps.Keyring != nil && s.deps.Keyring.Configured()
+}
+
+func (s *secretStore) Protect(plaintext []byte, binding string) (string, error) {
+	if !s.keyringReady() {
+		return s.box.Seal(plaintext)
+	}
+	wrapped, ct, kekID, err := s.deps.Keyring.Seal(plaintext, protectedAAD, s.module, binding)
+	if err != nil {
+		return "", err
+	}
+	if strings.Contains(kekID, ":") {
+		return "", errors.New("ext: the id of the key-encryption key must not contain a colon")
+	}
+	enc := base64.RawStdEncoding
+	return protectedPrefix + kekID + ":" + enc.EncodeToString(wrapped) + ":" + enc.EncodeToString(ct), nil
+}
+
+func (s *secretStore) Unprotect(protected, binding string) (plaintext []byte, current bool, err error) {
+	if !strings.HasPrefix(protected, protectedPrefix) {
+		plaintext, err = s.box.Open(protected)
+		return plaintext, !s.keyringReady(), err
+	}
+	if !s.keyringReady() {
+		return nil, false, errors.New("ext: the value is protected by the key-encryption key, which is not configured")
+	}
+	parts := strings.Split(strings.TrimPrefix(protected, protectedPrefix), ":")
+	if len(parts) != 3 {
+		return nil, false, errors.New("ext: malformed protected value")
+	}
+	enc := base64.RawStdEncoding
+	wrapped, err := enc.DecodeString(parts[1])
+	if err != nil {
+		return nil, false, errors.New("ext: malformed protected value")
+	}
+	ct, err := enc.DecodeString(parts[2])
+	if err != nil {
+		return nil, false, errors.New("ext: malformed protected value")
+	}
+	plaintext, err = s.deps.Keyring.Open(wrapped, ct, parts[0], protectedAAD, s.module, binding)
+	if err != nil {
+		return nil, false, err
+	}
+	return plaintext, parts[0] == s.deps.Keyring.KEKID(), nil
+}
+
+func (s *secretStore) Available(ctx context.Context) bool {
+	st := s.deps.SecretStore
+	if st == nil {
+		return false
+	}
+	return st.Health(ctx)[st.DefaultBackend()] == ""
+}
+
+func (s *secretStore) IsReference(v string) bool { return secrets.IsRef(v) }
+
+var errNoSecretStore = errors.New("ext: the secrets manager is not available")
+
+func (s *secretStore) access(actor string) secrets.Access {
+	if actor == "" {
+		actor = "ext:" + s.module
+	}
+	return secrets.System(actor)
+}
+
+func (s *secretStore) id(ref string) (string, error) {
+	if s.deps.SecretStore == nil {
+		return "", errNoSecretStore
+	}
+	id, ok := secrets.RefID(ref)
+	if !ok {
+		return "", errors.New("ext: not a reference to a secret")
+	}
+	return id, nil
+}
+
+func (s *secretStore) Usable(r *http.Request, ref string) error {
+	id, err := s.id(ref)
+	if err != nil {
+		return err
+	}
+	rec, err := s.deps.SecretStore.Get(r.Context(), api.SecretAccess(r, "secret", "view"), id)
+	if err != nil {
+		return err
+	}
+	if rec.Scoped {
+		return errors.New("a secret that is limited to node groups cannot be used here")
+	}
+	return nil
+}
+
+func (s *secretStore) Create(ctx context.Context, in *ext.NewSecret) (string, error) {
+	if s.deps.SecretStore == nil {
+		return "", errNoSecretStore
+	}
+	if in == nil {
+		return "", errors.New("ext: a secret is required")
+	}
+	name := in.Name
+	for attempt := 0; ; attempt++ {
+		rec, err := s.deps.SecretStore.Create(ctx, s.access(in.Actor), &secrets.CreateInput{
+			Name: name, Description: in.Description,
+			// The store keeps its own copy: the caller may wipe its value.
+			Value: secrets.NewValueBytes(bytes.Clone(in.Value)),
+		})
+		if err == nil {
+			return secrets.Ref(rec.ID), nil
+		}
+		if !errors.Is(err, secrets.ErrNameTaken) || attempt >= 5 {
+			return "", err
+		}
+		// The name is in use: number the newer secret.
+		suffix := make([]byte, 2)
+		if _, rerr := rand.Read(suffix); rerr != nil {
+			return "", rerr
+		}
+		name = fmt.Sprintf("%s (%x)", in.Name, suffix)
+	}
+}
+
+func (s *secretStore) Replace(ctx context.Context, ref string, value []byte, actor string) error {
+	id, err := s.id(ref)
+	if err != nil {
+		return err
+	}
+	_, err = s.deps.SecretStore.Replace(ctx, s.access(actor), id, secrets.NewValueBytes(bytes.Clone(value)))
+	return err
+}
+
+func (s *secretStore) Delete(ctx context.Context, ref, actor string) error {
+	id, err := s.id(ref)
+	if err != nil {
+		return err
+	}
+	return s.deps.SecretStore.Delete(ctx, s.access(actor), id)
+}
+
+func (s *secretStore) Resolve(ctx context.Context, ref string) ([]byte, error) {
+	id, err := s.id(ref)
+	if err != nil {
+		return nil, err
+	}
+	v, err := s.deps.SecretStore.ResolveInternal(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return v.Reveal(), nil
 }

@@ -230,3 +230,40 @@ func TestLoad_CAAgentTrust(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadMasterKeyPKCS11(t *testing.T) {
+	t.Setenv("BOR_CA_PKCS11_LIB", "/usr/lib/ca.so")
+	t.Setenv("BOR_CA_PKCS11_TOKEN_LABEL", "ca-token")
+	t.Setenv("BOR_CA_PKCS11_KEY_LABEL", "ca-key")
+	t.Setenv("BOR_CA_PKCS11_PIN", "1111")
+	t.Setenv("BOR_MASTER_KEY_PKCS11_KEY_LABEL", "bor-kek")
+
+	// The token of the CA key is the default.
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	de := cfg.DiskEncryption
+	if de.EscrowPKCS11KeyLabel != "bor-kek" || de.EscrowPKCS11.Lib != "/usr/lib/ca.so" ||
+		de.EscrowPKCS11.TokenLabel != "ca-token" || de.EscrowPKCS11.PIN != "1111" {
+		t.Fatalf("defaults from the CA token: %q %q %q", de.EscrowPKCS11KeyLabel, de.EscrowPKCS11.Lib, de.EscrowPKCS11.TokenLabel)
+	}
+
+	t.Setenv("BOR_MASTER_KEY_PKCS11_LIB", "/usr/lib/kek.so")
+	t.Setenv("BOR_MASTER_KEY_PKCS11_TOKEN_LABEL", "kek-token")
+	t.Setenv("BOR_MASTER_KEY_PKCS11_PIN", "2222")
+	t.Setenv("BOR_MASTER_KEY_PKCS11_PREVIOUS_KEY_LABELS", "old-1, old-2")
+	if cfg, err = Load(); err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	de = cfg.DiskEncryption
+	if de.EscrowPKCS11.Lib != "/usr/lib/kek.so" || de.EscrowPKCS11.TokenLabel != "kek-token" || de.EscrowPKCS11.PIN != "2222" {
+		t.Fatalf("own token: %q %q", de.EscrowPKCS11.Lib, de.EscrowPKCS11.TokenLabel)
+	}
+	if got := de.EscrowPKCS11PreviousKeyLabels; len(got) != 2 || got[0] != "old-1" || got[1] != "old-2" {
+		t.Fatalf("previous labels = %q", got)
+	}
+	if cfg.CA.PKCS11.KeyLabel != "ca-key" || cfg.CA.PKCS11.Lib != "/usr/lib/ca.so" {
+		t.Fatal("the CA token settings must not change")
+	}
+}

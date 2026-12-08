@@ -22,6 +22,7 @@ import "selinux.proto";
 import "session_access.proto";
 import "crypto_policy.proto";
 import "ssh_server_policy.proto";
+import "network.proto";
 import "systemd.proto";
 import "thunderbird.proto";
 import "updates.proto";
@@ -139,6 +140,22 @@ service PolicyService {
   // credential for a pending, server-side rotation task.
   rpc BeginRecoveryKeyRotation(BeginRecoveryKeyRotationRequest)
       returns (BeginRecoveryKeyRotationResponse);
+
+  // RegisterWireguardPeer records the public key a node generated for a
+  // WireGuard connection and returns the addresses the server reserved
+  // for the node.
+  rpc RegisterWireguardPeer(RegisterWireguardPeerRequest)
+      returns (RegisterWireguardPeerResponse);
+
+  // IssueNetworkCertificate signs a node's request for a device
+  // certificate of a Network policy, or passes it to the organisation's
+  // CA through EST.
+  rpc IssueNetworkCertificate(IssueNetworkCertificateRequest)
+      returns (IssueNetworkCertificateResponse);
+
+  // RelayScep passes a SCEP message of a node to the service named by
+  // a device certificate of a Network policy.
+  rpc RelayScep(RelayScepRequest) returns (RelayScepResponse);
 }
 
 // Policy represents a desktop policy configuration
@@ -191,6 +208,7 @@ message Policy {
     UpdatesPolicy        updates_policy        = 26;
     CryptoPolicy         crypto_policy         = 27;
     SshServerPolicy      ssh_server_policy     = 28;
+    NetworkPolicy        network_policy        = 29;
   }
 
   // Binding priority delivered to the agent. Equals the maximum priority
@@ -347,6 +365,9 @@ message ReportComplianceRequest {
 
   // Per-item results for dconf policies.  Empty for other policy types.
   repeated ComplianceItemResult items = 7;
+
+  // The version of the policy the result is about. 0: not stated.
+  int32 policy_version = 8;
 }
 
 // ReportComplianceResponse acknowledges compliance report

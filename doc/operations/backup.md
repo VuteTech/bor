@@ -13,7 +13,7 @@ endpoint and what re-enrolling an agent does.
 | Server configuration | `/etc/bor/server.yaml` | All settings, including `jwt_secret` and possibly the database and LDAP passwords | Sessions break, and TOTP enrollments may become unusable (see below) |
 | Secrets file | `/etc/bor/server.env` (optional) | Environment overrides, typically secrets | Same as above for any secret stored only here |
 | Internal CA and server certificate | `/var/lib/bor/pki` (`ca/ca.crt`, `ca/ca.key`, `ui/ui.crt`, `ui/ui.key`) | The CA that signed every agent certificate | **Every agent must be re-enrolled** |
-| Recovery-key escrow KEK | the file named by `disk_encryption.escrow_kek_file`, plus any `escrow_kek_previous_files` | The key that encrypts escrowed LUKS recovery keys | **Escrowed recovery keys are permanently unrecoverable** |
+| Key-encryption key (KEK) | the file named by `security.master_key_file` or `disk_encryption.escrow_kek_file`, plus any previous key files | The key that encrypts the secrets of the secrets manager, users' authenticator (TOTP) secrets and escrowed LUKS recovery keys | **Stored secrets and escrowed recovery keys are permanently unrecoverable**; secrets have to be entered again and users have to enrol their authenticator again |
 | ACME state | `/var/lib/bor/acme` | ACME account key and issued certificates | The server requests new certificates (subject to the CA's rate limits) |
 | Other files you configured | for example the Kerberos keytab, `tls.cert_file`/`tls.key_file`, `ldap.tls_ca_file`, metrics certificates | Whatever you pointed the configuration at | Depends on the file |
 
@@ -24,23 +24,27 @@ Not needed in a backup:
 - `/var/lib/bor/initial_admin_password`: only written when the server had to
   generate a first admin password; delete it after first login.
 
-!!! danger "The escrow KEK lives outside the database"
-    If you use the Disk Encryption policy type with recovery-key escrow, the
-    recovery keys in the database are encrypted with the key-encryption key
-    (KEK) in `escrow_kek_file`. A database backup without that file is useless
-    for recovery: nobody, including Bor, can decrypt the escrowed keys. Back
+!!! danger "The key-encryption key lives outside the database"
+    The [secrets](../user-guide/secrets.md) that policies use, and the
+    recovery keys of the Disk Encryption policy type, are stored in the
+    database encrypted with the key-encryption key (KEK) in
+    `security.master_key_file` (`disk_encryption.escrow_kek_file`). A database
+    backup without that file is useless for them: nobody, including Bor, can
+    decrypt the values. Back
     the KEK up separately from the database, to a protected location (for
     example an offline copy in a safe), and keep every previous KEK listed in
     `escrow_kek_previous_files` for as long as records may still use it. See
     [Disk encryption](../policy-types/disk-encryption.md).
 
-!!! warning "jwt_secret also protects TOTP secrets"
-    TOTP secrets are stored encrypted with a key derived from the
-    `BOR_MFA_SECRET` environment variable, or from `jwt_secret` when
-    `BOR_MFA_SECRET` is not set. If you restore the database with a different
-    secret, existing authenticator-app enrollments can no longer be verified
-    and affected users need their MFA reset with `bor-server --reset-mfa`.
-    Always back up `server.yaml` and `server.env` together with the database.
+!!! warning "Without a key-encryption key, jwt_secret protects TOTP secrets"
+    With a key-encryption key configured, TOTP secrets are encrypted with it
+    and a change of `jwt_secret` does not affect them. On a server without
+    one they are encrypted with a key derived from the `BOR_MFA_SECRET`
+    environment variable, or from `jwt_secret` when `BOR_MFA_SECRET` is not
+    set. If you then restore the database with a different secret, existing
+    authenticator-app enrollments can no longer be verified and affected
+    users need their MFA reset with `bor-server --reset-mfa`. Always back up
+    `server.yaml` and `server.env` together with the database.
 
 ### Why the internal CA matters
 

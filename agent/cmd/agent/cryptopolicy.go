@@ -83,6 +83,9 @@ func cryptoPolicyCacheEntries() []policy.CryptoPolicyEntry {
 func triggerCryptoPolicySync(ctx context.Context, client *policyclient.Client, cfg *config.Config) {
 	cryptoPolicySyncMu.Lock()
 	defer cryptoPolicySyncMu.Unlock()
+	if policyTypeFrozen("CryptoPolicy") {
+		return // a policy came without content: nothing is changed
+	}
 
 	entries := cryptoPolicyCacheEntries()
 	paths := []string{policy.CryptoPolicyConfigPath, policy.CryptoPolicyStatePath}

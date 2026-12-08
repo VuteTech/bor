@@ -65,6 +65,12 @@ security:
   # Refresh token lifetime (default: 24h). Stored in an httpOnly cookie.
   #refresh_lifetime: "24h"
 
+  # Key-encryption key on a PKCS#11 token in place of a key file (needs a
+  # server built with PKCS#11 support). lib, token_label and pin default
+  # to those of ca.pkcs11; keep the PIN in BOR_MASTER_KEY_PKCS11_PIN.
+  #master_key_pkcs11:
+  #  key_label: bor-kek
+
   # Static admin token for gRPC enrollment calls (optional).
   # Leave empty to require a web-UI-generated one-time enrollment token.
   admin_token: ""
@@ -282,6 +288,25 @@ ldap:
 #  # Allow repositories on private networks (internal mirrors). Default false.
 #  allow_private_networks: false
 
+# Secrets manager: passwords, keys and tokens that policies refer to.
+#
+# Values are write-only and stored encrypted under the key-encryption key
+# (security.master_key_file, the same key as disk_encryption.escrow_kek_file
+# below). Optionally an external secret store (HashiCorp Vault or OpenBao)
+# encrypts them (vault-transit) or holds them (vault-kv).
+#
+#secrets:
+#  backend: builtin            # builtin | vault-transit | vault-kv
+#  vault:
+#    address: https://vault.example.org:8200
+#    ca_file: /etc/bor/vault-ca.pem
+#    auth_method: approle      # token | approle | kubernetes
+#    role_id: ""
+#    secret_id_file: /etc/bor/vault-secret-id
+#    transit_key: bor
+#    kv_mount: secret
+#    kv_prefix: bor
+
 # Disk encryption (LUKS) recovery-key escrow.
 #
 # escrow_kek_file holds the 32-byte key-encryption key (raw or base64) that
@@ -289,6 +314,9 @@ ldap:
 # 0600. Escrow stays disabled (fail closed) until it is set. Previous KEKs
 # stay readable via escrow_kek_previous_files ("id=path" entries) while a
 # background job rewraps records.
+#
+# With a server built with PKCS#11 support the key-encryption key can be
+# a key on a token in place of the file: security.master_key_pkcs11.
 #
 #disk_encryption:
 #  escrow_kek_file: /etc/bor/escrow.kek

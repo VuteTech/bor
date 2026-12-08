@@ -237,6 +237,9 @@ func updatesWritablePaths(cfg *config.Config) []string {
 // compliance, keeps the tickers in step with the cache and refreshes the
 // inventory after a change. Must be called with updatesSyncMu held.
 func syncAllUpdates(ctx context.Context, client *policyclient.Client, cfg *config.Config, reconcile bool) {
+	if policyTypeFrozen("Updates") {
+		return // a policy came without content: nothing is changed
+	}
 	entries := updatesCacheEntries()
 	writable := updatesWritablePaths(cfg)
 	// Installing the engine or reloading units takes a while and the state

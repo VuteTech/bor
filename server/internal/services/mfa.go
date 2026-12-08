@@ -9,6 +9,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"image"
@@ -45,6 +46,100 @@ type MFAService struct {
 	settingsRepo *database.SettingsRepository
 	aesKey       []byte
 	legacyAESKey []byte // pre-HKDF key for migrating existing secrets
+	// keyring is the server's key-encryption key. With it, TOTP secrets
+	// no longer depend on the JWT secret, which can then be rotated
+	// without losing every enrolment.
+	keyring TOTPKeyring
+}
+
+// TOTPKeyring encrypts with the server's key-encryption key
+// (*escrow.Service implements it).
+type TOTPKeyring interface {
+	Configured() bool
+	KEKID() string
+	Seal(plaintext []byte, volumeID, luksUUID, escrowID string) (wrappedDEK, ciphertext []byte, kekID string, err error)
+	Open(wrappedDEK, ciphertext []byte, kekID, volumeID, luksUUID, escrowID string) ([]byte, error)
+}
+
+// WithKeyring makes the service protect TOTP secrets with the server's
+// key-encryption key. Secrets stored before are re-encrypted when they
+// are next used.
+func (s *MFAService) WithKeyring(k TOTPKeyring) *MFAService {
+	s.keyring = k
+	return s
+}
+
+const (
+	// totpKeyringPrefix marks a TOTP secret protected by the keyring:
+	// prefix, key id, wrapped data key and ciphertext.
+	totpKeyringPrefix = "kek1:"
+	// totpAAD binds a ciphertext to its purpose; the user id completes
+	// it, so a row cannot be copied onto another user.
+	totpAAD = "bor-totp-v1"
+)
+
+func (s *MFAService) keyringReady() bool { return s.keyring != nil && s.keyring.Configured() }
+
+// encryptSecret protects a TOTP secret for storage.
+func (s *MFAService) encryptSecret(userID string, secret []byte) (string, error) {
+	if !s.keyringReady() {
+		return aesEncrypt(s.aesKey, secret)
+	}
+	wrapped, ct, kekID, err := s.keyring.Seal(secret, totpAAD, userID, "")
+	if err != nil {
+		return "", err
+	}
+	if strings.Contains(kekID, ":") {
+		return "", fmt.Errorf("the id of the key-encryption key must not contain a colon")
+	}
+	enc := base64.RawStdEncoding
+	return totpKeyringPrefix + kekID + ":" + enc.EncodeToString(wrapped) + ":" + enc.EncodeToString(ct), nil
+}
+
+// openKeyringSecret reads a secret protected by the keyring and returns
+// the id of the key that protects it.
+func (s *MFAService) openKeyringSecret(userID, stored string) (secret []byte, kekID string, err error) {
+	if !s.keyringReady() {
+		return nil, "", fmt.Errorf("the TOTP secret is protected by the key-encryption key, which is not configured")
+	}
+	parts := strings.Split(strings.TrimPrefix(stored, totpKeyringPrefix), ":")
+	if len(parts) != 3 {
+		return nil, "", fmt.Errorf("malformed TOTP secret")
+	}
+	enc := base64.RawStdEncoding
+	wrapped, err := enc.DecodeString(parts[1])
+	if err != nil {
+		return nil, "", fmt.Errorf("malformed TOTP secret")
+	}
+	ct, err := enc.DecodeString(parts[2])
+	if err != nil {
+		return nil, "", fmt.Errorf("malformed TOTP secret")
+	}
+	secret, err = s.keyring.Open(wrapped, ct, parts[0], totpAAD, userID, "")
+	if err != nil {
+		return nil, "", err
+	}
+	return secret, parts[0], nil
+}
+
+// reprotect stores the secret again under the current protection.
+// Failures are not fatal: the secret is still readable as it is, and
+// the next use tries again.
+func (s *MFAService) reprotect(ctx context.Context, row *database.UserMFARow, secret []byte) {
+	if s.mfaRepo == nil {
+		return
+	}
+	enc, err := s.encryptSecret(row.UserID, secret)
+	if err != nil {
+		log.Printf("mfa: re-encrypting TOTP secret for user %s failed: %v", row.UserID, err)
+		return
+	}
+	if err = s.mfaRepo.UpdateSecret(ctx, row.UserID, enc); err != nil {
+		log.Printf("mfa: re-encrypting TOTP secret for user %s failed: %v", row.UserID, err)
+		return
+	}
+	row.TOTPSecret = enc
+	log.Printf("mfa: TOTP secret for user %s re-encrypted with current key", row.UserID)
 }
 
 // NewMFAService creates a new MFAService.
@@ -93,7 +188,7 @@ func (s *MFAService) BeginSetup(ctx context.Context, userID, username string) (*
 		return nil, fmt.Errorf("generate totp key: %w", err)
 	}
 
-	encSecret, err := aesEncrypt(s.aesKey, []byte(key.Secret()))
+	encSecret, err := s.encryptSecret(userID, []byte(key.Secret()))
 	if err != nil {
 		return nil, fmt.Errorf("encrypt totp secret: %w", err)
 	}
@@ -342,13 +437,28 @@ func (s *MFAService) UpdateMFASettings(ctx context.Context, settings *models.MFA
 	return s.settingsRepo.Set(ctx, "totp_algorithm", alg)
 }
 
-// decryptSecret decrypts a stored TOTP secret. Secrets still encrypted with
-// the legacy (pre-HKDF) key are transparently re-encrypted with the current
-// key, so the legacy derivation can be removed once all rows have migrated.
+// decryptSecret decrypts a stored TOTP secret. A secret that is not
+// under the current protection (the key-encryption key when there is
+// one, the key derived from the JWT secret otherwise) is re-encrypted
+// on the way.
 func (s *MFAService) decryptSecret(ctx context.Context, row *database.UserMFARow) (string, error) {
+	if strings.HasPrefix(row.TOTPSecret, totpKeyringPrefix) {
+		b, kekID, err := s.openKeyringSecret(row.UserID, row.TOTPSecret)
+		if err != nil {
+			return "", fmt.Errorf("decrypt totp secret: %w", err)
+		}
+		if kekID != s.keyring.KEKID() {
+			// Protected by a previous key-encryption key.
+			s.reprotect(ctx, row, b)
+		}
+		return string(b), nil
+	}
 	// Try the current HKDF-derived key first.
 	b, err := aesDecrypt(s.aesKey, row.TOTPSecret)
 	if err == nil {
+		if s.keyringReady() {
+			s.reprotect(ctx, row, b)
+		}
 		return string(b), nil
 	}
 	// Fall back to the legacy SHA-256-derived key for secrets encrypted
@@ -357,18 +467,7 @@ func (s *MFAService) decryptSecret(ctx context.Context, row *database.UserMFARow
 	if legacyErr != nil {
 		return "", fmt.Errorf("decrypt totp secret: %w", err)
 	}
-	// Migrate on read. Failures are non-fatal: the secret still decrypts via
-	// the legacy key, and the next read retries the migration.
-	if s.mfaRepo != nil {
-		if enc, encErr := aesEncrypt(s.aesKey, b); encErr == nil {
-			if upErr := s.mfaRepo.UpdateSecret(ctx, row.UserID, enc); upErr != nil {
-				log.Printf("mfa: re-encrypting TOTP secret for user %s failed: %v", row.UserID, upErr)
-			} else {
-				row.TOTPSecret = enc
-				log.Printf("mfa: TOTP secret for user %s re-encrypted with current key", row.UserID)
-			}
-		}
-	}
+	s.reprotect(ctx, row, b)
 	return string(b), nil
 }
 

@@ -365,6 +365,10 @@ func main() {
 		runLuksCommand(flag.Args()[1:], *configPath)
 		return
 	}
+	if flag.Arg(0) == "network" {
+		runNetworkCommand(flag.Args()[1:], *configPath)
+		return
+	}
 
 	// Resolve enrollment token: --token-file > BOR_ENROLLMENT_TOKEN > --token
 	resolvedToken := resolveEnrollToken(*enrollToken, *enrollTokenFile)
@@ -485,6 +489,9 @@ To follow the agent logs:
 		log.Fatalf("Failed to create policy client: %v", err)
 	}
 	defer func() { _ = client.Close() }()
+	// A policy whose content the server withheld is reported as an error,
+	// whatever enforcing its earlier content finds.
+	client.SetComplianceOverride(withheldReport)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -600,6 +607,7 @@ To follow the agent logs:
 		log.Println("software updates: no known engine; Software updates policies will report INAPPLICABLE on this node")
 	}
 	defer stopUpdatesReconciler()
+	defer stopNetworkReconciler()
 	defer stopUpdatesInventoryTicker()
 	defer stopFactsTicker()
 
@@ -763,6 +771,7 @@ func runStreamingLoop(ctx context.Context, client *policyclient.Client, cfg *con
 		}
 		startMacInventoryTicker(ctx, client, cfg)
 		startUpdatesInventoryTicker(ctx, client, cfg)
+		networkFactsCfg.Store(cfg)
 		startFactsTicker(ctx, client)
 
 		var postInitialSync bool
@@ -854,6 +863,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 		if pi == nil {
 			if snapshotComplete {
 				log.Println("Received empty snapshot (no policies assigned)")
+				snapshotReceived()
 				firefoxChanged := len(firefoxCache) > 0
 				thunderbirdChanged := len(thunderbirdCache) > 0
 				hadKconfigPolicies := len(kconfigCache) > 0
@@ -889,6 +899,8 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				cryptoPolicySnapshotStaging = nil
 				sshServerCacheReplace(nil)
 				sshServerSnapshotStaging = nil
+				networkCacheReplace(nil)
+				networkSnapshotStaging = nil
 				apparmorCacheReplace(nil)
 				apparmorSnapshotStaging = nil
 				updatesCacheReplace(nil)
@@ -911,6 +923,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				go triggerSelinuxSync(ctx, client, cfg)
 				go triggerCryptoPolicySync(ctx, client, cfg)
 				go triggerSSHServerSync(ctx, client, cfg)
+				go triggerNetworkSync(ctx, client, cfg)
 				go triggerApparmorSync(ctx, client, cfg)
 				go triggerUpdatesSync(ctx, client, cfg)
 				if *postInitialSync {
@@ -938,7 +951,21 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 		log.Printf("Policy update: type=%s id=%s name=%s version=%d",
 			updateType, pi.ID, pi.Name, pi.Version)
 
-		switch pi.Type {
+		// A policy that came without content is staged with the content
+		// received earlier, or not at all.
+		stageType := pi.Type
+		if apply, ok := admitPolicy(pi, true); ok {
+			if pi.Withheld {
+				defer reportWithheld(ctx, client, pi)
+			}
+			pi = apply
+		} else {
+			defer reportWithheld(ctx, client, pi)
+			stageType = policyNotStaged
+		}
+
+		switch stageType {
+		case policyNotStaged:
 		case "Firefox":
 			if firefoxSnapshotStaging == nil {
 				firefoxSnapshotStaging = make(map[string]*pb.FirefoxPolicy)
@@ -1014,6 +1041,11 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				sshServerSnapshotStaging = make(map[string]sshServerCacheEntry)
 			}
 			sshServerSnapshotStaging[pi.ID] = sshServerCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SSHServer}
+		case "Network":
+			if networkSnapshotStaging == nil {
+				networkSnapshotStaging = make(map[string]networkCacheEntry)
+			}
+			networkSnapshotStaging[pi.ID] = networkCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, version: pi.Version, policy: pi.Network}
 		case "Selinux":
 			if selinuxSnapshotStaging == nil {
 				selinuxSnapshotStaging = make(map[string]selinuxCacheEntry)
@@ -1141,6 +1173,8 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 			cryptoPolicySnapshotStaging = nil
 			sshServerCacheReplace(sshServerSnapshotStaging)
 			sshServerSnapshotStaging = nil
+			networkCacheReplace(networkSnapshotStaging)
+			networkSnapshotStaging = nil
 			apparmorCacheReplace(apparmorSnapshotStaging)
 			apparmorSnapshotStaging = nil
 			updatesCacheReplace(updatesSnapshotStaging)
@@ -1150,6 +1184,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 			sessionAccessReplace(sessionAccessSnapshotStaging)
 			sessionAccessSnapshotStaging = nil
 
+			snapshotReceived()
 			kconfigChanged := syncAllKConfig(ctx, client, cfg)
 			syncAllFirefox(ctx, client, cfg)
 			syncAllThunderbird(ctx, client, cfg)
@@ -1166,6 +1201,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 			go triggerSelinuxSync(ctx, client, cfg)
 			go triggerCryptoPolicySync(ctx, client, cfg)
 			go triggerSSHServerSync(ctx, client, cfg)
+			go triggerNetworkSync(ctx, client, cfg)
 			go triggerApparmorSync(ctx, client, cfg)
 			go triggerUpdatesSync(ctx, client, cfg)
 
@@ -1196,6 +1232,17 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 		}
 		log.Printf("Policy update: type=%s id=%s name=%s version=%d",
 			updateType, pi.ID, pi.Name, pi.Version)
+
+		// A policy that came without content is applied with the content
+		// received earlier, or not at all.
+		apply, ok := admitPolicy(pi, false)
+		if pi.Withheld {
+			defer reportWithheld(ctx, client, pi)
+		}
+		if !ok {
+			return
+		}
+		pi = apply
 
 		switch pi.Type {
 		case "Firefox":
@@ -1253,6 +1300,9 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 		case "SshServer":
 			sshServerCachePut(sshServerCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SSHServer})
 			go triggerSSHServerSync(ctx, client, cfg)
+		case "Network":
+			networkCachePut(networkCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, version: pi.Version, policy: pi.Network})
+			go triggerNetworkSync(ctx, client, cfg)
 		case "Selinux":
 			selinuxCachePut(selinuxCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SelinuxPolicy})
 			go triggerSelinuxSync(ctx, client, cfg)
@@ -1275,6 +1325,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 		log.Printf("Policy update: type=%s id=%s name=%s version=%d",
 			updateType, pi.ID, pi.Name, pi.Version)
 
+		thawed := forgetPolicy(pi.ID)
 		if _, ok := kconfigCache[pi.ID]; ok {
 			delete(kconfigCache, pi.ID)
 			if changed := syncAllKConfig(ctx, client, cfg); len(changed) > 0 {
@@ -1328,6 +1379,8 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				go triggerCryptoPolicySync(ctx, client, cfg)
 			case sshServerCacheRemove(pi.ID):
 				go triggerSSHServerSync(ctx, client, cfg)
+			case networkCacheRemove(pi.ID):
+				go triggerNetworkSync(ctx, client, cfg)
 			case apparmorCacheRemove(pi.ID):
 				go triggerApparmorSync(ctx, client, cfg)
 			case updatesCacheRemove(pi.ID):
@@ -1338,6 +1391,60 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				log.Printf("Policy %s deleted (not in any policy cache)", pi.ID)
 			}
 		}
+		if thawed != "" && !policyTypeFrozen(thawed) {
+			// The settings of the type were held back because of this
+			// policy: apply what the remaining policies ask for.
+			log.Printf("Policy %s is gone: %s settings are applied again", pi.ID, thawed)
+			syncPolicyType(ctx, client, cfg, thawed)
+		}
+	}
+}
+
+// policyNotStaged stands for the type of a policy that is left out of
+// the caches because it came without content.
+const policyNotStaged = ""
+
+// syncPolicyType applies the cached policies of one type.
+func syncPolicyType(ctx context.Context, client *policyclient.Client, cfg *config.Config, typ string) {
+	switch typ {
+	case "Firefox":
+		syncAllFirefox(ctx, client, cfg)
+	case "Thunderbird":
+		syncAllThunderbird(ctx, client, cfg)
+	case "Chrome":
+		syncAllChrome(ctx, client, cfg)
+	case "Edge":
+		syncAllEdge(ctx, client, cfg)
+	case "Kconfig":
+		syncAllKConfig(ctx, client, cfg)
+	case "Dconf":
+		syncAllDConf(ctx, client, cfg)
+	case "Polkit":
+		syncAllPolkit(ctx, client, cfg)
+	case "Firewalld":
+		syncAllFirewalld(ctx, client, cfg)
+	case "SessionAccess":
+		syncAllSessionAccess(ctx, client, cfg)
+	case "Package":
+		go triggerPackageSync(ctx, client, cfg)
+	case "Flatpak":
+		go triggerFlatpakSync(ctx, client, cfg)
+	case "DiskEncryption":
+		go triggerDiskEncryptionSync(ctx, client, cfg)
+	case "Systemd":
+		go triggerSystemdSync(ctx, client, cfg)
+	case "Selinux":
+		go triggerSelinuxSync(ctx, client, cfg)
+	case "CryptoPolicy":
+		go triggerCryptoPolicySync(ctx, client, cfg)
+	case "SshServer":
+		go triggerSSHServerSync(ctx, client, cfg)
+	case "Network":
+		go triggerNetworkSync(ctx, client, cfg)
+	case "Apparmor":
+		go triggerApparmorSync(ctx, client, cfg)
+	case "Updates":
+		go triggerUpdatesSync(ctx, client, cfg)
 	}
 }
 
@@ -1401,6 +1508,9 @@ func edgeCachesEqual(a, b map[string]*pb.EdgePolicy) bool {
 // bor_managed.json to the configured Edge policy directory.
 // Returns true when the sync succeeded (for notification scheduling).
 func syncAllEdge(ctx context.Context, client *policyclient.Client, cfg *config.Config) bool {
+	if policyTypeFrozen("Edge") {
+		return false // a policy came without content: nothing is changed
+	}
 	var policies []*pb.EdgePolicy
 	var ids []string
 	for id, pol := range edgeCache {
@@ -1441,6 +1551,9 @@ func syncAllEdge(ctx context.Context, client *policyclient.Client, cfg *config.C
 // managed firewalld zone files, then validates and reloads firewalld. Each
 // policy's four-state compliance is reported back to the server.
 func syncAllFirewalld(ctx context.Context, client *policyclient.Client, cfg *config.Config) {
+	if policyTypeFrozen("Firewalld") {
+		return // a policy came without content: nothing is changed
+	}
 	entries := make([]policy.FirewalldEntry, 0, len(firewalldCache))
 	ids := make([]string, 0, len(firewalldCache))
 	for _, e := range firewalldCache {
@@ -1534,6 +1647,9 @@ func ensureFirewalldRunning(ctx context.Context, cfg *config.Config) {
 // compliance - compliance reflects enforcement *state* (tooling present,
 // config valid), not events.
 func syncAllSessionAccess(ctx context.Context, client *policyclient.Client, cfg *config.Config) {
+	if policyTypeFrozen("SessionAccess") {
+		return // a policy came without content: nothing is changed
+	}
 	sessionAccessMu.Lock()
 	defer sessionAccessMu.Unlock()
 
@@ -1706,6 +1822,9 @@ const kconfigGroupRetryInterval = 10 * time.Minute
 // Returns the set of written file basenames (nil when nothing was
 // written). The caller decides whether to schedule a notification.
 func syncAllKConfig(ctx context.Context, client *policyclient.Client, cfg *config.Config) map[string]bool {
+	if policyTypeFrozen("Kconfig") {
+		return nil // a policy came without content: nothing is changed
+	}
 	// Syncs come from the policy stream, the file watcher and the group
 	// retry timer; one at a time keeps the files and the watcher consistent.
 	kconfigSyncMu.Lock()
@@ -2037,6 +2156,9 @@ func probeKConfigSession(cfg *config.Config, merged *policy.KConfigMergeResult) 
 //
 // Returns true when the sync succeeded (for notification scheduling).
 func syncAllFirefox(ctx context.Context, client *policyclient.Client, cfg *config.Config) bool {
+	if policyTypeFrozen("Firefox") {
+		return false // a policy came without content: nothing is changed
+	}
 	var policies []*pb.FirefoxPolicy
 	var ids []string
 	for id, pol := range firefoxCache {
@@ -2100,6 +2222,9 @@ func thunderbirdCachesEqual(a, b map[string]*pb.ThunderbirdPolicy) bool {
 //
 // Returns true when the sync succeeded (for notification scheduling).
 func syncAllThunderbird(ctx context.Context, client *policyclient.Client, cfg *config.Config) bool {
+	if policyTypeFrozen("Thunderbird") {
+		return false // a policy came without content: nothing is changed
+	}
 	var policies []*pb.ThunderbirdPolicy
 	var ids []string
 	for id, pol := range thunderbirdCache {
@@ -2160,6 +2285,9 @@ func sendHeartbeat(ctx context.Context, client *policyclient.Client) {
 // bor_managed.json to each configured Chrome/Chromium policy directory.
 // Returns true when the sync succeeded (for notification scheduling).
 func syncAllChrome(ctx context.Context, client *policyclient.Client, cfg *config.Config) bool {
+	if policyTypeFrozen("Chrome") {
+		return false // a policy came without content: nothing is changed
+	}
 	var policies []*pb.ChromePolicy
 	var ids []string
 	for id, pol := range chromeCache {
@@ -2220,6 +2348,9 @@ func syncAllChrome(ctx context.Context, client *policyclient.Client, cfg *config
 // locks file under /etc/dconf/db/<dbName>.d/, and runs dconf update.
 // Reports compliance back to the server for each affected policy ID.
 func syncAllDConf(ctx context.Context, client *policyclient.Client, cfg *config.Config) {
+	if policyTypeFrozen("Dconf") {
+		return // a policy came without content: nothing is changed
+	}
 	entries := make([]dconfCacheEntry, 0, len(dconfCache))
 	for _, e := range dconfCache {
 		entries = append(entries, e)
@@ -2333,6 +2464,9 @@ func syncAllDConf(ctx context.Context, client *policyclient.Client, cfg *config.
 // are removed. The file watcher is suppressed around all writes and refreshed
 // afterwards so that the agent's own writes do not trigger a tamper restore.
 func syncAllPolkit(ctx context.Context, client *policyclient.Client, cfg *config.Config) {
+	if policyTypeFrozen("Polkit") {
+		return // a policy came without content: nothing is changed
+	}
 	entries := make([]polkitCacheEntry, 0, len(polkitCache))
 	for _, e := range polkitCache {
 		entries = append(entries, e)
@@ -2429,6 +2563,9 @@ func triggerPackageSync(ctx context.Context, client *policyclient.Client, cfg *c
 //  1. Repository files (fast, file I/O) - written and compliance-reported immediately.
 //  2. Package state via PackageKit D-Bus (slow) - reported after operations complete.
 func syncAllPackages(ctx context.Context, client *policyclient.Client, cfg *config.Config) {
+	if policyTypeFrozen("Package") {
+		return // a policy came without content: nothing is changed
+	}
 	// Snapshot the cache under a short-lived read - the global maps are only
 	// mutated by the stream goroutine, which never blocks on pkgSyncMu.
 	entries := make([]packageCacheEntry, 0, len(packageCache))
@@ -2560,6 +2697,9 @@ func triggerFlatpakSync(ctx context.Context, client *policyclient.Client, cfg *c
 //
 // Must be called with flatpakSyncMu held.
 func syncAllFlatpak(ctx context.Context, client *policyclient.Client, cfg *config.Config) {
+	if policyTypeFrozen("Flatpak") {
+		return // a policy came without content: nothing is changed
+	}
 	entries := make([]policy.FlatpakEntry, 0, len(flatpakCache))
 	ids := make([]string, 0, len(flatpakCache))
 	for _, e := range flatpakCache {
@@ -2981,6 +3121,10 @@ func getManagedPaths(cfg *config.Config) []string {
 	paths = append(paths, selinuxManagedPaths(cfg)...)
 	paths = append(paths, cryptoPolicyManagedPaths()...)
 	paths = append(paths, sshServerManagedPaths()...)
+
+	// Network: the profile files NetworkManager stores for Bor's
+	// profiles, their CA bundles, the drop-in and the state record.
+	paths = append(paths, networkManagedPaths(cfg)...)
 	paths = append(paths, apparmorManagedPaths(cfg)...)
 
 	// Software updates: the engine configuration, the timer drop-in and the
@@ -3091,6 +3235,8 @@ func onTamperedFile(ctx context.Context, client *policyclient.Client, cfg *confi
 		go triggerCryptoPolicySync(ctx, client, cfg)
 	case isSSHServerManagedPath(path):
 		go triggerSSHServerSync(ctx, client, cfg)
+	case isNetworkManagedPath(cfg, path):
+		go triggerNetworkSync(ctx, client, cfg)
 	case isApparmorManagedPath(cfg, path):
 		go triggerApparmorSync(ctx, client, cfg)
 	case isUpdatesManagedPath(cfg, path):

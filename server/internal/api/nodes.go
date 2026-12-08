@@ -409,6 +409,11 @@ func (h *NodeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if action == "network" {
+		h.Network(w, r, id)
+		return
+	}
+
 	if action == "revoke" {
 		if r.Method != http.MethodPost {
 			http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)

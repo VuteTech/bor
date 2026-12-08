@@ -214,3 +214,16 @@ func TestValidateFirefoxContent_Bookmarks(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
+
+func TestValidateFirefoxContent_SecretReferenceAsURL(t *testing.T) {
+	const ref = "bor-secret:0b4ad2a6-5b1e-4c6e-9d3f-0123456789ab"
+	if err := ValidateFirefoxContent(`{"Homepage":{"URL":"` + ref + `"}}`); err != nil {
+		t.Errorf("a reference to a secret as an address: %v", err)
+	}
+	// Only a whole reference counts, not any text with that scheme.
+	for _, bad := range []string{"bor-secret:not-an-id", "javascript:alert(1)", ref + "/x"} {
+		if err := ValidateFirefoxContent(`{"Homepage":{"URL":"` + bad + `"}}`); err == nil {
+			t.Errorf("%q was accepted as an address", bad)
+		}
+	}
+}

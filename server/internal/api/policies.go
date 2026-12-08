@@ -311,6 +311,10 @@ func (h *PolicyHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A secret entered in the policy is created for the node groups the
+	// author may create policies for.
+	r = withSecretAccess(r, "create")
+
 	var req models.CreatePolicyRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
@@ -401,6 +405,8 @@ func (h *PolicyHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+
+	r = withSecretAccess(r, "edit")
 
 	var req models.UpdatePolicyRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

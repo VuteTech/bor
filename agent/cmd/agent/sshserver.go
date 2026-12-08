@@ -82,6 +82,9 @@ func sshServerCacheEntries() []policy.SSHServerEntry {
 func triggerSSHServerSync(ctx context.Context, client *policyclient.Client, cfg *config.Config) {
 	sshServerSyncMu.Lock()
 	defer sshServerSyncMu.Unlock()
+	if policyTypeFrozen("SshServer") {
+		return // a policy came without content: nothing is changed
+	}
 
 	entries := sshServerCacheEntries()
 	suppressManagedWrites(cfg, policy.SSHServerManagedFiles...)
