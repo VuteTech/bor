@@ -8,7 +8,8 @@
     "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "lint:fix": "eslint \"src/**/*.{ts,tsx}\" --fix",
     "gen:kconfig-catalogue": "node scripts/gen-kconfig-catalogue.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "private": "true",
   "dependencies": {
@@ -25,6 +26,9 @@
     "@babel/core": "^7.26.0",
     "@babel/preset-react": "^7.29.7",
     "@babel/preset-typescript": "^7.29.7",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@typescript-eslint/parser": "^8.72.0",
@@ -35,9 +39,11 @@
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "globals": "^17.13.0",
     "html-webpack-plugin": "^5.6.8",
+    "jsdom": "^26.1.0",
     "style-loader": "^4.0.0",
     "ts-proto": "^2.11.8",
     "typescript": "^5.7.3",
+    "vitest": "^4.1.12",
     "webpack": "^5.112.0",
     "webpack-cli": "^7.2.3"
   }

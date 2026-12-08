@@ -1,4 +1,4 @@
-.PHONY: help server server-pkcs11 agent frontend proto proto-go proto-ts clean test e2e lint lint-server lint-agent lint-e2e lint-frontend check-frontend-tokens install-deps dev \
+.PHONY: help server server-pkcs11 agent frontend proto proto-go proto-ts clean test test-frontend e2e lint lint-server lint-agent lint-e2e lint-frontend check-frontend-tokens install-deps dev \
         packages packages-agent packages-server
 
 # Versioning — override with: make packages VERSION=1.2.3
@@ -26,6 +26,7 @@ help:
 	@echo "  test               - Run all tests"
 	@echo "  test-server        - Run server tests"
 	@echo "  test-agent         - Run agent tests"
+	@echo "  test-frontend      - Run frontend component tests"
 	@echo "  e2e                - Run end-to-end tests in containers (podman or docker)"
 	@echo "  lint               - Run linters"
 	@echo "  lint-server        - Lint Go server code"
@@ -167,6 +168,11 @@ test-server:
 test-agent:
 	@echo "Running agent tests..."
 	cd agent && go test -v ./...
+
+# Run frontend component tests (needs the npm dependencies installed)
+test-frontend:
+	@echo "Running frontend tests..."
+	cd server/web/frontend && npm test
 
 # End-to-end tests: server, PostgreSQL and agents in containers (podman or
 # docker; BOR_E2E_RUNTIME selects one). See doc/development/e2e-tests.md.
