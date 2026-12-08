@@ -1100,6 +1100,8 @@
       
         
       
+        
+      
     
     
     
@@ -1404,6 +1406,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../user-guide/secrets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secrets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../user-guide/audit-log/" class="md-nav__link">
         
   
@@ -1471,6 +1501,8 @@
       
         
           
+        
+      
         
       
         
@@ -1914,6 +1946,34 @@
     
   
     SSH server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network
   
 
     
@@ -3379,7 +3439,8 @@ restored, a revoked certificate that still works.</p>
 <li>Creates a private container network <code>bor-e2e-&lt;random&gt;</code> and starts
    PostgreSQL and the server on it. The binaries are mounted read-only at
    <code>/opt/bor</code>. The web and policy ports are published on <code>127.0.0.1</code> at
-   random host ports.</li>
+   random host ports. The server gets a random key-encryption key
+   (<code>BOR_MASTER_KEY_FILE</code>), so the secrets manager is available.</li>
 <li>Signs in as <code>admin</code> with a random password.</li>
 <li>Each test creates its own node group and starts its own node containers.
    A node is enrolled with a fresh token (trusting the server CA through
@@ -3420,6 +3481,10 @@ are left to VM-based tests.</p>
 <tr>
 <td><code>TestReconnectAfterServerRestart</code></td>
 <td>After a server restart the agent reconnects and receives a policy bound afterwards.</td>
+</tr>
+<tr>
+<td><code>TestSecrets</code></td>
+<td>A policy setting that refers to a stored secret reaches the node as the value; a replaced value follows without a new release, also after a server restart; a node outside the scope of the secret keeps its settings and reports an error; a value that the setting referring to the secret does not accept is refused, and so is the release of a policy with such a secret; a secret in use cannot be deleted, a value cannot be read, an unknown reference is refused; the value appears in no log, API response or database dump.</td>
 </tr>
 </tbody>
 </table>

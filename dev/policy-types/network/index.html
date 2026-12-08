@@ -1,0 +1,4755 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="User and administrator documentation for Bor, the Linux desktop policy management system.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.getbor.dev/dev/policy-types/network/">
+      
+      
+        <link rel="prev" href="../ssh-server/">
+      
+      
+        <link rel="next" href="../updates/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Network - Bor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#network" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  This is not the documentation of the latest release.
+  <a href="../../..">
+    <strong>Go to the latest release.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Bor Documentation" class="md-header__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Bor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Network
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/concepts/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../installation/requirements/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Installation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/server/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../user-guide/web-ui/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  User guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Policy types
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operations/monitoring/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../security/compliance/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Security
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/files-and-ports/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Bor Documentation" class="md-nav__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Bor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Installation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/upgrade-uninstall/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading and removing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS and certificates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ldap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LDAP and Active Directory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/kerberos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kerberos enrollment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-factor authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/node-groups/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node groups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/bindings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy bindings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance reports (Enterprise)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/cryptography/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quantum readiness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/users-and-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Users, groups and roles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/secrets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secrets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/audit-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy types
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Policy types
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firefox/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firefox
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../thunderbird/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thunderbird
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chrome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome and Chromium
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../edge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microsoft Edge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kconfig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KDE Plasma (KConfig)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GNOME (dconf)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firewalld/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firewalld
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services and timers (systemd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../selinux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SELinux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../apparmor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AppArmor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crypto-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System crypto policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssh-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SSH server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#endpoint-prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Endpoint prerequisites
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#server-prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server prerequisites
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-editor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The editor
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The editor">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#connections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connections
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Connections">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#wi-fi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wi-Fi
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wired" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wired
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#8021x-authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        802.1X authentication
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wireguard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WireGuard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#vpn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        VPN
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#macsec" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MACsec
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#connecting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connecting
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#more-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        More settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ca-certificates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CA certificates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#networkmanager-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        NetworkManager settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#profiles-bor-did-not-create" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Profiles Bor did not create
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#device-certificates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Device certificates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#staged-rollout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Staged rollout
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#importing-a-profile-or-vpn-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Importing a profile or VPN configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-agent-applies-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the agent applies it
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How the agent applies it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#several-policies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several policies
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#protection-against-lockouts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Protection against lockouts
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compliance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#export-and-import-of-policies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Export and import of policies
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Examples
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Examples">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#eduroam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        eduroam
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wi-fi-with-a-certificate-per-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wi-Fi with a certificate per machine
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wireguard-for-every-laptop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WireGuard for every laptop
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software updates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../flatpak/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flatpak
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../packages/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packages and repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../session-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../disk-encryption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disk encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security and compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardening guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/files-and-ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files and ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Permissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../development/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building and packaging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol and code generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database and migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/adding-a-policy-type/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding a policy type
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/editions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Editions and extensions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and linting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/e2e-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    End-to-end tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_14" id="__nav_10_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dconf
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/ai-assisted-contributions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI-assisted contributions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#endpoint-prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Endpoint prerequisites
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#server-prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server prerequisites
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-editor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The editor
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The editor">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#connections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connections
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Connections">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#wi-fi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wi-Fi
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wired" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wired
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#8021x-authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        802.1X authentication
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wireguard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WireGuard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#vpn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        VPN
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#macsec" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MACsec
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#connecting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connecting
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#more-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        More settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ca-certificates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CA certificates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#networkmanager-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        NetworkManager settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#profiles-bor-did-not-create" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Profiles Bor did not create
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#device-certificates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Device certificates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#staged-rollout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Staged rollout
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#importing-a-profile-or-vpn-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Importing a profile or VPN configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-agent-applies-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the agent applies it
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How the agent applies it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#several-policies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several policies
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#protection-against-lockouts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Protection against lockouts
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compliance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#export-and-import-of-policies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Export and import of policies
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Examples
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Examples">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#eduroam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        eduroam
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wi-fi-with-a-certificate-per-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wi-Fi with a certificate per machine
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wireguard-for-every-laptop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WireGuard for every laptop
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="network">Network<a class="headerlink" href="#network" title="Permanent link">&para;</a></h1>
+<p>The <strong>Network</strong> policy type delivers network connections to the nodes
+through NetworkManager: Wi-Fi and wired profiles, 802.1X authentication
+with a client certificate or a password, WireGuard tunnels, VPNs (OpenVPN,
+IKEv2 with strongSwan or Libreswan, OpenConnect, L2TP), MACsec on wired
+ports, the CA certificates that validate the other side, certificates the
+nodes request for themselves, and a few settings of NetworkManager itself.</p>
+<p>Typical uses: putting the corporate WPA3-Enterprise Wi-Fi on every laptop,
+signing wired ports in with 802.1X and the machine's certificate, giving
+every laptop a WireGuard tunnel with its own key and address, or rolling
+out the company VPN with a certificate per machine.</p>
+<div class="admonition warning">
+<p class="admonition-title">A network change can cut a node off from the server</p>
+<p>Bind a new policy to a test group first. The agent protects the
+connection a node is using (see <a href="#protection-against-lockouts">Protection against lockouts</a>),
+but it cannot know that a Wi-Fi the node is not connected to right now
+will work.</p>
+</div>
+<h2 id="endpoint-prerequisites">Endpoint prerequisites<a class="headerlink" href="#endpoint-prerequisites" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NetworkManager 1.20 or newer, running</td>
+<td>A node without it reports the policy as <strong>Inapplicable</strong>. Nodes whose network is managed by systemd-networkd or ifupdown alone are not supported.</td>
+</tr>
+<tr>
+<td>A Wi-Fi backend (<code>wpa_supplicant</code> or <code>iwd</code>)</td>
+<td>For Wi-Fi, for 802.1X on wired ports and for MACsec. Installed by default on desktop distributions.</td>
+</tr>
+<tr>
+<td>The NetworkManager plugin of the VPN</td>
+<td>Only for VPN connections, see the table below. A node without the plugin reports an error that names the package and leaves that profile out. A <a href="../packages/">Packages</a> policy can install it. WireGuard needs no plugin.</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>VPN</th>
+<th>Fedora, RHEL, openSUSE</th>
+<th>Debian, Ubuntu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OpenVPN</td>
+<td><code>NetworkManager-openvpn</code></td>
+<td><code>network-manager-openvpn</code></td>
+</tr>
+<tr>
+<td>IKEv2 (strongSwan)</td>
+<td><code>NetworkManager-strongswan</code></td>
+<td><code>network-manager-strongswan</code></td>
+</tr>
+<tr>
+<td>IKEv2 (Libreswan)</td>
+<td><code>NetworkManager-libreswan</code></td>
+<td><code>network-manager-libreswan</code></td>
+</tr>
+<tr>
+<td>OpenConnect</td>
+<td><code>NetworkManager-openconnect</code></td>
+<td><code>network-manager-openconnect</code></td>
+</tr>
+<tr>
+<td>L2TP over IPsec</td>
+<td><code>NetworkManager-l2tp</code></td>
+<td><code>network-manager-l2tp</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="server-prerequisites">Server prerequisites<a class="headerlink" href="#server-prerequisites" title="Permanent link">&para;</a></h2>
+<p>A passphrase, password or key that a policy needs is kept by the
+<a href="../../user-guide/secrets/">secrets manager</a>, not in the policy. Typing a
+value into a secret field creates a secret when the policy is saved;
+<strong>Use a stored secret</strong> chooses an existing one, which several policies
+can share. Either way the policy holds only a reference, the value cannot
+be shown again, and replacing it under <strong>Settings -&gt; Secrets</strong> updates
+the nodes without a new version of the policy.</p>
+<p>The secrets manager needs the server's key-encryption key
+(<code>security.master_key_file</code>, see
+<a href="../../configuration/server/#security">Server configuration</a>), the same one
+that protects escrowed disk recovery keys. Without that key the server
+refuses to save a policy that contains a secret. Policies in which users
+enter their password themselves, or that use client certificates, need no
+key.</p>
+<p>Back the key file up separately from the database: without it the stored
+secrets cannot be decrypted and have to be entered again.</p>
+<p>A secret can be limited to node groups. If a policy refers to a secret
+that is not available to a node's groups, or the secret cannot be opened,
+that node leaves its network settings unchanged and reports the policy as
+<strong>Error</strong>; see
+<a href="../../user-guide/secrets/#when-a-value-cannot-be-delivered">When a value cannot be delivered</a>.</p>
+<h2 id="the-editor">The editor<a class="headerlink" href="#the-editor" title="Permanent link">&para;</a></h2>
+<h3 id="connections">Connections<a class="headerlink" href="#connections" title="Permanent link">&para;</a></h3>
+<p>Each connection becomes one NetworkManager profile, visible to users in
+their network settings under its <strong>Name</strong>. Add a Wi-Fi, wired, WireGuard,
+VPN or MACsec connection, or
+<a href="#importing-a-profile-or-vpn-configuration">import a file</a>.</p>
+<h4 id="wi-fi">Wi-Fi<a class="headerlink" href="#wi-fi" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Network name (SSID)</td>
+<td>Up to 32 bytes.</td>
+</tr>
+<tr>
+<td>The network does not announce its name</td>
+<td>For hidden networks.</td>
+</tr>
+<tr>
+<td>Security</td>
+<td><strong>WPA2/WPA3-Enterprise (802.1X)</strong>, <strong>WPA3-Enterprise 192-bit</strong>, <strong>WPA3-Personal (passphrase)</strong>, <strong>WPA2-Personal (passphrase)</strong>, <strong>Enhanced Open</strong> or <strong>Open</strong>.</td>
+</tr>
+<tr>
+<td>Passphrase</td>
+<td>8 to 63 characters, for the personal modes. Stored as a secret when the policy is saved and never shown again; <strong>Change</strong> enters a new one or chooses a stored secret.</td>
+</tr>
+<tr>
+<td>Protected management frames</td>
+<td><strong>Required</strong>, <strong>Optional</strong>, <strong>Off</strong> or NetworkManager's default.</td>
+</tr>
+</tbody>
+</table>
+<p>A passphrase reaches every node the policy is bound to and is stored there
+in the profile, readable by root only. Prefer an enterprise mode where the
+network supports it.</p>
+<h4 id="wired">Wired<a class="headerlink" href="#wired" title="Permanent link">&para;</a></h4>
+<p>A wired connection without 802.1X is useful for the settings under
+<strong>More settings</strong> (DNS, firewall zone, proxy). Tick <strong>The network port
+requires 802.1X authentication</strong> for authenticated ports.</p>
+<h4 id="8021x-authentication">802.1X authentication<a class="headerlink" href="#8021x-authentication" title="Permanent link">&para;</a></h4>
+<p>Used by the enterprise Wi-Fi modes and by wired connections with 802.1X.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>EAP method</td>
+<td><strong>TLS</strong> (client certificate), <strong>PEAP</strong>, <strong>TTLS</strong> or <strong>PWD</strong> (user name and password).</td>
+</tr>
+<tr>
+<td>Inner authentication</td>
+<td>For PEAP and TTLS: <strong>MSCHAPv2</strong>, <strong>GTC</strong>, and <strong>PAP</strong> with TTLS.</td>
+</tr>
+<tr>
+<td>Identity</td>
+<td>Required. The user or machine name the node signs in with. The placeholders <code>${hostname}</code>, <code>${fqdn}</code>, <code>${node_id}</code> and <code>${machine_id}</code> are replaced on the node, so each machine gets its own identity, for example <code>host/${fqdn}</code>.</td>
+</tr>
+<tr>
+<td>Anonymous identity</td>
+<td>Optional outer identity, sent unencrypted.</td>
+</tr>
+<tr>
+<td>Client certificate, Private key</td>
+<td>For TLS: the path of a file that already exists on the node, or a <code>pkcs11:</code> URI of a certificate and key on a token or TPM. The policy does not distribute certificates or keys; the key never leaves the node.</td>
+</tr>
+<tr>
+<td>Private key password</td>
+<td><strong>No password needed</strong>, entered by the user, or stored in the policy.</td>
+</tr>
+<tr>
+<td>Password</td>
+<td>For PEAP, TTLS and PWD: <strong>The user enters it once</strong> (kept in the user's keyring), <strong>The user is asked every time</strong>, or <strong>Stored in this policy</strong>.</td>
+</tr>
+<tr>
+<td>CA certificates of the authentication server</td>
+<td>The certificates from the <strong>CA certificates</strong> section the server's certificate must chain to, and optionally the certificate authorities the operating system trusts.</td>
+</tr>
+<tr>
+<td>Server domain</td>
+<td>The server's certificate must be issued for this domain or a subdomain. Required with the system's certificate authorities.</td>
+</tr>
+</tbody>
+</table>
+<p>A policy cannot be released unless the authentication server is validated:
+without the check, a node hands its credentials to any access point that
+uses the network's name. PWD is the exception, because it does not use
+certificates.</p>
+<p>A password stored in the policy means every node signs in with the same
+account. Use it for a shared machine account only.</p>
+<div class="admonition note">
+<p class="admonition-title">One identity per profile</p>
+<p>The identity is part of the profile, and the profile is the same for
+every user of a node. Where each person has to sign in with their own
+account, limit a connection to one user under <strong>Only for these users</strong>,
+or use a client certificate.</p>
+</div>
+<p>With <strong>Client certificate</strong> set to a
+<a href="#device-certificates">device certificate</a>, every node signs in with a
+certificate it requested for itself, and no files have to exist on the
+nodes beforehand.</p>
+<h4 id="wireguard">WireGuard<a class="headerlink" href="#wireguard" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Private key</td>
+<td><strong>Every node makes its own key</strong> (the default): the key is generated on the node and never leaves it; the server collects the public keys. <strong>One key for all nodes</strong>: the key is stored encrypted in the policy; the gateway cannot tell the nodes apart, and a lost laptop means a new key for all.</td>
+</tr>
+<tr>
+<td>IPv4 / IPv6 address pool</td>
+<td>A network such as <code>10.90.0.0/24</code>. The server gives every node one address of it and keeps that address for the node. The first address is left for the gateway. Only with a key per node.</td>
+</tr>
+<tr>
+<td>Peers</td>
+<td>The gateway: its public key, its endpoint (<code>host:port</code>), the networks reached through it, an optional preshared key and the keepalive interval. The networks <code>0.0.0.0/0</code> and <code>::/0</code> send all traffic through the tunnel.</td>
+</tr>
+<tr>
+<td>The Bor server is reached</td>
+<td><strong>Outside the tunnel</strong> (the default): a tunnel for all traffic leaves the way to the Bor server out, so a broken tunnel cannot cut the node off from its management. <strong>Through the tunnel</strong>: only when the server cannot be reached any other way.</td>
+</tr>
+<tr>
+<td>Listen port, MTU</td>
+<td>Rarely needed.</td>
+</tr>
+</tbody>
+</table>
+<p>On the page of a saved policy, <strong>WireGuard keys of the nodes</strong> lists the
+public key and the addresses of every node. <strong>Download the peers for the
+gateway</strong> gives them as <code>[Peer]</code> sections for the gateway's configuration.
+A node appears there once it received the policy.</p>
+<h4 id="vpn">VPN<a class="headerlink" href="#vpn" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kind</td>
+<td>OpenVPN, IKEv2 with strongSwan, IKEv2 with Libreswan, OpenConnect (Cisco AnyConnect and ocserv, GlobalProtect, Pulse, Fortinet, F5, Array) or L2TP over IPsec.</td>
+</tr>
+<tr>
+<td>Gateway</td>
+<td>The host name or address of the VPN gateway.</td>
+</tr>
+<tr>
+<td>CA certificates of the gateway</td>
+<td>Required for OpenVPN. For the others, the operating system's certificate authorities decide when none is selected.</td>
+</tr>
+<tr>
+<td>The node signs in with</td>
+<td>Depends on the kind: a certificate, a user name and password, both, or a pre-shared key.</td>
+</tr>
+<tr>
+<td>Client certificate</td>
+<td>A <a href="#device-certificates">device certificate</a>, or the paths of a certificate and a key that already exist on the node. Libreswan takes the nickname of a certificate in its own database instead.</td>
+</tr>
+<tr>
+<td>User name, Password</td>
+<td>The password is entered by the user and kept in the user's keyring, asked every time, or stored in the policy. A stored password means every node signs in with the same account.</td>
+</tr>
+<tr>
+<td>Pre-shared key</td>
+<td>Stored encrypted. Every node holds the same key, so anyone who has it can pose as the gateway; prefer certificates.</td>
+</tr>
+<tr>
+<td>Always on</td>
+<td>Starts the VPN together with every Wi-Fi and wired connection of the policies, or with the selected ones. The connection fails when the VPN does not come up. A VPN that needs the user to sign in cannot start before somebody is logged in.</td>
+</tr>
+<tr>
+<td>Encryption and further settings</td>
+<td>IKE and ESP proposals and identities for IPsec; port, TCP, data ciphers, digest, lowest TLS version, the name in the gateway's certificate and a tls-crypt or tls-auth key for OpenVPN; further settings of the plugin by name.</td>
+</tr>
+</tbody>
+</table>
+<p>Weak cryptography is refused when the policy is saved: DES, 3DES, MD5,
+SHA-1 and Diffie-Hellman groups below 3072 bits in IPsec proposals, and
+OpenVPN ciphers other than AES-GCM and CHACHA20-POLY1305. Settings that
+make a plugin run a program on the node are refused as well.</p>
+<p>To block traffic that would go around an always-on VPN, give the
+connection a firewall zone and restrict that zone with a
+<a href="../firewalld/">Firewalld</a> policy.</p>
+<h4 id="macsec">MACsec<a class="headerlink" href="#macsec" title="Permanent link">&para;</a></h4>
+<p>MACsec (IEEE 802.1AE) encrypts everything between the node and the switch
+port. The switch has to support MKA.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Runs on</td>
+<td>A wired connection of the same policy, or an interface by name.</td>
+</tr>
+<tr>
+<td>Keys</td>
+<td><strong>Shared key</strong>: the CAK (32 or 64 hexadecimal digits, stored encrypted) and its name, the CKN, the same as on the switch. <strong>802.1X</strong>: the keys come from the authentication server; the 802.1X settings appear below.</td>
+</tr>
+<tr>
+<td>Encrypt the traffic</td>
+<td>Off: the traffic is only protected against changes.</td>
+</tr>
+<tr>
+<td>Incoming frames</td>
+<td>Strict (the default), check only, or off.</td>
+</tr>
+</tbody>
+</table>
+<h4 id="connecting">Connecting<a class="headerlink" href="#connecting" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Connect automatically</td>
+<td>On by default for Wi-Fi, wired, WireGuard and MACsec. A VPN connects by itself only when this is switched on or <strong>Always on</strong> is used.</td>
+</tr>
+<tr>
+<td>Fallback</td>
+<td>Wi-Fi and wired only. The profile is not used while another connection of the policies works. When the node had no managed connection for the given time (10 minutes by default), the agent brings the fallback up. A way back for a node that a broken profile cut off, for example a guest network from which the Bor server can be reached.</td>
+</tr>
+<tr>
+<td>Priority</td>
+<td>-999 to 999. When several networks are in reach, the higher number is used.</td>
+</tr>
+<tr>
+<td>Report the node as not compliant while it is not connected with this profile</td>
+<td>For networks a node must always be on, such as an authenticated wired port.</td>
+</tr>
+<tr>
+<td>Keep after removal (days)</td>
+<td>How long the profile stays on a node after it left the policy, so that an old and a new network overlap during a change. 0: removed at once.</td>
+</tr>
+</tbody>
+</table>
+<h4 id="more-settings">More settings<a class="headerlink" href="#more-settings" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Only for these users</td>
+<td>Local user names. Empty: every user.</td>
+</tr>
+<tr>
+<td>MAC address</td>
+<td>The hardware address, a generated address that stays the same, or a random one for every connection.</td>
+</tr>
+<tr>
+<td>Billed by volume</td>
+<td>Marks the connection as metered, which software update tools respect.</td>
+</tr>
+<tr>
+<td>Firewall zone</td>
+<td>The firewalld zone of the network. See <a href="../firewalld/">Firewalld</a>.</td>
+</tr>
+<tr>
+<td>Only on interface</td>
+<td>Interface names differ between machines; leave empty unless every node uses the same name.</td>
+</tr>
+<tr>
+<td>Proxy configuration URL</td>
+<td>The address of a PAC file.</td>
+</tr>
+<tr>
+<td>IPv4, IPv6</td>
+<td>Automatic, off, link-local only or fixed addresses with a gateway; routes; DNS servers and search domains; whether the DNS servers the network announces are ignored; whether the connection may become the default route. Fixed addresses are the same on every node that gets the policy, so they fit a policy for one node.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ca-certificates">CA certificates<a class="headerlink" href="#ca-certificates" title="Permanent link">&para;</a></h3>
+<p>Each entry has a <strong>Name</strong>, by which connections select it, and the
+certificate in PEM format. Upload a file or paste the text; <strong>Check
+certificate</strong> shows the subject, the key and the expiry date. Several
+certificates in one entry are accepted, which lets a CA be replaced
+without an interruption: add the new one, wait for the nodes, then remove
+the old one.</p>
+<p>The server refuses private keys, expired certificates, certificates that
+are not CA certificates and RSA keys shorter than 3072 bits.</p>
+<h3 id="networkmanager-settings">NetworkManager settings<a class="headerlink" href="#networkmanager-settings" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Connectivity check</td>
+<td>Turns NetworkManager's periodic check for internet access and sign-in pages on or off, and optionally points it to your own URL.</td>
+</tr>
+<tr>
+<td>Random MAC address while scanning for Wi-Fi</td>
+<td>On or off.</td>
+</tr>
+<tr>
+<td>Do not create a default "Wired connection" profile</td>
+<td>A wired port then works only with a profile from a policy or one a user creates.</td>
+</tr>
+<tr>
+<td>Devices NetworkManager leaves alone</td>
+<td>Interface names with <code>*</code> and <code>?</code> as wildcards. A pattern that matches the interface a node is connected with is refused on that node.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Not managed</strong> leaves a setting as the node has it.</p>
+<h3 id="profiles-bor-did-not-create">Profiles Bor did not create<a class="headerlink" href="#profiles-bor-did-not-create" title="Permanent link">&para;</a></h3>
+<p>What happens to Wi-Fi and wired profiles that users added themselves:</p>
+<table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Keep them</td>
+<td>The default.</td>
+</tr>
+<tr>
+<td>Keep them and report the node as not compliant</td>
+<td>Only the number of profiles is reported, never their names.</td>
+</tr>
+<tr>
+<td>Remove them</td>
+<td>The profiles are deleted. The one a node is connected with is kept until the node is connected another way.</td>
+</tr>
+</tbody>
+</table>
+<p>VPN, mobile broadband, Bluetooth and virtual interface profiles are never
+touched.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>With <strong>Remove them</strong>, a node that leaves the organisation's networks
+cannot join another one unless its user may create a profile again, and
+that profile is removed at the next check. Do not use it on laptops
+that have to reach the Bor server from other networks.</p>
+</div>
+<h3 id="device-certificates">Device certificates<a class="headerlink" href="#device-certificates" title="Permanent link">&para;</a></h3>
+<p>A device certificate is a certificate every node requests for itself. The
+private key is generated on the node and never leaves it. Connections use
+the certificate by its name: 802.1X with EAP-TLS, OpenVPN, strongSwan and
+L2TP.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td>Connections refer to the certificate by this name.</td>
+</tr>
+<tr>
+<td>Issued by</td>
+<td><strong>The Bor server's certificate authority</strong>, or the organisation's certificate authority over <strong>EST</strong> (RFC 7030) or <strong>SCEP</strong> (RFC 8894).</td>
+</tr>
+<tr>
+<td>Lifetime (days)</td>
+<td>Bor's certificate authority only. 90 days by default, 397 at most.</td>
+</tr>
+<tr>
+<td>EST service</td>
+<td>The address of the service, for example <code>https://ca.example.org/.well-known/est</code>, with an optional user name and password. The account stays on the server and is never sent to nodes.</td>
+</tr>
+<tr>
+<td>SCEP service</td>
+<td>The address of the service, its enrolment password, and optionally the SHA-256 fingerprint of the CA certificate, so that nodes refuse an answer from any other authority.</td>
+</tr>
+<tr>
+<td>CA certificates of the service</td>
+<td>The CA certificates the EST or SCEP service's own HTTPS certificate must come from. None: the certificate authorities of the Bor server's operating system.</td>
+</tr>
+<tr>
+<td>Common name, DNS names</td>
+<td><code>${hostname}</code>, <code>${fqdn}</code>, <code>${node_id}</code> and <code>${machine_id}</code> are replaced on the node. Empty common name: the node's full host name.</td>
+</tr>
+<tr>
+<td>Key</td>
+<td>ECDSA P-256 (the default) or P-384, RSA 3072 or 4096. SCEP needs RSA.</td>
+</tr>
+</tbody>
+</table>
+<p>How a certificate is issued:</p>
+<ul>
+<li>With <strong>Bor's certificate authority</strong>, the server signs the node's
+  request with the same authority that issues the agent certificates. The
+  RADIUS server or VPN gateway has to trust that authority's certificate,
+  which the server offers at <code>https://bor.example.com/agent/ca.crt</code>.</li>
+<li>With <strong>EST</strong> and <strong>SCEP</strong>, the node sends its request to the Bor server,
+  and the server passes it on to the service. Nodes do not need to reach
+  the certificate authority, and the server only ever contacts the address
+  written in the policy.</li>
+<li>The server checks every request against the policy: a node can only get
+  a certificate for the names the policy gives it, with its own host name
+  and identifiers filled in.</li>
+</ul>
+<p>The node renews the certificate after two thirds of its lifetime and keeps
+using the current one until the new one arrived. Every issued certificate
+is recorded in the audit log.</p>
+<p>Keys are stored as files readable by root only. Keys held in a TPM are
+not supported for device certificates; for 802.1X, a <code>pkcs11:</code> address of
+a certificate and key that already exist on a token or TPM can be entered
+as the client certificate and private key.</p>
+<h3 id="staged-rollout">Staged rollout<a class="headerlink" href="#staged-rollout" title="Permanent link">&para;</a></h3>
+<p>With <strong>Give a new version to a few nodes first</strong>, a released version goes
+to a share of the bound nodes (at least one), chosen the same way every
+time. The other nodes keep the version they have. After the waiting time:</p>
+<ul>
+<li>when the first nodes reported the profiles in place, the version goes to
+  all nodes;</li>
+<li>when more of them than accepted reported an error, or received the
+  version and were not heard of again, the rollout stops. A node that lost
+  its network looks exactly like that.</li>
+</ul>
+<p>Nodes that were offline and never received the version do not count. The
+page of the policy shows the state of the rollout. <strong>Give this version to
+all nodes</strong> ends the waiting or overrides a stop; otherwise correct the
+policy and release it again.</p>
+<h2 id="importing-a-profile-or-vpn-configuration">Importing a profile or VPN configuration<a class="headerlink" href="#importing-a-profile-or-vpn-configuration" title="Permanent link">&para;</a></h2>
+<p><strong>Import a profile or VPN configuration</strong> turns a file into a connection
+of the policy:</p>
+<ul>
+<li>a NetworkManager profile file (<code>.nmconnection</code>, from
+  <code>/etc/NetworkManager/system-connections/</code>) of a Wi-Fi, wired, WireGuard,
+  VPN or MACsec connection;</li>
+<li>an OpenVPN client configuration (<code>.ovpn</code>), including certificates and
+  keys written into the file;</li>
+<li>a WireGuard configuration (<code>.conf</code>, as used by <code>wg-quick</code>).</li>
+</ul>
+<p>Upload the file or paste its text. Before anything is added, the dialog
+lists what was changed or left out:</p>
+<ul>
+<li>Values that belong to one machine (the UUID, the interface name, MAC
+  addresses, timestamps) are dropped.</li>
+<li>Settings the policy type does not have are listed and ignored.</li>
+<li>Paths of certificates and keys are kept as paths. The files have to
+  exist on the nodes; a CA certificate has to be added under <strong>CA
+  certificates</strong> and selected.</li>
+<li>A passphrase or password in the file is taken over and encrypted when
+  the policy is saved.</li>
+<li>A CA certificate written into an OpenVPN file is added to the policy's
+  CA certificates.</li>
+<li>Private keys and addresses of one machine are never taken over: a
+  WireGuard private key or a client key inside an OpenVPN file is left
+  out. Use a key per node with an address pool, and a device certificate,
+  instead.</li>
+</ul>
+<p>The file is not stored, and its secrets are not written to the audit log.</p>
+<h2 id="how-the-agent-applies-it">How the agent applies it<a class="headerlink" href="#how-the-agent-applies-it" title="Permanent link">&para;</a></h2>
+<p>The agent creates and changes the profiles through NetworkManager's D-Bus
+interface, so they are active at once and need no restart. NetworkManager
+stores them, usually in <code>/etc/NetworkManager/system-connections/</code>. The CA
+certificates, the device certificates and their keys, the WireGuard keys
+and the OpenVPN static keys go to <code>/etc/bor/network/</code> (keys readable by
+root only), the NetworkManager settings to
+<code>/etc/NetworkManager/conf.d/90-bor.conf</code>.</p>
+<p>A profile that is changed or deleted on the node, with <code>nmcli</code>, a settings
+dialog or an editor, is restored within seconds and recorded as a tamper
+event. A device certificate or WireGuard key file that
+was changed or deleted cannot be brought back, so the node makes a new key:
+it requests a new certificate, or registers the new WireGuard public key,
+which the gateway then needs (the address stays the same). A check every ten minutes catches what the file watcher cannot see.</p>
+<p>When a policy is unbound, its profiles, certificates, keys and settings
+are removed, after the days a connection is kept after removal.</p>
+<p>The node page shows what the node last reported under <strong>Network</strong>: the
+NetworkManager version and VPN plugins, devices, active connections,
+device certificates with their expiry, and WireGuard public keys. Profiles
+users created are only counted, never named.</p>
+<h3 id="several-policies">Several policies<a class="headerlink" href="#several-policies" title="Permanent link">&para;</a></h3>
+<p>Policies bound to the same node add up. A connection name that appears in
+more than one policy goes, as a whole, to the binding with the higher
+priority. With equal priorities neither is applied and both policies
+report an error. NetworkManager settings are merged setting by setting,
+the higher priority winning.</p>
+<h3 id="protection-against-lockouts">Protection against lockouts<a class="headerlink" href="#protection-against-lockouts" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Nothing is removed by default.</strong> Profiles the policy does not mention
+  stay.</li>
+<li><strong>Changes to the connection in use are confirmed.</strong> When a policy
+  changes the profile a node is connected with, the agent applies the
+  change, reconnects and then has to reach the Bor server. If it cannot,
+  NetworkManager puts the previous profile back, the policy reports an
+  error, and the same change is not tried again until the policy changes.</li>
+<li><strong>New tunnels are confirmed too.</strong> A WireGuard or VPN profile that
+  connects by itself is created, brought up, and kept only when the Bor
+  server still answers. A tunnel that swallows the route to the server is
+  removed again and reported as an error.</li>
+<li><strong>The way to the server stays outside a full tunnel.</strong> See <em>The Bor
+  server is reached</em> under WireGuard.</li>
+<li><strong>A fallback profile</strong> brings a node back that lost every managed
+  connection, and a <strong>staged rollout</strong> stops a bad version after the
+  first nodes.</li>
+<li><strong>The connection in use is not removed.</strong> A profile that carries the
+  node's default route stays until the node is connected another way,
+  even when the policy that created it is unbound.</li>
+<li><strong>The uplink cannot be unmanaged.</strong> A device pattern that matches the
+  interface in use is refused.</li>
+<li>
+<p><strong>Local override.</strong> An administrator at the machine can stop enforcement
+  for a while and fix the network by hand:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>sudo<span class="w"> </span>bor-agent<span class="w"> </span>network<span class="w"> </span>status
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>sudo<span class="w"> </span>bor-agent<span class="w"> </span>network<span class="w"> </span><span class="nb">suspend</span><span class="w"> </span>--for<span class="w"> </span>2h
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>sudo<span class="w"> </span>bor-agent<span class="w"> </span>network<span class="w"> </span>resume
+</code></pre></div>
+<p>While suspended, the policies report <strong>Non-compliant</strong> with the time
+the suspension ends, and the suspension is recorded on the server.
+Afterwards the policy is enforced again and changes made by hand are
+overwritten.</p>
+</li>
+</ul>
+<h2 id="compliance">Compliance<a class="headerlink" href="#compliance" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compliant</td>
+<td>Every profile and setting is in place.</td>
+</tr>
+<tr>
+<td>Non-compliant</td>
+<td>A connection marked as required is not connected, other profiles exist and the policy reports them, or enforcement is suspended.</td>
+</tr>
+<tr>
+<td>Error</td>
+<td>NetworkManager refused a profile, a changed or new profile was rolled back, a VPN plugin is missing, a device certificate could not be obtained, or two policies define the same connection with equal priority.</td>
+</tr>
+<tr>
+<td>Inapplicable</td>
+<td>NetworkManager is not running, or every setting is overridden by another policy.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="export-and-import-of-policies">Export and import of policies<a class="headerlink" href="#export-and-import-of-policies" title="Permanent link">&para;</a></h2>
+<p>An exported policy never contains passphrases, passwords or keys. After
+importing it on another server, enter them again before releasing the
+policy. WireGuard addresses and device certificates belong to the server
+that issued them; nodes register and request them again.</p>
+<h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
+<h3 id="eduroam">eduroam<a class="headerlink" href="#eduroam" title="Permanent link">&para;</a></h3>
+<p>A Wi-Fi connection with the network name <code>eduroam</code>, security
+WPA2/WPA3-Enterprise, EAP method PEAP with MSCHAPv2, the password entered
+by the user, an anonymous identity such as <code>anonymous@example.org</code>, the CA
+certificate of your institution's RADIUS server and its server domain.</p>
+<h3 id="wi-fi-with-a-certificate-per-machine">Wi-Fi with a certificate per machine<a class="headerlink" href="#wi-fi-with-a-certificate-per-machine" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Add a device certificate named <code>machine</code>, issued by the Bor server's
+   certificate authority.</li>
+<li>Add the Wi-Fi connection with WPA2/WPA3-Enterprise, EAP method TLS,
+   the identity <code>host/${fqdn}</code> and the client certificate set to the
+   device certificate <code>machine</code>.</li>
+<li>Add the CA certificate of the RADIUS server and select it.</li>
+<li>On the RADIUS server, trust the Bor server's CA certificate for client
+   authentication.</li>
+</ol>
+<h3 id="wireguard-for-every-laptop">WireGuard for every laptop<a class="headerlink" href="#wireguard-for-every-laptop" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Add a WireGuard connection with a key per node, an address pool and
+   the gateway as the peer. For all traffic, use the networks <code>0.0.0.0/0</code>
+   and <code>::/0</code>.</li>
+<li>Release the policy and bind it to a test group.</li>
+<li>Download the peers from the policy's page and add them to the gateway.
+   Repeat when new nodes join.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../ssh-server/" class="md-footer__link md-footer__link--prev" aria-label="Previous: SSH server">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                SSH server
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../updates/" class="md-footer__link md-footer__link--next" aria-label="Next: Software updates">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Software updates
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Vute Tech LTD and Bor contributors - AGPL-3.0-only
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

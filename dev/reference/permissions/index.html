@@ -1100,6 +1100,8 @@
       
         
       
+        
+      
     
     
     
@@ -1404,6 +1406,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../user-guide/secrets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secrets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../user-guide/audit-log/" class="md-nav__link">
         
   
@@ -1471,6 +1501,8 @@
       
         
           
+        
+      
         
       
         
@@ -1914,6 +1946,34 @@
     
   
     SSH server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network
   
 
     
@@ -3810,6 +3870,14 @@ hold yourself.</p>
 <td><code>tang_server:delete</code></td>
 <td>Delete Tang servers.</td>
 </tr>
+<tr>
+<td><code>secret:view</code></td>
+<td>View the <strong>Secrets</strong> tab (names, node groups and use of secrets, never a value) and choose a stored secret in a policy editor. Can be delegated per node group: a scoped holder sees the secrets of their node groups.</td>
+</tr>
+<tr>
+<td><code>secret:manage</code></td>
+<td>Add secrets, replace their values, edit and delete them, and re-encrypt the stored values after a key change. Can be delegated per node group: a scoped holder manages secrets whose node groups are all theirs and cannot create a secret for all node groups. No permission reveals a value. See <a href="../../user-guide/secrets/">Secrets</a>.</td>
+</tr>
 </tbody>
 </table>
 <h3 id="disk-encryption">Disk encryption<a class="headerlink" href="#disk-encryption" title="Permanent link">&para;</a></h3>
@@ -4348,6 +4416,24 @@ together with the report tables; a community server has neither.</p>
 </tr>
 <tr>
 <td><code>tang_server:delete</code></td>
+<td>Y</td>
+<td>Y</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>secret:view</code></td>
+<td>Y</td>
+<td>Y</td>
+<td>Y</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>secret:manage</code></td>
 <td>Y</td>
 <td>Y</td>
 <td></td>

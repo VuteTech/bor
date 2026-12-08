@@ -1100,6 +1100,8 @@
       
         
       
+        
+      
     
     
     
@@ -1404,6 +1406,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../user-guide/secrets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secrets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../user-guide/audit-log/" class="md-nav__link">
         
   
@@ -1471,6 +1501,8 @@
       
         
           
+        
+      
         
       
         
@@ -1914,6 +1946,34 @@
     
   
     SSH server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network
   
 
     
@@ -3662,8 +3722,14 @@ both for enrollment and for the policy stream.</p>
 <li>Web sessions: HS256-signed JWTs with <code>jwt_secret</code>; access tokens last 1 hour
   (<code>security.jwt_lifetime</code>), refresh tokens 24 hours
   (<code>security.refresh_lifetime</code>).</li>
-<li>TOTP secrets: AES-256-GCM at rest, key derived from <code>BOR_MFA_SECRET</code> (or
-  <code>jwt_secret</code> if unset).</li>
+<li>TOTP secrets: AES-256-GCM at rest, under the key-encryption key
+  (<code>security.master_key_file</code>) when one is configured, otherwise under a key
+  derived from <code>BOR_MFA_SECRET</code> (or <code>jwt_secret</code> if unset).</li>
+<li>Secrets used by policies (passwords, keys, tokens): kept by the
+  <a href="../../user-guide/secrets/">secrets manager</a>, envelope-encrypted under the
+  key-encryption key or protected by an external secret store; write-only,
+  never logged, and delivered only to nodes of the node groups a secret
+  belongs to.</li>
 <li>Escrowed LUKS recovery keys: envelope-encrypted under a KEK kept outside the
   database.</li>
 </ul>

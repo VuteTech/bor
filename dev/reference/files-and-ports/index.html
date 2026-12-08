@@ -1100,6 +1100,8 @@
       
         
       
+        
+      
     
     
     
@@ -1404,6 +1406,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../user-guide/secrets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secrets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../user-guide/audit-log/" class="md-nav__link">
         
   
@@ -1471,6 +1501,8 @@
       
         
           
+        
+      
         
       
         
@@ -1914,6 +1946,34 @@
     
   
     SSH server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network
   
 
     
@@ -4020,6 +4080,30 @@ or the file deleted.</p>
 <td>SSH server</td>
 <td><code>/var/lib/bor/agent/ssh-host-keys/</code> (host keys moved away by "Replace weak host keys")</td>
 <td>No</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>NetworkManager connection profiles, usually <code>/etc/NetworkManager/system-connections/&lt;name&gt;.nmconnection</code></td>
+<td>Yes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Network</td>
+<td><code>/etc/bor/network/ca-*.pem</code>, <code>/etc/NetworkManager/conf.d/90-bor.conf</code> (only when a policy sets them)</td>
+<td>Yes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Network</td>
+<td><code>/etc/bor/network/cert-&lt;name&gt;.pem</code> and <code>.key</code> (device certificates), <code>wg-&lt;uuid&gt;.key</code> (WireGuard), <code>ta-&lt;uuid&gt;.key</code>, <code>tc-&lt;uuid&gt;.key</code> (OpenVPN static keys); keys are mode 0600</td>
+<td>Yes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Network</td>
+<td><code>/var/lib/bor/agent/network-state.json</code>, <code>/var/lib/bor/agent/network-suspend.json</code></td>
+<td>State file: yes</td>
 <td>-</td>
 </tr>
 <tr>

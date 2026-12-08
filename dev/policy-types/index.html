@@ -1100,6 +1100,8 @@
       
         
       
+        
+      
     
     
     
@@ -1404,6 +1406,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../user-guide/secrets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secrets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../user-guide/audit-log/" class="md-nav__link">
         
   
@@ -1473,6 +1503,8 @@
       
         
           
+        
+      
         
       
         
@@ -1919,6 +1951,34 @@
     
   
     SSH server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network
   
 
     
@@ -3368,6 +3428,12 @@ policy stops applying to a node.</p>
 <td>OpenSSH server whose <code>sshd_config</code> includes <code>/etc/ssh/sshd_config.d/*.conf</code></td>
 </tr>
 <tr>
+<td><a href="network/">Network</a> (NetworkManager)</td>
+<td>Wi-Fi, wired, WireGuard, VPN (OpenVPN, IKEv2, OpenConnect, L2TP) and MACsec profiles, 802.1X, device certificates from the Bor server or over EST or SCEP, staged rollout, DNS, routes, proxy and firewall zone per network, a few NetworkManager settings, and what happens to profiles users created</td>
+<td>NetworkManager connection profiles (through D-Bus), <code>/etc/bor/network</code>, <code>/etc/NetworkManager/conf.d/90-bor.conf</code></td>
+<td>NetworkManager 1.20 or newer; the NetworkManager plugin of the VPN</td>
+</tr>
+<tr>
 <td><a href="updates/">Software updates</a></td>
 <td>What the node installs unattended (nothing, check only, security, all), the schedule, holds, the reboot after updates with a window, a logged-in users rule and a warning, age limits for compliance, and fwupd's metadata refresh</td>
 <td>The engine configuration (<code>/etc/dnf/automatic.conf</code>, <code>/etc/apt/apt.conf.d/90bor-updates</code>, <code>/etc/os-update.conf</code>, <code>/etc/rpm-ostreed.conf</code>), a <code>90-bor.conf</code> drop-in of the engine timer, zypper locks; <code>/var/lib/bor/agent/updates-state.json</code></td>
@@ -3597,6 +3663,10 @@ agent:</p>
 <tr>
 <td>SSH server</td>
 <td><code>/etc/ssh/sshd_config.d/00-bor.conf</code>, <code>/etc/ssh/bor-banner</code>, <code>/etc/ssh/bor-user-ca.pub</code> and <code>/etc/ssh/bor-revoked-keys</code></td>
+</tr>
+<tr>
+<td>Network</td>
+<td>The profile files NetworkManager stores for the connections, the CA certificates, device certificates and keys in <code>/etc/bor/network</code>, <code>/etc/NetworkManager/conf.d/90-bor.conf</code> and the state file <code>/var/lib/bor/agent/network-state.json</code>; a check every ten minutes compares the profiles again</td>
 </tr>
 <tr>
 <td>Flatpak apps</td>

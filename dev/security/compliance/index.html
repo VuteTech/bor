@@ -1100,6 +1100,8 @@
       
         
       
+        
+      
     
     
     
@@ -1404,6 +1406,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../user-guide/secrets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secrets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../user-guide/audit-log/" class="md-nav__link">
         
   
@@ -1471,6 +1501,8 @@
       
         
           
+        
+      
         
       
         
@@ -1914,6 +1946,34 @@
     
   
     SSH server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network
   
 
     
@@ -4256,8 +4316,8 @@ policy port closes every connection after at most 24 hours.
 node's current and previous certificates; a renewal revokes the certificate
 it replaces once the new one is in use. See
 <a href="../../configuration/tls/">TLS and certificates</a>.</p>
-<p><strong>PKCS#11.</strong> HSM support for the CA key is compiled only with the <code>pkcs11</code>
-build tag (<code>make server-pkcs11</code>, requires CGO). The release packages are built
+<p><strong>PKCS#11.</strong> HSM support for the CA key and for the key-encryption key is
+compiled only with the <code>pkcs11</code> build tag (<code>make server-pkcs11</code>, requires CGO). The release packages are built
 with the plain <code>make server</code> target, so <strong>packaged <code>bor-server</code> binaries do
 not include PKCS#11 support</strong>. See
 <a href="../../configuration/tls/#store-the-ca-key-in-an-hsm-pkcs11">Store the CA key in an HSM</a>.</p>
@@ -4454,9 +4514,9 @@ not include PKCS#11 support</strong>. See
 <td><code>escrow</code>, <code>services</code></td>
 </tr>
 <tr>
-<td>HSM-held KEK</td>
-<td><strong>Not implemented.</strong> <code>escrow_pkcs11_key_label</code> is accepted but only logs a warning; escrow stays disabled unless a KEK file is set.</td>
-<td><code>app</code></td>
+<td>KEK on a PKCS#11 token (optional build)</td>
+<td>AES-256 key generated on the token, sensitive and not extractable (<code>security.master_key_pkcs11</code>). DEKs are wrapped on the token with AES-256-GCM (<code>CKM_AES_GCM</code>), same AAD and 96-bit random nonce as with a file. The server checks a wrap and unwrap at startup and refuses to start when the token, the PIN or the key is not usable.</td>
+<td><code>escrow</code> (<code>pkcs11</code> build tag)</td>
 </tr>
 <tr>
 <td>Volume encryption</td>
@@ -5178,8 +5238,8 @@ risk assessment.</p>
 </tr>
 <tr>
 <td>PKCS#11</td>
-<td>Not included in packaged binaries; escrow KEK in an HSM not implemented.</td>
-<td>Build with <code>make server-pkcs11</code> if you need an HSM for the CA.</td>
+<td>Not included in packaged binaries.</td>
+<td>Build with <code>make server-pkcs11</code> if you need an HSM for the CA key or the key-encryption key.</td>
 </tr>
 <tr>
 <td>Database at rest</td>

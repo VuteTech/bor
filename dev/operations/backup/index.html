@@ -1100,6 +1100,8 @@
       
         
       
+        
+      
     
     
     
@@ -1404,6 +1406,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../user-guide/secrets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secrets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../user-guide/audit-log/" class="md-nav__link">
         
   
@@ -1471,6 +1501,8 @@
       
         
           
+        
+      
         
       
         
@@ -1914,6 +1946,34 @@
     
   
     SSH server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network
   
 
     
@@ -3462,10 +3522,10 @@ endpoint and what re-enrolling an agent does.</p>
 <td><strong>Every agent must be re-enrolled</strong></td>
 </tr>
 <tr>
-<td>Recovery-key escrow KEK</td>
-<td>the file named by <code>disk_encryption.escrow_kek_file</code>, plus any <code>escrow_kek_previous_files</code></td>
-<td>The key that encrypts escrowed LUKS recovery keys</td>
-<td><strong>Escrowed recovery keys are permanently unrecoverable</strong></td>
+<td>Key-encryption key (KEK)</td>
+<td>the file named by <code>security.master_key_file</code> or <code>disk_encryption.escrow_kek_file</code>, plus any previous key files</td>
+<td>The key that encrypts the secrets of the secrets manager, users' authenticator (TOTP) secrets and escrowed LUKS recovery keys</td>
+<td><strong>Stored secrets and escrowed recovery keys are permanently unrecoverable</strong>; secrets have to be entered again and users have to enrol their authenticator again</td>
 </tr>
 <tr>
 <td>ACME state</td>
@@ -3489,24 +3549,28 @@ endpoint and what re-enrolling an agent does.</p>
   generate a first admin password; delete it after first login.</li>
 </ul>
 <div class="admonition danger">
-<p class="admonition-title">The escrow KEK lives outside the database</p>
-<p>If you use the Disk Encryption policy type with recovery-key escrow, the
-recovery keys in the database are encrypted with the key-encryption key
-(KEK) in <code>escrow_kek_file</code>. A database backup without that file is useless
-for recovery: nobody, including Bor, can decrypt the escrowed keys. Back
+<p class="admonition-title">The key-encryption key lives outside the database</p>
+<p>The <a href="../../user-guide/secrets/">secrets</a> that policies use, and the
+recovery keys of the Disk Encryption policy type, are stored in the
+database encrypted with the key-encryption key (KEK) in
+<code>security.master_key_file</code> (<code>disk_encryption.escrow_kek_file</code>). A database
+backup without that file is useless for them: nobody, including Bor, can
+decrypt the values. Back
 the KEK up separately from the database, to a protected location (for
 example an offline copy in a safe), and keep every previous KEK listed in
 <code>escrow_kek_previous_files</code> for as long as records may still use it. See
 <a href="../../policy-types/disk-encryption/">Disk encryption</a>.</p>
 </div>
 <div class="admonition warning">
-<p class="admonition-title">jwt_secret also protects TOTP secrets</p>
-<p>TOTP secrets are stored encrypted with a key derived from the
-<code>BOR_MFA_SECRET</code> environment variable, or from <code>jwt_secret</code> when
-<code>BOR_MFA_SECRET</code> is not set. If you restore the database with a different
-secret, existing authenticator-app enrollments can no longer be verified
-and affected users need their MFA reset with <code>bor-server --reset-mfa</code>.
-Always back up <code>server.yaml</code> and <code>server.env</code> together with the database.</p>
+<p class="admonition-title">Without a key-encryption key, jwt_secret protects TOTP secrets</p>
+<p>With a key-encryption key configured, TOTP secrets are encrypted with it
+and a change of <code>jwt_secret</code> does not affect them. On a server without
+one they are encrypted with a key derived from the <code>BOR_MFA_SECRET</code>
+environment variable, or from <code>jwt_secret</code> when <code>BOR_MFA_SECRET</code> is not
+set. If you then restore the database with a different secret, existing
+authenticator-app enrollments can no longer be verified and affected
+users need their MFA reset with <code>bor-server --reset-mfa</code>. Always back up
+<code>server.yaml</code> and <code>server.env</code> together with the database.</p>
 </div>
 <h3 id="why-the-internal-ca-matters">Why the internal CA matters<a class="headerlink" href="#why-the-internal-ca-matters" title="Permanent link">&para;</a></h3>
 <p>Unless you configured your own CA with <code>ca.cert_file</code> and <code>ca.key_file</code>, the

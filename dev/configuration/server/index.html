@@ -1181,6 +1181,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        secrets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#reports" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1377,6 +1388,8 @@
   
     
     
+      
+        
       
         
       
@@ -1704,6 +1717,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../user-guide/secrets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secrets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../user-guide/audit-log/" class="md-nav__link">
         
   
@@ -1771,6 +1812,8 @@
       
         
           
+        
+      
         
       
         
@@ -2214,6 +2257,34 @@
     
   
     SSH server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network
   
 
     
@@ -3687,6 +3758,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        secrets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#reports" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4055,6 +4137,54 @@ as <code>bor-server --reset-mfa</code> must run as the <code>bor</code> user.</p
 <td><code>BOR_CRYPTO_STRICT</code></td>
 <td><code>false</code></td>
 <td>Accept only post-quantum hybrid key exchange on both server ports, require TLS 1.3 on the web port, and refuse agent certificate requests whose key is not ECDSA P-384/P-521 or RSA 3072+. Agents older than the post-quantum release can no longer connect, renew or enroll. See <a href="../tls/#post-quantum-key-exchange">Post-quantum key exchange</a>.</td>
+</tr>
+<tr>
+<td><code>security.master_key_file</code></td>
+<td><code>BOR_MASTER_KEY_FILE</code></td>
+<td><code>""</code></td>
+<td>Key-encryption key file: exactly 32 random bytes, raw or base64, readable by the <code>bor</code> service user only (the server refuses to start otherwise). It protects the <a href="../../user-guide/secrets/">secrets manager</a>, users' authenticator (TOTP) secrets and escrowed disk recovery keys. Without it, secrets and recovery keys cannot be stored. The same setting as <code>disk_encryption.escrow_kek_file</code>, which takes precedence when both are set.</td>
+</tr>
+<tr>
+<td><code>security.master_key_id</code></td>
+<td><code>BOR_MASTER_KEY_ID</code></td>
+<td><code>file-1</code></td>
+<td>Label stored with every record encrypted under the current key. Change it when you rotate the key. Same as <code>disk_encryption.escrow_kek_id</code>.</td>
+</tr>
+<tr>
+<td><code>security.master_key_previous_files</code></td>
+<td><code>BOR_MASTER_KEY_PREVIOUS_FILES</code></td>
+<td>none</td>
+<td>Old keys kept readable during a rotation, as <code>id=path</code> entries. Same as <code>disk_encryption.escrow_kek_previous_files</code>. See <a href="../../user-guide/secrets/#key-rotation">Key rotation</a>.</td>
+</tr>
+<tr>
+<td><code>security.master_key_pkcs11.key_label</code></td>
+<td><code>BOR_MASTER_KEY_PKCS11_KEY_LABEL</code></td>
+<td><code>""</code></td>
+<td>Label of an AES-256 key on a PKCS#11 token that is the key-encryption key in place of a file. Letters, digits, <code>.</code>, <code>_</code> and <code>-</code>. Records carry the id <code>pkcs11-&lt;label&gt;</code>. Needs a server built with PKCS#11 support. See <a href="../../user-guide/secrets/#key-on-a-pkcs11-token">Key on a PKCS#11 token</a>. Same as <code>disk_encryption.escrow_pkcs11_key_label</code>.</td>
+</tr>
+<tr>
+<td><code>security.master_key_pkcs11.lib</code></td>
+<td><code>BOR_MASTER_KEY_PKCS11_LIB</code></td>
+<td><code>ca.pkcs11.lib</code></td>
+<td>Path to the PKCS#11 module of the token.</td>
+</tr>
+<tr>
+<td><code>security.master_key_pkcs11.token_label</code></td>
+<td><code>BOR_MASTER_KEY_PKCS11_TOKEN_LABEL</code></td>
+<td><code>ca.pkcs11.token_label</code></td>
+<td>Label of the token.</td>
+</tr>
+<tr>
+<td><code>security.master_key_pkcs11.pin</code></td>
+<td><code>BOR_MASTER_KEY_PKCS11_PIN</code></td>
+<td><code>ca.pkcs11.pin</code></td>
+<td>Token user PIN. Set it in <code>server.env</code>, not in YAML.</td>
+</tr>
+<tr>
+<td><code>security.master_key_pkcs11.previous_key_labels</code></td>
+<td><code>BOR_MASTER_KEY_PKCS11_PREVIOUS_KEY_LABELS</code></td>
+<td>none</td>
+<td>Labels of earlier key-encryption keys on the same token, kept readable during a rotation.</td>
 </tr>
 <tr>
 <td><code>security.admin_password</code></td>
@@ -4655,7 +4785,10 @@ editor can search applications by name.</p>
 </table>
 <h2 id="disk_encryption">disk_encryption<a class="headerlink" href="#disk_encryption" title="Permanent link">&para;</a></h2>
 <p>Escrow of LUKS recovery keys reported by agents. See <a href="../../policy-types/disk-encryption/">Disk
-encryption</a>.</p>
+encryption</a>. The key-encryption key
+configured here is the server's one such key: it also protects the
+<a href="../../user-guide/secrets/">secrets manager</a> and can equally be set as
+<code>security.master_key_file</code>.</p>
 <table>
 <thead>
 <tr>
@@ -4706,7 +4839,7 @@ encryption</a>.</p>
 <td><code>disk_encryption.escrow_pkcs11_key_label</code></td>
 <td><code>BOR_ESCROW_PKCS11_KEY_LABEL</code></td>
 <td><code>""</code></td>
-<td>Reserved. HSM-held escrow keys are not implemented yet; setting it only logs a warning.</td>
+<td>The same setting as <code>security.master_key_pkcs11.key_label</code>, which takes precedence when both are set.</td>
 </tr>
 </tbody>
 </table>
@@ -4721,6 +4854,132 @@ encryption</a>.</p>
 up separately from the database backup. See <a href="../../operations/backup/">Backup and
 restore</a>.</p>
 </div>
+<h2 id="secrets">secrets<a class="headerlink" href="#secrets" title="Permanent link">&para;</a></h2>
+<p>Where the <a href="../../user-guide/secrets/">secrets manager</a> keeps values. With
+no <code>secrets</code> section, values are stored in the database, encrypted under
+the key-encryption key (<code>security.master_key_file</code>). The <code>vault</code> keys
+connect an external secret store: HashiCorp Vault or OpenBao.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>secrets.backend</code></td>
+<td><code>BOR_SECRETS_BACKEND</code></td>
+<td><code>builtin</code></td>
+<td>How new values are protected. <code>builtin</code>: in the database, under the key-encryption key. <code>vault-transit</code>: in the database, encrypted by the transit engine of the external store. <code>vault-kv</code>: in a key-value (version 2) mount of the external store. A backend other than <code>builtin</code> needs <code>secrets.vault.address</code>; the server does not start otherwise.</td>
+</tr>
+<tr>
+<td><code>secrets.vault.address</code></td>
+<td><code>BOR_VAULT_ADDR</code></td>
+<td><code>""</code></td>
+<td>URL of the external secret store, for example <code>https://vault.example.org:8200</code>. Setting it enables the connector. Use <code>https</code>.</td>
+</tr>
+<tr>
+<td><code>secrets.vault.namespace</code></td>
+<td><code>BOR_VAULT_NAMESPACE</code></td>
+<td><code>""</code></td>
+<td>Namespace sent with every request.</td>
+</tr>
+<tr>
+<td><code>secrets.vault.ca_file</code></td>
+<td><code>BOR_VAULT_CA_FILE</code></td>
+<td>system trust store</td>
+<td>PEM file with the CA certificates the store's certificate must chain to.</td>
+</tr>
+<tr>
+<td><code>secrets.vault.auth_method</code></td>
+<td><code>BOR_VAULT_AUTH_METHOD</code></td>
+<td><code>token</code></td>
+<td><code>token</code>, <code>approle</code> or <code>kubernetes</code>.</td>
+</tr>
+<tr>
+<td><code>secrets.vault.auth_mount</code></td>
+<td><code>BOR_VAULT_AUTH_MOUNT</code></td>
+<td>the method name</td>
+<td>Mount path of the auth method.</td>
+</tr>
+<tr>
+<td><code>secrets.vault.token_file</code></td>
+<td><code>BOR_VAULT_TOKEN_FILE</code></td>
+<td><code>""</code></td>
+<td>File holding a token (<code>token</code>). It is read again every few minutes, so an agent that renews the token can rewrite it.</td>
+</tr>
+<tr>
+<td><code>secrets.vault.role_id</code></td>
+<td><code>BOR_VAULT_ROLE_ID</code></td>
+<td><code>""</code></td>
+<td>AppRole role id (<code>approle</code>).</td>
+</tr>
+<tr>
+<td><code>secrets.vault.secret_id_file</code></td>
+<td><code>BOR_VAULT_SECRET_ID_FILE</code></td>
+<td><code>""</code></td>
+<td>File holding the AppRole secret id (<code>approle</code>).</td>
+</tr>
+<tr>
+<td><code>secrets.vault.kubernetes_role</code></td>
+<td><code>BOR_VAULT_KUBERNETES_ROLE</code></td>
+<td><code>""</code></td>
+<td>Role to sign in as with the pod's service account (<code>kubernetes</code>).</td>
+</tr>
+<tr>
+<td><code>secrets.vault.kubernetes_jwt_file</code></td>
+<td><code>BOR_VAULT_KUBERNETES_JWT_FILE</code></td>
+<td><code>/var/run/secrets/kubernetes.io/serviceaccount/token</code></td>
+<td>Service account token file (<code>kubernetes</code>).</td>
+</tr>
+<tr>
+<td><code>secrets.vault.transit_mount</code></td>
+<td><code>BOR_VAULT_TRANSIT_MOUNT</code></td>
+<td><code>transit</code></td>
+<td>Mount of the transit engine.</td>
+</tr>
+<tr>
+<td><code>secrets.vault.transit_key</code></td>
+<td><code>BOR_VAULT_TRANSIT_KEY</code></td>
+<td><code>""</code></td>
+<td>Name of the transit key. Required for <code>vault-transit</code>.</td>
+</tr>
+<tr>
+<td><code>secrets.vault.kv_mount</code></td>
+<td><code>BOR_VAULT_KV_MOUNT</code></td>
+<td><code>secret</code></td>
+<td>Key-value (version 2) mount.</td>
+</tr>
+<tr>
+<td><code>secrets.vault.kv_prefix</code></td>
+<td><code>BOR_VAULT_KV_PREFIX</code></td>
+<td><code>bor</code></td>
+<td>Path below the mount under which Bor writes its own values (<code>vault-kv</code>).</td>
+</tr>
+<tr>
+<td><code>secrets.vault.timeout_seconds</code></td>
+<td><code>BOR_VAULT_TIMEOUT_SECONDS</code></td>
+<td><code>10</code></td>
+<td>Time limit of one request to the store.</td>
+</tr>
+</tbody>
+</table>
+<p>The credentials for the store (token file, secret id file) stay in files
+that only the <code>bor</code> service user can read. They cannot themselves be
+secrets of the secrets manager.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nt">secrets</span><span class="p">:</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span><span class="nt">backend</span><span class="p">:</span><span class="w"> </span><span class="s">"vault-transit"</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span><span class="nt">vault</span><span class="p">:</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">    </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="s">"https://vault.example.org:8200"</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">    </span><span class="nt">ca_file</span><span class="p">:</span><span class="w"> </span><span class="s">"/etc/bor/vault-ca.pem"</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">    </span><span class="nt">auth_method</span><span class="p">:</span><span class="w"> </span><span class="s">"approle"</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">    </span><span class="nt">role_id</span><span class="p">:</span><span class="w"> </span><span class="s">"5c1f0a5e-0f0e-4d5f-9d4a-2f1f5b6c7d8e"</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="w">    </span><span class="nt">secret_id_file</span><span class="p">:</span><span class="w"> </span><span class="s">"/etc/bor/vault-secret-id"</span>
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="w">    </span><span class="nt">transit_key</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+</code></pre></div>
 <h2 id="reports">reports<a class="headerlink" href="#reports" title="Permanent link">&para;</a></h2>
 <p>Compliance reports: point-in-time snapshots of the fleet's compliance
 results and posture, with schedules, delivery, waivers and sign-off. See
@@ -4826,6 +5085,12 @@ part of the normal database backup.</p>
 <td>The relay password: read from a file, or from the environment variable <code>password_env</code> names. <code>BOR_REPORT_SMTP_PASSWORD</code> gives the password itself (for example from a container secret) and wins over every other source. Never in <code>server.yaml</code>.</td>
 </tr>
 <tr>
+<td><code>reports.smtp.password_ref</code></td>
+<td><code>BOR_REPORT_SMTP_PASSWORD_REF</code></td>
+<td>(none)</td>
+<td>A reference to a secret of the <a href="../../user-guide/secrets/#secrets-in-the-server-configuration">secrets manager</a> that holds the relay password (<code>bor-secret:&lt;id&gt;</code>). Read for every mail, so replacing the secret needs no restart. Not together with <code>password_file</code> or <code>password_env</code>.</td>
+</tr>
+<tr>
 <td><code>reports.smtp.ca_file</code></td>
 <td><code>BOR_REPORT_SMTP_CA_FILE</code></td>
 <td>(system CAs)</td>
@@ -4869,22 +5134,22 @@ part of the normal database backup.</p>
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nt">reports</span><span class="p">:</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span><span class="nt">retention_days</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1095</span>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span><span class="nt">public_url</span><span class="p">:</span><span class="w"> </span><span class="s">"https://bor.example.com"</span>
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">  </span><span class="nt">smtp</span><span class="p">:</span>
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">    </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="s">"smtp.example.com"</span>
-<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">    </span><span class="nt">username</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
-<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">    </span><span class="nt">password_file</span><span class="p">:</span><span class="w"> </span><span class="s">"/etc/bor/smtp-password"</span>
-<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="w">    </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="s">"Bor</span><span class="nv"> </span><span class="s">&lt;bor@example.com&gt;"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nt">reports</span><span class="p">:</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span><span class="nt">retention_days</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1095</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">  </span><span class="nt">public_url</span><span class="p">:</span><span class="w"> </span><span class="s">"https://bor.example.com"</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="w">  </span><span class="nt">smtp</span><span class="p">:</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">    </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="s">"smtp.example.com"</span>
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="w">    </span><span class="nt">username</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="w">    </span><span class="nt">password_file</span><span class="p">:</span><span class="w"> </span><span class="s">"/etc/bor/smtp-password"</span>
+<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="w">    </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="s">"Bor</span><span class="nv"> </span><span class="s">&lt;bor@example.com&gt;"</span>
 </code></pre></div>
 <h2 id="systemd-options-that-are-not-configuration-keys">Systemd options that are not configuration keys<a class="headerlink" href="#systemd-options-that-are-not-configuration-keys" title="Permanent link">&para;</a></h2>
 <p>Some behavior is controlled through the service environment rather than
 through <code>server.yaml</code>. Use a drop-in so package upgrades keep it:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span>edit<span class="w"> </span>bor-server
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span>edit<span class="w"> </span>bor-server
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">[Service]</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="na">Environment</span><span class="o">=</span><span class="s">GODEBUG=fips140=on</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">[Service]</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="na">Environment</span><span class="o">=</span><span class="s">GODEBUG=fips140=on</span>
 </code></pre></div>
 <table>
 <thead>
@@ -4907,50 +5172,50 @@ through <code>server.yaml</code>. Use a drop-in so package upgrades keep it:</p>
 <p>Combine several <code>GODEBUG</code> settings with commas, for example
 <code>Environment=GODEBUG=fips140=on,x509negativeserial=1</code>.</p>
 <h2 id="complete-example">Complete example<a class="headerlink" href="#complete-example" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nt">server</span><span class="p">:</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">  </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="s">""</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">  </span><span class="nt">enrollment_port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">443</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">  </span><span class="nt">policy_port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8444</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="w">  </span><span class="nt">hostnames</span><span class="p">:</span>
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"bor.example.com"</span>
-<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>
-<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="nt">database</span><span class="p">:</span>
-<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="w">  </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="s">"/var/run/postgresql"</span>
-<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="w">  </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5432</span>
-<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="w">  </span><span class="nt">user</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
-<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
-<a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="w">  </span><span class="nt">sslmode</span><span class="p">:</span><span class="w"> </span><span class="s">"disable"</span>
-<a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a>
-<a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="nt">security</span><span class="p">:</span>
-<a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="w">  </span><span class="nt">jwt_secret</span><span class="p">:</span><span class="w"> </span><span class="s">"replace-with-output-of-openssl-rand-hex-32"</span>
-<a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="w">  </span><span class="nt">jwt_lifetime</span><span class="p">:</span><span class="w"> </span><span class="s">"1h"</span>
-<a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="w">  </span><span class="nt">refresh_lifetime</span><span class="p">:</span><span class="w"> </span><span class="s">"24h"</span>
-<a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a>
-<a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a><span class="nt">tls</span><span class="p">:</span>
-<a id="__codelineno-14-21" name="__codelineno-14-21" href="#__codelineno-14-21"></a><span class="w">  </span><span class="nt">autogen_dir</span><span class="p">:</span><span class="w"> </span><span class="s">"/var/lib/bor/pki/ui"</span>
-<a id="__codelineno-14-22" name="__codelineno-14-22" href="#__codelineno-14-22"></a>
-<a id="__codelineno-14-23" name="__codelineno-14-23" href="#__codelineno-14-23"></a><span class="nt">ca</span><span class="p">:</span>
-<a id="__codelineno-14-24" name="__codelineno-14-24" href="#__codelineno-14-24"></a><span class="w">  </span><span class="nt">autogen_dir</span><span class="p">:</span><span class="w"> </span><span class="s">"/var/lib/bor/pki/ca"</span>
-<a id="__codelineno-14-25" name="__codelineno-14-25" href="#__codelineno-14-25"></a>
-<a id="__codelineno-14-26" name="__codelineno-14-26" href="#__codelineno-14-26"></a><span class="nt">ldap</span><span class="p">:</span>
-<a id="__codelineno-14-27" name="__codelineno-14-27" href="#__codelineno-14-27"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-<a id="__codelineno-14-28" name="__codelineno-14-28" href="#__codelineno-14-28"></a>
-<a id="__codelineno-14-29" name="__codelineno-14-29" href="#__codelineno-14-29"></a><span class="nt">webauthn</span><span class="p">:</span>
-<a id="__codelineno-14-30" name="__codelineno-14-30" href="#__codelineno-14-30"></a><span class="w">  </span><span class="nt">rpid</span><span class="p">:</span><span class="w"> </span><span class="s">"bor.example.com"</span>
-<a id="__codelineno-14-31" name="__codelineno-14-31" href="#__codelineno-14-31"></a><span class="w">  </span><span class="nt">origins</span><span class="p">:</span>
-<a id="__codelineno-14-32" name="__codelineno-14-32" href="#__codelineno-14-32"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"https://bor.example.com"</span>
-<a id="__codelineno-14-33" name="__codelineno-14-33" href="#__codelineno-14-33"></a>
-<a id="__codelineno-14-34" name="__codelineno-14-34" href="#__codelineno-14-34"></a><span class="nt">metrics</span><span class="p">:</span>
-<a id="__codelineno-14-35" name="__codelineno-14-35" href="#__codelineno-14-35"></a><span class="w">  </span><span class="nt">listen_addr</span><span class="p">:</span><span class="w"> </span><span class="s">"127.0.0.1:9090"</span>
-<a id="__codelineno-14-36" name="__codelineno-14-36" href="#__codelineno-14-36"></a>
-<a id="__codelineno-14-37" name="__codelineno-14-37" href="#__codelineno-14-37"></a><span class="nt">audit</span><span class="p">:</span>
-<a id="__codelineno-14-38" name="__codelineno-14-38" href="#__codelineno-14-38"></a><span class="w">  </span><span class="nt">retention_days</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">365</span>
-<a id="__codelineno-14-39" name="__codelineno-14-39" href="#__codelineno-14-39"></a>
-<a id="__codelineno-14-40" name="__codelineno-14-40" href="#__codelineno-14-40"></a><span class="nt">disk_encryption</span><span class="p">:</span>
-<a id="__codelineno-14-41" name="__codelineno-14-41" href="#__codelineno-14-41"></a><span class="w">  </span><span class="nt">escrow_kek_file</span><span class="p">:</span><span class="w"> </span><span class="s">"/etc/bor/escrow.kek"</span>
-<a id="__codelineno-14-42" name="__codelineno-14-42" href="#__codelineno-14-42"></a><span class="nt">reports</span><span class="p">:</span>
-<a id="__codelineno-14-43" name="__codelineno-14-43" href="#__codelineno-14-43"></a><span class="w">  </span><span class="nt">retention_days</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1095</span>
-<a id="__codelineno-14-44" name="__codelineno-14-44" href="#__codelineno-14-44"></a><span class="w">  </span><span class="nt">stale_after</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">168h</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="nt">server</span><span class="p">:</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w">  </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="s">""</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="w">  </span><span class="nt">enrollment_port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">443</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="w">  </span><span class="nt">policy_port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8444</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="w">  </span><span class="nt">hostnames</span><span class="p">:</span>
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"bor.example.com"</span>
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>
+<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="nt">database</span><span class="p">:</span>
+<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="w">  </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="s">"/var/run/postgresql"</span>
+<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="w">  </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5432</span>
+<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="w">  </span><span class="nt">user</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+<a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+<a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a><span class="w">  </span><span class="nt">sslmode</span><span class="p">:</span><span class="w"> </span><span class="s">"disable"</span>
+<a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a>
+<a id="__codelineno-15-15" name="__codelineno-15-15" href="#__codelineno-15-15"></a><span class="nt">security</span><span class="p">:</span>
+<a id="__codelineno-15-16" name="__codelineno-15-16" href="#__codelineno-15-16"></a><span class="w">  </span><span class="nt">jwt_secret</span><span class="p">:</span><span class="w"> </span><span class="s">"replace-with-output-of-openssl-rand-hex-32"</span>
+<a id="__codelineno-15-17" name="__codelineno-15-17" href="#__codelineno-15-17"></a><span class="w">  </span><span class="nt">jwt_lifetime</span><span class="p">:</span><span class="w"> </span><span class="s">"1h"</span>
+<a id="__codelineno-15-18" name="__codelineno-15-18" href="#__codelineno-15-18"></a><span class="w">  </span><span class="nt">refresh_lifetime</span><span class="p">:</span><span class="w"> </span><span class="s">"24h"</span>
+<a id="__codelineno-15-19" name="__codelineno-15-19" href="#__codelineno-15-19"></a>
+<a id="__codelineno-15-20" name="__codelineno-15-20" href="#__codelineno-15-20"></a><span class="nt">tls</span><span class="p">:</span>
+<a id="__codelineno-15-21" name="__codelineno-15-21" href="#__codelineno-15-21"></a><span class="w">  </span><span class="nt">autogen_dir</span><span class="p">:</span><span class="w"> </span><span class="s">"/var/lib/bor/pki/ui"</span>
+<a id="__codelineno-15-22" name="__codelineno-15-22" href="#__codelineno-15-22"></a>
+<a id="__codelineno-15-23" name="__codelineno-15-23" href="#__codelineno-15-23"></a><span class="nt">ca</span><span class="p">:</span>
+<a id="__codelineno-15-24" name="__codelineno-15-24" href="#__codelineno-15-24"></a><span class="w">  </span><span class="nt">autogen_dir</span><span class="p">:</span><span class="w"> </span><span class="s">"/var/lib/bor/pki/ca"</span>
+<a id="__codelineno-15-25" name="__codelineno-15-25" href="#__codelineno-15-25"></a>
+<a id="__codelineno-15-26" name="__codelineno-15-26" href="#__codelineno-15-26"></a><span class="nt">ldap</span><span class="p">:</span>
+<a id="__codelineno-15-27" name="__codelineno-15-27" href="#__codelineno-15-27"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<a id="__codelineno-15-28" name="__codelineno-15-28" href="#__codelineno-15-28"></a>
+<a id="__codelineno-15-29" name="__codelineno-15-29" href="#__codelineno-15-29"></a><span class="nt">webauthn</span><span class="p">:</span>
+<a id="__codelineno-15-30" name="__codelineno-15-30" href="#__codelineno-15-30"></a><span class="w">  </span><span class="nt">rpid</span><span class="p">:</span><span class="w"> </span><span class="s">"bor.example.com"</span>
+<a id="__codelineno-15-31" name="__codelineno-15-31" href="#__codelineno-15-31"></a><span class="w">  </span><span class="nt">origins</span><span class="p">:</span>
+<a id="__codelineno-15-32" name="__codelineno-15-32" href="#__codelineno-15-32"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"https://bor.example.com"</span>
+<a id="__codelineno-15-33" name="__codelineno-15-33" href="#__codelineno-15-33"></a>
+<a id="__codelineno-15-34" name="__codelineno-15-34" href="#__codelineno-15-34"></a><span class="nt">metrics</span><span class="p">:</span>
+<a id="__codelineno-15-35" name="__codelineno-15-35" href="#__codelineno-15-35"></a><span class="w">  </span><span class="nt">listen_addr</span><span class="p">:</span><span class="w"> </span><span class="s">"127.0.0.1:9090"</span>
+<a id="__codelineno-15-36" name="__codelineno-15-36" href="#__codelineno-15-36"></a>
+<a id="__codelineno-15-37" name="__codelineno-15-37" href="#__codelineno-15-37"></a><span class="nt">audit</span><span class="p">:</span>
+<a id="__codelineno-15-38" name="__codelineno-15-38" href="#__codelineno-15-38"></a><span class="w">  </span><span class="nt">retention_days</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">365</span>
+<a id="__codelineno-15-39" name="__codelineno-15-39" href="#__codelineno-15-39"></a>
+<a id="__codelineno-15-40" name="__codelineno-15-40" href="#__codelineno-15-40"></a><span class="nt">disk_encryption</span><span class="p">:</span>
+<a id="__codelineno-15-41" name="__codelineno-15-41" href="#__codelineno-15-41"></a><span class="w">  </span><span class="nt">escrow_kek_file</span><span class="p">:</span><span class="w"> </span><span class="s">"/etc/bor/escrow.kek"</span>
+<a id="__codelineno-15-42" name="__codelineno-15-42" href="#__codelineno-15-42"></a><span class="nt">reports</span><span class="p">:</span>
+<a id="__codelineno-15-43" name="__codelineno-15-43" href="#__codelineno-15-43"></a><span class="w">  </span><span class="nt">retention_days</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1095</span>
+<a id="__codelineno-15-44" name="__codelineno-15-44" href="#__codelineno-15-44"></a><span class="w">  </span><span class="nt">stale_after</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">168h</span>
 </code></pre></div>
 
 
