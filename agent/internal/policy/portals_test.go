@@ -488,3 +488,38 @@ func TestSyncPortalsLockdownFallback(t *testing.T) {
 		t.Error("portals.conf must be gone after unbinding")
 	}
 }
+
+// A consent dialog that is open when a denial arrives must not be
+// answerable: the portal is restarted, which drops the waiting request.
+func TestSyncPortalsDropsPendingRequests(t *testing.T) {
+	f := newPortalsFixture(t)
+	deny := PortalsEntry{ID: "d", Name: "Deny", Policy: &pb.PortalsPolicy{
+		Rules: []*pb.PortalAppRule{{Permission: pb.PortalPermission_PORTAL_PERMISSION_CAMERA, Decision: pb.PortalDecision_PORTAL_DECISION_DENY}},
+	}}
+	f.session.Pending = true
+	f.sync(t, deny)
+	if f.session.Restarts != 1 {
+		t.Fatalf("a new denial with a request open must restart the portal: restarts=%d", f.session.Restarts)
+	}
+
+	// Nothing is written by the next sync, so a request opened since is
+	// left alone.
+	f.session.Pending = true
+	f.sync(t, deny)
+	if f.session.Restarts != 1 {
+		t.Errorf("an unchanged sync must not restart the portal: restarts=%d", f.session.Restarts)
+	}
+
+	// Allowing or asking does not need it, and neither does a denial
+	// while nothing is open.
+	g := newPortalsFixture(t)
+	g.session.Pending = true
+	g.sync(t, PortalsEntry{ID: "a", Name: "Ask", Policy: &pb.PortalsPolicy{
+		Rules: []*pb.PortalAppRule{{Permission: pb.PortalPermission_PORTAL_PERMISSION_CAMERA, Decision: pb.PortalDecision_PORTAL_DECISION_ASK}},
+	}})
+	h := newPortalsFixture(t)
+	h.sync(t, deny)
+	if g.session.Restarts != 0 || h.session.Restarts != 0 {
+		t.Errorf("restarts: ask with a request open = %d, deny with none open = %d, want none", g.session.Restarts, h.session.Restarts)
+	}
+}

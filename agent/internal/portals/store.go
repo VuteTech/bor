@@ -6,12 +6,14 @@ package portals
 
 import (
 	"context"
+	"encoding/xml"
 	"fmt"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/godbus/dbus/v5"
+	"github.com/godbus/dbus/v5/introspect"
 
 	"github.com/VuteTech/Bor/agent/internal/systemd"
 )
@@ -25,7 +27,10 @@ const (
 	systemdBusName = "org.freedesktop.systemd1"
 	systemdPath    = "/org/freedesktop/systemd1"
 	systemdManager = "org.freedesktop.systemd1.Manager"
-	systemdUnit    = "org.freedesktop.systemd1.Unit"
+
+	portalBusName     = "org.freedesktop.portal.Desktop"
+	portalRequestPath = "/org/freedesktop/portal/desktop/request"
+	systemdUnit       = "org.freedesktop.systemd1.Unit"
 
 	// PortalUnit is the user unit of the portal service.
 	PortalUnit = "xdg-desktop-portal.service"
@@ -43,6 +48,9 @@ type Session interface {
 	SetPermission(ctx context.Context, table, id, app string, perms []string) error
 	// DeletePermission removes the entry of one application.
 	DeletePermission(ctx context.Context, table, id, app string) error
+	// PortalPending reports whether an application waits for an answer
+	// from the portal, which is the case while a consent dialog is open.
+	PortalPending(ctx context.Context) (bool, error)
 	// PortalStatus reports the state of the user's portal service.
 	PortalStatus(ctx context.Context) (PortalStatus, error)
 	// RestartPortal reloads the user's service manager and restarts the
@@ -130,6 +138,31 @@ func (s *busSession) DeletePermission(ctx context.Context, table, id, app string
 		return fmt.Errorf("permission store delete %s/%s for %q: %w", table, id, app, err)
 	}
 	return nil
+}
+
+// PortalPending looks for request objects of the portal. The service is
+// only asked when it runs, so the question does not start it.
+func (s *busSession) PortalPending(ctx context.Context) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	var owned bool
+	if err := s.conn.BusObject().CallWithContext(ctx, "org.freedesktop.DBus.NameHasOwner", 0, portalBusName).Store(&owned); err != nil {
+		return false, fmt.Errorf("look for the portal: %w", err)
+	}
+	if !owned {
+		return false, nil
+	}
+	var doc string
+	obj := s.conn.Object(portalBusName, dbus.ObjectPath(portalRequestPath))
+	if err := obj.CallWithContext(ctx, "org.freedesktop.DBus.Introspectable.Introspect", 0).Store(&doc); err != nil {
+		// No object at the path: no request is open.
+		return false, nil //nolint:nilerr // an unknown object is the answer "none"
+	}
+	var node introspect.Node
+	if err := xml.Unmarshal([]byte(doc), &node); err != nil {
+		return false, fmt.Errorf("read the portal's requests: %w", err)
+	}
+	return len(node.Children) > 0, nil
 }
 
 func (s *busSession) PortalStatus(ctx context.Context) (PortalStatus, error) {

@@ -696,6 +696,7 @@ func (s *portalsSync) syncStore() {
 		}
 		wanted := map[string]struct{}{}
 		current := map[portalrules.StoreEntry]map[string][]string{}
+		newDenial := false
 		for i := range wants {
 			w := &wants[i]
 			o := s.outcome(w.key)
@@ -739,6 +740,10 @@ func (s *portalsSync) syncStore() {
 				continue
 			}
 			o.entries++
+			newDenial = newDenial || w.rule.Decision == pb.PortalDecision_PORTAL_DECISION_DENY
+		}
+		if newDenial {
+			s.dropPendingRequests(u, sess)
 		}
 		// Put back the entries no rule asks for any more.
 		for sk, prior := range recorded {
@@ -764,6 +769,26 @@ func (s *portalsSync) syncStore() {
 		} else {
 			s.state.Store[uid] = recorded
 		}
+	}
+}
+
+// dropPendingRequests restarts the portal service of a user when an
+// application waits for an answer from it while a denial was written. A
+// consent dialog that was opened before the denial could otherwise still
+// be answered with "allow": the portal would store the grant and hand the
+// access out before the agent puts the denial back. The restart drops the
+// waiting requests, so the answer of such a dialog goes nowhere.
+func (s *portalsSync) dropPendingRequests(u systemd.UserSession, sess portals.Session) {
+	pending, err := sess.PortalPending(s.ctx)
+	if err != nil {
+		s.warn("open portal requests of %s not checked: %v", u, err)
+		return
+	}
+	if !pending {
+		return
+	}
+	if err := sess.RestartPortal(s.ctx); err != nil {
+		s.warn("portal of %s not restarted to drop open requests: %v", u, err)
 	}
 }
 

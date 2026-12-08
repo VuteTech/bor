@@ -165,6 +165,14 @@ in the audit log. With **Tell users when a change of theirs is put back**
 the user also gets a desktop notification, at most one per minute. Only
 the lockdown switches are shown as unavailable by the desktop itself.
 
+A consent dialog that is already open when a denial arrives can no longer
+be answered with effect: while an application waits for an answer, the
+agent restarts the portal service of that user after writing the denial.
+The dialog may stay on screen, but its answer is not stored, and the
+application that asked has to be started again. Other applications that
+were using a portal at that moment (a screen share, an open file dialog)
+lose that request too.
+
 ## Endpoint prerequisites
 
 - **xdg-desktop-portal** for application permissions and switched-off

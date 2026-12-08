@@ -22,6 +22,8 @@ type FakeSession struct {
 	Restarts int
 	// Portal is what PortalStatus reports; RestartPortal updates it.
 	Portal PortalStatus
+	// Pending is what PortalPending reports; RestartPortal clears it.
+	Pending bool
 	// Err, when set, fails every call.
 	Err error
 }
@@ -71,6 +73,13 @@ func (f *FakeSession) DeletePermission(_ context.Context, table, id, app string)
 	return nil
 }
 
+// PortalPending implements Session.
+func (f *FakeSession) PortalPending(context.Context) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.Pending, f.Err
+}
+
 // PortalStatus implements Session.
 func (f *FakeSession) PortalStatus(context.Context) (PortalStatus, error) {
 	f.mu.Lock()
@@ -85,6 +94,7 @@ func (f *FakeSession) RestartPortal(context.Context) error {
 	f.Restarts++
 	if f.Err == nil {
 		f.Portal.Since = time.Now()
+		f.Pending = false
 		f.Portal.NeedReload = false
 	}
 	return f.Err
