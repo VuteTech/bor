@@ -179,6 +179,65 @@ nodes are untouched. When it reports no failures the old key file is no
 longer needed for secrets (escrowed recovery keys are re-wrapped by
 their own background job).
 
+## Key on a PKCS#11 token
+
+The key-encryption key can be an AES-256 key in a hardware security
+module or any PKCS#11 token in place of a file. The token then wraps and
+unwraps the key of every record; the key-encryption key itself never
+reaches the server and cannot be read from the token.
+
+!!! warning "Not available in the distribution packages"
+    PKCS#11 support needs a server built with `make server-pkcs11`. A
+    package build that finds this setting stops with `PKCS#11 support is
+    not compiled in`.
+
+```yaml
+security:
+  master_key_pkcs11:
+    lib: "/usr/lib64/pkcs11/libsofthsm2.so"
+    token_label: "bor"
+    key_label: "bor-kek"
+```
+
+```bash
+# /etc/bor/server.env
+BOR_MASTER_KEY_PKCS11_PIN=123456
+```
+
+Library, token and PIN default to those of `ca.pkcs11`, so a token that
+already holds the CA key needs the key label only. The token must offer
+AES-GCM (`CKM_AES_GCM`).
+
+At startup the server looks for a secret key with that label:
+
+- **Found**: it is used. The key needs the encrypt and decrypt usage.
+  More than one secret key with the label is refused.
+- **Not found**: the server generates an AES-256 key on the token, marked
+  sensitive and not extractable, and logs that it did.
+
+The server then wraps and unwraps a test value. If the token, the PIN or
+the key cannot be used, the server does not start.
+
+!!! danger "Back up the token"
+    A key that the server generated cannot be exported. If the token is
+    lost, every stored secret, escrowed recovery key and authenticator
+    secret is lost with it. Use the backup or replication of your HSM
+    before you rely on the key, or create the key yourself in a way that
+    your HSM can back up, and give it the configured label.
+
+**Move from a key file to a token.** Add `master_key_pkcs11` and leave
+`master_key_file` in place, then restart. New records are protected by
+the token; records of the key file stay readable. Select **Re-encrypt
+with the current key**, wait for the recovery keys (hourly job, see the
+server log), and let every user with an authenticator sign in once, or
+reset their second factor. Then remove `master_key_file` and restart.
+The way back from a token to a key file is not supported.
+
+**Rotate the key on the token.** Set `key_label` to a new label and list
+the old one in `previous_key_labels`, restart, and re-encrypt as above.
+A previous key is never generated: a label that is not on the token
+stops the server.
+
 ## External secret store (Vault, OpenBao)
 
 Optional. The connector speaks the HTTP API of HashiCorp Vault, which

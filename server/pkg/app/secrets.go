@@ -143,3 +143,44 @@ func migrateSealedPolicySecrets(ctx context.Context, repo *database.SecretReposi
 		log.Printf("Secrets manager: the secrets of policy %q moved into the secrets manager", u.Name)
 	}
 }
+
+// newKeyWrapper opens the key-encryption key: a key on a PKCS#11 token,
+// a key file, or the token key with the key file still readable so that
+// its records can be rewrapped. A key that is configured and cannot be
+// opened stops the server.
+func newKeyWrapper(cfg *config.Config) escrow.KeyWrapper {
+	de := &cfg.DiskEncryption
+	var file escrow.KeyWrapper
+	if de.EscrowKEKFile != "" {
+		previous, err := escrow.ParsePreviousKEKFiles(de.EscrowKEKPreviousFiles)
+		if err != nil {
+			log.Fatalf("Failed to parse BOR_MASTER_KEY_PREVIOUS_FILES: %v", err)
+		}
+		file, err = escrow.NewFileWrapper(escrow.FileKEKConfig{Path: de.EscrowKEKFile, ID: de.EscrowKEKID, PreviousFiles: previous})
+		if err != nil {
+			log.Fatalf("Failed to load the key-encryption key: %v", err)
+		}
+	}
+	if de.EscrowPKCS11KeyLabel == "" {
+		if file == nil {
+			log.Println("No key-encryption key: recovery-key escrow and the secrets manager are disabled (set BOR_MASTER_KEY_FILE or BOR_MASTER_KEY_PKCS11_KEY_LABEL)")
+			return nil
+		}
+		log.Printf("Key-encryption key %q loaded from %s", file.KEKID(), de.EscrowKEKFile)
+		return file
+	}
+	token, err := escrow.NewPKCS11Wrapper(&escrow.PKCS11KEKConfig{
+		Lib: de.EscrowPKCS11.Lib, TokenLabel: de.EscrowPKCS11.TokenLabel, PIN: de.EscrowPKCS11.PIN,
+		KeyLabel: de.EscrowPKCS11KeyLabel, PreviousKeyLabels: de.EscrowPKCS11PreviousKeyLabels,
+	})
+	if err != nil {
+		log.Fatalf("Failed to open the key-encryption key on the PKCS#11 token: %v", err)
+	}
+	if file != nil {
+		log.Printf("Key-encryption key %q on PKCS#11 token %q; records of key file %q stay readable: rewrap them, then remove the file setting",
+			token.KEKID(), de.EscrowPKCS11.TokenLabel, file.KEKID())
+		return escrow.WithPrevious(token, file)
+	}
+	log.Printf("Key-encryption key %q on PKCS#11 token %q", token.KEKID(), de.EscrowPKCS11.TokenLabel)
+	return token
+}

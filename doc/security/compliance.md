@@ -112,8 +112,8 @@ node's current and previous certificates; a renewal revokes the certificate
 it replaces once the new one is in use. See
 [TLS and certificates](../configuration/tls.md).
 
-**PKCS#11.** HSM support for the CA key is compiled only with the `pkcs11`
-build tag (`make server-pkcs11`, requires CGO). The release packages are built
+**PKCS#11.** HSM support for the CA key and for the key-encryption key is
+compiled only with the `pkcs11` build tag (`make server-pkcs11`, requires CGO). The release packages are built
 with the plain `make server` target, so **packaged `bor-server` binaries do
 not include PKCS#11 support**. See
 [Store the CA key in an HSM](../configuration/tls.md#store-the-ca-key-in-an-hsm-pkcs11).
@@ -167,7 +167,7 @@ See [Kerberos](../configuration/kerberos.md).
 | Per-record data encryption key (DEK) | 256-bit random; recovery key encrypted with AES-256-GCM; AAD `bor-escrow-v1|<volume_id>|<luks_uuid>|<escrow_id>|<kek_id>` binds the ciphertext to its volume and record | `escrow` |
 | Key encryption key (KEK) | 32 random bytes in a file (`disk_encryption.escrow_kek_file` / `BOR_ESCROW_KEK_FILE`), raw or base64. The server refuses to start if the file is group- or world-readable. DEKs are wrapped with AES-256-GCM, AAD `bor-escrow-dek-v1|<kek_id>`. | `escrow` |
 | KEK rotation | New KEK id (`escrow_kek_id`, default `file-1`); old KEKs stay readable via `escrow_kek_previous_files`; an hourly job re-wraps records under the current KEK in batches of 100 | `escrow`, `services` |
-| HSM-held KEK | **Not implemented.** `escrow_pkcs11_key_label` is accepted but only logs a warning; escrow stays disabled unless a KEK file is set. | `app` |
+| KEK on a PKCS#11 token (optional build) | AES-256 key generated on the token, sensitive and not extractable (`security.master_key_pkcs11`). DEKs are wrapped on the token with AES-256-GCM (`CKM_AES_GCM`), same AAD and 96-bit random nonce as with a file. The server checks a wrap and unwrap at startup and refuses to start when the token, the PIN or the key is not usable. | `escrow` (`pkcs11` build tag) |
 | Volume encryption | Bor does not format volumes. Compliance checks default to `aes-xts-plain64` with 512-bit volume keys (AES-256-XTS) and LUKS2. | `luks` (agent) |
 | TPM2 binding | Through `systemd-cryptenroll`; PCR 7 by default, PCRs 7+14 with the Secure Boot + shim profile, or a custom list (never an empty list) | `luks` (agent) |
 | Tang / Clevis | Bound with the `clevis` tools on the endpoint; the server verifies Tang advertisements (ES512 signatures, RFC 7638 SHA-256 key thumbprints) | `tang`, `luks` (agent) |
@@ -429,6 +429,6 @@ risk assessment.
 | `BOR_MFA_SECRET` | No minimum length is enforced; when unset, `jwt_secret` is used, so changing `jwt_secret` breaks existing TOTP enrollments. | Set a dedicated 32-byte random value before users enroll. |
 | WebAuthn | No attestation, user verification only preferred. | Combine with a password (always required) and enforce MFA. |
 | Rate limiting behind a proxy | All clients behind a reverse proxy share the proxy's address for rate limiting. | Prefer direct TLS to the web port. |
-| PKCS#11 | Not included in packaged binaries; escrow KEK in an HSM not implemented. | Build with `make server-pkcs11` if you need an HSM for the CA. |
+| PKCS#11 | Not included in packaged binaries. | Build with `make server-pkcs11` if you need an HSM for the CA key or the key-encryption key. |
 | Database at rest | Bor does not encrypt PostgreSQL data or backups. | Use encrypted storage and encrypted backups. |
 | MFA reset | `bor-server --reset-mfa` writes its audit records to the database only; they are not forwarded to syslog. | Record its use in your change log as well. |

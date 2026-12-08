@@ -183,6 +183,11 @@ Web UI sessions and bootstrap credentials.
 | `security.master_key_file` | `BOR_MASTER_KEY_FILE` | `""` | Key-encryption key file: exactly 32 random bytes, raw or base64, readable by the `bor` service user only (the server refuses to start otherwise). It protects the [secrets manager](../user-guide/secrets.md), users' authenticator (TOTP) secrets and escrowed disk recovery keys. Without it, secrets and recovery keys cannot be stored. The same setting as `disk_encryption.escrow_kek_file`, which takes precedence when both are set. |
 | `security.master_key_id` | `BOR_MASTER_KEY_ID` | `file-1` | Label stored with every record encrypted under the current key. Change it when you rotate the key. Same as `disk_encryption.escrow_kek_id`. |
 | `security.master_key_previous_files` | `BOR_MASTER_KEY_PREVIOUS_FILES` | none | Old keys kept readable during a rotation, as `id=path` entries. Same as `disk_encryption.escrow_kek_previous_files`. See [Key rotation](../user-guide/secrets.md#key-rotation). |
+| `security.master_key_pkcs11.key_label` | `BOR_MASTER_KEY_PKCS11_KEY_LABEL` | `""` | Label of an AES-256 key on a PKCS#11 token that is the key-encryption key in place of a file. Letters, digits, `.`, `_` and `-`. Records carry the id `pkcs11-<label>`. Needs a server built with PKCS#11 support. See [Key on a PKCS#11 token](../user-guide/secrets.md#key-on-a-pkcs11-token). Same as `disk_encryption.escrow_pkcs11_key_label`. |
+| `security.master_key_pkcs11.lib` | `BOR_MASTER_KEY_PKCS11_LIB` | `ca.pkcs11.lib` | Path to the PKCS#11 module of the token. |
+| `security.master_key_pkcs11.token_label` | `BOR_MASTER_KEY_PKCS11_TOKEN_LABEL` | `ca.pkcs11.token_label` | Label of the token. |
+| `security.master_key_pkcs11.pin` | `BOR_MASTER_KEY_PKCS11_PIN` | `ca.pkcs11.pin` | Token user PIN. Set it in `server.env`, not in YAML. |
+| `security.master_key_pkcs11.previous_key_labels` | `BOR_MASTER_KEY_PKCS11_PREVIOUS_KEY_LABELS` | none | Labels of earlier key-encryption keys on the same token, kept readable during a rotation. |
 | `security.admin_password` | `BOR_ADMIN_PASSWORD` | `""` | Password for the initial `admin` account. Used only when the user table is empty, that is on the very first start. The package writes a random value here at install time. Once you have signed in and changed the password, remove the value from the file. |
 
 ```yaml
@@ -389,7 +394,7 @@ configured here is the server's one such key: it also protects the
 | `disk_encryption.require_mfa_for_reveal` | `BOR_ESCROW_REQUIRE_MFA` | `true` | Revealing a recovery key requires the user's authenticator (TOTP) code in addition to the password. See [Step-up authentication](mfa.md#step-up-authentication). |
 | `disk_encryption.retired_retention_days` | `BOR_ESCROW_RETIRED_RETENTION_DAYS` | `30` | Days a replaced recovery key stays revealable before it is destroyed. |
 | `disk_encryption.orphan_retention_days` | `BOR_ESCROW_ORPHAN_RETENTION_DAYS` | `90` | Days the keys of a deleted node are kept. |
-| `disk_encryption.escrow_pkcs11_key_label` | `BOR_ESCROW_PKCS11_KEY_LABEL` | `""` | Reserved. HSM-held escrow keys are not implemented yet; setting it only logs a warning. |
+| `disk_encryption.escrow_pkcs11_key_label` | `BOR_ESCROW_PKCS11_KEY_LABEL` | `""` | The same setting as `security.master_key_pkcs11.key_label`, which takes precedence when both are set. |
 
 Create a key file that the `bor` service user can read and nobody else:
 

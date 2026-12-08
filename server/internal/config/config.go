@@ -84,7 +84,14 @@ type DiskEncryptionConfig struct {
 	EscrowKEKPreviousFiles []string // BOR_ESCROW_KEK_PREVIOUS_FILES
 	// EscrowPKCS11KeyLabel selects an AES KEK on the HSM that already holds
 	// the CA key (requires the pkcs11 build tag).
-	EscrowPKCS11KeyLabel string // BOR_ESCROW_PKCS11_KEY_LABEL
+	EscrowPKCS11KeyLabel string // BOR_MASTER_KEY_PKCS11_KEY_LABEL, BOR_ESCROW_PKCS11_KEY_LABEL
+	// EscrowPKCS11 is the token that holds the key-encryption key. Its
+	// library, token label and PIN default to those of the CA key; its
+	// KeyLabel is not used (EscrowPKCS11KeyLabel is).
+	EscrowPKCS11 PKCS11Config // BOR_MASTER_KEY_PKCS11_LIB, _TOKEN_LABEL, _PIN
+	// EscrowPKCS11PreviousKeyLabels are earlier key-encryption keys on
+	// the same token, readable until their records are rewrapped.
+	EscrowPKCS11PreviousKeyLabels []string // BOR_MASTER_KEY_PKCS11_PREVIOUS_KEY_LABELS
 	// RequireMFAForReveal demands a second factor during step-up before a
 	// recovery key is revealed (NIS2: MFA for privileged access).
 	RequireMFAForReveal bool // BOR_ESCROW_REQUIRE_MFA - default true
@@ -423,6 +430,13 @@ type fileConfig struct {
 		MasterKeyFile          string   `yaml:"master_key_file"`
 		MasterKeyID            string   `yaml:"master_key_id"`
 		MasterKeyPreviousFiles []string `yaml:"master_key_previous_files"`
+		MasterKeyPKCS11        struct {
+			Lib               string   `yaml:"lib"`
+			TokenLabel        string   `yaml:"token_label"`
+			KeyLabel          string   `yaml:"key_label"`
+			PIN               string   `yaml:"pin"` // prefer BOR_MASTER_KEY_PKCS11_PIN; avoid storing the PIN in YAML
+			PreviousKeyLabels []string `yaml:"previous_key_labels"`
+		} `yaml:"master_key_pkcs11"`
 	} `yaml:"security"`
 	TLS struct {
 		CertFile   string `yaml:"cert_file"`
@@ -762,6 +776,19 @@ func Load() (*Config, error) {
 		escrowPreviousFiles = splitComma(v)
 	}
 	kekFile := getEnv("BOR_ESCROW_KEK_FILE", getEnv("BOR_MASTER_KEY_FILE", firstNonEmpty(fc.DiskEncryption.EscrowKEKFile, fc.Security.MasterKeyFile)))
+	// The key-encryption key on a PKCS#11 token. Library, token and PIN
+	// default to those of the CA key: one token often holds both.
+	kekPKCS11 := PKCS11Config{
+		Lib:        getEnv("BOR_MASTER_KEY_PKCS11_LIB", firstNonEmpty(fc.Security.MasterKeyPKCS11.Lib, pkcs11Lib)),
+		TokenLabel: getEnv("BOR_MASTER_KEY_PKCS11_TOKEN_LABEL", firstNonEmpty(fc.Security.MasterKeyPKCS11.TokenLabel, pkcs11TokenLabel)),
+		PIN:        getEnv("BOR_MASTER_KEY_PKCS11_PIN", firstNonEmpty(fc.Security.MasterKeyPKCS11.PIN, pkcs11PIN)),
+	}
+	kekPKCS11Label := getEnv("BOR_MASTER_KEY_PKCS11_KEY_LABEL", getEnv("BOR_ESCROW_PKCS11_KEY_LABEL",
+		firstNonEmpty(fc.Security.MasterKeyPKCS11.KeyLabel, fc.DiskEncryption.EscrowPKCS11KeyLabel)))
+	kekPKCS11Previous := fc.Security.MasterKeyPKCS11.PreviousKeyLabels
+	if v := os.Getenv("BOR_MASTER_KEY_PKCS11_PREVIOUS_KEY_LABELS"); v != "" {
+		kekPKCS11Previous = splitComma(v)
+	}
 	kekID := getEnv("BOR_ESCROW_KEK_ID", getEnv("BOR_MASTER_KEY_ID", firstNonEmpty(fc.DiskEncryption.EscrowKEKID, fc.Security.MasterKeyID)))
 	vaultTimeout := fc.Secrets.Vault.TimeoutSeconds
 	if v := os.Getenv("BOR_VAULT_TIMEOUT_SECONDS"); v != "" {
@@ -920,12 +947,15 @@ func Load() (*Config, error) {
 			EscrowKEKFile:          kekFile,
 			EscrowKEKID:            kekID,
 			EscrowKEKPreviousFiles: escrowPreviousFiles,
-			EscrowPKCS11KeyLabel:   getEnv("BOR_ESCROW_PKCS11_KEY_LABEL", fc.DiskEncryption.EscrowPKCS11KeyLabel),
-			RequireMFAForReveal:    escrowRequireMFA,
-			RetiredRetentionDays:   escrowRetiredDays,
-			OrphanRetentionDays:    escrowOrphanDays,
-			TangListen:             getEnv("BOR_TANG_LISTEN", fc.DiskEncryption.TangListen),
-			TangAllowedNetworks:    tangAllowedNetworks,
+			EscrowPKCS11KeyLabel:   kekPKCS11Label,
+			EscrowPKCS11:           kekPKCS11,
+
+			EscrowPKCS11PreviousKeyLabels: kekPKCS11Previous,
+			RequireMFAForReveal:           escrowRequireMFA,
+			RetiredRetentionDays:          escrowRetiredDays,
+			OrphanRetentionDays:           escrowOrphanDays,
+			TangListen:                    getEnv("BOR_TANG_LISTEN", fc.DiskEncryption.TangListen),
+			TangAllowedNetworks:           tangAllowedNetworks,
 		},
 		UI: UIConfig{
 			PrivacyPolicyURL: getEnv("BOR_PRIVACY_POLICY_URL", fc.UI.PrivacyPolicyURL),

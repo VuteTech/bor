@@ -284,27 +284,7 @@ func Run(opts Options) {
 	// Key-encryption key: protects escrowed recovery keys (envelope
 	// encryption under a key outside the database) and the secrets
 	// manager. Without it both fail closed.
-	var escrowWrapper escrow.KeyWrapper
-	if cfg.DiskEncryption.EscrowKEKFile != "" {
-		previous, prevErr := escrow.ParsePreviousKEKFiles(cfg.DiskEncryption.EscrowKEKPreviousFiles)
-		if prevErr != nil {
-			log.Fatalf("Failed to parse BOR_ESCROW_KEK_PREVIOUS_FILES: %v", prevErr) //nolint:gocritic // exitAfterDefer: intentional fatal on misconfiguration at startup
-		}
-		escrowWrapper, err = escrow.NewFileWrapper(escrow.FileKEKConfig{
-			Path:          cfg.DiskEncryption.EscrowKEKFile,
-			ID:            cfg.DiskEncryption.EscrowKEKID,
-			PreviousFiles: previous,
-		})
-		if err != nil {
-			log.Fatalf("Failed to load escrow KEK: %v", err)
-		}
-		log.Printf("Recovery-key escrow enabled (KEK %q from %s)", escrowWrapper.KEKID(), cfg.DiskEncryption.EscrowKEKFile)
-	} else {
-		log.Println("Recovery-key escrow disabled: set BOR_ESCROW_KEK_FILE to enable")
-	}
-	if cfg.DiskEncryption.EscrowPKCS11KeyLabel != "" && escrowWrapper == nil {
-		log.Println("WARNING: BOR_ESCROW_PKCS11_KEY_LABEL is set but PKCS#11 escrow KEKs are not implemented yet; escrow stays disabled")
-	}
+	escrowWrapper := newKeyWrapper(cfg)
 	escrowSvc := escrow.NewService(escrowWrapper)
 	// Values that an earlier version sealed inside policy content are
 	// read with the same key-encryption key.

@@ -14,7 +14,7 @@ All commands run from the repository root.
 | Target | What it does | Output |
 |---|---|---|
 | `make server` | Builds the server with `GOFIPS140=v1.0.0`, `GOARCH=$(ARCH)` and `-ldflags "-X main.Version=$(VERSION)"` | `server/server` |
-| `make server-pkcs11` | Same as `server`, plus `CGO_ENABLED=1` and `-tags pkcs11` for a PKCS#11 HSM-backed CA key. Needs a C compiler | `server/server` |
+| `make server-pkcs11` | Same as `server`, plus `CGO_ENABLED=1` and `-tags pkcs11` for a CA key and a key-encryption key on a PKCS#11 HSM. Needs a C compiler | `server/server` |
 | `make agent` | Builds the agent with the same FIPS and version flags | `agent/bor-agent` |
 | `make frontend` | `npm install && npm run build` in `server/web/frontend` | `server/web/static/` |
 | `make proto` | Runs `proto-go`, `proto-ts` and `proto-ui` | see below |
