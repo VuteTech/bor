@@ -206,11 +206,19 @@ func (s *Stack) connect(ctx context.Context) error {
 	}
 	s.Base = "https://127.0.0.1:" + web
 	s.PolicyAddr = "127.0.0.1:" + pol
-	api, err := NewAPI(s.Base)
-	if err != nil {
-		return err
-	}
+	// The server writes its CA at the first start, before it listens.
+	var api *API
 	if err := Eventually(ctx, 2*time.Minute, time.Second, func() (bool, string) {
+		if api == nil {
+			ca, caErr := s.ServerCA(ctx)
+			if caErr != nil {
+				return false, "server CA: " + caErr.Error()
+			}
+			if api, caErr = NewAPI(s.Base, []byte(ca)); caErr != nil {
+				api = nil
+				return false, caErr.Error()
+			}
+		}
 		err := api.Do(ctx, "GET", "/api/v1/config", nil, nil)
 		if err != nil {
 			return false, err.Error()
