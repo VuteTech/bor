@@ -33,6 +33,9 @@ type Stack struct {
 	Network string
 	// BinDir holds bor-server and bor-agent, mounted read-only at /opt/bor.
 	BinDir string
+	// KeyDir holds the server's key-encryption key, mounted read-only at
+	// /etc/bor-keys in the server container only.
+	KeyDir string
 	// API is signed in as the admin user.
 	API *API
 	// Base is the web port URL seen from the host; PolicyAddr the policy
@@ -80,6 +83,7 @@ func Start(ctx context.Context, workDir string) (_ *Stack, err error) {
 		RT:            rt,
 		ID:            "bor-e2e-" + randomHex(3),
 		BinDir:        filepath.Join(workDir, "bin"),
+		KeyDir:        filepath.Join(workDir, "keys"),
 		adminPassword: "E2e-" + randomHex(12),
 	}
 	s.Network = s.ID
@@ -95,6 +99,9 @@ func Start(ctx context.Context, workDir string) (_ *Stack, err error) {
 	log.Printf("e2e: building %s", NodeImage)
 	imageDir := filepath.Join(root, "e2e", "images", "node")
 	if _, err := rt.Run(ctx, "build", "-t", NodeImage, "-f", filepath.Join(imageDir, "Containerfile"), imageDir); err != nil {
+		return nil, err
+	}
+	if err := writeMasterKey(s.KeyDir); err != nil {
 		return nil, err
 	}
 	if _, err := rt.Run(ctx, "network", "create", s.Network); err != nil {
@@ -129,6 +136,22 @@ func buildBinaries(ctx context.Context, root, dir string) error {
 	return nil
 }
 
+// masterKeyPath is the key-encryption key inside the server container.
+const masterKeyPath = "/etc/bor-keys/master.key"
+
+// writeMasterKey creates a random key-encryption key in dir. The server
+// refuses a key file that others can read.
+func writeMasterKey(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "master.key"), []byte(hex.EncodeToString(key)[:32]), 0o600)
+}
+
 func (s *Stack) track(name string) { s.containers = append(s.containers, name) }
 
 func (s *Stack) startPostgres(ctx context.Context) error {
@@ -150,9 +173,11 @@ func (s *Stack) startServer(ctx context.Context) error {
 		"run", "-d", "--name", s.Server(), "--hostname", s.Server(), "--network", s.Network,
 		"-p", "127.0.0.1::8443", "-p", "127.0.0.1::8444",
 		"-v", s.BinDir + ":/opt/bor:ro,z",
+		"-v", s.KeyDir + ":/etc/bor-keys:ro,z",
 	}
 	for k, v := range map[string]string{
-		"DB_HOST": s.postgres(), "DB_PORT": "5432", "DB_USER": "bor", "DB_PASSWORD": "bor-e2e",
+		"BOR_MASTER_KEY_FILE": masterKeyPath,
+		"DB_HOST":             s.postgres(), "DB_PORT": "5432", "DB_USER": "bor", "DB_PASSWORD": "bor-e2e",
 		"DB_NAME": "bor", "DB_SSLMODE": "disable",
 		"JWT_SECRET":          randomHex(32),
 		"BOR_ADMIN_PASSWORD":  s.adminPassword,
@@ -213,6 +238,11 @@ func (s *Stack) RestartServer(ctx context.Context) error {
 // ServerCA returns the PEM of the server's internal CA.
 func (s *Stack) ServerCA(ctx context.Context) (string, error) {
 	return s.RT.ReadFile(ctx, s.Server(), "/var/lib/bor/pki/ca/ca.crt")
+}
+
+// DatabaseDump returns the whole database as SQL text.
+func (s *Stack) DatabaseDump(ctx context.Context) (string, error) {
+	return s.RT.Exec(ctx, s.postgres(), "pg_dump", "-U", "bor", "-d", "bor", "--inserts")
 }
 
 // ServerLogs returns the server's log output.
