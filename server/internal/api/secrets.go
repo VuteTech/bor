@@ -59,6 +59,12 @@ func secretAccess(r *http.Request, resource, action string) secrets.Access {
 	return acc
 }
 
+// SecretAccess returns the node groups in which the caller of r may do
+// action on resource, as the secrets manager needs it.
+func SecretAccess(r *http.Request, resource, action string) secrets.Access {
+	return secretAccess(r, resource, action)
+}
+
 // withSecretAccess records, for the code that saves policy content, the
 // node groups in which the caller may do action on policies.
 func withSecretAccess(r *http.Request, action string) *http.Request {

@@ -12,6 +12,7 @@ import {
   FormSection,
   HelperText,
   HelperTextItem,
+  Label,
   Modal,
   ModalBody,
   ModalFooter,
@@ -24,8 +25,12 @@ import {
   TextInput,
 } from "@patternfly/react-core";
 
+import KeyIcon from "@patternfly/react-icons/dist/esm/icons/key-icon";
+
 import { LiveAlert } from "../../components/LiveAlert";
 import { fetchNodeGroups, NodeGroup } from "../../apiClient/nodeGroupsApi";
+import { secretRef, secretRefId } from "../../apiClient/secretsApi";
+import { useSecrets } from "../../apiClient/useSecrets";
 import {
   createSchedule,
   ReportSchedule,
@@ -95,6 +100,13 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({ isOpen, schedule, 
   const [webhookURL, setWebhookURL] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
   const [clearSecret, setClearSecret] = useState(false);
+  // A signing secret chosen from the secrets manager (a reference), and
+  // whether the list to choose from is open.
+  const [chosenSecret, setChosenSecret] = useState("");
+  const [choosingSecret, setChoosingSecret] = useState(false);
+  const { secrets, canList } = useSecrets();
+  // The server signs for all node groups: only such secrets qualify.
+  const usableSecrets = secrets.filter((x) => !x.scoped);
   const [emailTo, setEmailTo] = useState("");
   const [attach, setAttach] = useState<string[]>(["pdf"]);
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +134,8 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({ isOpen, schedule, 
     setWebhookURL(s?.webhook_url ?? "");
     setWebhookSecret("");
     setClearSecret(false);
+    setChosenSecret(s?.webhook_secret_ref ?? "");
+    setChoosingSecret(false);
     setEmailTo((s?.email_to ?? []).join(", "));
     setAttach(s?.attach_formats ?? ["pdf"]);
   }, [isOpen, schedule]);
@@ -153,7 +167,8 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({ isOpen, schedule, 
       label_template: labelTemplate,
       notes,
       webhook_url: webhookURL.trim(),
-      webhook_secret: webhookSecret || undefined,
+      webhook_secret: (!chosenSecret && webhookSecret) || undefined,
+      webhook_secret_ref: (!clearSecret && chosenSecret) || undefined,
       clear_webhook_secret: clearSecret || undefined,
       email_to: recipients,
       attach_formats: attach,
@@ -282,19 +297,67 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({ isOpen, schedule, 
               </FormHelperText>
             </FormGroup>
             <FormGroup label="Webhook signing secret" fieldId="schedule-secret">
-              <TextInput
-                id="schedule-secret"
-                type="password"
-                autoComplete="new-password"
-                value={webhookSecret}
-                onChange={(_e, v) => setWebhookSecret(v)}
-                placeholder={schedule?.webhook_secret_set ? "Set; leave empty to keep it" : "Optional"}
-                isDisabled={clearSecret}
-              />
+              {chosenSecret ? (
+                <div id="schedule-secret" style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
+                  <Label color="green" icon={<KeyIcon />}>
+                    {secrets.find((x) => x.id === secretRefId(chosenSecret))?.name ?? "Stored secret"}
+                  </Label>
+                  <Button variant="link" isInline isDisabled={clearSecret} onClick={() => setChosenSecret("")}>
+                    Change
+                  </Button>
+                </div>
+              ) : choosingSecret ? (
+                <FormSelect
+                  id="schedule-secret"
+                  value=""
+                  onChange={(_e, v) => {
+                    if (v) {
+                      setChosenSecret(secretRef(v));
+                      setWebhookSecret("");
+                      setChoosingSecret(false);
+                    }
+                  }}
+                  isDisabled={clearSecret}
+                >
+                  <FormSelectOption value="" label="Choose a stored secret" isPlaceholder />
+                  {usableSecrets.map((x) => (
+                    <FormSelectOption key={x.id} value={x.id} label={x.name} />
+                  ))}
+                </FormSelect>
+              ) : (
+                <TextInput
+                  id="schedule-secret"
+                  type="password"
+                  autoComplete="new-password"
+                  value={webhookSecret}
+                  onChange={(_e, v) => setWebhookSecret(v)}
+                  placeholder={schedule?.webhook_secret_set ? "Set; leave empty to keep it" : "Optional"}
+                  isDisabled={clearSecret}
+                />
+              )}
               <FormHelperText>
                 <HelperText>
                   <HelperTextItem>
-                    Requests carry X-Bor-Signature: sha256=HMAC of "&lt;X-Bor-Timestamp&gt;.&lt;body&gt;".
+                    Requests carry X-Bor-Signature: sha256=HMAC of "&lt;X-Bor-Timestamp&gt;.&lt;body&gt;".{" "}
+                    {chosenSecret ? (
+                      "The secret is kept in Settings, Secrets; replace its value there."
+                    ) : choosingSecret ? (
+                      <Button variant="link" isInline onClick={() => setChoosingSecret(false)}>
+                        Type a value instead
+                      </Button>
+                    ) : (
+                      <>
+                        A typed value is stored as a secret of this schedule and never shown again.
+                        {canList && usableSecrets.length > 0 && (
+                          <>
+                            {" "}
+                            <Button variant="link" isInline isDisabled={clearSecret} onClick={() => setChoosingSecret(true)}>
+                              Use a stored secret
+                            </Button>
+                          </>
+                        )}
+                      </>
+                    )}
                   </HelperTextItem>
                 </HelperText>
               </FormHelperText>

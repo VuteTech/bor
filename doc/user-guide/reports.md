@@ -220,6 +220,8 @@ After each run a schedule can deliver the report:
   duplicates. Redirects are not followed. The signing secret is kept in
   the [secrets manager](secrets.md#other-secrets-the-server-keeps): it
   cannot be read back, and it can be replaced there or in the schedule.
+  **Use a stored secret** signs with a secret that already exists there
+  instead, for example one that several schedules share.
 - **Email.** One message to all recipients with the summary and the
   selected formats attached (PDF, HTML, JSON, CSV results, signature; at
   most 20 MB in total), sent through the relay configured under

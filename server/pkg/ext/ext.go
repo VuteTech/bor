@@ -425,6 +425,11 @@ type SecretStore interface {
 	Available(ctx context.Context) bool
 	// IsReference reports whether s refers to a named secret.
 	IsReference(s string) bool
+	// Usable checks that the signed-in user of r, a request to an admin
+	// route, may use the named secret ref for the module: the user can
+	// see the secret and it is a secret for all node groups. Call it
+	// before keeping a reference a user chose.
+	Usable(r *http.Request, ref string) error
 	// Create stores a named secret for all node groups and returns the
 	// reference to keep instead of the value.
 	Create(ctx context.Context, in *NewSecret) (ref string, err error)

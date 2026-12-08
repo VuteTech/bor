@@ -82,13 +82,20 @@ keys, MACsec key, enrolment passwords) offers two ways:
 A field that refers to a secret shows the name of the secret and
 **Change**. The value is never loaded into the editor.
 
+The editors of the Firefox, Thunderbird, Chrome and Edge policies offer
+**Use a stored secret** under every text setting, for an enrollment
+token or an address that carries one. Unlike in the Network editor, a
+value typed into such a setting stays in the policy as it is: only a
+chosen secret is kept out of it. A setting that expects an address
+accepts a secret in its place; what the secret holds is not checked when
+the policy is saved or released.
+
 In the stored policy the field holds `bor-secret:` followed by the id of
 the secret. **Copy reference** in the row menu of the list copies that
-text. It can be pasted into any text setting of any policy type, for
-example an enrollment token in a browser policy; the server replaces a
-setting that consists of exactly this reference by the value when it
-sends the policy to a node. A reference holds no value and is safe to
-share.
+text. It can be pasted into any text setting of any policy type; the
+server replaces a setting that consists of exactly this reference by the
+value when it sends the policy to a node. A reference holds no value and
+is safe to share.
 
 The server refuses to save a policy that refers to a secret which does
 not exist or which the author may not use.
@@ -277,7 +284,9 @@ references: the server needs them before it can read a secret.
   creates a secret named after the schedule; setting a new one in the
   schedule, or replacing the value here, takes effect with the next
   delivery. The secret is removed with the schedule, or when the
-  schedule's signing secret is cleared. Signing secrets saved by earlier
+  schedule's signing secret is cleared. A schedule can instead **Use a
+  stored secret** for all node groups that you may see; the schedule
+  then only reads it, and never changes or removes it. Signing secrets saved by earlier
   versions are moved at the first start after the upgrade. Without a
   key-encryption key and without an external store they stay encrypted
   in the schedule, as before.

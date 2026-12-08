@@ -1130,6 +1130,21 @@ func (s *secretStore) id(ref string) (string, error) {
 	return id, nil
 }
 
+func (s *secretStore) Usable(r *http.Request, ref string) error {
+	id, err := s.id(ref)
+	if err != nil {
+		return err
+	}
+	rec, err := s.deps.SecretStore.Get(r.Context(), api.SecretAccess(r, "secret", "view"), id)
+	if err != nil {
+		return err
+	}
+	if rec.Scoped {
+		return errors.New("a secret that is limited to node groups cannot be used here")
+	}
+	return nil
+}
+
 func (s *secretStore) Create(ctx context.Context, in *ext.NewSecret) (string, error) {
 	if s.deps.SecretStore == nil {
 		return "", errNoSecretStore

@@ -19,6 +19,7 @@ import type { PolicyFieldDef } from "../../../generated/proto/policy_ui_types";
 import { PolicyTreePanel } from "../PolicyTreePanel";
 import { FieldHelp } from "./FieldHelp";
 import type { PolicyContentEditorProps } from "./PolicyContentEditorProps";
+import { StringOrSecretInput } from "./StringOrSecretInput";
 import {
   buildFieldTree,
   detectConfiguredKeys,
@@ -187,10 +188,11 @@ export const TreePolicyEditor: React.FC<TreePolicyEditorProps> = ({
           )}
           {def.type === "string" && (
             <FormGroup label="Value" fieldId={`${idPrefix}-prop-string`}>
-              <TextInput
+              <StringOrSecretInput
                 id={`${idPrefix}-prop-string`}
                 value={(value as string) || ""}
-                onChange={(_ev, val) => updateValue(val)}
+                onChange={(val) => updateValue(val)}
+                isDisabled={isDisabled}
               />
             </FormGroup>
           )}
@@ -293,10 +295,11 @@ export const TreePolicyEditor: React.FC<TreePolicyEditorProps> = ({
                       />
                     )}
                     {field.type === "string" && (
-                      <TextInput
+                      <StringOrSecretInput
                         id={fieldId}
                         value={(objVal[field.key] as string) || ""}
-                        onChange={(_ev, val) => updateValue({ ...objVal, [field.key]: val })}
+                        onChange={(val) => updateValue({ ...objVal, [field.key]: val })}
+                        isDisabled={isDisabled}
                       />
                     )}
                     {field.type === "string-enum" && (
