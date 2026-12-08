@@ -70,6 +70,19 @@ describe("RevealKeyModal", () => {
     expect(keyIssueMock).toHaveBeenCalledWith("reveal_recovery_key", { id: "cred" });
     expect(revealMock).toHaveBeenCalledWith("v1", "TICKET-1", "tok", undefined);
     expect(passwordIssueMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole("img", { name: "Recovery key as a QR code" })).toBeNull();
+  });
+
+  it("shows the key as a QR code when the server sends one", async () => {
+    passwordIssueMock.mockResolvedValue({ token: "tok", expires_in: 300 });
+    revealMock.mockResolvedValue({ ...revealed, qr_image: "data:image/png;base64,AAAA" });
+    await open(false);
+
+    await userEvent.type(screen.getByLabelText("Password for re-authentication"), "secret");
+    await userEvent.click(screen.getByRole("button", { name: "Reveal key" }));
+
+    const img = await screen.findByRole("img", { name: "Recovery key as a QR code" });
+    expect(img.getAttribute("src")).toBe("data:image/png;base64,AAAA");
   });
 
   it("falls back to the password on request", async () => {

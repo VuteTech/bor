@@ -55,3 +55,47 @@ func TestRenderTOTPQR(t *testing.T) {
 		})
 	}
 }
+
+func TestRenderTextQR(t *testing.T) {
+	decode := func(text string) image.Image {
+		t.Helper()
+		data, err := RenderTextQR(text)
+		if err != nil {
+			t.Fatalf("RenderTextQR(%q): %v", text, err)
+		}
+		img, err := png.Decode(bytes.NewReader(data))
+		if err != nil {
+			t.Fatalf("decode PNG: %v", err)
+		}
+		return img
+	}
+	const key = "cbhdijkf-hglrlbfv-jtcduvtn-grhnnvil-gkdkecrl-ivnbhrcd-ucfjkkeb-ghtuhjcj"
+	img := decode(key)
+	want := qrImageSize + 2*qrQuietZone
+	if b := img.Bounds(); b.Dx() != want || b.Dy() != want {
+		t.Errorf("size = %dx%d, want %dx%d", b.Dx(), b.Dy(), want, want)
+	}
+	// The quiet zone is white, the code inside it has dark modules.
+	if r, g, b, _ := img.At(qrQuietZone/2, qrQuietZone/2).RGBA(); r != 0xffff || g != 0xffff || b != 0xffff {
+		t.Error("quiet zone is not white")
+	}
+	dark := false
+	other := decode("another-key")
+	differs := false
+	for y := 0; y < want; y += 4 {
+		for x := 0; x < want; x += 4 {
+			if color.GrayModel.Convert(img.At(x, y)).(color.Gray).Y == 0 {
+				dark = true
+			}
+			if img.At(x, y) != other.At(x, y) {
+				differs = true
+			}
+		}
+	}
+	if !dark {
+		t.Error("the code has no dark modules")
+	}
+	if !differs {
+		t.Error("two different texts rendered the same code")
+	}
+}

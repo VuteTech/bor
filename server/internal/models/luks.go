@@ -130,6 +130,10 @@ type RevealRecoveryKeyResponse struct {
 	Keyslot         *int      `json:"keyslot"`
 	CreatedAt       time.Time `json:"created_at"`
 	RotationPending bool      `json:"rotation_pending"`
+	// QRImage is the recovery key as a QR code (PNG data URI), for
+	// scanning at the boot prompt of machines that support it or for
+	// handing the key over without reading it aloud.
+	QRImage string `json:"qr_image,omitempty"`
 }
 
 // TangServer is a registered external Tang server (Settings -> Tang servers).

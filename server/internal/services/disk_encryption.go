@@ -6,6 +6,7 @@ package services
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -870,6 +871,13 @@ func (s *DiskEncryptionService) Reveal(ctx context.Context, actor, volumeID stri
 		Keyslot:         row.Keyslot,
 		CreatedAt:       row.CreatedAt,
 		RotationPending: rotationPending,
+	}
+	// The QR code is a convenience: a failure to draw it never blocks a
+	// reveal that is already audited.
+	if png, qrErr := RenderTextQR(resp.RecoveryKey); qrErr != nil {
+		log.Printf("disk encryption: recovery key QR code: %v", qrErr)
+	} else {
+		resp.QRImage = "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)
 	}
 	zeroBytes(keyBytes)
 	return resp, nil

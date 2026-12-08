@@ -195,6 +195,8 @@ export interface RevealRecoveryKeyResponse {
   keyslot: number | null;
   created_at: string;
   rotation_pending: boolean;
+  /** The key as a QR code (PNG data URI). */
+  qr_image?: string;
 }
 
 /**

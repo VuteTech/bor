@@ -513,7 +513,10 @@ escrowed.
    app enrolled (**Reveal key**). This step-up yields a
    single-use token valid for 5 minutes; a logged-in browser session alone is
    not enough.
-5. Read the key to the user. It is hidden again after two minutes.
+5. Read the key to the user, or let them scan the QR code shown under it
+   (for example in a video call). The code holds the key itself, so a
+   photo of it is as sensitive as the key. Both are hidden again after two
+   minutes.
 6. When the machine next connects, the key is rotated automatically (with the
    default **Replace the key after every reveal**), so a key that was spoken
    aloud does not stay valid.

@@ -9,8 +9,8 @@
  * the account has one enrolled, or for single sign-on accounts a fresh
  * login at the identity provider in a popup (plus the TOTP code when still
  * needed). The key is shown once, never cached in
- * client state beyond this modal, and auto-hidden after two minutes
- *.
+ * client state beyond this modal, and auto-hidden after two minutes. It
+ * is shown as text and as a QR code the server draws.
  */
 
 import React, { useEffect, useRef, useState } from "react";
@@ -285,6 +285,22 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
                 >
                   {revealed.recovery_key}
                 </ClipboardCopy>
+                {revealed.qr_image && (
+                  <figure style={{ margin: "12px 0 0", textAlign: "center" }}>
+                    <img
+                      src={revealed.qr_image}
+                      alt="Recovery key as a QR code"
+                      width={200}
+                      height={200}
+                    />
+                    <figcaption>
+                      <Content component="small">
+                        Scan to hand the key over without reading it aloud. The code holds the key
+                        itself: treat a photo of it like the key.
+                      </Content>
+                    </figcaption>
+                  </figure>
+                )}
                 {revealed.rotation_pending && (
                   <LiveAlert
                     id="reveal-rotation-note"
