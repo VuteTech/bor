@@ -7,6 +7,7 @@ package grpc
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"strings"
@@ -141,5 +142,62 @@ func TestSecretOutageIsRetried(t *testing.T) {
 	case ev := <-events:
 		t.Errorf("a second retry was published: %+v", ev)
 	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+// A secret must not bring into a policy what the checks of the policy
+// type refuse as text.
+func TestResolveSecretsChecksValues(t *testing.T) {
+	const marker = "VALUE-CANARY"
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	st, _ := secretstest.NewStore(t)
+	ctx := context.Background()
+	srv := (&PolicyServer{}).WithSecrets(st)
+	node := &models.Node{ID: "n1"}
+
+	tests := []struct {
+		name  string
+		typ   string
+		value string
+		// content gets the reference for %s.
+		content string
+		ok      bool
+	}{
+		{"firefox https address", "Firefox", "https://example.org/?t=" + marker, `{"Homepage":{"URL":%q}}`, true},
+		{"firefox javascript address", "Firefox", "javascript:alert('" + marker + "')", `{"Homepage":{"URL":%q}}`, false},
+		{"firefox file address", "Firefox", "file:///etc/" + marker, `{"Homepage":{"URL":%q}}`, false},
+		{"firefox malformed address", "Firefox", "https://" + marker + "/%%zz", `{"Homepage":{"URL":%q}}`, false},
+		{"firefox resolver address", "Firefox", "ftp://" + marker, `{"DNSOverHTTPS":{"Enabled":true,"ProviderURL":%q}}`, false},
+		{"thunderbird resolver address", "Thunderbird", "data:" + marker, `{"DNSOverHTTPS":{"Enabled":true,"ProviderURL":%q}}`, false},
+		{"chrome token", "Chrome", marker, `{"CloudManagementEnrollmentToken":%q}`, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			logs.Reset()
+			rec, err := st.Create(ctx, secrets.System("t"), &secrets.CreateInput{Name: tc.name, Value: secrets.NewValue(tc.value)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			pol := modelToProto(&models.Policy{ID: "p1", Type: tc.typ, Version: 1, Content: fmt.Sprintf(tc.content, secrets.Ref(rec.ID))})
+			srv.resolveSecrets(ctx, node, pol)
+			if tc.ok {
+				if !strings.Contains(pol.GetContent(), marker) {
+					t.Fatalf("the value was not delivered: %q\n%s", pol.GetContent(), logs.String())
+				}
+				return
+			}
+			if pol.GetContent() != "" || pol.GetTypedContent() != nil {
+				t.Fatalf("a refused value was delivered: %s", pol.GetContent())
+			}
+			if !strings.Contains(logs.String(), "does not pass the checks") {
+				t.Errorf("the log does not say why: %s", logs.String())
+			}
+			if strings.Contains(logs.String(), marker) {
+				t.Errorf("the log quotes the value: %s", logs.String())
+			}
+		})
 	}
 }

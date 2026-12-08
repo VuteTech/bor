@@ -14,6 +14,7 @@ import (
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/policysecret"
 	"github.com/VuteTech/Bor/server/internal/secrets"
+	"github.com/VuteTech/Bor/server/internal/services"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 )
 
@@ -83,6 +84,15 @@ func (s *PolicyServer) resolveSecrets(ctx context.Context, node *models.Node, po
 		withhold(err)
 		return
 	}
+	// A reference passes the checks of the policy type in place of a
+	// value. The values are known only now, so the checks run again:
+	// a secret must not carry what the policy could not hold as text,
+	// such as an address with a scheme that is not allowed. The reason
+	// can quote the value and is therefore not logged.
+	if verr := services.ValidatePolicyContentByType(pol.GetType(), content); verr != nil {
+		withhold(errSecretValueRefused)
+		return
+	}
 	// Typed content holds the same strings as fields.
 	if tc := pol.ProtoReflect().WhichOneof(pol.ProtoReflect().Descriptor().Oneofs().ByName("typed_content")); tc != nil {
 		if msg := pol.ProtoReflect().Get(tc).Message().Interface(); msg != nil {
@@ -94,6 +104,11 @@ func (s *PolicyServer) resolveSecrets(ctx context.Context, node *models.Node, po
 	}
 	pol.Content = content
 }
+
+// errSecretValueRefused says that a policy does not pass the checks of
+// its type once its secrets are filled in.
+var errSecretValueRefused = errors.New("with the values of its secrets the policy does not pass the checks of its type; " +
+	"correct the value of the secret or the setting that refers to it")
 
 // secretRetryDelay is how long after an outage of the external secret
 // store the affected nodes are told to fetch their policies again.

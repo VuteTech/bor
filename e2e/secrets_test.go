@@ -151,6 +151,27 @@ func TestSecrets(t *testing.T) {
 		}
 	})
 
+	t.Run("a value the policy type refuses is not delivered", func(t *testing.T) {
+		// As text in the policy this address is refused at release; a
+		// secret must not bring it in either.
+		if _, err := stack.API.ReplaceSecretValue(ctx, secret.ID, "javascript:alert('third-"+stack.ID+"')"); err != nil {
+			t.Fatalf("replace value: %v", err)
+		}
+		waitComplianceStatus(t, ctx, agent, pol.ID, "error", "did not send the content")
+		content, err := agent.ReadFile(ctx, firefoxPolicies)
+		if err != nil || homepageURL(content) != second {
+			t.Fatalf("the earlier address must stay in force: %v\n%s", err, content)
+		}
+		if _, err = stack.API.ReplaceSecretValue(ctx, secret.ID, second); err != nil {
+			t.Fatalf("replace value: %v", err)
+		}
+		waitCompliant(t, ctx, agent, pol.ID)
+		content, err = agent.ReadFile(ctx, firefoxPolicies)
+		if err != nil || homepageURL(content) != second {
+			t.Fatalf("after the value is corrected: %v\n%s", err, content)
+		}
+	})
+
 	t.Run("the server guards the secret", func(t *testing.T) {
 		got, err := stack.API.GetSecret(ctx, secret.ID)
 		if err != nil {

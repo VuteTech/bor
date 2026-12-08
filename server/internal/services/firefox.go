@@ -85,8 +85,9 @@ func validateFirefoxProto(p *pb.FirefoxPolicy) error {
 
 // validateSafeURL checks that a URL uses http or https scheme. A
 // reference to a secret is accepted in place of the address: an address
-// can carry a token. What the secret holds is not checked here, because
-// the value is only read when the policy is sent to a node.
+// can carry a token. What the secret holds is checked when the policy is
+// sent to a node: only then the value is read, and the checks run again
+// on the content with its values.
 func validateSafeURL(rawURL string) error {
 	if secrets.IsRef(rawURL) {
 		return nil
