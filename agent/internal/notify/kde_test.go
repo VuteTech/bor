@@ -5,6 +5,10 @@
 package notify
 
 import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -134,5 +138,75 @@ func TestActiveGraphicalSessionsParsing(t *testing.T) {
 				t.Errorf("isGraphical = %v, want %v", isGraphical, tt.isActive)
 			}
 		})
+	}
+}
+
+func TestGraphicalSessionsIn(t *testing.T) {
+	sessDir, runDir := t.TempDir(), t.TempDir()
+	write := func(name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(sessDir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bus := func(uid string) {
+		t.Helper()
+		dir := filepath.Join(runDir, uid)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "bus"), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("10", "UID=4200\nUSER=alice\nACTIVE=1\nTYPE=x11\nCLASS=user\n")
+	write("11", "UID=4201\nUSER=bob\nACTIVE=1\nTYPE=wayland\nCLASS=user\n")
+	write("12", "UID=4202\nUSER=carol\nACTIVE=1\nTYPE=tty\nCLASS=user\n")
+	write("13", "UID=4203\nUSER=dave\nACTIVE=0\nTYPE=wayland\nCLASS=user\n")
+	write("14", "UID=4204\nUSER=erin\nACTIVE=1\nTYPE=wayland\nCLASS=user\n") // no bus socket
+	write("15", "UID=x\nUSER=frank\nACTIVE=1\nTYPE=wayland\n")
+	write(".hidden", "UID=4205\nUSER=grace\nACTIVE=1\nTYPE=x11\n")
+	for _, uid := range []string{"4200", "4201", "4202", "4203", "4205"} {
+		bus(uid)
+	}
+	// logind keeps a named pipe per session next to the session file.
+	// Opening one for reading blocks until somebody writes to it.
+	for _, name := range []string{"10.ref", "11.ref"} {
+		if err := syscall.Mkfifo(filepath.Join(sessDir, name), 0o600); err != nil {
+			t.Skipf("cannot create a named pipe here: %v", err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(sessDir, "dir"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	type result struct {
+		sessions []session
+		err      error
+	}
+	done := make(chan result, 1)
+	go func() {
+		s, err := graphicalSessionsIn(sessDir, runDir)
+		done <- result{s, err}
+	}()
+	var got result
+	select {
+	case got = <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("reading the session directory blocked on a named pipe")
+	}
+	if got.err != nil {
+		t.Fatal(got.err)
+	}
+	users := map[string]uint32{}
+	for _, s := range got.sessions {
+		users[s.User] = s.UID
+	}
+	if want := map[string]uint32{"alice": 4200, "bob": 4201}; !reflect.DeepEqual(users, want) {
+		t.Errorf("sessions = %v, want %v", users, want)
+	}
+
+	if _, err := graphicalSessionsIn(filepath.Join(sessDir, "missing"), runDir); err == nil {
+		t.Error("a missing session directory must be an error")
 	}
 }
