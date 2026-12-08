@@ -1543,6 +1543,8 @@
       
         
       
+        
+      
     
     
     
@@ -2035,6 +2037,34 @@
     
   
     Flatpak
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="portals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop portals
   
 
     
@@ -3452,6 +3482,12 @@ policy stops applying to a node.</p>
 <td><code>flatpak</code></td>
 </tr>
 <tr>
+<td><a href="portals/">Desktop portals</a> (xdg-desktop-portal)</td>
+<td>What sandboxed applications get through the portals (camera, location, background, notifications, screenshots, wallpaper, USB) per application or for all, portals switched off, GNOME lockdown settings and static Flatpak permissions taken away</td>
+<td>The portal permission store of every logged-in user; <code>/var/lib/flatpak/overrides/*</code>; <code>/etc/xdg-desktop-portal/*portals.conf</code>; <code>/etc/bor/portals</code> and a user service drop-in when pinned; <code>/etc/dconf/db/local.d/90-bor-portals</code>; <code>/var/lib/bor/agent/portals-state.json</code></td>
+<td><code>xdg-desktop-portal</code>; <code>flatpak</code> for overrides; <code>dconf</code> and a backend with the lockdown interface for lockdown</td>
+</tr>
+<tr>
 <td><a href="packages/">Package</a></td>
 <td>Software repositories and packages to install or remove</td>
 <td><code>bor-*</code> repository and key files in <code>/etc/apt/sources.list.d</code>, <code>/etc/apt/trusted.gpg.d</code>, <code>/etc/yum.repos.d</code>, <code>/etc/pki/rpm-gpg</code> or <code>/etc/zypp/repos.d</code>; packages through PackageKit</td>
@@ -3567,6 +3603,11 @@ type</strong>:</p>
 <td><strong>Higher</strong> binding priority wins. <em>Auto update</em> is on if any policy enables it.</td>
 </tr>
 <tr>
+<td>Desktop portals</td>
+<td>Application permissions merged per application and permission; lockdown switches, switched-off portals and sandbox overrides are unions.</td>
+<td><strong>Higher</strong> binding priority wins; a rule naming the application beats the rule for all applications on equal priority. Two policies of equal priority deciding the same entry differently are an Error for both and nothing is applied for that entry.</td>
+</tr>
+<tr>
 <td>Package</td>
 <td>Repositories and packages are merged by name.</td>
 <td><strong>Higher</strong> binding priority wins for the same package or repository.</td>
@@ -3673,6 +3714,10 @@ agent:</p>
 <td>The rendered remote files in <code>/etc/bor/flatpak</code> (not Flatpak's own <code>/var/lib/flatpak/repo/config</code>)</td>
 </tr>
 <tr>
+<td>Desktop portals</td>
+<td>The denials in the system-wide Flatpak override files, the portal configuration, <code>/etc/bor/portals</code> with its service drop-in, the lockdown keyfile and locks, and the state file; permission store entries are watched through the store's change signal and personal overrides by the reconcile pass</td>
+</tr>
+<tr>
 <td>Package</td>
 <td>Bor-managed <code>bor-*</code> repository and key files</td>
 </tr>
@@ -3740,6 +3785,9 @@ per node and policy. The possible states are:</p>
   the policy value. Per-key results are shown in the expandable row.</li>
 <li><strong>Polkit</strong>: the rules file on disk is compared with the expected content,
   rule by rule.</li>
+<li><strong>Desktop portals</strong>: one item per rule, lockdown switch, portal and
+  override. Permission store entries are read back in every user
+  session, files are compared with the expected lines.</li>
 <li><strong>Firewall, Services &amp; timers, SELinux, AppArmor, Software updates,
   Flatpak apps, Package, Session Access, Disk encryption</strong>: the agent
   checks the live state (zone configuration, unit states reported by
@@ -3804,6 +3852,10 @@ that type. If none remain, it cleans up:</p>
 <tr>
 <td>Flatpak apps</td>
 <td>Remotes Bor created are removed (unless installed applications still depend on them), adopted remotes get their original settings back and the managed files are deleted. Installed applications stay.</td>
+</tr>
+<tr>
+<td>Desktop portals</td>
+<td>Every permission store entry returns to its earlier value (at the next login for users who are logged out), the denials leave the override files, the <code>none</code> lines leave the portal configuration, the pinned directory, drop-in and lockdown files are removed and the portal service restarts. Denials written into personal overrides stay.</td>
 </tr>
 <tr>
 <td>Package</td>

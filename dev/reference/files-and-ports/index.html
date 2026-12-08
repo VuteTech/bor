@@ -1541,6 +1541,8 @@
       
         
       
+        
+      
     
     
     
@@ -2030,6 +2032,34 @@
     
   
     Flatpak
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/portals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop portals
   
 
     
@@ -3790,6 +3820,12 @@ of Flatpak repository catalogs.</p>
 <td><code>flatpak.state_file</code></td>
 </tr>
 <tr>
+<td><code>/var/lib/bor/agent/portals-state.json</code></td>
+<td>root</td>
+<td>Values the Desktop portals type replaced, used to undo changes.</td>
+<td><code>portals.state_path</code></td>
+</tr>
+<tr>
 <td><code>/var/lib/bor/agent/luks-state.json</code></td>
 <td>root</td>
 <td>Disk-encryption rotation progress (never contains keys).</td>
@@ -4177,6 +4213,42 @@ or the file deleted.</p>
 <td><code>/etc/bor/flatpak/*.flatpakrepo</code>, <code>*.filter</code>, <code>*.gpg</code></td>
 <td>Yes</td>
 <td><code>flatpak.state_dir</code></td>
+</tr>
+<tr>
+<td>Desktop portals</td>
+<td>Denials added to <code>/var/lib/flatpak/overrides/global</code> and <code>/var/lib/flatpak/overrides/&lt;application ID&gt;</code> (other lines are kept)</td>
+<td>Yes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Desktop portals</td>
+<td><code>&lt;interface&gt;=none</code> lines in <code>/etc/xdg-desktop-portal/*portals.conf</code></td>
+<td>Yes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Desktop portals</td>
+<td><code>/etc/bor/portals/</code> and <code>/etc/systemd/user/xdg-desktop-portal.service.d/90-bor-portals.conf</code> (only when a policy pins the configuration)</td>
+<td>Yes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Desktop portals</td>
+<td><code>/etc/dconf/db/local.d/90-bor-portals</code> and <code>/etc/dconf/db/local.d/locks/bor-portals</code> (lockdown)</td>
+<td>Yes</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Desktop portals</td>
+<td>Entries in each logged-in user's portal permission store; with the personal overrides switch also <code>~/.local/share/flatpak/overrides/*</code></td>
+<td>Store: change signal</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Desktop portals</td>
+<td><code>/var/lib/bor/agent/portals-state.json</code></td>
+<td>Yes</td>
+<td><code>portals.state_path</code></td>
 </tr>
 <tr>
 <td>Session Access</td>
