@@ -975,7 +975,7 @@ func modelToProto(p *models.Policy) *pb.Policy {
 		} else if err := policysecret.OpenNetwork(&nwPol); err != nil {
 			// Without its secrets the policy cannot be applied; the agent
 			// reports the missing typed content.
-			log.Printf("WARNING: failed to open the secrets of Network policy %s: %v", p.ID, err)
+			log.Printf("WARNING: failed to open the secrets of Network policy %s: %s", p.ID, policysecret.Reason(err))
 		} else {
 			pol.TypedContent = &pb.Policy_NetworkPolicy{NetworkPolicy: &nwPol}
 		}

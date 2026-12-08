@@ -20,6 +20,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"github.com/VuteTech/Bor/server/internal/escrow"
 	"github.com/VuteTech/Bor/server/internal/secrets"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 )
@@ -105,6 +106,27 @@ func CheckValues(ctx context.Context, policyType, content string) error {
 		return c.CheckContentValues(ctx, policyType, content)
 	}
 	return nil
+}
+
+// Reason says in fixed words why a secret of a policy could not be
+// opened or stored. Errors on that path are built next to the values
+// they are about, so their text stays out of the log.
+func Reason(err error) string {
+	var verr *secrets.ValidationError
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, ErrNoKey):
+		return "the server has no key-encryption key"
+	case errors.Is(err, escrow.ErrUnknownKEK):
+		return "the value was sealed with a key-encryption key this server does not know"
+	case errors.Is(err, secrets.ErrNameTaken):
+		return "a secret with the name of the field exists already"
+	case errors.As(err, &verr):
+		return "the secrets manager refused the value"
+	default:
+		return "the value could not be opened or stored"
+	}
 }
 
 func currentManager() Manager {

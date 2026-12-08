@@ -130,7 +130,8 @@ func migrateSealedPolicySecrets(ctx context.Context, repo *database.SecretReposi
 	for _, u := range users {
 		content, changed, merr := policysecret.MigrateContent(ctx, u.Type, u.Name, u.Content)
 		if merr != nil {
-			log.Printf("WARNING: secrets: the secrets of policy %s stay sealed in place: %v", u.PolicyID, merr)
+			// The error is built next to the values: log why in fixed words.
+			log.Printf("WARNING: secrets: the secrets of policy %s stay sealed in place: %s", u.PolicyID, policysecret.Reason(merr))
 			continue
 		}
 		if !changed {
