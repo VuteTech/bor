@@ -78,6 +78,9 @@ func triggerDiskEncryptionSync(ctx context.Context, client *policyclient.Client,
 // (phase A: fast, read-only), enforces the protectors (phase B: mutations)
 // and reports the final state and compliance. Must hold diskEncSyncMu.
 func syncAllDiskEncryption(ctx context.Context, client *policyclient.Client, cfg *config.Config) {
+	if policyTypeFrozen("DiskEncryption") {
+		return // a policy came without content: nothing is changed
+	}
 	entries := make([]diskEncCacheEntry, 0, len(diskEncCache))
 	ids := make([]string, 0, len(diskEncCache))
 	for _, e := range diskEncCache {

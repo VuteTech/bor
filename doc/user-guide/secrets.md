@@ -142,9 +142,21 @@ other node groups, was deleted, or the external secret store does not
 answer), it sends the policy to that node without its content and logs
 the reason. The node then:
 
-- leaves its network settings exactly as they are, and
+- keeps applying the content of the policy it received before, and
+  goes on restoring the managed files when somebody changes them, and
 - reports the policy as **Error** with the message that the server did
   not send the content.
+
+An agent that was restarted since then no longer has the earlier
+content. It cannot tell what the policy configured, so it leaves every
+setting of that policy type on the node as it is, including those of
+other policies of the type, until the content arrives or the policy is
+no longer bound to the node. Changes to other policies of the type wait
+as well, and changed files of the type are not restored during that
+time. The policy is reported as **Error** with a message that says so.
+This applies to every policy type. It needs an agent of this version or
+later: an older agent treats such a policy as empty and removes what it
+configured.
 
 Other nodes are not affected. After an outage of the external secret
 store the server asks the affected nodes to fetch their policies again
