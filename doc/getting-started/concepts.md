@@ -221,8 +221,9 @@ disk-encryption dracut drop-in and `/etc/crypttab`. The complete list is in
 Some changes only take effect after the user restarts an application or logs
 in again. When enabled, the agent shows a desktop notification to logged-in
 users after a Firefox, Thunderbird, Chrome/Chromium, Edge, KDE Plasma or
-Package policy change. Notifications use `notify-send` in the user's session
-and are rate-limited by a cooldown. You configure them, including the
+Package policy change. Notifications are sent over the user's session bus to
+the notification service of the desktop, so no notification tool has to be
+installed, and they are rate-limited by a cooldown. You configure them, including the
 message per policy type, in **Settings -> Agent Notifications**; see
 [Settings](../user-guide/settings.md).
 

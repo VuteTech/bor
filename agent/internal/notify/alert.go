@@ -4,12 +4,7 @@
 
 package notify
 
-import (
-	"fmt"
-	"regexp"
-	"strconv"
-	"strings"
-)
+import "math"
 
 // AlertTarget describes a single-user desktop alert. Unlike
 // NotifyAndReconfigure (which broadcasts a KConfig-update message to every
@@ -28,81 +23,58 @@ type AlertTarget struct {
 	// previous SendAlert for the same user.
 	ReplaceID uint32
 	// TimeoutMS is the expiry hint in milliseconds. 0 (the default) means
-	// "never expire until dismissed or replaced" — the right behaviour for a
-	// countdown that the next threshold replaces. A negative value is NOT
-	// allowed: gdbus's option parser treats a leading "-" as a flag and
-	// rejects the call, so any negative is clamped to 0.
+	// "never expire until dismissed or replaced" - the right behaviour for a
+	// countdown that the next threshold replaces. A negative value leaves
+	// the expiry to the notification service.
 	TimeoutMS int
 	// AppName is the sender the desktop shows above the notification.
 	// Empty means the session access name, which the first callers used.
 	AppName string
 }
 
-// gdbusIDRE extracts the notification id from gdbus output "(uint32 7,)".
-var gdbusIDRE = regexp.MustCompile(`uint32 (\d+)`)
-
-// SendAlert posts a desktop notification to one user's session bus via
-// gdbus, run as that user. Returns the notification id, reusable as ReplaceID
-// next time.
+// SendAlert shows a desktop notification to one user and returns its id,
+// reusable as ReplaceID next time.
 //
-// Why shell out to gdbus instead of a native D-Bus connection from the agent:
-// the agent runs as root, and a user's *session* bus (/run/user/<uid>/bus)
-// authenticates the peer by SO_PEERCRED and rejects root — so a notification
-// must be delivered by a process running as the target user. (The agent does
-// use godbus directly for PackageKit, but that is the *system* bus, where root
-// is allowed.) Dropping privileges in this multi-threaded root process to send
-// one message is not viable, so a short-lived child-as-user is unavoidable;
-// once a child is required, gdbus is the pragmatic choice over embedding a
-// D-Bus library or bundling a helper:
-//   - it ships with glib, present on every GNOME/KDE desktop, so no extra
-//     package dependency (notify-send/libnotify-bin is often absent — phase 0);
-//   - it returns the notification id, which the replace-in-place countdown
-//     needs (dbus-send does not surface the reply cleanly);
-//   - it matches the child-as-user pattern the rest of this package already
-//     uses (see runAsUserOutput).
-//
-// The tradeoff is string-based GVariant marshalling (the hints dict, the
-// timeout), which is less safe than typed calls — the reason this is kept to
-// one function. A native alternative would be a dedicated agent subcommand
-// that drops to the user via SysProcAttr.Credential and uses godbus; worth it
-// only if the string marshalling proves troublesome.
+// The agent runs as root and a user's session bus accepts its owner only,
+// so the call goes over a connection opened through systemd-stdio-bridge
+// running as that user (see openSessionBus). No notification command has
+// to be installed on the node.
 func SendAlert(a *AlertTarget) (uint32, error) {
-	urgency := byte(1) // normal
+	n := &notification{
+		AppName:    a.AppName,
+		Icon:       "dialog-warning",
+		Summary:    a.Summary,
+		Body:       a.Body,
+		ReplacesID: a.ReplaceID,
+		Urgency:    urgencyNormal,
+		TimeoutMS:  clampTimeout(a.TimeoutMS),
+	}
 	if a.Critical {
-		urgency = 2 // critical
+		n.Urgency = urgencyCritical
 	}
-	timeout := a.TimeoutMS
-	if timeout < 0 {
-		timeout = 0 // gdbus rejects a leading "-"; 0 = never expire
-	}
-	hints := fmt.Sprintf("{'urgency': <byte %d>}", urgency)
-
-	appName := a.AppName
-	if appName == "" {
-		appName = "Bor Session Access"
+	if n.AppName == "" {
+		n.AppName = "Bor Session Access"
 	}
 
 	s := session{UID: a.UID, GID: a.GID, User: a.User}
-	out, err := runAsUserOutput(s, "gdbus", "call", "--session",
-		"--dest", "org.freedesktop.Notifications",
-		"--object-path", "/org/freedesktop/Notifications",
-		"--method", "org.freedesktop.Notifications.Notify",
-		appName,
-		strconv.FormatUint(uint64(a.ReplaceID), 10),
-		"dialog-warning",
-		a.Summary,
-		a.Body,
-		"[]",
-		hints,
-		strconv.Itoa(timeout),
-	)
+	bus, err := connect(s)
 	if err != nil {
 		return 0, err
 	}
-	if m := gdbusIDRE.FindStringSubmatch(strings.TrimSpace(out)); m != nil {
-		if id, perr := strconv.ParseUint(m[1], 10, 32); perr == nil {
-			return uint32(id), nil
-		}
+	if bus != nil {
+		defer func() { _ = bus.Close() }()
 	}
-	return 0, nil
+	return deliver(bus, s, n)
+}
+
+// clampTimeout fits an expiry in milliseconds into the int32 of the
+// notification call; a negative value means the service's default.
+func clampTimeout(ms int) int32 {
+	switch {
+	case ms < 0:
+		return -1
+	case ms > math.MaxInt32:
+		return math.MaxInt32
+	}
+	return int32(ms)
 }

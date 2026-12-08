@@ -4,15 +4,19 @@
 
 // Package notify provides desktop notification and KDE application
 // reconfigure support via D-Bus. It is used by the agent to inform
-// logged-in users when KDE policies have been updated.
+// logged-in users when policies have been updated.
 //
-// Because the agent runs as root and dbus-broker rejects root's
-// SO_PEERCRED on the user's session bus, all D-Bus calls are executed
-// as subprocesses running under the target user's UID/GID via
-// SysProcAttr.Credential.
+// The agent runs as root and a user's session bus accepts its owner only
+// (dbus-broker checks SO_PEERCRED), so the agent reaches the bus through
+// systemd-stdio-bridge running under the target user's UID/GID. The
+// notification and reconfigure calls are typed D-Bus calls over that
+// connection; no notification command is needed on the node. The
+// commands that are real tools rather than D-Bus calls (wallpaper,
+// application cache) run as the user via SysProcAttr.Credential.
 package notify
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -24,6 +28,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/godbus/dbus/v5"
 )
 
 // Config holds server-provided notification settings.
@@ -43,7 +49,7 @@ const NotifyDebounce = 10 * time.Second
 type Notifier struct {
 	mu           sync.Mutex
 	lastSent     map[uint32]time.Time // UID -> last notification time
-	lastNotifyID map[uint32]uint32    // UID -> last notify-send notification ID
+	lastNotifyID map[uint32]uint32    // UID -> id of the last notification shown
 
 	debounceMu    sync.Mutex
 	debounceTimer *time.Timer
@@ -141,10 +147,18 @@ func (n *Notifier) NotifyAndReconfigure(cfg Config, changedFiles map[string]bool
 	now := time.Now()
 
 	for _, s := range unique {
+		// One connection per user serves the notification and the
+		// reconfigure calls.
+		bus, err := connect(s)
+		if err != nil {
+			log.Printf("notify: session bus of UID %d: %v", s.UID, err)
+			continue
+		}
+
 		// Send desktop notification (with cooldown).
 		if cfg.Enabled {
 			if n.shouldNotify(s.UID, now, cfg.Cooldown) {
-				if err := n.sendNotification(s, cfg.Message); err != nil {
+				if err := n.sendNotification(bus, s, cfg.Message); err != nil {
 					log.Printf("notify: failed to send notification to UID %d: %v", s.UID, err)
 				} else {
 					log.Printf("notify: sent desktop notification to user %s (UID %d)", s.User, s.UID)
@@ -156,7 +170,10 @@ func (n *Notifier) NotifyAndReconfigure(cfg Config, changedFiles map[string]bool
 		}
 
 		// Trigger app-specific reconfigure signals.
-		reconfigureApps(s, changedFiles)
+		reconfigureApps(bus, s, changedFiles)
+		if bus != nil {
+			_ = bus.Close()
+		}
 	}
 }
 
@@ -176,36 +193,33 @@ func (n *Notifier) recordNotification(uid uint32, t time.Time) {
 	n.lastSent[uid] = t
 }
 
-// sendNotification sends a freedesktop desktop notification using
-// notify-send, executed as the target user. It uses --print-id to
-// capture the notification ID and --replace-id on subsequent calls so
-// that repeated notifications replace the previous one rather than
-// creating new ones (which triggers ExcessNotificationGeneration).
-func (n *Notifier) sendNotification(s session, message string) error {
+// sendNotification shows the policy update notification to the user of
+// s. The id of the notification is kept per user and passed on the next
+// call, so that repeated notifications replace the previous one rather
+// than stacking up (which desktops answer with
+// ExcessNotificationGeneration).
+func (n *Notifier) sendNotification(bus sessionBus, s session, message string) error {
 	n.mu.Lock()
 	replaceID := n.lastNotifyID[s.UID]
 	n.mu.Unlock()
 
-	args := []string{
-		"-a", "Bor Policy Agent",
-		"-i", "dialog-information",
-		"-t", "0", // never auto-dismiss; stays until the user clears it
-		"--print-id",
-	}
-	if replaceID > 0 {
-		args = append(args, fmt.Sprintf("--replace-id=%d", replaceID))
-	}
-	args = append(args, "Desktop Policies Updated", message)
-
-	output, err := runAsUserOutput(s, "notify-send", args...)
+	id, err := deliver(bus, s, &notification{
+		AppName:    "Bor Policy Agent",
+		Icon:       "dialog-information",
+		Summary:    "Desktop Policies Updated",
+		Body:       message,
+		ReplacesID: replaceID,
+		Urgency:    urgencyNormal,
+		TimeoutMS:  0, // never auto-dismiss; stays until the user clears it
+	})
 	if err != nil {
 		return err
 	}
 
 	// Store the returned ID for replacement on the next notification.
-	if id, err := strconv.ParseUint(strings.TrimSpace(output), 10, 32); err == nil && id > 0 {
+	if id > 0 {
 		n.mu.Lock()
-		n.lastNotifyID[s.UID] = uint32(id)
+		n.lastNotifyID[s.UID] = id
 		n.mu.Unlock()
 	}
 	return nil
@@ -213,65 +227,67 @@ func (n *Notifier) sendNotification(s session, message string) error {
 
 // reconfigureApps sends D-Bus reconfigure calls to KDE applications
 // based on which config files changed.
-func reconfigureApps(s session, changedFiles map[string]bool) {
-	if changedFiles["kwinrc"] {
-		if err := reconfigureKWin(s); err != nil {
-			log.Printf("notify: KWin reconfigure failed for UID %d: %v", s.UID, err)
-		} else {
-			log.Printf("notify: KWin reconfigure sent to UID %d", s.UID)
+func reconfigureApps(bus sessionBus, s session, changedFiles map[string]bool) {
+	targets := []struct {
+		name               string
+		dest, path, method string
+		changed            bool
+	}{
+		{"KWin", "org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure", changedFiles["kwinrc"]},
+		{"Plasma shell", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.refreshCurrentDesktop",
+			changedFiles["plasma-org.kde.plasma.desktop-appletsrc"] || changedFiles["plasmarc"] || changedFiles["kdeglobals"]},
+		{"screen locker", "org.kde.screensaver", "/ScreenSaver", "org.kde.screensaver.configure", changedFiles["kscreenlockerrc"]},
+	}
+	for _, t := range targets {
+		if !t.changed {
+			continue
+		}
+		err := call(bus, s, t.dest, t.path, t.method)
+		switch {
+		case isUnknownMethod(err):
+			// Not every Plasma version offers every call (Plasma 6 has no
+			// refreshCurrentDesktop); the setting then applies at the next
+			// login, as the notification tells the user.
+			unsupportedOnce.Do(t.method, func() {
+				log.Printf("notify: this desktop has no %s; %s picks up the change at the next login", t.method, t.name)
+			})
+		case err != nil:
+			log.Printf("notify: %s reconfigure failed for UID %d: %v", t.name, s.UID, err)
+		default:
+			log.Printf("notify: %s reconfigure sent to UID %d", t.name, s.UID)
 		}
 	}
+}
 
-	if changedFiles["plasma-org.kde.plasma.desktop-appletsrc"] {
-		if err := reconfigurePlasmaShell(s); err != nil {
-			log.Printf("notify: Plasma shell reconfigure failed for UID %d: %v", s.UID, err)
-		} else {
-			log.Printf("notify: Plasma shell reconfigure sent to UID %d", s.UID)
+// isUnknownMethod reports whether a bus call failed because the service
+// does not offer the method.
+func isUnknownMethod(err error) bool {
+	var dbusErr dbus.Error
+	return errors.As(err, &dbusErr) && dbusErr.Name == "org.freedesktop.DBus.Error.UnknownMethod"
+}
+
+// onceByKey runs a function once per key.
+type onceByKey struct {
+	mu   sync.Mutex
+	done map[string]bool
+}
+
+func (o *onceByKey) Do(key string, f func()) {
+	o.mu.Lock()
+	first := !o.done[key]
+	if first {
+		if o.done == nil {
+			o.done = map[string]bool{}
 		}
+		o.done[key] = true
 	}
-
-	if changedFiles["plasmarc"] || changedFiles["kdeglobals"] {
-		if err := reconfigurePlasmaShell(s); err != nil {
-			log.Printf("notify: Plasma shell reconfigure failed for UID %d: %v", s.UID, err)
-		} else {
-			log.Printf("notify: Plasma shell reconfigure sent to UID %d", s.UID)
-		}
-	}
-
-	if changedFiles["kscreenlockerrc"] {
-		if err := reconfigureScreenLocker(s); err != nil {
-			log.Printf("notify: screen locker reconfigure failed for UID %d: %v", s.UID, err)
-		} else {
-			log.Printf("notify: screen locker reconfigure sent to UID %d", s.UID)
-		}
+	o.mu.Unlock()
+	if first {
+		f()
 	}
 }
 
-// reconfigureKWin tells KWin to reload its configuration.
-func reconfigureKWin(s session) error {
-	return dbusCall(s, "org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure")
-}
-
-// reconfigurePlasmaShell tells Plasma shell to refresh.
-func reconfigurePlasmaShell(s session) error {
-	return dbusCall(s, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.refreshCurrentDesktop")
-}
-
-// reconfigureScreenLocker tells the KDE screen locker to reload config.
-func reconfigureScreenLocker(s session) error {
-	return dbusCall(s, "org.kde.screensaver", "/ScreenSaver", "org.kde.screensaver.configure")
-}
-
-// dbusCall sends a D-Bus method call via dbus-send running as the target user.
-func dbusCall(s session, dest, objectPath, method string) error {
-	return runAsUser(s, "dbus-send",
-		"--session",
-		"--type=method_call",
-		"--dest="+dest,
-		objectPath,
-		method,
-	)
-}
+var unsupportedOnce onceByKey
 
 // runAsUser executes a command as the target user with their session bus
 // environment. The subprocess inherits the target UID/GID so that
@@ -400,7 +416,7 @@ func runAsUserOutput(s session, name string, args ...string) (string, error) {
 
 // runAsUserOutputEnv is runAsUserOutput with additional environment variables.
 func runAsUserOutputEnv(s session, extraEnv []string, name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...) //nolint:gosec // G204: all call sites pass hardcoded binary names ("notify-send", "kreadconfig6", etc.)
+	cmd := exec.Command(name, args...) //nolint:gosec // G204: all call sites pass hardcoded binary names ("gdbus", "kreadconfig6", etc.)
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Credential: &syscall.Credential{
 			Uid: s.UID,
@@ -422,10 +438,22 @@ func runAsUserOutputEnv(s session, extraEnv []string, name string, args ...strin
 	return strings.TrimSpace(string(out)), nil
 }
 
+// Where logind keeps its session files and where the runtime directories
+// of users live.
+const (
+	logindSessionDir = "/run/systemd/sessions"
+	userRuntimeDir   = "/run/user"
+)
+
 // activeGraphicalSessions enumerates active X11/Wayland login sessions
 // by reading systemd session files from /run/systemd/sessions/.
 func activeGraphicalSessions() ([]session, error) {
-	sessDir := "/run/systemd/sessions"
+	return graphicalSessionsIn(logindSessionDir, userRuntimeDir)
+}
+
+// graphicalSessionsIn is activeGraphicalSessions for the given logind
+// session directory and user runtime directory.
+func graphicalSessionsIn(sessDir, runDir string) ([]session, error) {
 	entries, err := os.ReadDir(sessDir)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", sessDir, err)
@@ -433,11 +461,13 @@ func activeGraphicalSessions() ([]session, error) {
 
 	var sessions []session
 	for _, entry := range entries {
-		if entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
+		// logind keeps a named pipe per session next to the session file
+		// ("<id>.ref"); opening one blocks, so only regular files are read.
+		if !entry.Type().IsRegular() || strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
 
-		data, err := os.ReadFile(filepath.Join(sessDir, entry.Name()))
+		data, err := os.ReadFile(filepath.Join(sessDir, entry.Name())) //nolint:gosec // G304: a file of logind's own session directory
 		if err != nil {
 			continue
 		}
@@ -458,7 +488,7 @@ func activeGraphicalSessions() ([]session, error) {
 		}
 
 		// Verify the user's session bus socket exists.
-		busPath := fmt.Sprintf("/run/user/%d/bus", uid)
+		busPath := filepath.Join(runDir, uidStr, "bus")
 		if _, err := os.Stat(busPath); err != nil {
 			continue
 		}

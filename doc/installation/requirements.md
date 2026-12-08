@@ -69,8 +69,10 @@ recommended for production.
 - Network access to the server on its web port (TCP 443 recommended,
   default 8443; enrollment and package repository) and TCP 8444 (policy
   stream).
-- `notify-send` (package `libnotify-bin` on Debian/Ubuntu, `libnotify` on
-  most other distributions) if you want desktop notifications.
+- Desktop notifications need no extra package. The agent sends them over
+  the user's session bus through `systemd-stdio-bridge`, which is part of
+  systemd, to the notification service of the desktop (GNOME, KDE Plasma
+  and others). `notify-send` is not used.
 
 ### Software needed per policy type
 
