@@ -4,7 +4,8 @@
 
 /**
  * RevealKeyModal - reveals an escrowed LUKS recovery key. Requires a reason
- * (audited) and step-up re-authentication: password plus a TOTP code when
+ * (audited) and step-up re-authentication: a registered security key or
+ * passkey, or the password plus a TOTP code when
  * the account has one enrolled, or for single sign-on accounts a fresh
  * login at the identity provider in a popup (plus the TOTP code when still
  * needed). The key is shown once, never cached in
@@ -13,6 +14,7 @@
  */
 
 import React, { useEffect, useRef, useState } from "react";
+import { startAuthentication } from "@simplewebauthn/browser";
 import {
   Button,
   ClipboardCopy,
@@ -32,9 +34,11 @@ import {
 
 import { LiveAlert } from "../../components/LiveAlert";
 import {
+  beginStepUp,
   collectStepUp,
   getStepUpMethod,
   issueStepUp,
+  issueStepUpWithKey,
   LuksVolume,
   revealRecoveryKey,
   RevealRecoveryKeyResponse,
@@ -67,6 +71,10 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
   const [totpNeeded, setTotpNeeded] = useState(false);
   const hideTimer = useRef<number | null>(null);
   const isRedirect = method?.method === "redirect";
+  // The account has a security key; the password form stays as a fallback.
+  const keyAvailable = !isRedirect && method?.webauthn === true;
+  const [usePassword, setUsePassword] = useState(false);
+  const useKey = keyAvailable && !usePassword;
 
   useEffect(() => {
     if (!volume) return;
@@ -80,6 +88,7 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
     setMethod(null);
     setReauthDone(false);
     setTotpNeeded(false);
+    setUsePassword(false);
     getStepUpMethod(STEP_UP_PURPOSE_REVEAL)
       .then(setMethod)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : "Re-authentication is not available"));
@@ -111,6 +120,16 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
           setReauthDone(false);
           throw e;
         }
+      } else if (useKey) {
+        const { publicKey } = await beginStepUp(STEP_UP_PURPOSE_REVEAL);
+        let assertion: unknown;
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          assertion = await startAuthentication({ optionsJSON: publicKey as any });
+        } catch {
+          throw new Error("The security key prompt was cancelled or timed out. Try again, or use your password.");
+        }
+        stepUp = await issueStepUpWithKey(STEP_UP_PURPOSE_REVEAL, assertion);
       } else {
         stepUp = await issueStepUp(STEP_UP_PURPOSE_REVEAL, password, totpCode || undefined);
       }
@@ -136,7 +155,7 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
   const canSubmit =
     reason.trim() !== "" &&
     !busy &&
-    (isRedirect ? !totpNeeded || totpCode !== "" : method !== null && password !== "");
+    (isRedirect ? !totpNeeded || totpCode !== "" : method !== null && (useKey || password !== ""));
 
   return (
     <Modal
@@ -185,6 +204,10 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
                   ? "Signed in again. Enter your authenticator code to reveal the key."
                   : "You will sign in again with your identity provider in a pop-up window."}
               </Content>
+            ) : useKey ? (
+              <Content component="p">
+                Your browser will ask for your security key or passkey to confirm it is you.
+              </Content>
             ) : (
               <FormGroup label="Your password" isRequired fieldId="reveal-password">
                 <TextInput
@@ -200,7 +223,7 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
                 />
               </FormGroup>
             )}
-            {(!isRedirect || totpNeeded) && (
+            {(isRedirect ? totpNeeded : !useKey) && (
               <FormGroup
                 label={
                   <>
@@ -225,6 +248,21 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
                   </HelperText>
                 </FormHelperText>
               </FormGroup>
+            )}
+            {keyAvailable && (
+              <div>
+                <Button
+                  variant="link"
+                  isInline
+                  isDisabled={busy}
+                  onClick={() => {
+                    setError(null);
+                    setUsePassword(!usePassword);
+                  }}
+                >
+                  {usePassword ? "Use a security key instead" : "Use your password instead"}
+                </Button>
+              </div>
             )}
             <LiveAlert id="reveal-error" variant="danger" isInline message={error} />
           </Form>
@@ -272,7 +310,11 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
         {!revealed ? (
           <>
             <Button variant="danger" onClick={() => void doReveal()} isDisabled={!canSubmit} isLoading={busy}>
-              {isRedirect && !reauthDone ? "Re-authenticate and reveal" : "Reveal key"}
+              {isRedirect && !reauthDone
+                ? "Re-authenticate and reveal"
+                : useKey
+                  ? "Confirm with security key and reveal"
+                  : "Reveal key"}
             </Button>
             <Button variant="link" onClick={close} isDisabled={busy}>
               Cancel

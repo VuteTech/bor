@@ -131,3 +131,134 @@ func TestStepUp_FederatedHoldAndCollect(t *testing.T) {
 		t.Errorf("held step-up signed with another key accepted: %v", err)
 	}
 }
+
+// newWebAuthnStepUp returns a step-up service whose user has one registered
+// security key.
+func newWebAuthnStepUp(t *testing.T, userID string, requireMFA bool) (*StepUpService, *softKey) {
+	t.Helper()
+	ctx := context.Background()
+	const origin = "https://localhost:8443"
+	wa, err := NewWebAuthnService(newMemWebAuthnStore(), "localhost", "Bor", []string{origin})
+	if err != nil {
+		t.Fatalf("NewWebAuthnService: %v", err)
+	}
+	key := newSoftKey(t, origin)
+	options, err := wa.BeginRegistration(ctx, userID, "alice")
+	if err != nil {
+		t.Fatalf("BeginRegistration: %v", err)
+	}
+	if _, err = wa.FinishRegistration(ctx, userID, "alice", "Desk key", key.register(t, options)); err != nil {
+		t.Fatalf("FinishRegistration: %v", err)
+	}
+	return NewStepUpService(nil, nil, "test-secret", requireMFA).WithWebAuthn(wa), key
+}
+
+func TestStepUp_WebAuthn(t *testing.T) {
+	ctx := context.Background()
+	const userID = "u1"
+	const purpose = StepUpPurposeRevealRecoveryKey
+	svc, key := newWebAuthnStepUp(t, userID, true)
+
+	if !svc.HasWebAuthn(ctx, userID) {
+		t.Error("HasWebAuthn = false for a user with a key")
+	}
+	if svc.HasWebAuthn(ctx, "nobody") {
+		t.Error("HasWebAuthn = true for a user without a key")
+	}
+
+	options, err := svc.BeginWebAuthn(ctx, userID, purpose)
+	if err != nil {
+		t.Fatalf("BeginWebAuthn: %v", err)
+	}
+	assertion := key.assert(t, options, userID)
+	token, err := svc.IssueWebAuthn(ctx, userID, purpose, assertion)
+	if err != nil {
+		t.Fatalf("IssueWebAuthn: %v", err)
+	}
+	if err = svc.Consume(token, userID, purpose); err != nil {
+		t.Errorf("token rejected: %v", err)
+	}
+	if err = svc.Consume(token, userID, purpose); !errors.Is(err, ErrStepUpTokenInvalid) {
+		t.Errorf("token consumed twice: %v", err)
+	}
+
+	// The challenge is spent: the same assertion does not verify again.
+	if _, err = svc.IssueWebAuthn(ctx, userID, purpose, assertion); !errors.Is(err, ErrStepUpInvalid) {
+		t.Errorf("replayed assertion = %v, want ErrStepUpInvalid", err)
+	}
+
+	// A failed attempt spends the challenge too.
+	options, err = svc.BeginWebAuthn(ctx, userID, purpose)
+	if err != nil {
+		t.Fatalf("BeginWebAuthn: %v", err)
+	}
+	good := key.assert(t, options, userID)
+	if _, err = svc.IssueWebAuthn(ctx, userID, purpose, corruptSignature(t, good)); !errors.Is(err, ErrStepUpInvalid) {
+		t.Errorf("corrupted assertion = %v, want ErrStepUpInvalid", err)
+	}
+	if _, err = svc.IssueWebAuthn(ctx, userID, purpose, good); !errors.Is(err, ErrStepUpInvalid) {
+		t.Errorf("assertion after a failed attempt = %v, want ErrStepUpInvalid", err)
+	}
+
+	// A challenge for one purpose does not complete another.
+	options, err = svc.BeginWebAuthn(ctx, userID, "another_purpose")
+	if err != nil {
+		t.Fatalf("BeginWebAuthn: %v", err)
+	}
+	if _, err = svc.IssueWebAuthn(ctx, userID, purpose, key.assert(t, options, userID)); !errors.Is(err, ErrStepUpInvalid) {
+		t.Errorf("assertion for another purpose = %v, want ErrStepUpInvalid", err)
+	}
+
+	// A login challenge does not complete a step-up.
+	options, err = svc.webauthn.BeginAuthentication(ctx, userID)
+	if err != nil {
+		t.Fatalf("BeginAuthentication: %v", err)
+	}
+	if _, err = svc.IssueWebAuthn(ctx, userID, purpose, key.assert(t, options, userID)); !errors.Is(err, ErrStepUpInvalid) {
+		t.Errorf("login assertion = %v, want ErrStepUpInvalid", err)
+	}
+
+	if _, err = svc.BeginWebAuthn(ctx, "nobody", purpose); !errors.Is(err, ErrStepUpWebAuthnUnavailable) {
+		t.Errorf("begin without a key = %v, want ErrStepUpWebAuthnUnavailable", err)
+	}
+	if _, err = svc.BeginWebAuthn(ctx, userID, ""); !errors.Is(err, ErrStepUpInvalid) {
+		t.Errorf("begin without a purpose = %v, want ErrStepUpInvalid", err)
+	}
+	plain := NewStepUpService(nil, nil, "test-secret", true)
+	if _, err = plain.BeginWebAuthn(ctx, userID, purpose); !errors.Is(err, ErrStepUpWebAuthnUnavailable) {
+		t.Errorf("begin without WebAuthn = %v, want ErrStepUpWebAuthnUnavailable", err)
+	}
+	if plain.HasWebAuthn(ctx, userID) {
+		t.Error("HasWebAuthn = true without WebAuthn configured")
+	}
+}
+
+// A key that only proves presence is one factor: it satisfies a step-up
+// only when the deployment does not require a second one.
+func TestStepUp_WebAuthnUserVerification(t *testing.T) {
+	ctx := context.Background()
+	const userID = "u1"
+	const purpose = StepUpPurposeRevealRecoveryKey
+	tests := []struct {
+		name       string
+		requireMFA bool
+		wantErr    bool
+	}{
+		{"second factor required", true, true},
+		{"second factor not required", false, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, key := newWebAuthnStepUp(t, userID, tt.requireMFA)
+			key.presenceOnly = true
+			options, err := svc.BeginWebAuthn(ctx, userID, purpose)
+			if err != nil {
+				t.Fatalf("BeginWebAuthn: %v", err)
+			}
+			_, err = svc.IssueWebAuthn(ctx, userID, purpose, key.assert(t, options, userID))
+			if tt.wantErr != errors.Is(err, ErrStepUpInvalid) || (!tt.wantErr && err != nil) {
+				t.Errorf("IssueWebAuthn = %v, want error %v", err, tt.wantErr)
+			}
+		})
+	}
+}

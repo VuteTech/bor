@@ -571,6 +571,9 @@ func Run(opts Options) {
 	diskEncSvc.StartJanitor(context.Background())
 
 	stepUpSvc := services.NewStepUpService(authSvc, mfaSvc, cfg.Security.JWTSecret, cfg.DiskEncryption.RequireMFAForReveal)
+	if webauthnSvc != nil {
+		stepUpSvc.WithWebAuthn(webauthnSvc)
+	}
 	diskEncHandler := api.NewDiskEncryptionHandler(diskEncSvc, stepUpSvc, cfg.Audit.AnonymizeIPs)
 	tangServersHandler := api.NewTangServersHandler(tangSvc)
 	stepUpHandler := api.NewStepUpHandler(stepUpSvc).WithExternalStepUp(authSvc.GetUser, extLogins.ResolveStepUp)
@@ -798,6 +801,7 @@ func Run(opts Options) {
 	// Step-up re-authentication: a single-use token for privileged actions
 	// (recovery-key reveal). Rate limited like the other credential endpoints.
 	mux.Handle("/api/v1/auth/step-up", authRateLimit(authMiddleware(stepUpHandler)))
+	mux.Handle("/api/v1/auth/step-up/begin", authRateLimit(authMiddleware(http.HandlerFunc(stepUpHandler.Begin))))
 	mux.Handle("/api/v1/auth/step-up/method", authMiddleware(http.HandlerFunc(stepUpHandler.Method)))
 	mux.Handle("/api/v1/auth/step-up/collect", authRateLimit(authMiddleware(http.HandlerFunc(stepUpHandler.Collect))))
 

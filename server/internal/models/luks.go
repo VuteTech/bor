@@ -185,6 +185,14 @@ type StepUpRequest struct {
 	Purpose  string `json:"purpose"`
 	Password string `json:"password"`
 	TOTPCode string `json:"totp_code,omitempty"`
+	// Assertion is the security key response to the challenge of
+	// POST /api/v1/auth/step-up/begin; it replaces password and TOTP code.
+	Assertion json.RawMessage `json:"assertion,omitempty"`
+}
+
+// StepUpBeginRequest is the body of POST /api/v1/auth/step-up/begin.
+type StepUpBeginRequest struct {
+	Purpose string `json:"purpose"`
 }
 
 // StepUpMethodResponse tells the web UI how the user re-authenticates:
@@ -192,6 +200,9 @@ type StepUpRequest struct {
 type StepUpMethodResponse struct {
 	Method string `json:"method"`
 	URL    string `json:"url,omitempty"`
+	// WebAuthn reports that the user may use a registered security key or
+	// passkey instead of the password (method "password" only).
+	WebAuthn bool `json:"webauthn,omitempty"`
 }
 
 // StepUpResponse carries the single-use step-up token.

@@ -507,8 +507,10 @@ escrowed.
    key ID or mapping name**.
 3. In the volume's actions, choose **Show recovery key...**.
 4. Enter a **Reason or ticket number** (stored in the audit event), then
-   re-authenticate: **Your password**, plus your TOTP code when your account
-   has a second factor enrolled. Click **Reveal key**. This step-up yields a
+   re-authenticate: with your security key or passkey when your account has
+   one (**Confirm with security key and reveal**), or with **Your
+   password**, plus your TOTP code when your account has an authenticator
+   app enrolled (**Reveal key**). This step-up yields a
    single-use token valid for 5 minutes; a logged-in browser session alone is
    not enough.
 5. Read the key to the user. It is hidden again after two minutes.
@@ -521,7 +523,9 @@ details on the [Nodes](../user-guide/nodes.md) page. **Rotate now**
 requests an immediate rotation.
 
 With `BOR_ESCROW_REQUIRE_MFA=true` (default), a user without an enrolled
-second factor cannot reveal keys. The reveal response is sent with
+second factor cannot reveal keys. An authenticator app or a security key
+with a PIN or fingerprint both count (see
+[Step-up authentication](../configuration/mfa.md#step-up-authentication)). The reveal response is sent with
 `Cache-Control: no-store`.
 
 ## Recovery-key lifecycle and retention

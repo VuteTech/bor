@@ -144,7 +144,7 @@ not include PKCS#11 support**. See
 | TOTP secret at rest | AES-256-GCM, random 96-bit nonce per secret; key derived with HKDF-SHA256 from `BOR_MFA_SECRET` (environment only), or from `jwt_secret` when that is unset | `services` |
 | Backup codes | 8 codes, each 40 bits from `crypto/rand` (shown as `XXXXX-XXXXX`), stored as bcrypt hashes (library default cost 10), single use | `services` |
 | WebAuthn / FIDO2 | Enabled only when `webauthn.rpid` is set. User verification `preferred`; no attestation requested (the authenticator model is not verified); credential algorithms are the `go-webauthn` library defaults (ECDSA, RSA and EdDSA COSE algorithms); signature counter stored and checked; ceremony state held server-side for 5 minutes | `services` |
-| Step-up re-authentication | Required to reveal a LUKS recovery key: password plus a TOTP code when `BOR_ESCROW_REQUIRE_MFA` is true (default) | `services` |
+| Step-up re-authentication | Required to reveal a LUKS recovery key: password plus a TOTP code, or a WebAuthn assertion with user verification, when `BOR_ESCROW_REQUIRE_MFA` is true (default) | `services` |
 
 See [Multi-factor authentication](../configuration/mfa.md) for setup.
 

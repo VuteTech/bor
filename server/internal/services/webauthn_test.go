@@ -145,6 +145,9 @@ type softKey struct {
 	credID []byte
 	origin string
 	count  uint32
+	// presenceOnly answers assertions without verifying the user, as a key
+	// without a PIN does.
+	presenceOnly bool
 }
 
 const softKeyCredIDLen = 32
@@ -243,7 +246,11 @@ func (k *softKey) assert(t *testing.T, optionsJSON []byte, userID string) []byte
 	rpIDHash := sha256.Sum256([]byte(ca.Response.RelyingPartyID))
 	k.count++
 	authData := append([]byte{}, rpIDHash[:]...)
-	authData = append(authData, 0x05) // user present, user verified
+	flags := byte(0x05) // user present, user verified
+	if k.presenceOnly {
+		flags = 0x01
+	}
+	authData = append(authData, flags)
 	authData = binary.BigEndian.AppendUint32(authData, k.count)
 	clientData := k.clientData(t, "webauthn.get", ca.Response.Challenge)
 	cdHash := sha256.Sum256(clientData)

@@ -246,10 +246,39 @@ export async function issueStepUp(
   });
 }
 
+/**
+ * Starts a security key re-authentication for purpose and returns the
+ * WebAuthn request options for the browser.
+ */
+export async function beginStepUp(purpose: string): Promise<{ publicKey: unknown }> {
+  return apiRequest<{ publicKey: unknown }>("/api/v1/auth/step-up/begin", {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ purpose }),
+  });
+}
+
+/**
+ * Completes a security key re-authentication with the assertion the
+ * browser produced for beginStepUp and returns a single-use token.
+ */
+export async function issueStepUpWithKey(
+  purpose: string,
+  assertion: unknown,
+): Promise<{ token: string; expires_in: number }> {
+  return apiRequest<{ token: string; expires_in: number }>("/api/v1/auth/step-up", {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ purpose, assertion }),
+  });
+}
+
 export interface StepUpMethod {
   /** "password": password (+ TOTP); "redirect": identity provider popup. */
   method: "password" | "redirect";
   url?: string;
+  /** A registered security key or passkey may replace the password. */
+  webauthn?: boolean;
 }
 
 /** Tells how the signed-in user re-authenticates for purpose. */
