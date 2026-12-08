@@ -356,3 +356,29 @@ func (r *PolicyBindingRepository) CountByState(ctx context.Context) (map[string]
 	}
 	return counts, rows.Err()
 }
+
+// SharedNodeCounts returns, for every node group that has at least one
+// node in common with groupID, the number of nodes they share. The entry
+// for groupID itself is its own size.
+func (r *PolicyBindingRepository) SharedNodeCounts(ctx context.Context, groupID string) (map[string]int, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT CAST(b.node_group_id AS TEXT), COUNT(*)
+		FROM node_group_members a
+		JOIN node_group_members b ON b.node_id = a.node_id
+		WHERE CAST(a.node_group_id AS TEXT) = $1
+		GROUP BY b.node_group_id`, groupID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count shared nodes: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	counts := make(map[string]int)
+	for rows.Next() {
+		var id string
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, fmt.Errorf("failed to scan shared node count: %w", err)
+		}
+		counts[id] = n
+	}
+	return counts, rows.Err()
+}

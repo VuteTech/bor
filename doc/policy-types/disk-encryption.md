@@ -385,6 +385,9 @@ are bound:
   `recovery.escrow` are **OR-ed**.
 - `recovery.rotationIntervalDays` takes the **smallest non-zero** value.
 - Every other setting comes from the **highest-priority** policy that sets it.
+  When policies of the **same** priority set it differently, the setting
+  stays unset on the node and on the server, and both policies report an
+  **Error** for it.
 - **Tang server lists are not merged**: the highest-priority list wins
   entirely, because a union would silently widen who can unlock the disk.
 

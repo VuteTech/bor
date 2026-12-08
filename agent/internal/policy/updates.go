@@ -19,6 +19,8 @@ import (
 	"github.com/VuteTech/Bor/agent/internal/systemd"
 	"github.com/VuteTech/Bor/agent/internal/updates"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -53,13 +55,19 @@ type UpdatesDesired struct {
 	Mode   pb.UpdatesMode
 	ModeBy macSource
 
-	Schedule         *pb.UpdatesSchedule
-	ScheduleBy       macSource
-	ScheduleConflict *macSource
+	// Schedule is nil when no policy sets one or when policies of the
+	// same priority set different ones (see Conflicts).
+	Schedule   *pb.UpdatesSchedule
+	ScheduleBy macSource
 
-	// The reboot rule comes from one policy as a whole.
+	// The reboot rule comes from one policy as a whole; nil when policies
+	// of the same priority give different rules that reboot equally often.
 	Reboot   *pb.UpdatesReboot
 	RebootBy macSource
+
+	// Conflicts lists the settings policies of the same priority set
+	// differently. Nothing is applied for them.
+	Conflicts []prioritymerge.Conflict
 
 	// Holds maps a pattern to the first policy that lists it (union).
 	Holds        map[string]macSource
@@ -136,12 +144,50 @@ func sortUpdatesEntries(entries []UpdatesEntry) []UpdatesEntry {
 	return sorted
 }
 
+// conflict returns the conflict about one setting, nil without one.
+func (d *UpdatesDesired) conflict(schema, key string) *prioritymerge.Conflict {
+	for i := range d.Conflicts {
+		if d.Conflicts[i].Schema == schema && d.Conflicts[i].Key == key {
+			return &d.Conflicts[i]
+		}
+	}
+	return nil
+}
+
+// updatesConflictItem returns the item of a policy for a setting in
+// conflict: an error for the policies in the conflict, inapplicable for
+// policies of a lower priority.
+func updatesConflictItem(c *prioritymerge.Conflict, policyID string) *pb.ComplianceItemResult {
+	if c.Involves(policyID) {
+		return macItem(c.Schema, c.Key, pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, c.Message())
+	}
+	return macItem(c.Schema, c.Key, pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
+		fmt.Sprintf("overridden by policies of a higher priority (%d) that are in conflict; nothing is applied", c.Priority))
+}
+
 // MergeUpdatesPolicies merges bound policies by binding priority: the
 // highest priority wins every key; on equal priority the mode that
-// installs more and the reboot rule that reboots more win, holds are a
-// union, and two schedules are a conflict.
+// installs more and the reboot rule that reboots more win, and holds are
+// a union. Different schedules, different firmware refresh settings and
+// different reboot rules that reboot equally often are a conflict at
+// equal priority: nothing is applied for them.
 func MergeUpdatesPolicies(entries []UpdatesEntry) *UpdatesDesired {
 	d := &UpdatesDesired{Holds: map[string]macSource{}, InstallEngine: true}
+	schedules := prioritymerge.New(updatesItemSchedule, func(a, b *pb.UpdatesSchedule) bool { return proto.Equal(a, b) })
+	reboots := prioritymerge.New(updatesItemReboot, func(a, b *pb.UpdatesReboot) bool { return proto.Equal(a, b) })
+	firmware := prioritymerge.New(updatesItemFirmware, func(a, b bool) bool { return a == b })
+	// The reboot rules of the highest priority that reboot most often
+	// contend; rebootTop is that priority and rebootRank that rank.
+	var rebootTop int32
+	rebootRank := 0
+	for _, e := range entries {
+		if r := e.Policy.GetReboot(); r != nil && r.GetPolicy() != pb.UpdatesRebootPolicy_UPDATES_REBOOT_UNSPECIFIED {
+			rank := updatesRebootRank(r.GetPolicy())
+			if rebootRank == 0 || e.Priority > rebootTop || (e.Priority == rebootTop && rank > rebootRank) {
+				rebootTop, rebootRank = e.Priority, rank
+			}
+		}
+	}
 	for _, e := range sortUpdatesEntries(entries) {
 		p := e.Policy
 		if p == nil {
@@ -154,17 +200,11 @@ func MergeUpdatesPolicies(entries []UpdatesEntry) *UpdatesDesired {
 			}
 		}
 		if s := p.GetSchedule(); s != nil && s.GetOnCalendar() != "" {
-			switch {
-			case d.Schedule == nil:
-				d.Schedule, d.ScheduleBy = s, src
-			case d.ScheduleBy.Priority == e.Priority && d.Schedule.GetOnCalendar() != s.GetOnCalendar() && d.ScheduleConflict == nil:
-				c := src
-				d.ScheduleConflict = &c
-			}
+			schedules.Set("schedule", src, s)
 		}
 		if r := p.GetReboot(); r != nil && r.GetPolicy() != pb.UpdatesRebootPolicy_UPDATES_REBOOT_UNSPECIFIED {
-			if d.Reboot == nil || (d.RebootBy.Priority == e.Priority && updatesRebootRank(r.GetPolicy()) > updatesRebootRank(d.Reboot.GetPolicy())) {
-				d.Reboot, d.RebootBy = r, src
+			if e.Priority == rebootTop && updatesRebootRank(r.GetPolicy()) == rebootRank {
+				reboots.Set("reboot", src, r)
 			}
 		}
 		for _, h := range p.GetHold() {
@@ -185,15 +225,26 @@ func MergeUpdatesPolicies(entries []UpdatesEntry) *UpdatesDesired {
 			d.Offline = true
 		}
 		if fw := p.GetFirmware(); fw != nil {
-			if fw.RefreshMetadata != nil && d.FirmwareRefresh == nil {
-				v := fw.GetRefreshMetadata()
-				d.FirmwareRefresh, d.FirmwareRefreshBy = &v, src
+			if fw.RefreshMetadata != nil {
+				firmware.Set("refresh", src, fw.GetRefreshMetadata())
 			}
 			if fw.GetReportPending() {
 				d.FirmwareReport = true
 			}
 		}
 	}
+	if v, by, ok := schedules.Lookup("schedule"); ok {
+		d.Schedule, d.ScheduleBy = v, by
+	}
+	if v, by, ok := reboots.Lookup("reboot"); ok {
+		d.Reboot, d.RebootBy = v, by
+	}
+	if v, by, ok := firmware.Lookup("refresh"); ok {
+		d.FirmwareRefresh, d.FirmwareRefreshBy = &v, by
+	}
+	d.Conflicts = append(d.Conflicts, schedules.Conflicts()...)
+	d.Conflicts = append(d.Conflicts, reboots.Conflicts()...)
+	d.Conflicts = append(d.Conflicts, firmware.Conflicts()...)
 	return d
 }
 
@@ -873,7 +924,7 @@ func (s *updatesSyncer) compliance(e UpdatesEntry) UpdatesPolicyResult {
 		_, _, note := s.timersWanted()
 		switch {
 		case s.desired.ModeBy.ID != e.ID && s.desired.Mode != m:
-			items = append(items, macItem(updatesItemMode, "mode", na, "overridden by policy "+s.desired.ModeBy.label()))
+			items = append(items, macItem(updatesItemMode, "mode", na, "overridden by policy "+s.desired.ModeBy.Label()))
 		case !s.p.Installed:
 			items = append(items, macItem(updatesItemMode, "mode", na, "the engine is not installed"))
 		case s.configErr != "":
@@ -890,14 +941,10 @@ func (s *updatesSyncer) compliance(e UpdatesEntry) UpdatesPolicyResult {
 	// Schedule.
 	if sch := p.GetSchedule(); sch != nil && sch.GetOnCalendar() != "" {
 		switch {
-		case s.desired.ScheduleConflict != nil && (s.desired.ScheduleConflict.ID == e.ID || s.desired.ScheduleBy.ID == e.ID):
-			other := s.desired.ScheduleBy
-			if other.ID == e.ID {
-				other = *s.desired.ScheduleConflict
-			}
-			items = append(items, macItem(updatesItemSchedule, "schedule", errSt, conflictMessage(macSource{ID: e.ID, Name: e.Name, Priority: e.Priority}, other)))
-		case s.desired.ScheduleBy.ID != e.ID:
-			items = append(items, macItem(updatesItemSchedule, "schedule", na, "overridden by policy "+s.desired.ScheduleBy.label()))
+		case s.desired.conflict(updatesItemSchedule, "schedule") != nil:
+			items = append(items, updatesConflictItem(s.desired.conflict(updatesItemSchedule, "schedule"), e.ID))
+		case s.desired.ScheduleBy.ID != e.ID && !proto.Equal(s.desired.Schedule, sch):
+			items = append(items, macItem(updatesItemSchedule, "schedule", na, "overridden by policy "+s.desired.ScheduleBy.Label()))
 		case s.mode() == updates.ModeKeep || s.mode() == updates.ModeOff:
 			items = append(items, macItem(updatesItemSchedule, "schedule", na, "no engine run is scheduled in this mode"))
 		case !s.p.Installed:
@@ -913,8 +960,10 @@ func (s *updatesSyncer) compliance(e UpdatesEntry) UpdatesPolicyResult {
 	if r := p.GetReboot(); r != nil && r.GetPolicy() != pb.UpdatesRebootPolicy_UPDATES_REBOOT_UNSPECIFIED {
 		word := strings.ToLower(strings.ReplaceAll(strings.TrimPrefix(r.GetPolicy().String(), "UPDATES_REBOOT_"), "_", " "))
 		switch {
-		case s.desired.RebootBy.ID != e.ID:
-			items = append(items, macItem(updatesItemReboot, "reboot", na, "overridden by policy "+s.desired.RebootBy.label()))
+		case s.desired.conflict(updatesItemReboot, "reboot") != nil:
+			items = append(items, updatesConflictItem(s.desired.conflict(updatesItemReboot, "reboot"), e.ID))
+		case s.desired.RebootBy.ID != e.ID && !proto.Equal(s.desired.Reboot, r):
+			items = append(items, macItem(updatesItemReboot, "reboot", na, "overridden by policy "+s.desired.RebootBy.Label()))
 		case !s.opts.AllowReboot && r.GetPolicy() != pb.UpdatesRebootPolicy_UPDATES_REBOOT_NEVER:
 			items = append(items, macItem(updatesItemReboot, "reboot", na, "policy reboots are disabled in the agent configuration (updates.allow_reboot)"))
 		default:
@@ -982,8 +1031,10 @@ func (s *updatesSyncer) compliance(e UpdatesEntry) UpdatesPolicyResult {
 		if fw.RefreshMetadata != nil {
 			word := "refresh timer " + enabledWord(fw.GetRefreshMetadata())
 			switch {
-			case s.desired.FirmwareRefreshBy.ID != e.ID:
-				items = append(items, macItem(updatesItemFirmware, "refresh", na, "overridden by policy "+s.desired.FirmwareRefreshBy.label()))
+			case s.desired.conflict(updatesItemFirmware, "refresh") != nil:
+				items = append(items, updatesConflictItem(s.desired.conflict(updatesItemFirmware, "refresh"), e.ID))
+			case s.desired.FirmwareRefreshBy.ID != e.ID && (s.desired.FirmwareRefresh == nil || *s.desired.FirmwareRefresh != fw.GetRefreshMetadata()):
+				items = append(items, macItem(updatesItemFirmware, "refresh", na, "overridden by policy "+s.desired.FirmwareRefreshBy.Label()))
 			case s.firmwareErr == "fwupd is not installed":
 				items = append(items, macItem(updatesItemFirmware, "refresh", na, s.firmwareErr))
 			case s.firmwareErr != "":

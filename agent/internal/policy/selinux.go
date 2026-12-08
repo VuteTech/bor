@@ -900,7 +900,7 @@ func (s *selinuxSyncer) compliance(e SelinuxEntry) SelinuxPolicyResult {
 		case !s.opts.AllowModeChange:
 			items = append(items, macItem(selinuxItemMode, "mode", na, "mode changes are disabled in the agent configuration (selinux.allow_mode_change)"))
 		case s.desired.ModeBy.ID != e.ID && s.desired.Mode != m:
-			items = append(items, macItem(selinuxItemMode, "mode", na, "overridden by policy "+s.desired.ModeBy.label()))
+			items = append(items, macItem(selinuxItemMode, "mode", na, "overridden by policy "+s.desired.ModeBy.Label()))
 		case s.modeErr != "":
 			items = append(items, macItem(selinuxItemMode, "mode", errSt, s.modeErr))
 		case s.enforcing != want:
@@ -920,7 +920,7 @@ func (s *selinuxSyncer) compliance(e SelinuxEntry) SelinuxPolicyResult {
 		case d.Conflict != nil:
 			items = append(items, macItem(selinuxItemBoolean, name, errSt, conflictMessage(d.By, *d.Conflict)))
 		case d.By.ID != e.ID && d.Value != b.GetValue():
-			items = append(items, macItem(selinuxItemBoolean, name, na, "overridden by policy "+d.By.label()))
+			items = append(items, macItem(selinuxItemBoolean, name, na, "overridden by policy "+d.By.Label()))
 		default:
 			cur, exists := s.booleans[name]
 			switch {
@@ -957,7 +957,7 @@ func (s *selinuxSyncer) compliance(e SelinuxEntry) SelinuxPolicyResult {
 		case d.Conflict != nil:
 			items = append(items, macItem(selinuxItemModule, name, errSt, conflictMessage(d.By, *d.Conflict)))
 		case d.By.ID != e.ID && d.Enabled != m.GetEnabled():
-			items = append(items, macItem(selinuxItemModule, name, na, "overridden by policy "+d.By.label()))
+			items = append(items, macItem(selinuxItemModule, name, na, "overridden by policy "+d.By.Label()))
 		case s.moduleAbsent[name]:
 			items = append(items, macItem(selinuxItemModule, name, na, "module is not installed on this node"))
 		default:
@@ -986,7 +986,7 @@ func (s *selinuxSyncer) compliance(e SelinuxEntry) SelinuxPolicyResult {
 		case d.Conflict != nil:
 			items = append(items, macItem(selinuxItemCustom, modName, errSt, conflictMessage(d.By, *d.Conflict)))
 		case d.By.ID != e.ID && d.CIL != c.GetCil():
-			items = append(items, macItem(selinuxItemCustom, modName, na, "overridden by policy "+d.By.label()))
+			items = append(items, macItem(selinuxItemCustom, modName, na, "overridden by policy "+d.By.Label()))
 		case s.installed[modName]:
 			items = append(items, macItem(selinuxItemCustom, modName, ok, "installed"))
 		default:
@@ -1004,7 +1004,7 @@ func (s *selinuxSyncer) compliance(e SelinuxEntry) SelinuxPolicyResult {
 		case d.Conflict != nil:
 			items = append(items, macItem(selinuxItemFContext, fc.GetPathRegex(), errSt, conflictMessage(d.By, *d.Conflict)))
 		case d.By.ID != e.ID && d.Type != fc.GetType():
-			items = append(items, macItem(selinuxItemFContext, fc.GetPathRegex(), na, "overridden by policy "+d.By.label()))
+			items = append(items, macItem(selinuxItemFContext, fc.GetPathRegex(), na, "overridden by policy "+d.By.Label()))
 		case s.installed[selinuxFileContextsModule]:
 			items = append(items, macItem(selinuxItemFContext, fc.GetPathRegex(), ok, fc.GetType()))
 		default:
@@ -1024,7 +1024,7 @@ func (s *selinuxSyncer) compliance(e SelinuxEntry) SelinuxPolicyResult {
 		case d.Conflict != nil:
 			items = append(items, macItem(selinuxItemLogin, login, errSt, conflictMessage(d.By, *d.Conflict)))
 		case d.By.ID != e.ID && (d.Seuser != l.GetSeuser() || d.Range != l.GetRange()):
-			items = append(items, macItem(selinuxItemLogin, login, na, "overridden by policy "+d.By.label()))
+			items = append(items, macItem(selinuxItemLogin, login, na, "overridden by policy "+d.By.Label()))
 		case s.loginErr[login] != "":
 			items = append(items, macItem(selinuxItemLogin, login, errSt, s.loginErr[login]))
 		default:

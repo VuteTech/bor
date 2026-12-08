@@ -270,3 +270,9 @@ func ContentJSON(spec *exportpb.PolicySpec) (string, error) {
 	}
 	return string(b), nil
 }
+
+// NewContentMessage returns an empty content message of a policy type, or
+// nil for an unknown type.
+func NewContentMessage(policyType string) proto.Message {
+	return newContentMessage(policyType)
+}

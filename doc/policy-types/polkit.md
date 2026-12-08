@@ -97,8 +97,12 @@ Points to keep in mind:
   `50-default.rules`). A Bor file named `050-...` sorts before `49-...`,
   while `500-...` sorts after `50-default.rules`. Check the combined order
   with the command in [Verify on the node](#verify-on-the-node).
-- Two policies with the same priority are ordered by their IDs. Avoid
-  equal priorities for policies that match the same actions.
+- Two policies with the same priority are ordered by their IDs, which is
+  arbitrary. When such policies decide the same action differently (the
+  same action ID, or an action under a prefix of the other policy, with
+  another result, subject or condition), both report an **Error** naming
+  the action. Both files stay in place, because removing one could open
+  the action to everybody; give one binding another priority.
 - Within one policy, rules run in the order they appear in the editor.
   Putting an allow rule and the matching deny rule into the **same**
   policy is the most predictable way to build "allow these users, deny

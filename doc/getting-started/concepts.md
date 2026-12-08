@@ -129,15 +129,30 @@ to any of its groups.
 ## How several policies of the same type are combined
 
 A node often receives more than one policy of the same type. The agent always
-merges them into one result per type, but the merge rules differ by type:
+merges them into one result per type. One rule holds for every type:
+
+- For a setting that takes one value, the policy with the **higher** binding
+  priority wins.
+- When two policies with the **same** priority set the same setting to
+  different values, the agent does not pick a winner. Nothing is applied for
+  that setting, and both policies report an **Error** on the Compliance page
+  with the message `conflicting values from policies "A" and "B" at the same
+  priority N; raise one binding's priority`. All other settings of the two
+  policies still apply.
+- The web UI warns about such a conflict before you save a binding, enable
+  it or release a policy; see
+  [Priority and conflicts](../user-guide/bindings.md#priority-and-conflicts).
+
+What counts as one setting, and what is combined instead, differs by type:
 
 | Policy types | How the agent combines them |
 |--------------|-----------------------------|
-| Firefox, Thunderbird, Chrome, Microsoft Edge | The policies are merged into one managed file. Settings that only one policy sets are combined; list settings are appended. When two policies set the same single-value setting, the result is not ordered by priority, so avoid binding conflicting values of the same setting to one node. |
-| KDE Plasma (KConfig) | Entries from all policies are merged into the managed configuration files. |
-| Dconf | Policies are applied in ascending priority order, so for the same key the policy with the higher binding priority wins. Keys that lost are reported as overridden in compliance. |
-| Package, Flatpak apps, Firewall | Merged in priority order; where two policies disagree, the higher-priority policy wins (for example the package state and version, or a Flatpak remote of the same name). |
-| Polkit | Each policy becomes its own rules file whose name starts with the zero-padded priority (`000-bor-...rules`). polkitd evaluates files in name order and the first matching rule wins, so a lower priority number is evaluated first. |
+| Firefox, Thunderbird, Chrome, Microsoft Edge | The policies are merged into one managed file, setting by setting. Lists (extensions, bookmarks, URL lists) are the union of all policies, whatever their priority. |
+| KDE Plasma (KConfig) | Each key of the managed configuration files is one setting. URL restriction rules and hidden applications are combined. |
+| Dconf | Each schema, path and key is one setting. Keys that lost to a higher priority are reported as overridden. |
+| Package, Flatpak apps | Each package, repository, remote and application is one setting. |
+| Firewall | Services, ports and rules of a zone are combined; the zone target is one setting. |
+| Polkit | Each policy becomes its own rules file whose name starts with the zero-padded priority (`000-bor-...rules`). polkitd evaluates files in name order and the first matching rule wins, so here the **lower** priority number is evaluated first. Two policies of the same priority that decide the same action differently both report an Error; both files stay in place. |
 
 The policy type pages describe the details for each type.
 

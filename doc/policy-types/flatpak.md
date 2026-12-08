@@ -254,6 +254,10 @@ of binding priority:
   them.
 - **Installation name**, **Update interval** and **Operation timeout** come
   from the highest-priority policy that sets them.
+- When policies of the **same** priority define a remote, an application
+  or one of those three settings differently, it is left out and both
+  policies report an **Error** for it. A remote or an application the
+  agent set up earlier is removed again until the conflict is resolved.
 
 ## Compliance
 

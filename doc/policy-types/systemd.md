@@ -541,7 +541,8 @@ merged on its own:
   about its activity.
 - **Timer settings** are one block: the highest-priority policy that sets
   any timer setting provides the whole block; other policies' timer
-  settings for that unit are ignored.
+  settings for that unit are ignored. Two different blocks at the same
+  priority are a conflict.
 - **Service settings** are merged **directive by directive**: for each
   directive the highest-priority policy that sets it wins. **Environment**
   entries are a union keyed by variable name, the higher priority winning
@@ -554,6 +555,11 @@ merged on its own:
   a task name provides the whole task; the other policies report that
   task as overridden. Two policies defining the identical task are both
   compliant.
+- **Conflicts**: when policies of the same priority give a timer block, a
+  service directive, an environment variable, a raw directive or a task
+  different values, it is not applied, and both policies report an
+  **Error** for the unit or the task that names the setting. Enablement
+  and activity never conflict, because the more restrictive value wins.
 - **The preset file** is written when any policy asks for it, from the
   merged enablement of every unit.
 

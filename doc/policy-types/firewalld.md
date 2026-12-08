@@ -226,7 +226,9 @@ merges each group into one zone file:
 - **Booleans** (`masquerade`, `icmpBlockInversion`) are **OR-ed**: if any
   policy turns them on, they are on.
 - **Target** is taken from the policy with the **highest binding priority**
-  that sets a target other than `default`.
+  that sets a target other than `default`. When policies of the **same**
+  priority set different targets for a zone, no target is written and both
+  policies report an **Error**.
 
 Because lists are unioned, one policy cannot remove a service that another
 policy allows. To restrict a zone, make sure no other bound policy allows the

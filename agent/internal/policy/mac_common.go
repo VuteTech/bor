@@ -7,12 +7,12 @@ package policy
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"math"
 	"sort"
 	"strings"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 )
 
 // MacDrift is a mandatory access control state a reconcile pass found
@@ -81,19 +81,14 @@ func rollupMacItems(items []*pb.ComplianceItemResult, noneMsg, inapplicableMsg s
 }
 
 // macSource identifies the policy a merged value came from.
-type macSource struct {
-	ID       string
-	Name     string
-	Priority int32
-}
-
-func (s macSource) label() string {
-	return fmt.Sprintf("%q (priority %d)", s.Name, s.Priority)
-}
+type macSource = prioritymerge.Source
 
 // conflictMessage describes an equal-priority conflict.
 func conflictMessage(a, b macSource) string {
-	return fmt.Sprintf("conflicting values from policies %q and %q at the same priority %d; raise one binding's priority", a.Name, b.Name, a.Priority)
+	if b.Name < a.Name {
+		a, b = b, a
+	}
+	return prioritymerge.Message(a.Priority, a.Name, b.Name)
 }
 
 // sortedKeys returns map keys in order.

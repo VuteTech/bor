@@ -89,3 +89,54 @@ export async function deleteBinding(id: string): Promise<void> {
     headers: authHeaders(),
   });
 }
+
+/* ── Conflicts between policies of equal priority ── */
+
+/** Another policy that sets at least one key differently on the same nodes
+ *  at the same priority. Agents apply neither value for such a key. */
+export interface BindingConflict {
+  policy_id: string;
+  policy_name: string;
+  group_id: string;
+  group_name: string;
+  priority: number;
+  /** Empty when the settings of this policy type cannot be compared. */
+  keys: string[];
+  affected_nodes: number;
+  /** Set in an import preview: the policy comes from the bundle itself. */
+  in_bundle?: boolean;
+}
+
+export interface BindingConflictCheck {
+  policy_id: string;
+  group_id: string;
+  priority: number;
+  /** The binding being edited, which never conflicts with itself. */
+  exclude_binding_id?: string;
+}
+
+export async function fetchBindingConflicts(check: BindingConflictCheck): Promise<BindingConflict[]> {
+  const params = new URLSearchParams({
+    policy_id: check.policy_id,
+    group_id: check.group_id,
+    priority: String(check.priority),
+  });
+  if (check.exclude_binding_id) params.set("exclude_binding_id", check.exclude_binding_id);
+  return apiRequest<BindingConflict[]>(`/api/v1/policy-bindings/conflicts?${params.toString()}`, {
+    headers: authHeaders(),
+  });
+}
+
+/** The checks to run before a policy is released: one per enabled binding. */
+export async function enabledBindingChecks(policyIds: string[]): Promise<BindingConflictCheck[]> {
+  const wanted = new Set(policyIds);
+  const bindings = await fetchBindings();
+  return bindings
+    .filter((b) => wanted.has(b.policy_id) && b.state === "enabled")
+    .map((b) => ({
+      policy_id: b.policy_id,
+      group_id: b.group_id,
+      priority: b.priority,
+      exclude_binding_id: b.id,
+    }));
+}

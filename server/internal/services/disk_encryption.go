@@ -13,7 +13,6 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -21,8 +20,10 @@ import (
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/escrow"
 	"github.com/VuteTech/Bor/server/internal/models"
+	"github.com/VuteTech/Bor/server/pkg/diskencmerge"
 	auditpb "github.com/VuteTech/Bor/server/pkg/grpc/audit"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -293,75 +294,13 @@ func validateTangURL(u string) error {
 // ─── Effective policy merge ─────────────────────────────────────────────
 
 // MergeDiskEncryptionPolicies merges bound DiskEncryption policies into one
-// effective configuration (policies sorted by ascending priority; the last
-// writer wins for "highest-priority" semantics). require_* and
-// recovery.escrow are OR-ed; rotation_interval_days takes the smallest
-// non-zero value; everything else comes from the highest-priority policy
-// that sets it. Tang server lists are NOT unioned.
-func MergeDiskEncryptionPolicies(policies []*pb.DiskEncryptionPolicy) *pb.DiskEncryptionPolicy {
-	if len(policies) == 0 {
-		return nil
-	}
-	out := &pb.DiskEncryptionPolicy{}
-	var smallestRotation *uint32
-	for _, p := range policies {
-		if p == nil {
-			continue
-		}
-		out.RequireEncryption = out.RequireEncryption || p.GetRequireEncryption()
-		out.RequireTpm2 = out.RequireTpm2 || p.GetRequireTpm2()
-		out.RequireSecureBoot = out.RequireSecureBoot || p.GetRequireSecureBoot()
-		if p.GetVolumeScope() != pb.LuksVolumeScope_LUKS_VOLUME_SCOPE_UNSPECIFIED {
-			out.VolumeScope = p.GetVolumeScope()
-			out.Mountpoints = p.GetMountpoints()
-		}
-		if p.GetMinVolumeKeyBits() != 0 {
-			out.MinVolumeKeyBits = p.GetMinVolumeKeyBits()
-		}
-		if len(p.GetAllowedCiphers()) > 0 {
-			out.AllowedCiphers = p.GetAllowedCiphers()
-		}
-		if p.GetTpm2() != nil {
-			out.Tpm2 = p.GetTpm2()
-		}
-		if p.GetTang() != nil {
-			out.Tang = p.GetTang()
-		}
-		if rec := p.GetRecovery(); rec != nil {
-			if out.Recovery == nil {
-				out.Recovery = &pb.RecoveryKeyPolicy{}
-			}
-			out.Recovery.Escrow = out.Recovery.Escrow || rec.GetEscrow()
-			if rec.RotationIntervalDays != nil {
-				d := rec.GetRotationIntervalDays()
-				if d != 0 && (smallestRotation == nil || d < *smallestRotation) {
-					smallestRotation = &d
-				}
-			}
-			if rec.RotateAfterReveal != nil {
-				v := rec.GetRotateAfterReveal()
-				out.Recovery.RotateAfterReveal = &v
-			}
-			if rec.ServerAssistedRotation != nil {
-				v := rec.GetServerAssistedRotation()
-				out.Recovery.ServerAssistedRotation = &v
-			}
-		}
-		if p.GetPassphraseMode() != pb.PassphraseMode_PASSPHRASE_MODE_UNSPECIFIED {
-			out.PassphraseMode = p.GetPassphraseMode()
-		}
-		if p.GetInitramfsMode() != pb.InitramfsMode_INITRAMFS_MODE_UNSPECIFIED {
-			out.InitramfsMode = p.GetInitramfsMode()
-		}
-		if p.AdoptExisting != nil {
-			v := p.GetAdoptExisting()
-			out.AdoptExisting = &v
-		}
-	}
-	if out.Recovery != nil && smallestRotation != nil {
-		out.Recovery.RotationIntervalDays = smallestRotation
-	}
-	return out
+// effective configuration with the merge the agent uses, so that the
+// server and the node agree on what is in force. A setting that policies
+// of the same binding priority set differently stays unset on both sides;
+// the agent reports the conflict on those policies.
+func MergeDiskEncryptionPolicies(sources []diskencmerge.Source) *pb.DiskEncryptionPolicy {
+	merged, _ := diskencmerge.Merge(sources)
+	return merged
 }
 
 // EffectiveRotationIntervalDays resolves the rotation interval of a merged
@@ -517,16 +456,17 @@ func (s *DiskEncryptionService) effectivePolicyForNode(ctx context.Context, node
 	if len(matched) == 0 {
 		return nil, nil
 	}
-	// Ascending priority: the merge lets later (higher-priority) policies win.
-	sort.SliceStable(matched, func(i, j int) bool { return matched[i].Priority < matched[j].Priority })
-	parsed := make([]*pb.DiskEncryptionPolicy, 0, len(matched))
+	parsed := make([]diskencmerge.Source, 0, len(matched))
 	for _, p := range matched {
 		var dp pb.DiskEncryptionPolicy
 		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal([]byte(p.Content), &dp); err != nil {
 			log.Printf("WARNING: disk_encryption: skipping unparsable policy %s: %v", p.ID, err)
 			continue
 		}
-		parsed = append(parsed, &dp)
+		parsed = append(parsed, diskencmerge.Source{
+			Source: prioritymerge.Source{ID: p.ID, Name: p.Name, Priority: int32(p.Priority)}, //nolint:gosec // priority fits in int32
+			Policy: &dp,
+		})
 	}
 	return MergeDiskEncryptionPolicies(parsed), nil
 }

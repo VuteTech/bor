@@ -24,7 +24,7 @@ func TestSyncEdgeFromProto_SinglePolicy(t *testing.T) {
 		HomepageIsNewTabPage: &homepageIsNewTab,
 	}
 
-	if syncErr := SyncEdgeFromProto([]*pb.EdgePolicy{pol}, []string{managedDir}); syncErr != nil {
+	if _, syncErr := SyncEdgeFromProto(browserTestEntries([]*pb.EdgePolicy{pol}), []string{managedDir}); syncErr != nil {
 		t.Fatal(syncErr)
 	}
 
@@ -60,7 +60,7 @@ func TestSyncEdgeFromProto_MultiplePolicies(t *testing.T) {
 		{HomepageIsNewTabPage: &homepageIsNewTab, TrackingPrevention: &trackingPrevention},
 	}
 
-	if syncErr := SyncEdgeFromProto(policies, []string{managedDir}); syncErr != nil {
+	if _, syncErr := SyncEdgeFromProto(browserTestEntries(policies), []string{managedDir}); syncErr != nil {
 		t.Fatal(syncErr)
 	}
 
@@ -91,7 +91,7 @@ func TestSyncEdgeFromProto_EmptyInput(t *testing.T) {
 	dir := t.TempDir()
 	managedDir := filepath.Join(dir, "policies", "managed")
 
-	if err := SyncEdgeFromProto(nil, []string{managedDir}); err != nil {
+	if _, err := SyncEdgeFromProto(browserTestEntries([]*pb.EdgePolicy(nil)), []string{managedDir}); err != nil {
 		t.Fatalf("SyncEdgeFromProto with nil policies failed: %v", err)
 	}
 
@@ -108,7 +108,7 @@ func TestSyncEdgeFromProto_WritesFile(t *testing.T) {
 	homepageLoc := "https://example.com"
 	pol := &pb.EdgePolicy{HomepageLocation: &homepageLoc}
 
-	if syncErr := SyncEdgeFromProto([]*pb.EdgePolicy{pol}, []string{managedDir}); syncErr != nil {
+	if _, syncErr := SyncEdgeFromProto(browserTestEntries([]*pb.EdgePolicy{pol}), []string{managedDir}); syncErr != nil {
 		t.Fatal(syncErr)
 	}
 
@@ -142,7 +142,7 @@ func TestSyncEdgeFromProto_RemovesFileOnEmpty(t *testing.T) {
 
 	homepageLoc := "https://example.com"
 	pol := &pb.EdgePolicy{HomepageLocation: &homepageLoc}
-	if syncErr := SyncEdgeFromProto([]*pb.EdgePolicy{pol}, []string{managedDir}); syncErr != nil {
+	if _, syncErr := SyncEdgeFromProto(browserTestEntries([]*pb.EdgePolicy{pol}), []string{managedDir}); syncErr != nil {
 		t.Fatal(syncErr)
 	}
 
@@ -151,7 +151,7 @@ func TestSyncEdgeFromProto_RemovesFileOnEmpty(t *testing.T) {
 		t.Fatal("expected file to exist after write")
 	}
 
-	if err := SyncEdgeFromProto(nil, []string{managedDir}); err != nil {
+	if _, err := SyncEdgeFromProto(browserTestEntries([]*pb.EdgePolicy(nil)), []string{managedDir}); err != nil {
 		t.Fatalf("SyncEdgeFromProto with nil policies failed: %v", err)
 	}
 
@@ -164,7 +164,7 @@ func TestSyncEdgeFromProto_RemovesFileOnEmpty_NoErrorIfMissing(t *testing.T) {
 	dir := t.TempDir()
 	managedDir := filepath.Join(dir, "policies", "managed")
 
-	if err := SyncEdgeFromProto(nil, []string{managedDir}); err != nil {
+	if _, err := SyncEdgeFromProto(browserTestEntries([]*pb.EdgePolicy(nil)), []string{managedDir}); err != nil {
 		t.Fatalf("SyncEdgeFromProto with nil policies and no existing file failed: %v", err)
 	}
 }
@@ -175,7 +175,7 @@ func TestSyncEdgeFromProto_CreatesDir(t *testing.T) {
 
 	homepageLoc := "https://example.com"
 	pol := &pb.EdgePolicy{HomepageLocation: &homepageLoc}
-	if syncErr := SyncEdgeFromProto([]*pb.EdgePolicy{pol}, []string{managedDir}); syncErr != nil {
+	if _, syncErr := SyncEdgeFromProto(browserTestEntries([]*pb.EdgePolicy{pol}), []string{managedDir}); syncErr != nil {
 		t.Fatal(syncErr)
 	}
 
@@ -201,7 +201,7 @@ func TestSyncEdgeFromProto_MultipleDirs(t *testing.T) {
 	homepageLoc := "https://example.com"
 	pol := &pb.EdgePolicy{HomepageLocation: &homepageLoc}
 
-	if err := SyncEdgeFromProto([]*pb.EdgePolicy{pol}, []string{dir1, dir2}); err != nil {
+	if _, err := SyncEdgeFromProto(browserTestEntries([]*pb.EdgePolicy{pol}), []string{dir1, dir2}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -228,7 +228,7 @@ func TestSyncEdgeFromProto_NilPoliciesAreSkipped(t *testing.T) {
 	homepageLoc := "https://example.com"
 	pol := &pb.EdgePolicy{HomepageLocation: &homepageLoc}
 
-	if err := SyncEdgeFromProto([]*pb.EdgePolicy{nil, pol, nil}, []string{managedDir}); err != nil {
+	if _, err := SyncEdgeFromProto(browserTestEntries([]*pb.EdgePolicy{nil, pol, nil}), []string{managedDir}); err != nil {
 		t.Fatal(err)
 	}
 

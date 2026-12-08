@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"strconv"
 	"time"
 )
 
@@ -187,6 +188,36 @@ func (a *API) Bind(ctx context.Context, policyID, groupID string, priority int) 
 		return nil, err
 	}
 	return &b, nil
+}
+
+// SetBindingPriority changes the priority of a binding.
+func (a *API) SetBindingPriority(ctx context.Context, bindingID string, priority int) error {
+	return a.Do(ctx, http.MethodPut, "/api/v1/policy-bindings/"+bindingID, map[string]int{"priority": priority}, nil)
+}
+
+// BindingConflict is a policy that would set at least one setting
+// differently on the same nodes at the same priority.
+type BindingConflict struct {
+	PolicyID      string   `json:"policy_id"`
+	PolicyName    string   `json:"policy_name"`
+	GroupID       string   `json:"group_id"`
+	Priority      int      `json:"priority"`
+	Keys          []string `json:"keys"`
+	AffectedNodes int      `json:"affected_nodes"`
+}
+
+// BindingConflicts returns the conflicts of the policy bound to the group
+// at the priority. excludeBindingID names the binding being edited, if any.
+func (a *API) BindingConflicts(ctx context.Context, policyID, groupID string, priority int, excludeBindingID string) ([]BindingConflict, error) {
+	q := url.Values{"policy_id": {policyID}, "group_id": {groupID}, "priority": {strconv.Itoa(priority)}}
+	if excludeBindingID != "" {
+		q.Set("exclude_binding_id", excludeBindingID)
+	}
+	var out []BindingConflict
+	if err := a.Do(ctx, http.MethodGet, "/api/v1/policy-bindings/conflicts?"+q.Encode(), nil, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Unbind deletes a policy binding.

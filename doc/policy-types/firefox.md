@@ -173,15 +173,18 @@ All Firefox policies that apply to a node are merged into a single
 - Settings that only one policy sets are taken as they are.
 - Composite settings (for example **Homepage** or **Proxy**) are merged
   field by field.
-- Lists are concatenated, so two policies that each install an extension
+- Lists are combined, so two policies that each install an extension
   result in both extensions being installed. A value listed by both
-  policies appears twice.
-- When two policies set the same single value differently, the result is
-  **not defined**: binding priority is not taken into account for Firefox.
+  policies appears once. Lists are combined whatever the priorities.
+- When two policies set the same single value differently, the policy with
+  the **higher** binding priority wins.
+- When those two policies have the **same** priority, the setting is not
+  written at all and both policies report an **Error** naming the setting
+  and the other policy. Raise the priority of one binding.
 - A sub-setting that is off or empty in one policy does not switch off the
   same sub-setting turned on in another policy.
 
-Keep each setting in exactly one policy. See
+See
 [merging and conflicts](index.md#merging-and-conflicts).
 
 ## What users see

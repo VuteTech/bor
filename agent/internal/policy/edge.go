@@ -10,35 +10,21 @@ import (
 	"os"
 	"path/filepath"
 
-	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
-	"google.golang.org/protobuf/encoding/protojson"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 )
 
 // EdgeManagedFilename is the filename Bor writes in the Edge policy directory.
 const EdgeManagedFilename = "bor_managed.json"
 
-// SyncEdgeFromProto merges multiple EdgePolicy protos and syncs the result to
-// each Edge managed-policy directory. It uses protojson to convert each proto
-// to Edge-compatible JSON (respecting json_name options), deep-merges them,
-// then writes bor_managed.json to each directory.
+// SyncEdgeFromProto merges the Edge policies by binding priority and syncs the
+// result to each Edge managed-policy directory as bor_managed.json. The
+// settings that policies of the same priority disagree about are returned;
+// they are not written.
 // When policies is empty or all nil, bor_managed.json is removed from every dir.
-func SyncEdgeFromProto(policies []*pb.EdgePolicy, dirPaths []string) error {
-	merged := make(map[string]interface{})
-
-	opts := protojson.MarshalOptions{EmitUnpopulated: false}
-	for _, pol := range policies {
-		if pol == nil {
-			continue
-		}
-		jsonBytes, err := opts.Marshal(pol)
-		if err != nil {
-			return fmt.Errorf("failed to marshal Edge policy proto: %w", err)
-		}
-		var partial map[string]interface{}
-		if err := json.Unmarshal(jsonBytes, &partial); err != nil {
-			return fmt.Errorf("failed to parse marshalled Edge policy: %w", err)
-		}
-		deepMerge(merged, partial)
+func SyncEdgeFromProto(policies []BrowserEntry, dirPaths []string) ([]prioritymerge.Conflict, error) {
+	merged, conflicts, err := mergeBrowserPolicies(EdgeItemSetting, policies)
+	if err != nil {
+		return nil, fmt.Errorf("failed to merge Edge policies: %w", err)
 	}
 
 	if len(merged) == 0 {
@@ -48,12 +34,12 @@ func SyncEdgeFromProto(policies []*pb.EdgePolicy, dirPaths []string) error {
 			}
 			_ = removeEdgeManaged(dir)
 		}
-		return nil
+		return conflicts, nil
 	}
 
 	data, err := json.MarshalIndent(merged, "", "  ")
 	if err != nil {
-		return fmt.Errorf("failed to marshal merged Edge policies: %w", err)
+		return nil, fmt.Errorf("failed to marshal merged Edge policies: %w", err)
 	}
 	data = append(data, '\n')
 
@@ -62,10 +48,10 @@ func SyncEdgeFromProto(policies []*pb.EdgePolicy, dirPaths []string) error {
 			continue
 		}
 		if err := writeEdgeManaged(dir, data); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return conflicts, nil
 }
 
 func writeEdgeManaged(dirPath string, data []byte) error {

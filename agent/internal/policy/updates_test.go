@@ -41,8 +41,11 @@ func TestMergeUpdatesPolicies(t *testing.T) {
 	if len(d.Holds) != 2 || d.Holds["kernel*"].ID != "a" || d.Holds["firefox"].ID != "b" {
 		t.Errorf("holds must be a union: %+v", d.Holds)
 	}
-	if d.ScheduleConflict == nil || d.ScheduleBy.ID != "a" || d.ScheduleConflict.ID != "b" {
-		t.Errorf("two schedules at equal priority are a conflict: by=%s conflict=%+v", d.ScheduleBy.ID, d.ScheduleConflict)
+	if c := d.conflict(updatesItemSchedule, "schedule"); c == nil || d.Schedule != nil || len(c.Policies) != 2 || c.Policies[0].ID != "a" || c.Policies[1].ID != "b" {
+		t.Errorf("two schedules at equal priority are a conflict and none applies: schedule=%v conflict=%+v", d.Schedule, c)
+	}
+	if len(d.Conflicts) != 1 {
+		t.Errorf("only the schedule is in conflict, got %+v", d.Conflicts)
 	}
 	if d.InstallEngine {
 		t.Error("a policy switching the engine install off must win")
@@ -54,6 +57,42 @@ func TestMergeUpdatesPolicies(t *testing.T) {
 	d2 := MergeUpdatesPolicies([]UpdatesEntry{a, b, high})
 	if d2.Mode != pb.UpdatesMode_UPDATES_MODE_CHECK || d2.ModeBy.ID != "h" {
 		t.Error("higher priority must win over the install-more rule")
+	}
+}
+
+func TestMergeUpdatesPoliciesTies(t *testing.T) {
+	when := pb.UpdatesRebootPolicy_UPDATES_REBOOT_WHEN_NEEDED
+	a := updEntry("a", 10, &pb.UpdatesPolicy{
+		Reboot:   &pb.UpdatesReboot{Policy: when, Window: "02:00-04:00"},
+		Schedule: &pb.UpdatesSchedule{OnCalendar: "*-*-* 02:00"},
+		Firmware: &pb.UpdatesFirmware{RefreshMetadata: bptr(true)},
+	})
+	b := updEntry("b", 10, &pb.UpdatesPolicy{
+		Reboot:   &pb.UpdatesReboot{Policy: when, Window: "22:00-23:00"},
+		Schedule: &pb.UpdatesSchedule{OnCalendar: "*-*-* 02:00"},
+		Firmware: &pb.UpdatesFirmware{RefreshMetadata: bptr(false)},
+	})
+	low := updEntry("low", 1, &pb.UpdatesPolicy{
+		Reboot:   &pb.UpdatesReboot{Policy: pb.UpdatesRebootPolicy_UPDATES_REBOOT_ALWAYS},
+		Firmware: &pb.UpdatesFirmware{RefreshMetadata: bptr(true)},
+	})
+	d := MergeUpdatesPolicies([]UpdatesEntry{b, low, a})
+	if d.Schedule == nil || d.ScheduleBy.ID != "a" || d.conflict(updatesItemSchedule, "schedule") != nil {
+		t.Errorf("the same schedule twice is no conflict: %v by %s", d.Schedule, d.ScheduleBy.ID)
+	}
+	if d.Reboot != nil || d.conflict(updatesItemReboot, "reboot") == nil {
+		t.Errorf("reboot rules that reboot equally often but differ are a conflict: %v", d.Reboot)
+	}
+	if d.FirmwareRefresh != nil || d.conflict(updatesItemFirmware, "refresh") == nil {
+		t.Errorf("different firmware refresh settings are a conflict: %v", d.FirmwareRefresh)
+	}
+	c := d.conflict(updatesItemReboot, "reboot")
+	if it := updatesConflictItem(c, "a"); it.GetStatus() != pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR ||
+		it.GetMessage() != `conflicting values from policies "policy a" and "policy b" at the same priority 10; raise one binding's priority` {
+		t.Errorf("item of a policy in the conflict = %v", it)
+	}
+	if it := updatesConflictItem(c, "low"); it.GetStatus() != pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE {
+		t.Errorf("item of a lower-priority policy = %v", it)
 	}
 }
 

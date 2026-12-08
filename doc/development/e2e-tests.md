@@ -63,6 +63,7 @@ are left to VM-based tests.
 | `TestFirefoxLifecycle` | A released, bound policy is written to `policies.json` and reported compliant; a local edit is restored; deleting the binding removes the policy. |
 | `TestPolkitRules` | A Polkit policy becomes a rules file under `/etc/polkit-1/rules.d` and is reported compliant. |
 | `TestDconfKeysAndLocks` | The dconf keyfile, the lock file and the compiled database. |
+| `TestPriorityConflict` | Two Firefox policies bound to one node at the same priority disagree on a setting: the server names the conflict before the second binding exists, the node writes neither value, keeps the settings only one policy sets and reports an error on both policies; a higher priority on one binding resolves it. |
 | `TestCertificateRenewalAndRevocation` | The agent renews its certificate (`enrollment.renew_before` above the lifetime); the replaced certificate is refused once the new one is in use; revoking the node closes its open stream. |
 | `TestReconnectAfterServerRestart` | After a server restart the agent reconnects and receives a policy bound afterwards. |
 | `TestSecrets` | A policy setting that refers to a stored secret reaches the node as the value; a replaced value follows without a new release, also after a server restart; a node outside the scope of the secret keeps its settings and reports an error; a value that the setting referring to the secret does not accept is refused, and so is the release of a policy with such a secret; a secret in use cannot be deleted, a value cannot be read, an unknown reference is refused; the value appears in no log, API response or database dump. |
@@ -74,7 +75,8 @@ so `go test ./...` without the tag compiles nothing. The harness is in
 `e2e/harness`:
 
 - `stack.API`: REST client signed in as admin (`CreateGroup`,
-  `CreateReleasedPolicy`, `Bind`, `Unbind`, `NodeByName`, `RevokeNode`,
+  `CreateReleasedPolicy`, `Bind`, `Unbind`, `SetBindingPriority`,
+  `BindingConflicts`, `NodeByName`, `RevokeNode`,
   `ComplianceFor`, or `Do` for any other call).
 - `newAgent(t, ctx, name, opts)`: a node group with one enrolled agent,
   online. On failure the test log gets the agent log and the tail of the

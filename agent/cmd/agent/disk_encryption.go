@@ -15,7 +15,9 @@ import (
 	"github.com/VuteTech/Bor/agent/internal/config"
 	"github.com/VuteTech/Bor/agent/internal/luks"
 	"github.com/VuteTech/Bor/agent/internal/policyclient"
+	"github.com/VuteTech/Bor/server/pkg/diskencmerge"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 )
 
 // diskEncCacheEntry holds a DiskEncryption policy with its binding priority
@@ -108,17 +110,14 @@ func syncAllDiskEncryption(ctx context.Context, client *policyclient.Client, cfg
 		return
 	}
 
-	// Ascending priority: the merge lets higher-priority policies win.
-	sortDiskEncEntries(entries)
-	policies := make([]*pb.DiskEncryptionPolicy, 0, len(entries))
-	for _, e := range entries {
-		policies = append(policies, e.policy)
-	}
-	merged := luks.MergePolicies(policies)
+	// The highest priority wins a setting; a setting that policies of the
+	// same priority set differently stays unset and is reported on those
+	// policies.
+	merged, conflicts := diskencmerge.Merge(diskEncSources(entries))
 
 	report := func(status pb.ComplianceStatus, msg string, items []*pb.ComplianceItemResult) {
 		for _, id := range ids {
-			_ = client.ReportComplianceWithStatus(ctx, id, status, msg, items)
+			reportWithConflicts(ctx, client, id, status, msg, items, conflicts)
 		}
 	}
 
@@ -164,13 +163,17 @@ func syncAllDiskEncryption(ctx context.Context, client *policyclient.Client, cfg
 	ensureDiskEncTickerLocked(ctx, client, cfg)
 }
 
-// sortDiskEncEntries sorts ascending by priority (stable).
-func sortDiskEncEntries(entries []diskEncCacheEntry) {
-	for i := 1; i < len(entries); i++ {
-		for j := i; j > 0 && entries[j].priority < entries[j-1].priority; j-- {
-			entries[j], entries[j-1] = entries[j-1], entries[j]
-		}
+// diskEncSources pairs the cached policies with their bindings for the
+// merge.
+func diskEncSources(entries []diskEncCacheEntry) []diskencmerge.Source {
+	sources := make([]diskencmerge.Source, 0, len(entries))
+	for _, e := range entries {
+		sources = append(sources, diskencmerge.Source{
+			Source: prioritymerge.Source{ID: e.id, Name: e.name, Priority: e.priority},
+			Policy: e.policy,
+		})
 	}
+	return sources
 }
 
 // checkLuksTooling verifies cryptsetup is present ("" = ok).
@@ -268,11 +271,12 @@ func diskEncInventoryTick(ctx context.Context, client *policyclient.Client, cfg 
 		log.Printf("disk encryption: ticker inventory failed: %v", err)
 		return
 	}
-	entries := make([]*pb.DiskEncryptionPolicy, 0, len(diskEncCache))
+	entries := make([]diskEncCacheEntry, 0, len(diskEncCache))
 	for _, e := range diskEncCache {
-		entries = append(entries, e.policy)
+		entries = append(entries, e)
 	}
-	tasks, err := client.ReportDiskEncryptionState(ctx, inv.ToProtoReport("", luks.MergePolicies(entries)))
+	merged, _ := diskencmerge.Merge(diskEncSources(entries))
+	tasks, err := client.ReportDiskEncryptionState(ctx, inv.ToProtoReport("", merged))
 	if err != nil {
 		log.Printf("disk encryption: ticker report failed: %v", err)
 		return

@@ -18,6 +18,7 @@ import (
 
 	"github.com/VuteTech/Bor/agent/internal/systemd"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 	"github.com/VuteTech/Bor/server/pkg/systemdunits"
 	"google.golang.org/protobuf/proto"
 )
@@ -162,11 +163,7 @@ type SystemdEntry struct {
 }
 
 // systemdSource identifies the policy that won an axis of a unit.
-type systemdSource struct {
-	ID       string
-	Name     string
-	Priority int32
-}
+type systemdSource = prioritymerge.Source
 
 // SystemdUnitDesired is the merged desired state of one unit.
 type SystemdUnitDesired struct {
@@ -188,6 +185,10 @@ type SystemdUnitDesired struct {
 	RawBy                 map[string]systemdSource
 	RestartOnChange       bool
 	RequireLastRunSuccess bool
+	// Conflicts lists the timer block, the service directives and the raw
+	// directives that policies of the same priority set differently. They
+	// are left out of the drop-in. The key names the setting.
+	Conflicts []prioritymerge.Conflict
 }
 
 // SystemdTaskDesired is a Bor-deployed task after the merge: the whole
@@ -206,6 +207,9 @@ type SystemdTaskDesired struct {
 type SystemdDesired struct {
 	Units map[string]*SystemdUnitDesired
 	Tasks map[string]*SystemdTaskDesired
+	// TaskConflicts holds, by task name, the tasks that policies of the
+	// same priority define differently. Such a task is not deployed.
+	TaskConflicts map[string]*prioritymerge.Conflict
 	// WritePresets is on when any policy asks for the preset file.
 	WritePresets bool
 }
@@ -303,15 +307,41 @@ func sortSystemdEntries(entries []SystemdEntry) []SystemdEntry {
 	return sorted
 }
 
+// systemdUnitMerge collects what the policies set for one unit's drop-in.
+type systemdUnitMerge struct {
+	raw      *prioritymerge.Resolver[*pb.SystemdDirective]
+	timer    *prioritymerge.Resolver[*pb.SystemdTimerSettings]
+	strs     *prioritymerge.Resolver[string]
+	bools    *prioritymerge.Resolver[bool]
+	env      *prioritymerge.Resolver[string]
+	hasTimer bool
+}
+
+func newSystemdUnitMerge() *systemdUnitMerge {
+	sameStr := func(a, b string) bool { return a == b }
+	return &systemdUnitMerge{
+		raw:   prioritymerge.New(systemdItemSchema, func(a, b *pb.SystemdDirective) bool { return proto.Equal(a, b) }),
+		timer: prioritymerge.New(systemdItemSchema, func(a, b *pb.SystemdTimerSettings) bool { return proto.Equal(a, b) }),
+		strs:  prioritymerge.New(systemdItemSchema, sameStr),
+		bools: prioritymerge.New(systemdItemSchema, func(a, b bool) bool { return a == b }),
+		env:   prioritymerge.New(systemdItemSchema, sameStr),
+	}
+}
+
 // MergeSystemdPolicies combines every bound policy into one desired state
-// per unit. Highest binding priority wins each axis; on equal priority
-// the more restrictive value wins (masked > disabled > enabled, stopped >
-// running). A masked unit is always stopped. The timer block is atomic;
-// service directives merge one by one; environment entries are a union
-// keyed by variable name. The record of which policy won each axis feeds
-// the per-policy compliance reports.
+// per unit. Highest binding priority wins each axis. On equal priority
+// the more restrictive enablement and activity win (masked > disabled >
+// enabled, stopped > running); a timer block, a service directive, an
+// environment variable, a raw directive or a task that policies of the
+// same priority define differently is a conflict and is not applied. A
+// masked unit is always stopped. The timer block is atomic; service
+// directives merge one by one; environment entries are a union keyed by
+// variable name. The record of which policy won each axis feeds the
+// per-policy compliance reports.
 func MergeSystemdPolicies(entries []SystemdEntry) *SystemdDesired {
-	d := &SystemdDesired{Units: map[string]*SystemdUnitDesired{}, Tasks: map[string]*SystemdTaskDesired{}}
+	d := &SystemdDesired{Units: map[string]*SystemdUnitDesired{}, Tasks: map[string]*SystemdTaskDesired{}, TaskConflicts: map[string]*prioritymerge.Conflict{}}
+	tasks := prioritymerge.New(systemdTaskSchema, func(a, b *pb.SystemdTask) bool { return proto.Equal(a, b) })
+	merges := map[string]*systemdUnitMerge{}
 	for _, e := range sortSystemdEntries(entries) {
 		if e.Policy == nil {
 			continue
@@ -323,10 +353,7 @@ func MergeSystemdPolicies(entries []SystemdEntry) *SystemdDesired {
 			if systemdunits.ValidateTaskName(name) != nil || !systemdTaskWellFormed(t) {
 				continue
 			}
-			if _, taken := d.Tasks[name]; taken {
-				continue
-			}
-			d.Tasks[name] = &SystemdTaskDesired{Name: name, Task: proto.Clone(t).(*pb.SystemdTask), By: src, Global: SystemdScopeIsGlobal(t.GetScope())}
+			tasks.Set(name, src, t)
 		}
 		for _, u := range e.Policy.GetUnits() {
 			name := u.GetName()
@@ -339,17 +366,14 @@ func MergeSystemdPolicies(entries []SystemdEntry) *SystemdDesired {
 			if cur == nil {
 				cur = &SystemdUnitDesired{Name: name, Global: global, ServiceBy: map[string]systemdSource{}, RawBy: map[string]systemdSource{}}
 				d.Units[key] = cur
+				merges[key] = newSystemdUnitMerge()
 			}
+			m := merges[key]
 			for _, raw := range u.GetDropIn().GetRaw() {
 				if !systemdDirectiveWellFormed(raw) {
 					continue
 				}
-				key := raw.GetSection() + "/" + raw.GetKey()
-				if _, taken := cur.RawBy[key]; taken {
-					continue
-				}
-				cur.Raw = append(cur.Raw, proto.Clone(raw).(*pb.SystemdDirective))
-				cur.RawBy[key] = src
+				m.raw.Set(raw.GetSection()+"/"+raw.GetKey(), src, raw)
 			}
 			if en := u.GetEnablement(); en != pb.SystemdEnablement_SYSTEMD_ENABLEMENT_UNSPECIFIED {
 				if cur.Enablement == pb.SystemdEnablement_SYSTEMD_ENABLEMENT_UNSPECIFIED ||
@@ -365,18 +389,28 @@ func MergeSystemdPolicies(entries []SystemdEntry) *SystemdDesired {
 					cur.ActivityBy = src
 				}
 			}
-			if t := u.GetDropIn().GetTimer(); !systemdTimerEmpty(t) && cur.Timer == nil {
-				cur.Timer = proto.Clone(t).(*pb.SystemdTimerSettings)
-				cur.TimerBy = src
+			if t := u.GetDropIn().GetTimer(); !systemdTimerEmpty(t) {
+				m.timer.Set("timer settings", src, t)
+				m.hasTimer = true
 			}
 			if s := u.GetDropIn().GetService(); !systemdServiceEmpty(s) {
-				mergeSystemdService(cur, s, src)
+				mergeSystemdService(m, s, src)
 			}
 			cur.RestartOnChange = cur.RestartOnChange || u.GetRestartOnChange()
 			cur.RequireLastRunSuccess = cur.RequireLastRunSuccess || u.GetRequireLastRunSuccess()
 		}
 	}
-	for _, cur := range d.Units {
+
+	taskValues, taskConflicts := tasks.Resolve()
+	for _, v := range taskValues {
+		d.Tasks[v.Key] = &SystemdTaskDesired{Name: v.Key, Task: proto.Clone(v.Value).(*pb.SystemdTask), By: v.By, Global: SystemdScopeIsGlobal(v.Value.GetScope())}
+	}
+	for i := range taskConflicts {
+		d.TaskConflicts[taskConflicts[i].Key] = &taskConflicts[i]
+	}
+
+	for key, cur := range d.Units {
+		merges[key].finish(cur)
 		if cur.Enablement == pb.SystemdEnablement_SYSTEMD_ENABLEMENT_MASKED &&
 			cur.Activity != pb.SystemdActivity_SYSTEMD_ACTIVITY_STOPPED {
 			cur.Activity = pb.SystemdActivity_SYSTEMD_ACTIVITY_STOPPED
@@ -386,50 +420,123 @@ func MergeSystemdPolicies(entries []SystemdEntry) *SystemdDesired {
 	return d
 }
 
-// mergeSystemdService merges one policy's service settings into the
-// unit's merged settings. Entries are processed from the highest
-// priority down, so a directive that is already set keeps its value.
-func mergeSystemdService(cur *SystemdUnitDesired, s *pb.SystemdServiceSettings, src systemdSource) {
-	if cur.Service == nil {
-		cur.Service = &pb.SystemdServiceSettings{}
-	}
-	m := cur.Service
-	setStr := func(key string, dst *string, val string) {
-		if val != "" && *dst == "" {
-			*dst = val
-			cur.ServiceBy[key] = src
+// mergeSystemdService records one policy's service settings for the
+// unit, directive by directive.
+func mergeSystemdService(m *systemdUnitMerge, s *pb.SystemdServiceSettings, src systemdSource) {
+	setStr := func(key, val string) {
+		if val != "" {
+			m.strs.Set(key, src, val)
 		}
 	}
-	setBool := func(key string, dst **bool, val *bool) {
-		if val != nil && *dst == nil {
-			v := *val
-			*dst = &v
-			cur.ServiceBy[key] = src
+	setBool := func(key string, val *bool) {
+		if val != nil {
+			m.bools.Set(key, src, *val)
 		}
 	}
-	setStr("Restart", &m.Restart, s.GetRestart())
-	setStr("RestartSec", &m.RestartSec, s.GetRestartSec())
-	setStr("TimeoutStartSec", &m.TimeoutStartSec, s.GetTimeoutStartSec())
-	setStr("TimeoutStopSec", &m.TimeoutStopSec, s.GetTimeoutStopSec())
-	setStr("MemoryMax", &m.MemoryMax, s.GetMemoryMax())
-	setStr("CPUQuota", &m.CpuQuota, s.GetCpuQuota())
-	setStr("TasksMax", &m.TasksMax, s.GetTasksMax())
-	setStr("Nice", &m.Nice, s.GetNice())
-	setStr("ProtectSystem", &m.ProtectSystem, s.GetProtectSystem())
-	setStr("ProtectHome", &m.ProtectHome, s.GetProtectHome())
-	setBool("NoNewPrivileges", &m.NoNewPrivileges, s.NoNewPrivileges)
-	setBool("PrivateTmp", &m.PrivateTmp, s.PrivateTmp)
+	setStr("Restart", s.GetRestart())
+	setStr("RestartSec", s.GetRestartSec())
+	setStr("TimeoutStartSec", s.GetTimeoutStartSec())
+	setStr("TimeoutStopSec", s.GetTimeoutStopSec())
+	setStr("MemoryMax", s.GetMemoryMax())
+	setStr("CPUQuota", s.GetCpuQuota())
+	setStr("TasksMax", s.GetTasksMax())
+	setStr("Nice", s.GetNice())
+	setStr("ProtectSystem", s.GetProtectSystem())
+	setStr("ProtectHome", s.GetProtectHome())
+	setBool("NoNewPrivileges", s.NoNewPrivileges)
+	setBool("PrivateTmp", s.PrivateTmp)
 	for _, env := range s.GetEnvironment() {
 		key, _, _ := strings.Cut(env, "=")
 		if key == "" {
 			continue
 		}
-		if _, taken := cur.ServiceBy["Environment:"+key]; taken {
-			continue
-		}
-		m.Environment = append(m.Environment, env)
-		cur.ServiceBy["Environment:"+key] = src
+		m.env.Set("Environment "+key, src, env)
 	}
+}
+
+// finish writes the resolved settings into the unit's desired state and
+// records the settings in conflict.
+func (m *systemdUnitMerge) finish(cur *SystemdUnitDesired) {
+	rawValues, conflicts := m.raw.Resolve()
+	for _, v := range rawValues {
+		cur.Raw = append(cur.Raw, proto.Clone(v.Value).(*pb.SystemdDirective))
+		cur.RawBy[v.Key] = v.By
+	}
+	cur.Conflicts = append(cur.Conflicts, conflicts...)
+
+	if m.hasTimer {
+		if t, by, ok := m.timer.Lookup("timer settings"); ok {
+			cur.Timer = proto.Clone(t).(*pb.SystemdTimerSettings)
+			cur.TimerBy = by
+		}
+		cur.Conflicts = append(cur.Conflicts, m.timer.Conflicts()...)
+	}
+
+	svc := &pb.SystemdServiceSettings{}
+	hasService := false
+	strValues, conflicts := m.strs.Resolve()
+	cur.Conflicts = append(cur.Conflicts, conflicts...)
+	for _, v := range strValues {
+		hasService = true
+		cur.ServiceBy[v.Key] = v.By
+		switch v.Key {
+		case "Restart":
+			svc.Restart = v.Value
+		case "RestartSec":
+			svc.RestartSec = v.Value
+		case "TimeoutStartSec":
+			svc.TimeoutStartSec = v.Value
+		case "TimeoutStopSec":
+			svc.TimeoutStopSec = v.Value
+		case "MemoryMax":
+			svc.MemoryMax = v.Value
+		case "CPUQuota":
+			svc.CpuQuota = v.Value
+		case "TasksMax":
+			svc.TasksMax = v.Value
+		case "Nice":
+			svc.Nice = v.Value
+		case "ProtectSystem":
+			svc.ProtectSystem = v.Value
+		case "ProtectHome":
+			svc.ProtectHome = v.Value
+		}
+	}
+	boolValues, conflicts := m.bools.Resolve()
+	cur.Conflicts = append(cur.Conflicts, conflicts...)
+	for _, v := range boolValues {
+		hasService = true
+		cur.ServiceBy[v.Key] = v.By
+		val := v.Value
+		switch v.Key {
+		case "NoNewPrivileges":
+			svc.NoNewPrivileges = &val
+		case "PrivateTmp":
+			svc.PrivateTmp = &val
+		}
+	}
+	envValues, conflicts := m.env.Resolve()
+	cur.Conflicts = append(cur.Conflicts, conflicts...)
+	for _, v := range envValues {
+		hasService = true
+		svc.Environment = append(svc.Environment, v.Value)
+		cur.ServiceBy["Environment:"+strings.TrimPrefix(v.Key, "Environment ")] = v.By
+	}
+	if hasService {
+		cur.Service = svc
+	}
+}
+
+// systemdConflictNote describes the conflicts of a unit the policy takes
+// part in; empty without one.
+func systemdConflictNote(conflicts []prioritymerge.Conflict, policyID string) string {
+	var msgs []string
+	for i := range conflicts {
+		if conflicts[i].Involves(policyID) {
+			msgs = append(msgs, conflicts[i].Key+": "+conflicts[i].Message())
+		}
+	}
+	return strings.Join(msgs, "; ")
 }
 
 func systemdTimerEmpty(t *pb.SystemdTimerSettings) bool {
@@ -1898,6 +2005,9 @@ func (s *systemdSyncer) unitItem(e SystemdEntry, u *pb.SystemdUnit) *pb.Complian
 		summary = systemdGlobalSummary(run)
 	} else {
 		summary = systemdStateSummary(st)
+	}
+	if note := systemdConflictNote(d.Conflicts, e.ID); note != "" {
+		return set(pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, note+"; now "+summary)
 	}
 	if checks > 0 && wins == 0 {
 		return set(pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE, "overridden: "+strings.Join(overridden, "; ")+"; now "+summary)

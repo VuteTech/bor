@@ -10,6 +10,7 @@ and how CI runs them. A pull request is expected to be green on all of them.
 | golangci-lint (includes gofmt and goimports) | `make lint-server`, `make lint-agent`, `make lint-e2e` | yes (`lint` job) |
 | Frontend design-token guardrail | `make check-frontend-tokens` | yes (`lint` job) |
 | Frontend typecheck | `npm run typecheck` | yes (`build-server-frontend` job) |
+| Frontend component tests | `make test-frontend` | yes (`build-server-frontend` job) |
 | Frontend build | `npm run build` | yes (`build-server-frontend` job) |
 | Frontend accessibility lint | `make lint-frontend` | no, run it locally |
 
@@ -154,11 +155,33 @@ baseline. After an intentional, reviewed change, regenerate it:
 scripts/check-frontend-tokens.sh --update
 ```
 
-### Automated UI tests
+### Component tests
 
-The frontend has no automated test suite at present (there is no `test`
-script in `package.json`). UI changes are verified by the typecheck, the
-lints above, and by checking them in a browser.
+```bash
+make test-frontend   # npm test: vitest run
+```
+
+Component tests use [Vitest](https://vitest.dev) with
+[Testing Library](https://testing-library.com) and run in jsdom, without
+a browser or a server. `make test` does not run them, because it needs
+no Node installation.
+
+- A test file sits next to the component it tests and is named
+  `<Component>.test.tsx`. The webpack build never includes it.
+- Import `describe`, `it`, `expect` and `vi` from `vitest`; there are no
+  globals.
+- Find elements the way a user or a screen reader does: by role and
+  accessible name (`getByRole("button", { name: "Bind anyway" })`), not
+  by CSS class. A test that cannot find a control by its name has found
+  an accessibility problem.
+- Replace the API client with `vi.mock("../apiClient/...")`; a test never
+  talks to a server.
+- `src/testSetup.ts` unmounts the rendered components after every test.
+
+The suite covers the conflict warning of bindings
+(`BindingConflictGuard.test.tsx`) and of the import preview
+(`ImportReportModal.test.tsx`). Other UI changes are verified by the
+typecheck, the lints above, and by checking them in a browser.
 
 ## Verify UI changes in a browser
 

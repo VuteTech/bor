@@ -587,6 +587,26 @@ type UpdatePolicyBindingRequest struct {
 	Priority *int    `json:"priority,omitempty"`
 }
 
+// BindingConflict is another policy that sets at least one key differently
+// on nodes a binding reaches, at the same priority. Agents apply neither
+// value for such a key.
+type BindingConflict struct {
+	PolicyID   string `json:"policy_id"`
+	PolicyName string `json:"policy_name"`
+	GroupID    string `json:"group_id"`
+	GroupName  string `json:"group_name"`
+	Priority   int    `json:"priority"`
+	// Keys lists the settings both policies set to different values. It is
+	// empty when the settings of this policy type cannot be compared: the
+	// two policies are then only known to be of the same type.
+	Keys []string `json:"keys"`
+	// AffectedNodes is the number of nodes that receive both policies.
+	AffectedNodes int `json:"affected_nodes"`
+	// InBundle marks a policy and binding that come from the import
+	// bundle being previewed rather than from the server.
+	InBundle bool `json:"in_bundle,omitempty"`
+}
+
 // RevokedCertificate tracks revoked agent certificate serials.
 type RevokedCertificate struct {
 	ID        string    `json:"id" db:"id"`

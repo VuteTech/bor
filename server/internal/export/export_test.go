@@ -453,3 +453,40 @@ func TestImportDocumentLimit(t *testing.T) {
 		t.Fatal("document limit not enforced")
 	}
 }
+
+func TestImportDryRunPlansBindings(t *testing.T) {
+	fp, fb, fg := importFixture()
+	fp.existing = []*models.Policy{{ID: "p-old", Name: "Old", Type: "Firefox", State: "released", Content: `{"DisableTelemetry":false}`}}
+	bundle := importBundle + `---
+apiVersion: bor.dev/v1
+kind: PolicyBinding
+metadata:
+  name: old-eng
+spec:
+  policy: "Old"
+  group: "Engineering"
+  priority: 10
+`
+	report, err := Import(context.Background(), fp, fb, fg, services.ValidatePolicyContentByType, []byte(bundle), Options{DryRun: true})
+	if err != nil || !report.Ok {
+		t.Fatalf("dry run failed: %v %+v", err, report)
+	}
+	if len(report.Planned) != 2 {
+		t.Fatalf("planned = %+v, want 2 bindings", report.Planned)
+	}
+	created, existing := report.Planned[0], report.Planned[1]
+	if created.Policy.ID != "" || created.Policy.Name != "Firefox Baseline" || created.Policy.Type != "Firefox" ||
+		!strings.Contains(created.Policy.Content, "DisableTelemetry") || created.GroupID != "g1" ||
+		created.GroupName != "Engineering" || created.Priority != 10 {
+		t.Errorf("binding of a policy from the bundle = %+v policy %+v", created, created.Policy)
+	}
+	if existing.Policy.ID != "p-old" || existing.Name != "old-eng" {
+		t.Errorf("binding of a policy on the server = %+v", existing)
+	}
+
+	// A real import carries no plan.
+	report, err = Import(context.Background(), fp, fb, fg, services.ValidatePolicyContentByType, []byte(bundle), Options{})
+	if err != nil || len(report.Planned) != 0 {
+		t.Errorf("import: err %v planned %+v", err, report.Planned)
+	}
+}

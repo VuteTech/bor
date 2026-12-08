@@ -1014,7 +1014,7 @@ func (s *apparmorSyncer) compliance(e ApparmorEntry) ApparmorPolicyResult {
 		}
 		switch {
 		case by.ID != e.ID && merged != want:
-			items = append(items, macItem(schema, name, na, "overridden by policy "+by.label()))
+			items = append(items, macItem(schema, name, na, "overridden by policy "+by.Label()))
 		case s.sysctlMsg[name] != "":
 			if strings.HasPrefix(s.sysctlMsg[name], "this kernel has no") {
 				items = append(items, macItem(schema, name, na, s.sysctlMsg[name]))
@@ -1045,7 +1045,7 @@ func (s *apparmorSyncer) compliance(e ApparmorEntry) ApparmorPolicyResult {
 				items = append(items, macItem(apparmorItemProfile, match, na, "profile is managed by other software on this node"))
 			}
 		case res.by.ID != e.ID && res.mode != pm.GetMode():
-			items = append(items, macItem(apparmorItemProfile, match, na, "overridden by policy "+res.by.label()))
+			items = append(items, macItem(apparmorItemProfile, match, na, "overridden by policy "+res.by.Label()))
 		default:
 			items = append(items, macItem(apparmorItemProfile, match, res.status, res.msg))
 		}
@@ -1062,7 +1062,7 @@ func (s *apparmorSyncer) compliance(e ApparmorEntry) ApparmorPolicyResult {
 		case d.Conflict != nil:
 			items = append(items, macItem(apparmorItemCustom, file, errSt, conflictMessage(d.By, *d.Conflict)))
 		case d.By.ID != e.ID && d.Text != c.GetText():
-			items = append(items, macItem(apparmorItemCustom, file, na, "overridden by policy "+d.By.label()))
+			items = append(items, macItem(apparmorItemCustom, file, na, "overridden by policy "+d.By.Label()))
 		case s.customMsg[name] != "":
 			items = append(items, macItem(apparmorItemCustom, file, errSt, s.customMsg[name]))
 		case !s.enabled:
@@ -1084,7 +1084,7 @@ func (s *apparmorSyncer) compliance(e ApparmorEntry) ApparmorPolicyResult {
 		case d.Conflict != nil:
 			items = append(items, macItem(apparmorItemLocal, file, errSt, conflictMessage(d.By, *d.Conflict)))
 		case d.By.ID != e.ID && d.Text != o.GetText():
-			items = append(items, macItem(apparmorItemLocal, file, na, "overridden by policy "+d.By.label()))
+			items = append(items, macItem(apparmorItemLocal, file, na, "overridden by policy "+d.By.Label()))
 		case s.overrideMsg[file] != "":
 			if strings.HasPrefix(s.overrideMsg[file], "vendor profile is not installed") || strings.HasPrefix(s.overrideMsg[file], "the vendor profile does not include") {
 				items = append(items, macItem(apparmorItemLocal, file, na, s.overrideMsg[file]))

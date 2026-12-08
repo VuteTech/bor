@@ -113,9 +113,10 @@ The patterns use the same URL filter format as Chrome.
 ## How multiple Edge policies are merged
 
 Edge policies are merged exactly like [Chrome policies](chrome.md#how-multiple-chrome-policies-are-merged):
-objects are merged key by key, lists are concatenated, and when two
-policies set the same single value differently the outcome is not defined.
-Binding priority is not used. Keep each setting in one policy.
+objects are merged key by key, lists are combined, and when two policies
+set the same single value differently the policy with the higher binding
+priority wins. With the same priority the setting is not written and both
+policies report an **Error**.
 
 ## What users see
 

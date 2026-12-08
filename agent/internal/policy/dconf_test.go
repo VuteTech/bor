@@ -5,18 +5,138 @@
 package policy
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 )
 
 // ── MergeDConfPolicies ────────────────────────────────────────────────────────
 
+// dconfTestSources binds the policies with rising priorities, so a later
+// policy wins over an earlier one.
+func dconfTestSources(policies ...*pb.DConfPolicy) []DConfPolicySource {
+	sources := make([]DConfPolicySource, 0, len(policies))
+	for i, p := range policies {
+		name := fmt.Sprintf("policy-%d", i)
+		sources = append(sources, DConfPolicySource{
+			Source: prioritymerge.Source{ID: name, Name: name, Priority: int32(i)}, //nolint:gosec // G115: small test index
+			Policy: p,
+		})
+	}
+	return sources
+}
+
+func TestMergeDConfPoliciesTies(t *testing.T) {
+	entry := func(key, value string, lock bool) *pb.DConfEntry {
+		return &pb.DConfEntry{SchemaId: "org.gnome.desktop.screensaver", Key: key, Value: value, Lock: lock}
+	}
+	src := func(name string, priority int32, db string, entries ...*pb.DConfEntry) DConfPolicySource {
+		return DConfPolicySource{
+			Source: prioritymerge.Source{ID: name, Name: name, Priority: priority},
+			Policy: &pb.DConfPolicy{DbName: db, Entries: entries},
+		}
+	}
+	tests := []struct {
+		name          string
+		sources       []DConfPolicySource
+		wantValues    map[string]string
+		wantDB        string
+		wantConflicts []string
+	}{
+		{
+			name: "higher priority wins whatever the order",
+			sources: []DConfPolicySource{
+				src("high", 20, "", entry("lock-delay", "uint32 30", true)),
+				src("low", 10, "", entry("lock-delay", "uint32 600", true), entry("lock-enabled", "true", false)),
+			},
+			wantValues: map[string]string{"lock-delay": "uint32 30", "lock-enabled": "true"},
+			wantDB:     "local",
+		},
+		{
+			name: "same priority and same value",
+			sources: []DConfPolicySource{
+				src("a", 10, "", entry("lock-delay", "uint32 30", true)),
+				src("b", 10, "", entry("lock-delay", "30", true)),
+			},
+			wantValues: map[string]string{"lock-delay": "uint32 30"},
+			wantDB:     "local",
+		},
+		{
+			name: "same priority and different values apply nothing",
+			sources: []DConfPolicySource{
+				src("b", 10, "", entry("lock-delay", "uint32 600", true), entry("lock-enabled", "true", false)),
+				src("a", 10, "", entry("lock-delay", "uint32 30", true)),
+			},
+			wantValues:    map[string]string{"lock-enabled": "true"},
+			wantDB:        "local",
+			wantConflicts: []string{"org.gnome.desktop.screensaver/lock-delay: a,b"},
+		},
+		{
+			name: "same value with a different lock is a conflict",
+			sources: []DConfPolicySource{
+				src("a", 10, "", entry("lock-enabled", "true", true)),
+				src("b", 10, "", entry("lock-enabled", "true", false)),
+			},
+			wantValues:    map[string]string{},
+			wantDB:        "local",
+			wantConflicts: []string{"org.gnome.desktop.screensaver/lock-enabled: a,b"},
+		},
+		{
+			name: "database names of the same priority that differ fall back to local",
+			sources: []DConfPolicySource{
+				src("a", 10, "site", entry("lock-enabled", "true", false)),
+				src("b", 10, "corp"),
+			},
+			wantValues:    map[string]string{"lock-enabled": "true"},
+			wantDB:        "local",
+			wantConflicts: []string{"dconf:database/db_name: a,b"},
+		},
+		{
+			name: "database name of the highest priority",
+			sources: []DConfPolicySource{
+				src("a", 10, "site"),
+				src("b", 20, "corp"),
+			},
+			wantValues: map[string]string{},
+			wantDB:     "corp",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			merged, conflicts := MergeDConfPolicies(tt.sources)
+			got := map[string]string{}
+			for _, e := range merged.GetEntries() {
+				got[e.GetKey()] = e.GetValue()
+			}
+			if !reflect.DeepEqual(got, tt.wantValues) {
+				t.Errorf("values = %v, want %v", got, tt.wantValues)
+			}
+			if merged.GetDbName() != tt.wantDB {
+				t.Errorf("db name = %q, want %q", merged.GetDbName(), tt.wantDB)
+			}
+			var gotConflicts []string
+			for _, c := range conflicts {
+				var ids []string
+				for _, p := range c.Policies {
+					ids = append(ids, p.ID)
+				}
+				gotConflicts = append(gotConflicts, c.Schema+"/"+c.Key+": "+strings.Join(ids, ","))
+			}
+			if !reflect.DeepEqual(gotConflicts, tt.wantConflicts) {
+				t.Errorf("conflicts = %v, want %v", gotConflicts, tt.wantConflicts)
+			}
+		})
+	}
+}
+
 func TestMergeDConfPolicies_Empty(t *testing.T) {
-	merged := MergeDConfPolicies(nil)
+	merged, _ := MergeDConfPolicies(nil)
 	if len(merged.GetEntries()) != 0 {
 		t.Errorf("expected 0 entries, got %d", len(merged.GetEntries()))
 	}
@@ -28,7 +148,7 @@ func TestMergeDConfPolicies_SinglePolicy(t *testing.T) {
 			{SchemaId: "org.gnome.desktop.screensaver", Key: "lock-enabled", Value: "true"},
 		},
 	}
-	merged := MergeDConfPolicies([]*pb.DConfPolicy{pol})
+	merged, _ := MergeDConfPolicies(dconfTestSources(pol))
 	if len(merged.GetEntries()) != 1 {
 		t.Fatalf("expected 1 entry, got %d", len(merged.GetEntries()))
 	}
@@ -45,7 +165,7 @@ func TestMergeDConfPolicies_LaterEntryOverrides(t *testing.T) {
 			{SchemaId: "org.gnome.desktop.screensaver", Key: "lock-enabled", Value: "true"},
 		},
 	}
-	merged := MergeDConfPolicies([]*pb.DConfPolicy{p1, p2})
+	merged, _ := MergeDConfPolicies(dconfTestSources(p1, p2))
 	if len(merged.GetEntries()) != 1 {
 		t.Fatalf("expected 1 entry after merge, got %d", len(merged.GetEntries()))
 	}
@@ -65,7 +185,7 @@ func TestMergeDConfPolicies_DifferentKeysPreserved(t *testing.T) {
 			{SchemaId: "org.gnome.desktop.screensaver", Key: "lock-delay", Value: "uint32 300"},
 		},
 	}
-	merged := MergeDConfPolicies([]*pb.DConfPolicy{p1, p2})
+	merged, _ := MergeDConfPolicies(dconfTestSources(p1, p2))
 	if len(merged.GetEntries()) != 2 {
 		t.Errorf("expected 2 entries, got %d", len(merged.GetEntries()))
 	}

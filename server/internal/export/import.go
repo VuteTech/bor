@@ -66,6 +66,37 @@ type Report struct {
 	Skipped int         `json:"skipped"`
 	Errors  int         `json:"errors"`
 	Results []DocResult `json:"results"`
+	// Conflicts lists, for a dry run, the bindings of the bundle that
+	// would meet another policy of the same type at the same priority
+	// with different settings. They are warnings: the import goes ahead.
+	Conflicts []ConflictWarning `json:"conflicts,omitempty"`
+	// Planned holds the bindings a dry run would create or change. The
+	// caller derives Conflicts from it.
+	Planned []PlannedBinding `json:"-"`
+}
+
+// PlannedBinding is a binding a dry run would create or change, with its
+// policy as it would be after the import. The policy has no ID when the
+// bundle creates it.
+type PlannedBinding struct {
+	Doc       int
+	Name      string
+	Policy    *models.Policy
+	GroupID   string
+	GroupName string
+	Priority  int
+	// ExistingBindingID is the binding whose priority would change.
+	ExistingBindingID string
+}
+
+// ConflictWarning names the policies a binding of the bundle would be in
+// conflict with.
+type ConflictWarning struct {
+	Doc        int                      `json:"doc"`
+	Name       string                   `json:"name"`
+	PolicyName string                   `json:"policy_name"`
+	GroupName  string                   `json:"group_name"`
+	Conflicts  []models.BindingConflict `json:"conflicts"`
 }
 
 // ContentValidator is injected by the API layer to run the per-type service
@@ -88,6 +119,7 @@ type pendingBinding struct {
 	name       string
 	policyRef  string
 	groupID    string
+	groupName  string
 	priority   int
 	policySlug bool // ref resolved against an in-file slug
 	policyID   string
@@ -256,6 +288,7 @@ func Import(ctx context.Context, policies PolicyStore, bindings BindingStore, gr
 				continue
 			}
 			b.groupID = gid
+			b.groupName = spec.GetGroup()
 			// existingPolicyID is the server-side policy the binding will
 			// attach to, when there is one already: a policy that is updated
 			// or skipped keeps its ID, a policy the bundle creates has none.
@@ -335,6 +368,29 @@ func Import(ctx context.Context, policies PolicyStore, bindings BindingStore, gr
 				report.Created++
 				report.Results = append(report.Results, DocResult{Doc: b.doc, Kind: "PolicyBinding", Name: b.name, Status: "created", Message: "would create"})
 			}
+			if b.skip {
+				continue
+			}
+			// The policy as the binding would deliver it after the import.
+			policy := byName[b.policyRef]
+			if p, ok := slugs[b.policyRef]; ok {
+				policy = byName[p.name]
+				if !p.skip {
+					planned := &models.Policy{Name: p.name, Type: p.ptype, Content: p.content}
+					if p.existing != nil {
+						planned.ID = p.existing.ID
+					}
+					policy = planned
+				}
+			}
+			if policy == nil {
+				continue
+			}
+			pb := PlannedBinding{Doc: b.doc, Name: b.name, Policy: policy, GroupID: b.groupID, GroupName: b.groupName, Priority: b.priority}
+			if b.existing != nil {
+				pb.ExistingBindingID = b.existing.ID
+			}
+			report.Planned = append(report.Planned, pb)
 		}
 		report.Ok = true
 		return report, nil

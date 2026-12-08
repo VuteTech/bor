@@ -6,7 +6,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -33,6 +32,7 @@ import (
 	"github.com/VuteTech/Bor/agent/internal/sessionaccess"
 	"github.com/VuteTech/Bor/agent/internal/sysinfo"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 	"github.com/godbus/dbus/v5"
 	"google.golang.org/protobuf/proto"
 )
@@ -964,6 +964,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				defer reportWithheld(ctx, client, pi)
 			}
 			pi = apply
+			rememberPolicySource(pi)
 		} else {
 			defer reportWithheld(ctx, client, pi)
 			stageType = policyNotStaged
@@ -1256,6 +1257,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 			return
 		}
 		pi = apply
+		rememberPolicySource(pi)
 
 		switch pi.Type {
 		case "Firefox":
@@ -1342,6 +1344,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 			updateType, pi.ID, pi.Name, pi.Version)
 
 		thawed := forgetPolicy(pi.ID)
+		defer forgetPolicySource(pi.ID)
 		if _, ok := kconfigCache[pi.ID]; ok {
 			delete(kconfigCache, pi.ID)
 			if changed := syncAllKConfig(ctx, client, cfg); len(changed) > 0 {
@@ -1531,14 +1534,7 @@ func syncAllEdge(ctx context.Context, client *policyclient.Client, cfg *config.C
 	if policyTypeFrozen("Edge") {
 		return false // a policy came without content: nothing is changed
 	}
-	var policies []*pb.EdgePolicy
-	var ids []string
-	for id, pol := range edgeCache {
-		if pol != nil {
-			policies = append(policies, pol)
-		}
-		ids = append(ids, id)
-	}
+	policies, ids := browserEntries(edgeCache)
 
 	dir := cfg.Edge.EdgePoliciesPath
 	var managedFiles []string
@@ -1552,7 +1548,8 @@ func syncAllEdge(ctx context.Context, client *policyclient.Client, cfg *config.C
 	if dir != "" {
 		dirPaths = []string{dir}
 	}
-	if err := policy.SyncEdgeFromProto(policies, dirPaths); err != nil {
+	conflicts, err := policy.SyncEdgeFromProto(policies, dirPaths)
+	if err != nil {
 		log.Printf("Error syncing Edge policies: %v", err)
 		for _, id := range ids {
 			_ = client.ReportCompliance(ctx, id, false, "failed to sync Edge policies: "+err.Error())
@@ -1560,10 +1557,8 @@ func syncAllEdge(ctx context.Context, client *policyclient.Client, cfg *config.C
 		return false
 	}
 
-	log.Printf("Edge policies synced (%d policies)", len(ids))
-	for _, id := range ids {
-		_ = client.ReportCompliance(ctx, id, true, "Deployed")
-	}
+	log.Printf("Edge policies synced (%d policies, %d conflicts)", len(ids), len(conflicts))
+	reportDeployed(ctx, client, ids, conflicts)
 	return true
 }
 
@@ -1577,7 +1572,7 @@ func syncAllFirewalld(ctx context.Context, client *policyclient.Client, cfg *con
 	entries := make([]policy.FirewalldEntry, 0, len(firewalldCache))
 	ids := make([]string, 0, len(firewalldCache))
 	for _, e := range firewalldCache {
-		entries = append(entries, policy.FirewalldEntry{Priority: e.priority, Policy: e.policy})
+		entries = append(entries, policy.FirewalldEntry{ID: e.id, Name: e.name, Priority: e.priority, Policy: e.policy})
 		ids = append(ids, e.id)
 	}
 
@@ -1593,8 +1588,12 @@ func syncAllFirewalld(ctx context.Context, client *policyclient.Client, cfg *con
 	// sync is about to write (resolved target zones), so our own writes don't
 	// trigger a tamper restore.
 	toSuppress, _ := policy.ListBorManagedFirewalldFiles(cfg.Firewalld.ZonesDir)
+	// A zone target that policies of the same priority set differently
+	// is not written; those policies report the conflict.
+	var conflicts []prioritymerge.Conflict
 	if len(entries) > 0 && policy.FirewalldAvailable() && policy.FirewalldActive() {
 		if dz, err := policy.FirewalldDefaultZone(); err == nil {
+			conflicts = policy.FirewalldConflicts(entries, dz)
 			for _, zone := range policy.FirewalldTargetZones(entries, dz) {
 				toSuppress = append(toSuppress, filepath.Join(cfg.Firewalld.ZonesDir, zone+".xml"))
 			}
@@ -1607,7 +1606,7 @@ func syncAllFirewalld(ctx context.Context, client *policyclient.Client, cfg *con
 	log.Printf("Firewalld policies synced (%d policies): %s - %s",
 		len(ids), result.Status.String(), result.Message)
 	for _, id := range ids {
-		_ = client.ReportComplianceWithStatus(ctx, id, result.Status, result.Message, nil)
+		reportWithConflicts(ctx, client, id, result.Status, result.Message, nil, conflicts)
 	}
 }
 
@@ -2182,17 +2181,13 @@ func syncAllFirefox(ctx context.Context, client *policyclient.Client, cfg *confi
 	if policyTypeFrozen("Firefox") {
 		return false // a policy came without content: nothing is changed
 	}
-	var policies []*pb.FirefoxPolicy
-	var ids []string
-	for id, pol := range firefoxCache {
-		policies = append(policies, pol)
-		ids = append(ids, id)
-	}
+	policies, ids := browserEntries(firefoxCache)
 
 	suppressManagedWrites(cfg, cfg.Firefox.PoliciesPath, cfg.Firefox.FlatpakPoliciesPath)
 	defer updateWatcher(cfg)
 
-	if err := policy.SyncFirefoxPoliciesFromProto(cfg.Firefox.PoliciesPath, policies); err != nil {
+	conflicts, err := policy.SyncFirefoxPoliciesFromProto(cfg.Firefox.PoliciesPath, policies)
+	if err != nil {
 		log.Printf("Error syncing Firefox policies: %v", err)
 		for _, id := range ids {
 			_ = client.ReportCompliance(ctx, id, false, "failed to sync Firefox policies: "+err.Error())
@@ -2210,10 +2205,8 @@ func syncAllFirefox(ctx context.Context, client *policyclient.Client, cfg *confi
 		}
 	}
 
-	log.Printf("Firefox policies synced to %s (%d policies)", cfg.Firefox.PoliciesPath, len(ids))
-	for _, id := range ids {
-		_ = client.ReportCompliance(ctx, id, true, "Deployed")
-	}
+	log.Printf("Firefox policies synced to %s (%d policies, %d conflicts)", cfg.Firefox.PoliciesPath, len(ids), len(conflicts))
+	reportDeployed(ctx, client, ids, conflicts)
 	// The policies can turn the browser's post-quantum key agreement on
 	// or off, which the cryptography inventory reports.
 	go reportFacts(ctx, client, false, factCollectors...)
@@ -2248,17 +2241,13 @@ func syncAllThunderbird(ctx context.Context, client *policyclient.Client, cfg *c
 	if policyTypeFrozen("Thunderbird") {
 		return false // a policy came without content: nothing is changed
 	}
-	var policies []*pb.ThunderbirdPolicy
-	var ids []string
-	for id, pol := range thunderbirdCache {
-		policies = append(policies, pol)
-		ids = append(ids, id)
-	}
+	policies, ids := browserEntries(thunderbirdCache)
 
 	suppressManagedWrites(cfg, cfg.Thunderbird.PoliciesPath, cfg.Thunderbird.FlatpakPoliciesPath)
 	defer updateWatcher(cfg)
 
-	if err := policy.SyncThunderbirdPoliciesFromProto(cfg.Thunderbird.PoliciesPath, policies); err != nil {
+	conflicts, err := policy.SyncThunderbirdPoliciesFromProto(cfg.Thunderbird.PoliciesPath, policies)
+	if err != nil {
 		log.Printf("Error syncing Thunderbird policies: %v", err)
 		for _, id := range ids {
 			_ = client.ReportCompliance(ctx, id, false, "failed to sync Thunderbird policies: "+err.Error())
@@ -2276,10 +2265,8 @@ func syncAllThunderbird(ctx context.Context, client *policyclient.Client, cfg *c
 		}
 	}
 
-	log.Printf("Thunderbird policies synced to %s (%d policies)", cfg.Thunderbird.PoliciesPath, len(ids))
-	for _, id := range ids {
-		_ = client.ReportCompliance(ctx, id, true, "Deployed")
-	}
+	log.Printf("Thunderbird policies synced to %s (%d policies, %d conflicts)", cfg.Thunderbird.PoliciesPath, len(ids), len(conflicts))
+	reportDeployed(ctx, client, ids, conflicts)
 	return true
 }
 
@@ -2311,14 +2298,7 @@ func syncAllChrome(ctx context.Context, client *policyclient.Client, cfg *config
 	if policyTypeFrozen("Chrome") {
 		return false // a policy came without content: nothing is changed
 	}
-	var policies []*pb.ChromePolicy
-	var ids []string
-	for id, pol := range chromeCache {
-		if pol != nil {
-			policies = append(policies, pol)
-		}
-		ids = append(ids, id)
-	}
+	policies, ids := browserEntries(chromeCache)
 
 	// Collect active (non-empty) Chrome/Chromium paths.
 	chromePaths := []string{
@@ -2343,7 +2323,8 @@ func syncAllChrome(ctx context.Context, client *policyclient.Client, cfg *config
 	suppressManagedWrites(cfg, chromeManagedFiles...)
 	defer updateWatcher(cfg)
 
-	if err := policy.SyncChromeFromProto(policies, activePaths); err != nil {
+	conflicts, err := policy.SyncChromeFromProto(policies, activePaths)
+	if err != nil {
 		log.Printf("Error syncing Chrome policies: %v", err)
 		for _, id := range ids {
 			_ = client.ReportCompliance(ctx, id, false, "failed to sync Chrome policies: "+err.Error())
@@ -2353,17 +2334,15 @@ func syncAllChrome(ctx context.Context, client *policyclient.Client, cfg *config
 
 	// Flatpak Chromium is best-effort - log warning but don't fail.
 	if cfg.Chrome.FlatpakChromiumPoliciesPath != "" {
-		if err := policy.SyncChromeFromProto(policies, []string{cfg.Chrome.FlatpakChromiumPoliciesPath}); err != nil {
+		if _, err := policy.SyncChromeFromProto(policies, []string{cfg.Chrome.FlatpakChromiumPoliciesPath}); err != nil {
 			log.Printf("Warning: failed to sync Flatpak Chromium policies: %v", err)
 		} else if len(policies) > 0 {
 			log.Printf("Flatpak Chromium policies synced to %s", cfg.Chrome.FlatpakChromiumPoliciesPath)
 		}
 	}
 
-	log.Printf("Chrome policies synced (%d policies)", len(ids))
-	for _, id := range ids {
-		_ = client.ReportCompliance(ctx, id, true, "Deployed")
-	}
+	log.Printf("Chrome policies synced (%d policies, %d conflicts)", len(ids), len(conflicts))
+	reportDeployed(ctx, client, ids, conflicts)
 	return true
 }
 
@@ -2378,18 +2357,17 @@ func syncAllDConf(ctx context.Context, client *policyclient.Client, cfg *config.
 	for _, e := range dconfCache {
 		entries = append(entries, e)
 	}
-	// Sort ascending by priority so higher-priority policies are processed last
-	// and win in the last-writer-wins merge.
-	slices.SortStableFunc(entries, func(a, b dconfCacheEntry) int {
-		return cmp.Compare(a.priority, b.priority)
-	})
-
-	policies := make([]*pb.DConfPolicy, 0, len(entries))
+	sources := make([]policy.DConfPolicySource, 0, len(entries))
 	for _, e := range entries {
-		policies = append(policies, e.policy)
+		sources = append(sources, policy.DConfPolicySource{
+			Source: prioritymerge.Source{ID: e.id, Name: e.name, Priority: e.priority},
+			Policy: e.policy,
+		})
 	}
 
-	merged := policy.MergeDConfPolicies(policies)
+	// The highest priority wins a key; keys that policies of the same
+	// priority disagree about are left out and reported on those policies.
+	merged, conflicts := policy.MergeDConfPolicies(sources)
 	keyfile, locksfile := policy.DConfPolicyToFiles(merged)
 
 	dbName := merged.GetDbName()
@@ -2474,7 +2452,7 @@ func syncAllDConf(ctx context.Context, client *policyclient.Client, cfg *config.
 		// using the merged-policy rollup (which is always COMPLIANT when the
 		// highest-priority policy is correctly enforced).
 		policyStatus, policyMsg := rollupProtoItems(items, overallStatus, msg)
-		_ = client.ReportComplianceWithStatus(ctx, e.id, policyStatus, policyMsg, items)
+		reportWithConflicts(ctx, client, e.id, policyStatus, policyMsg, items, conflicts)
 	}
 }
 
@@ -2531,6 +2509,17 @@ func syncAllPolkit(ctx context.Context, client *policyclient.Client, cfg *config
 		return
 	}
 
+	// Actions that policies of the same priority decide differently are
+	// reported on those policies; the files are written all the same.
+	sources := make([]policy.PolkitPolicySource, 0, len(entries))
+	for _, e := range entries {
+		sources = append(sources, policy.PolkitPolicySource{
+			Source: prioritymerge.Source{ID: e.id, Name: e.name, Priority: e.priority},
+			Policy: e.policy,
+		})
+	}
+	conflicts := policy.PolkitConflicts(sources)
+
 	// Write one file per policy and report compliance independently.
 	for _, e := range entries {
 		rulesPath := policy.PolkitRulesPath(e.priority, e.id)
@@ -2567,7 +2556,7 @@ func syncAllPolkit(ctx context.Context, client *policyclient.Client, cfg *config
 			})
 		}
 
-		_ = client.ReportComplianceWithStatus(ctx, e.id, policyStatus, policyMsg, items)
+		reportWithConflicts(ctx, client, e.id, policyStatus, policyMsg, items, conflicts)
 	}
 }
 
@@ -2595,19 +2584,20 @@ func syncAllPackages(ctx context.Context, client *policyclient.Client, cfg *conf
 	for _, e := range packageCache {
 		entries = append(entries, e)
 	}
-	// Sort ascending by priority so higher-priority entries overwrite lower
-	// during merge (last-writer-wins semantics).
-	slices.SortStableFunc(entries, func(a, b packageCacheEntry) int {
-		return cmp.Compare(a.priority, b.priority)
-	})
-
-	policies := make([]*pb.PackagePolicy, 0, len(entries))
+	sources := make([]policy.PackagePolicySource, 0, len(entries))
 	for _, e := range entries {
-		policies = append(policies, e.policy)
+		sources = append(sources, policy.PackagePolicySource{
+			Source: prioritymerge.Source{ID: e.id, Name: e.name, Priority: e.priority},
+			Policy: e.policy,
+		})
 	}
+	updateCache, pkgOpts := policy.MergePackageOptions(sources)
 
 	// ── Phase 1: Repositories ────────────────────────────────────────────
-	repoEntries := policy.MergePackageRepos(policies)
+	// The highest priority wins a repository or a package; what policies
+	// of the same priority define differently is left out and reported
+	// on those policies.
+	repoEntries, conflicts := policy.MergePackageRepos(sources)
 	existingRepoPaths, _ := policy.ListBorManagedRepoFiles(repoFormat)
 	desiredRepoPaths := policy.DesiredRepoPaths(repoFormat, repoEntries)
 
@@ -2615,7 +2605,6 @@ func syncAllPackages(ctx context.Context, client *policyclient.Client, cfg *conf
 	suppressManagedWrites(cfg, allRepoPaths...)
 	defer updateWatcher(cfg)
 
-	updateCache := len(policies) > 0 && policies[len(policies)-1].GetUpdateCache()
 	_, repoItems, repoErr := policy.SyncAllRepos(ctx, pkDBusConn, repoFormat, repoEntries, updateCache)
 
 	// Report repo compliance immediately (packages may take a while).
@@ -2626,7 +2615,7 @@ func syncAllPackages(ctx context.Context, client *policyclient.Client, cfg *conf
 		repoMsg = repoErr.Error()
 	}
 	for _, e := range entries {
-		_ = client.ReportComplianceWithStatus(ctx, e.id, repoStatus, repoMsg, repoProtoItems)
+		reportWithConflicts(ctx, client, e.id, repoStatus, repoMsg, repoProtoItems, conflicts)
 	}
 
 	// ── Phase 2: Packages via PackageKit ─────────────────────────────────
@@ -2638,17 +2627,17 @@ func syncAllPackages(ctx context.Context, client *policyclient.Client, cfg *conf
 			Status:   pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
 			Message:  msg,
 		}}
+		_, pkgConflicts := policy.MergePackageEntries(sources)
+		conflicts = append(conflicts, pkgConflicts...)
 		for _, e := range entries {
-			_ = client.ReportComplianceWithStatus(ctx, e.id,
-				pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE, msg, pkgItems)
+			reportWithConflicts(ctx, client, e.id,
+				pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE, msg, pkgItems, conflicts)
 		}
 		return
 	}
 
-	pkgEntries := policy.MergePackageEntries(policies)
-	pkgOpts := policy.PackageOptions{
-		AllowDowngrade: len(policies) > 0 && policies[len(policies)-1].GetAllowDowngrade(),
-	}
+	pkgEntries, pkgConflicts := policy.MergePackageEntries(sources)
+	conflicts = append(conflicts, pkgConflicts...)
 
 	pkgCtx, pkgCancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer pkgCancel()
@@ -2662,7 +2651,7 @@ func syncAllPackages(ctx context.Context, client *policyclient.Client, cfg *conf
 	overallStatus, overallMsg := policy.RollupPackageCompliance(allItems)
 	log.Printf("Package policies synced (%d policies, %d repos, %d packages)", len(entries), len(repoEntries), len(pkgEntries))
 	for _, e := range entries {
-		_ = client.ReportComplianceWithStatus(ctx, e.id, overallStatus, overallMsg, allProtoItems)
+		reportWithConflicts(ctx, client, e.id, overallStatus, overallMsg, allProtoItems, conflicts)
 	}
 
 	if len(entries) > 0 {
@@ -2726,7 +2715,7 @@ func syncAllFlatpak(ctx context.Context, client *policyclient.Client, cfg *confi
 	entries := make([]policy.FlatpakEntry, 0, len(flatpakCache))
 	ids := make([]string, 0, len(flatpakCache))
 	for _, e := range flatpakCache {
-		entries = append(entries, policy.FlatpakEntry{Priority: e.priority, Policy: e.policy})
+		entries = append(entries, policy.FlatpakEntry{ID: e.id, Name: e.name, Priority: e.priority, Policy: e.policy})
 		ids = append(ids, e.id)
 	}
 	desired := policy.MergeFlatpakEntries(entries)
@@ -2748,9 +2737,11 @@ func syncAllFlatpak(ctx context.Context, client *policyclient.Client, cfg *confi
 		return
 	}
 
+	// What policies of the same priority define differently is left out
+	// of the desired state and reported on those policies.
 	report := func(status pb.ComplianceStatus, msg string, items []*pb.ComplianceItemResult) {
 		for _, id := range ids {
-			_ = client.ReportComplianceWithStatus(ctx, id, status, msg, items)
+			reportWithConflicts(ctx, client, id, status, msg, items, desired.Conflicts)
 		}
 	}
 
@@ -2904,7 +2895,7 @@ func flatpakUpdateTick(ctx context.Context, client *policyclient.Client, cfg *co
 	items = append(items, appItems...)
 	status, msg := policy.RollupFlatpakCompliance(items)
 	for _, id := range flatpakLastIDs {
-		_ = client.ReportComplianceWithStatus(ctx, id, status, msg, flatpakItemsToProto(items))
+		reportWithConflicts(ctx, client, id, status, msg, flatpakItemsToProto(items), flatpakLastDesired.Conflicts)
 	}
 }
 

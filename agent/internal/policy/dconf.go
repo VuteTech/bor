@@ -11,9 +11,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 )
 
 // DConfDBDir is the base directory for dconf database keyfiles.
@@ -30,33 +32,79 @@ type DConfItemResult struct {
 	Message  string
 }
 
-// MergeDConfPolicies merges multiple DConfPolicy values into one.
-// Later entries for the same (schema_id, path, key) override earlier ones.
-func MergeDConfPolicies(policies []*pb.DConfPolicy) *pb.DConfPolicy {
-	type entryKey struct{ schemaID, path, key string }
-	seen := make(map[entryKey]int) // maps key → index in result
-	var merged []*pb.DConfEntry
-	dbName := "local"
+// Compliance item schema of the dconf database name. The items of the
+// keys use the GSettings schema ID as their schema.
+const dconfItemDatabase = "dconf:database"
 
-	for _, pol := range policies {
-		if pol == nil {
-			continue
+// DConfPolicySource is one bound Dconf policy with its binding.
+type DConfPolicySource struct {
+	Source prioritymerge.Source
+	Policy *pb.DConfPolicy
+}
+
+// MergeDConfPolicies merges the bound policies by binding priority. A
+// (schema_id, path, key) comes from the policy with the highest priority;
+// a key that policies of the same priority give different values or locks
+// is left out and returned as a conflict. The database name follows the
+// same rule and falls back to "local".
+func MergeDConfPolicies(sources []DConfPolicySource) (*pb.DConfPolicy, []prioritymerge.Conflict) {
+	sorted := make([]DConfPolicySource, 0, len(sources))
+	for _, s := range sources {
+		if s.Policy != nil {
+			sorted = append(sorted, s)
 		}
-		if pol.GetDbName() != "" {
-			dbName = pol.GetDbName()
+	}
+	sort.SliceStable(sorted, func(i, j int) bool { return prioritymerge.Less(sorted[i].Source, sorted[j].Source) })
+
+	type entryKey struct{ schemaID, path, key string }
+	// One resolver per schema, so a conflict carries the schema ID the
+	// compliance items of the key use.
+	resolvers := make(map[string]*prioritymerge.Resolver[*pb.DConfEntry])
+	var schemaOrder []string
+	keys := make(map[string]entryKey)
+	same := func(a, b *pb.DConfEntry) bool {
+		return NormalizeGVariant(a.GetValue()) == NormalizeGVariant(b.GetValue()) && a.GetLock() == b.GetLock()
+	}
+	dbNames := prioritymerge.New(dconfItemDatabase, func(a, b string) bool { return a == b })
+
+	for _, s := range sorted {
+		if name := s.Policy.GetDbName(); name != "" {
+			dbNames.Set("db_name", s.Source, name)
 		}
-		for _, e := range pol.GetEntries() {
-			k := entryKey{e.GetSchemaId(), e.GetPath(), e.GetKey()}
-			if idx, ok := seen[k]; ok {
-				merged[idx] = e
-			} else {
-				seen[k] = len(merged)
-				merged = append(merged, e)
+		for _, e := range s.Policy.GetEntries() {
+			r := resolvers[e.GetSchemaId()]
+			if r == nil {
+				r = prioritymerge.New(e.GetSchemaId(), same)
+				resolvers[e.GetSchemaId()] = r
+				schemaOrder = append(schemaOrder, e.GetSchemaId())
 			}
+			k := entryKey{e.GetSchemaId(), e.GetPath(), e.GetKey()}
+			id := k.path + "\x00" + k.key
+			keys[k.schemaID+"\x00"+id] = k
+			r.Set(id, s.Source, e)
 		}
 	}
 
-	return &pb.DConfPolicy{Entries: merged, DbName: dbName}
+	var merged []*pb.DConfEntry
+	var conflicts []prioritymerge.Conflict
+	for _, schemaID := range schemaOrder {
+		values, cs := resolvers[schemaID].Resolve()
+		for _, v := range values {
+			merged = append(merged, v.Value)
+		}
+		for i := range cs {
+			cs[i].Key = keys[schemaID+"\x00"+cs[i].Key].key
+		}
+		conflicts = append(conflicts, cs...)
+	}
+
+	dbName := "local"
+	if name, _, ok := dbNames.Lookup("db_name"); ok {
+		dbName = name
+	}
+	conflicts = append(conflicts, dbNames.Conflicts()...)
+
+	return &pb.DConfPolicy{Entries: merged, DbName: dbName}, conflicts
 }
 
 // DConfPolicyToFiles converts a DConfPolicy to the raw bytes of the keyfile

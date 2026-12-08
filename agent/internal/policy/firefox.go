@@ -10,9 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
-	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 )
 
 // FirefoxManagedComment is the comment written into policies.json when the
@@ -20,74 +18,34 @@ import (
 // so this is safe to include and serves as a human-visible marker.
 const FirefoxManagedComment = "This file is managed by Bor. Do not edit manually. Changes will be overwritten by policy enforcement."
 
-// deepMerge merges src into dst recursively. For map values, it recurses.
-// For slice values in src, they are appended to existing slices in dst.
-// For all other values, src overwrites dst.
-func deepMerge(dst, src map[string]interface{}) {
-	for key, srcVal := range src {
-		dstVal, exists := dst[key]
-		if !exists {
-			dst[key] = srcVal
-			continue
-		}
-
-		srcMap, srcIsMap := srcVal.(map[string]interface{})
-		dstMap, dstIsMap := dstVal.(map[string]interface{})
-		if srcIsMap && dstIsMap {
-			deepMerge(dstMap, srcMap)
-			continue
-		}
-
-		srcSlice, srcIsSlice := srcVal.([]interface{})
-		dstSlice, dstIsSlice := dstVal.([]interface{})
-		if srcIsSlice && dstIsSlice {
-			dst[key] = append(dstSlice, srcSlice...)
-			continue
-		}
-
-		dst[key] = srcVal
-	}
-}
-
-// MergeFirefoxProtos merges multiple FirefoxPolicy proto messages into one.
-// Uses proto.Merge semantics: singular optional fields from later policies
-// overwrite earlier ones; repeated fields are appended.
-func MergeFirefoxProtos(policies []*pb.FirefoxPolicy) *pb.FirefoxPolicy {
-	merged := &pb.FirefoxPolicy{}
-	for _, p := range policies {
-		if p != nil {
-			proto.Merge(merged, p)
-		}
-	}
-	return merged
-}
-
-// SyncFirefoxPoliciesFromProto merges the given proto policies and writes
-// policies.json to targetPath. When policies is empty, restores the original.
-func SyncFirefoxPoliciesFromProto(targetPath string, policies []*pb.FirefoxPolicy) error {
+// SyncFirefoxPoliciesFromProto merges the given policies by binding
+// priority and writes policies.json to targetPath. When policies is empty,
+// restores the original. The settings that policies of the same priority
+// disagree about are returned; they are not written.
+func SyncFirefoxPoliciesFromProto(targetPath string, policies []BrowserEntry) ([]prioritymerge.Conflict, error) {
 	if len(policies) == 0 {
-		return RestoreOriginal(targetPath)
+		return nil, RestoreOriginal(targetPath)
 	}
 	if err := BackupOriginal(targetPath); err != nil {
-		return fmt.Errorf("failed to backup Firefox policies: %w", err)
+		return nil, fmt.Errorf("failed to backup Firefox policies: %w", err)
 	}
-	data, err := marshalFirefoxPolicies(policies)
+	data, conflicts, err := marshalFirefoxPolicies(policies)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return WriteFileAtomically(targetPath, data)
+	return conflicts, WriteFileAtomically(targetPath, data)
 }
 
 // SyncFirefoxFlatpakPoliciesFromProto writes merged Firefox policies to the
 // Flatpak extension directory. No backup/restore — Bor owns this file.
-func SyncFirefoxFlatpakPoliciesFromProto(targetPath string, policies []*pb.FirefoxPolicy) error {
+func SyncFirefoxFlatpakPoliciesFromProto(targetPath string, policies []BrowserEntry) error {
 	if len(policies) == 0 {
 		if err := os.Remove(targetPath); err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("failed to remove Flatpak Firefox policies: %w", err)
 		}
 		return nil
 	}
-	data, err := marshalFirefoxPolicies(policies)
+	data, _, err := marshalFirefoxPolicies(policies)
 	if err != nil {
 		return err
 	}
@@ -96,18 +54,10 @@ func SyncFirefoxFlatpakPoliciesFromProto(targetPath string, policies []*pb.Firef
 
 // marshalFirefoxPolicies merges the given policies and marshals them into
 // the policies.json format Firefox expects: {"_comment": "...", "policies": {...}}.
-func marshalFirefoxPolicies(policies []*pb.FirefoxPolicy) ([]byte, error) {
-	merged := MergeFirefoxProtos(policies)
-
-	opts := protojson.MarshalOptions{EmitUnpopulated: false}
-	jsonBytes, err := opts.Marshal(merged)
+func marshalFirefoxPolicies(policies []BrowserEntry) ([]byte, []prioritymerge.Conflict, error) {
+	policiesMap, conflicts, err := mergeBrowserPolicies(FirefoxItemSetting, policies)
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal Firefox policy proto: %w", err)
-	}
-
-	var policiesMap map[string]interface{}
-	if unmarshalErr := json.Unmarshal(jsonBytes, &policiesMap); unmarshalErr != nil {
-		return nil, fmt.Errorf("failed to parse marshalled Firefox policy: %w", unmarshalErr)
+		return nil, nil, fmt.Errorf("failed to merge Firefox policies: %w", err)
 	}
 
 	managed := struct {
@@ -120,9 +70,9 @@ func marshalFirefoxPolicies(policies []*pb.FirefoxPolicy) ([]byte, error) {
 
 	data, err := json.MarshalIndent(managed, "", "  ")
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal Firefox policies: %w", err)
+		return nil, nil, fmt.Errorf("failed to marshal Firefox policies: %w", err)
 	}
-	return append(data, '\n'), nil
+	return append(data, '\n'), conflicts, nil
 }
 
 // WriteFileAtomically writes data to a temporary file and then renames it

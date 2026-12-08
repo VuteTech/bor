@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -290,8 +291,11 @@ func TestMergeFlatpakEntries(t *testing.T) {
 	if d.Apps[0].GetAppId() != "org.x.App" || d.Apps[0].GetState() != pb.FlatpakAppState_FLATPAK_APP_STATE_ABSENT {
 		t.Errorf("higher priority should win for org.x.App: %+v", d.Apps[0])
 	}
-	if d.Apps[1].GetAppId() != "org.y.App" {
-		t.Errorf("first-seen order not preserved: %+v", d.Apps)
+	if d.Apps[2].GetAppId() != "org.y.App" {
+		t.Errorf("apps of the higher priority should come first: %+v", d.Apps)
+	}
+	if len(d.Conflicts) != 0 {
+		t.Errorf("unexpected conflicts: %+v", d.Conflicts)
 	}
 	if !d.AutoUpdate || !d.UninstallUnused || d.Installation != "kiosk" {
 		t.Errorf("scalar merge wrong: %+v", d)
@@ -605,5 +609,52 @@ func TestFlatpakAvailable(t *testing.T) {
 	flatpakLookPath = func(string) error { return nil }
 	if !FlatpakAvailable("flatpak") {
 		t.Error("expected available")
+	}
+}
+
+func TestMergeFlatpakEntriesTies(t *testing.T) {
+	present := pb.FlatpakAppState_FLATPAK_APP_STATE_PRESENT
+	absent := pb.FlatpakAppState_FLATPAK_APP_STATE_ABSENT
+	a := &pb.FlatpakPolicy{
+		Remotes:      []*pb.FlatpakRemoteEntry{{Name: "flathub", Url: "https://a/"}, {Name: "same", Url: "https://s/"}},
+		Apps:         []*pb.FlatpakAppEntry{{AppId: "org.x.App", State: present}, {AppId: "org.y.App", State: present}},
+		Installation: "kiosk", AutoUpdateIntervalHours: 6, OperationTimeoutMinutes: 10,
+	}
+	b := &pb.FlatpakPolicy{
+		Remotes:      []*pb.FlatpakRemoteEntry{{Name: "flathub", Url: "https://b/"}, {Name: "same", Url: "https://s/"}},
+		Apps:         []*pb.FlatpakAppEntry{{AppId: "org.x.App", State: absent}, {AppId: "org.y.App", State: present}},
+		Installation: "lab", AutoUpdateIntervalHours: 6, OperationTimeoutMinutes: 20,
+	}
+	low := &pb.FlatpakPolicy{
+		Remotes: []*pb.FlatpakRemoteEntry{{Name: "flathub", Url: "https://low/"}},
+		Apps:    []*pb.FlatpakAppEntry{{AppId: "org.x.App", State: present}},
+	}
+	d := MergeFlatpakEntries([]FlatpakEntry{
+		{ID: "b", Name: "B", Priority: 10, Policy: b},
+		{ID: "low", Name: "Low", Priority: 1, Policy: low},
+		{ID: "a", Name: "A", Priority: 10, Policy: a},
+	})
+	if len(d.Remotes) != 1 || d.Remotes[0].GetName() != "same" {
+		t.Errorf("remotes = %+v, want only the one both policies agree on", d.Remotes)
+	}
+	if len(d.Apps) != 1 || d.Apps[0].GetAppId() != "org.y.App" {
+		t.Errorf("apps = %+v, want only the one both policies agree on", d.Apps)
+	}
+	if d.Installation != "" || d.AutoUpdateInterval != 6*time.Hour || d.OperationTimeout != flatpakDefaultOperationTimeout {
+		t.Errorf("settings = %q %v %v", d.Installation, d.AutoUpdateInterval, d.OperationTimeout)
+	}
+	got := map[string]bool{}
+	for _, c := range d.Conflicts {
+		if len(c.Policies) != 2 || c.Policies[0].ID != "a" || c.Policies[1].ID != "b" {
+			t.Errorf("conflict %s/%s policies = %+v", c.Schema, c.Key, c.Policies)
+		}
+		got[c.Schema+"/"+c.Key] = true
+	}
+	want := map[string]bool{
+		"flatpak:remote/flathub": true, "flatpak:app/org.x.App": true,
+		"flatpak:setting/installation": true, "flatpak:setting/operation_timeout_minutes": true,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("conflicts = %v, want %v", got, want)
 	}
 }

@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/VuteTech/Bor/server/pkg/diskencmerge"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 )
 
 func TestValidateDiskEncryptionContent(t *testing.T) {
@@ -211,7 +213,10 @@ func TestMergeDiskEncryptionPolicies(t *testing.T) {
 		},
 	}
 
-	merged := MergeDiskEncryptionPolicies([]*pb.DiskEncryptionPolicy{low, high})
+	merged := MergeDiskEncryptionPolicies([]diskencmerge.Source{
+		{Source: prioritymerge.Source{ID: "low", Name: "low", Priority: 1}, Policy: low},
+		{Source: prioritymerge.Source{ID: "high", Name: "high", Priority: 9}, Policy: high},
+	})
 
 	if !merged.GetRequireEncryption() || !merged.GetRequireTpm2() {
 		t.Error("require_* flags must be OR-ed")

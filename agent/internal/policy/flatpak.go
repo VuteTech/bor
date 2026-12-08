@@ -5,7 +5,6 @@
 package policy
 
 import (
-	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -13,6 +12,8 @@ import (
 	"time"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
+	"google.golang.org/protobuf/proto"
 )
 
 // Default locations for Flatpak enforcement state.
@@ -86,9 +87,15 @@ func ValidateFlatpakFilterRef(ref string) error {
 // FlatpakEntry pairs a FlatpakPolicy with its binding priority so merged
 // scalars can be resolved highest-priority-wins.
 type FlatpakEntry struct {
+	ID       string
+	Name     string
 	Priority int32
 	Policy   *pb.FlatpakPolicy
 }
+
+// Compliance item schema of the node-wide Flatpak settings. Remotes and
+// applications use "flatpak:remote" and "flatpak:app" (SplitFlatpakItemKey).
+const flatpakItemSetting = "flatpak:setting"
 
 // FlatpakDesired is the merged desired state across every bound policy.
 type FlatpakDesired struct {
@@ -99,6 +106,10 @@ type FlatpakDesired struct {
 	AutoUpdateInterval time.Duration
 	UninstallUnused    bool
 	OperationTimeout   time.Duration
+	// Conflicts lists the remotes, applications and settings that policies
+	// of the same priority define differently. They are left out of the
+	// desired state.
+	Conflicts []prioritymerge.Conflict
 }
 
 // Empty reports whether nothing is desired (no remotes and no apps).
@@ -106,12 +117,12 @@ func (d *FlatpakDesired) Empty() bool {
 	return len(d.Remotes) == 0 && len(d.Apps) == 0
 }
 
-// MergeFlatpakEntries merges bound policies into one desired state. Entries
-// are sorted ascending by priority so later (higher-priority) entries win:
-// remotes are deduplicated by name, apps by (app_id, scope); order is
-// preserved first-seen. auto_update and uninstall_unused are OR-ed;
-// installation, the update interval and the operation timeout come from the
-// highest-priority policy that sets them.
+// MergeFlatpakEntries merges bound policies into one desired state.
+// Remotes are merged by name, apps by (app_id, scope), and installation,
+// the update interval and the operation timeout as single settings: each
+// comes from the policy with the highest binding priority. What policies
+// of the same priority define differently is left out and listed in
+// Conflicts. auto_update and uninstall_unused are OR-ed.
 func MergeFlatpakEntries(entries []FlatpakEntry) FlatpakDesired {
 	sorted := make([]FlatpakEntry, 0, len(entries))
 	for _, e := range entries {
@@ -119,39 +130,44 @@ func MergeFlatpakEntries(entries []FlatpakEntry) FlatpakDesired {
 			sorted = append(sorted, e)
 		}
 	}
+	source := func(e FlatpakEntry) prioritymerge.Source {
+		return prioritymerge.Source{ID: e.ID, Name: e.Name, Priority: e.Priority}
+	}
 	slices.SortStableFunc(sorted, func(a, b FlatpakEntry) int {
-		return cmp.Compare(a.Priority, b.Priority)
+		switch {
+		case prioritymerge.Less(source(a), source(b)):
+			return -1
+		case prioritymerge.Less(source(b), source(a)):
+			return 1
+		}
+		return 0
 	})
 
 	d := FlatpakDesired{
 		AutoUpdateInterval: flatpakDefaultUpdateInterval,
 		OperationTimeout:   flatpakDefaultOperationTimeout,
 	}
-	remotes := make(map[string]*pb.FlatpakRemoteEntry)
-	var remoteOrder []string
-	apps := make(map[string]*pb.FlatpakAppEntry)
-	var appOrder []string
+	remotes := prioritymerge.New("flatpak:remote", func(a, b *pb.FlatpakRemoteEntry) bool { return proto.Equal(a, b) })
+	apps := prioritymerge.New("flatpak:app", func(a, b *pb.FlatpakAppEntry) bool { return proto.Equal(a, b) })
+	appIDs := make(map[string]string)
+	installation := prioritymerge.New(flatpakItemSetting, func(a, b string) bool { return a == b })
+	durations := prioritymerge.New(flatpakItemSetting, func(a, b time.Duration) bool { return a == b })
 
 	for _, e := range sorted {
 		pol := e.Policy
+		src := source(e)
 		for _, r := range pol.GetRemotes() {
-			if r == nil {
-				continue
+			if r != nil {
+				remotes.Set(r.GetName(), src, r)
 			}
-			if _, seen := remotes[r.GetName()]; !seen {
-				remoteOrder = append(remoteOrder, r.GetName())
-			}
-			remotes[r.GetName()] = r
 		}
 		for _, a := range pol.GetApps() {
 			if a == nil {
 				continue
 			}
 			key := a.GetAppId() + "|" + flatpakScopeKey(a.GetScope())
-			if _, seen := apps[key]; !seen {
-				appOrder = append(appOrder, key)
-			}
-			apps[key] = a
+			appIDs[key] = a.GetAppId()
+			apps.Set(key, src, a)
 		}
 		if pol.GetAutoUpdate() {
 			d.AutoUpdate = true
@@ -160,22 +176,42 @@ func MergeFlatpakEntries(entries []FlatpakEntry) FlatpakDesired {
 			d.UninstallUnused = true
 		}
 		if inst := pol.GetInstallation(); inst != "" {
-			d.Installation = inst
+			installation.Set("installation", src, inst)
 		}
 		if h := pol.GetAutoUpdateIntervalHours(); h > 0 {
-			d.AutoUpdateInterval = time.Duration(h) * time.Hour
+			durations.Set("auto_update_interval_hours", src, time.Duration(h)*time.Hour)
 		}
 		if m := pol.GetOperationTimeoutMinutes(); m > 0 {
-			d.OperationTimeout = time.Duration(m) * time.Minute
+			durations.Set("operation_timeout_minutes", src, time.Duration(m)*time.Minute)
 		}
 	}
 
-	for _, name := range remoteOrder {
-		d.Remotes = append(d.Remotes, remotes[name])
+	remoteValues, conflicts := remotes.Resolve()
+	for _, v := range remoteValues {
+		d.Remotes = append(d.Remotes, v.Value)
 	}
-	for _, key := range appOrder {
-		d.Apps = append(d.Apps, apps[key])
+	d.Conflicts = append(d.Conflicts, conflicts...)
+
+	appValues, conflicts := apps.Resolve()
+	for _, v := range appValues {
+		d.Apps = append(d.Apps, v.Value)
 	}
+	for i := range conflicts {
+		conflicts[i].Key = appIDs[conflicts[i].Key]
+	}
+	d.Conflicts = append(d.Conflicts, conflicts...)
+
+	if inst, _, ok := installation.Lookup("installation"); ok {
+		d.Installation = inst
+	}
+	d.Conflicts = append(d.Conflicts, installation.Conflicts()...)
+	if v, _, ok := durations.Lookup("auto_update_interval_hours"); ok {
+		d.AutoUpdateInterval = v
+	}
+	if v, _, ok := durations.Lookup("operation_timeout_minutes"); ok {
+		d.OperationTimeout = v
+	}
+	d.Conflicts = append(d.Conflicts, durations.Conflicts()...)
 	return d
 }
 

@@ -69,35 +69,41 @@ makes the result independent of the order in which changes arrive.
 
 Several policies of the same type can apply to one node at the same time
 (for example a fleet-wide baseline plus a stricter policy for a lab). The
-agent always merges them into one result per type. How conflicts are
-resolved differs by type, and **binding priority is not used by every
-type**:
+agent always merges them into one result per type.
 
-| Type | How policies are merged | Conflicting values |
+For a setting that takes one value, the policy with the **higher** binding
+priority wins. When policies of the **same** priority set the same setting
+to different values, the agent does not pick a winner: nothing is applied
+for that setting, and each of those policies reports an **Error** item with
+the message `conflicting values from policies "A" and "B" at the same
+priority N; raise one binding's priority`. The other settings of the
+policies still apply. A setting that was applied before the conflict
+appeared is removed again, like any setting no policy sets any more.
+
+| Type | How policies are merged | Same priority, different values |
 |---|---|---|
-| Firefox, Thunderbird | Merged into one `policies.json`. Nested settings are merged field by field; lists (extensions to install, bookmarks, cookie allow lists and so on) are concatenated. | Binding priority is **not** used. When two policies set the same single-valued setting to different values, which one wins is not defined. |
-| Chrome, Microsoft Edge | Merged into one `bor_managed.json`. Objects are merged recursively, lists are concatenated. | Binding priority is **not** used. Conflicting single values: the winner is not defined. |
-| KDE Plasma | All entries from all policies are written into the same KDE config files, each key once; policies scoped to Unix groups are written into per-group files that only members receive. URL restriction rules from all policies are combined and renumbered; System Settings module restrictions are combined. | The policy with the **higher** binding priority wins (ties: the lexically smaller policy ID). The losing policy reports the overridden setting as Inapplicable with the message "Overridden by higher-priority policy ...". |
-| Dconf | Entries are merged by schema, path and key. | The policy with the **higher** binding priority wins. The losing policy reports the overridden key as Inapplicable with the message "Overridden by a higher-priority policy". The database name comes from the highest-priority policy that sets one. |
-| Polkit | Not merged: every policy gets its own rules file. | Files are evaluated in file-name order, and the file name starts with the binding priority, so the **lower** priority number is evaluated first. The first rule that returns a result wins. |
-| Firewall | Policies targeting the same zone are merged; services, ports and rich rules are combined. | The zone target comes from the policy with the **higher** binding priority. |
-| Services & timers | Units are merged by name; enablement, activity, the timer block and each service directive are resolved separately. | **Higher** binding priority wins; on equal priority the more restrictive value wins (masked over disabled over enabled, stopped over running). The losing policy reports the unit as Inapplicable with the message "overridden: ... by <policy> (priority N)". |
-| Software updates | Merged per key: the mode, the schedule, the reboot rule as a whole; holds are a union. | **Higher** binding priority wins. On equal priority the mode that installs more and the reboot rule that reboots more win; two schedules are an Error for both policies. |
-| SELinux | Merged per key: the mode, each boolean, each module, each custom module, file context and login mapping. Permissive domains are a union. | **Higher** binding priority wins. On equal priority enforcing beats permissive; booleans, modules and custom text with different values are a conflict reported as an Error for both policies. |
-| AppArmor | Merged per profile file, custom profile, local override and switch; home directories are a union. | For a profile file an exact entry beats a pattern, then the **higher** binding priority, then the more specific pattern, then the stricter mode. Switches take the stricter value on equal priority; custom texts with different content at equal priority are an Error. |
-| Flatpak apps | Remotes merged by name, applications by ID. | **Higher** binding priority wins. *Auto update* is on if any policy enables it. |
-| Desktop portals | Application permissions merged per application and permission; lockdown switches, switched-off portals and sandbox overrides are unions. | **Higher** binding priority wins; a rule naming the application beats the rule for all applications on equal priority. Two policies of equal priority deciding the same entry differently are an Error for both and nothing is applied for that entry. |
-| Package | Repositories and packages are merged by name. | **Higher** binding priority wins for the same package or repository. |
-| Session Access | Rules from all policies are combined. | A user's allowed time is the union of every rule that targets them. |
-| Disk encryption | `require_*` settings and recovery-key escrow are combined with OR; the shortest non-zero rotation interval applies. | Every other setting, including the full Tang server list, comes from the **higher** priority policy. |
+| Firefox, Thunderbird | Merged into one `policies.json`. Nested settings are merged field by field; lists (extensions to install, bookmarks, cookie allow lists and so on) are the union of all policies, without duplicates, whatever the priority. | Conflict per setting. |
+| Chrome, Microsoft Edge | Merged into one `bor_managed.json`. Objects are merged key by key; lists are a union as above. | Conflict per setting. |
+| KDE Plasma | All entries from all policies are written into the same KDE config files, each key once; policies scoped to Unix groups are written into per-group files that only members receive. URL restriction rules from all policies are combined and renumbered; System Settings module restrictions and hidden applications are combined. A lower-priority policy reports an overridden setting as Inapplicable. | Conflict per key; also for the desktop layout and the Konsole profile, of which a scope has one. |
+| Dconf | Entries are merged by schema, path and key. A lower-priority policy reports an overridden key as Inapplicable. | Conflict per key (value or lock). The database name is one setting too; on a conflict the database `local` is used. |
+| Polkit | Not merged: every policy gets its own rules file. Files are evaluated in file-name order, and the file name starts with the binding priority, so the **lower** priority number is evaluated first. The first rule that returns a result wins. | Policies of the same priority that decide the same action differently report an Error. Both files are still written, because leaving one out could open the action to everybody. |
+| Firewall | Policies targeting the same zone are merged; services, ports and rich rules are combined. | Conflict for the zone target; the zone keeps the target it has. |
+| Services & timers | Units are merged by name; enablement, activity, the timer block, each service directive, each environment variable and each raw directive are resolved separately. Tasks are merged by name. | Enablement and activity: the more restrictive value wins (masked over disabled over enabled, stopped over running). Everything else: conflict. |
+| Software updates | Merged per key: the mode, the schedule, the reboot rule as a whole, the firmware refresh setting; holds are a union. | The mode that installs more and the reboot rule that reboots more win. Different schedules, firmware refresh settings, or reboot rules that reboot equally often: conflict. |
+| SELinux | Merged per key: the mode, each boolean, each module, each custom module, file context and login mapping. Permissive domains are a union. | Enforcing beats permissive. Everything else: conflict. |
+| AppArmor | Merged per profile file, custom profile, local override and switch; home directories are a union. For a profile file an exact entry beats a pattern, then the higher binding priority, then the more specific pattern, then the stricter mode. | Switches take the stricter value. Custom profiles and local overrides with different content: conflict. |
+| Flatpak apps | Remotes merged by name, applications by ID and scope. *Auto update* and *Remove unused runtimes* are on if any policy enables them. | Conflict per remote, application, and for the installation name, update interval and operation timeout. |
+| Desktop portals | Application permissions merged per application and permission; lockdown switches, switched-off portals and sandbox overrides are unions. A rule naming the application beats the rule for all applications. | Conflict per entry. |
+| Package | Repositories are merged by ID and packages by name. | Conflict per package and repository: the package is left as it is, the repository file is not written. |
+| Session Access | Rules from all policies are combined: a user's allowed time is the union of every rule that targets them. | Priority is not used; there is nothing to conflict. |
+| Disk encryption | `require_*` settings and recovery-key escrow are combined with OR; the shortest non-zero rotation interval applies. Every other setting, including the full Tang server list, comes from the higher-priority policy. | Conflict per setting; the setting stays unset. |
+| SSH server, Crypto policy, Network | See the type pages. | Conflict; nothing is applied for the setting, the connection or the crypto policy. |
 
-!!! tip "Design policies so they do not overlap"
-    For the four browser types the outcome of two policies
-    that set the same single-valued setting differently is not
-    deterministic. Split settings so that each one is owned by exactly one
-    policy (for example a baseline policy for telemetry and updates and a
-    separate policy for the home page), or keep conflicting variants on
-    disjoint node groups.
+!!! tip "Resolve a conflict by raising one priority"
+    A conflict is always between bindings of the same priority. Give the
+    binding of the policy that should win a higher priority, or move the
+    setting into one policy. The web UI warns before you create such a
+    binding.
 
 ## Tamper protection
 

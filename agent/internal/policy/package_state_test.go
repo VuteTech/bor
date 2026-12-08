@@ -5,23 +5,90 @@
 package policy
 
 import (
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 )
+
+// packageTestSources binds the policies with rising priorities, so a
+// later policy wins over an earlier one.
+func packageTestSources(policies ...*pb.PackagePolicy) []PackagePolicySource {
+	sources := make([]PackagePolicySource, 0, len(policies))
+	for i, p := range policies {
+		name := fmt.Sprintf("policy-%d", i)
+		sources = append(sources, PackagePolicySource{
+			Source: prioritymerge.Source{ID: name, Name: name, Priority: int32(i)}, //nolint:gosec // G115: small test index
+			Policy: p,
+		})
+	}
+	return sources
+}
+
+func TestMergePackagesTies(t *testing.T) {
+	src := func(name string, priority int32, p *pb.PackagePolicy) PackagePolicySource {
+		return PackagePolicySource{Source: prioritymerge.Source{ID: name, Name: name, Priority: priority}, Policy: p}
+	}
+	present := pb.PackageState_PACKAGE_STATE_PRESENT
+	absent := pb.PackageState_PACKAGE_STATE_ABSENT
+	sources := []PackagePolicySource{
+		src("b", 10, &pb.PackagePolicy{
+			Packages:     []*pb.PackageEntry{{Name: "vim", State: absent}, {Name: "git", State: present}, {Name: "curl", State: present}},
+			Repositories: []*pb.RepositoryEntry{{Id: "corp", Baseurl: "https://b.example/repo"}, {Id: "same", Baseurl: "https://s.example"}},
+		}),
+		src("a", 10, &pb.PackagePolicy{
+			Packages:       []*pb.PackageEntry{{Name: "vim", State: present}, {Name: "git", State: present}},
+			Repositories:   []*pb.RepositoryEntry{{Id: "corp", Baseurl: "https://a.example/repo"}, {Id: "same", Baseurl: "https://s.example"}},
+			AllowDowngrade: true,
+		}),
+		src("low", 1, &pb.PackagePolicy{
+			Packages:    []*pb.PackageEntry{{Name: "vim", State: present}, {Name: "curl", State: absent}},
+			UpdateCache: true,
+		}),
+	}
+
+	pkgs, conflicts := MergePackageEntries(sources)
+	got := map[string]pb.PackageState{}
+	for _, p := range pkgs {
+		got[p.GetName()] = p.GetState()
+	}
+	want := map[string]pb.PackageState{"git": present, "curl": present}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("packages = %v, want %v", got, want)
+	}
+	if len(conflicts) != 1 || conflicts[0].Key != "pkg:vim" || conflicts[0].Schema != "pkg:vim" ||
+		len(conflicts[0].Policies) != 2 || conflicts[0].Policies[0].ID != "a" || conflicts[0].Policies[1].ID != "b" {
+		t.Errorf("package conflicts = %+v", conflicts)
+	}
+
+	repos, conflicts := MergePackageRepos(sources)
+	if len(repos) != 1 || repos[0].GetId() != "same" {
+		t.Errorf("repos = %v, want only the one both policies agree on", repos)
+	}
+	if len(conflicts) != 1 || conflicts[0].Key != "repo:corp" {
+		t.Errorf("repo conflicts = %+v", conflicts)
+	}
+
+	updateCache, opts := MergePackageOptions(sources)
+	if updateCache || !opts.AllowDowngrade {
+		t.Errorf("options = %v %+v, want those of the highest priority only", updateCache, opts)
+	}
+}
 
 // ── MergePackageEntries ───────────────────────────────────────────────────────
 
 func TestMergePackageEntries_Empty(t *testing.T) {
-	result := MergePackageEntries(nil)
+	result, _ := MergePackageEntries(nil)
 	if len(result) != 0 {
 		t.Errorf("expected 0 entries, got %d", len(result))
 	}
 }
 
 func TestMergePackageEntries_NilPolicySkipped(t *testing.T) {
-	result := MergePackageEntries([]*pb.PackagePolicy{nil})
+	result, _ := MergePackageEntries(packageTestSources(nil))
 	if len(result) != 0 {
 		t.Errorf("expected 0 entries for nil policy, got %d", len(result))
 	}
@@ -33,7 +100,7 @@ func TestMergePackageEntries_SinglePolicy(t *testing.T) {
 			{Name: "vim", State: pb.PackageState_PACKAGE_STATE_PRESENT},
 		},
 	}
-	result := MergePackageEntries([]*pb.PackagePolicy{pol})
+	result, _ := MergePackageEntries(packageTestSources(pol))
 	if len(result) != 1 {
 		t.Fatalf("expected 1 entry, got %d", len(result))
 	}
@@ -53,7 +120,7 @@ func TestMergePackageEntries_LaterPolicyOverrides(t *testing.T) {
 			{Name: "vim", State: pb.PackageState_PACKAGE_STATE_ABSENT},
 		},
 	}
-	result := MergePackageEntries([]*pb.PackagePolicy{p1, p2})
+	result, _ := MergePackageEntries(packageTestSources(p1, p2))
 	if len(result) != 1 {
 		t.Fatalf("expected 1 entry after merge, got %d", len(result))
 	}
@@ -69,7 +136,7 @@ func TestMergePackageEntries_DifferentNamesPreserved(t *testing.T) {
 	p2 := &pb.PackagePolicy{
 		Packages: []*pb.PackageEntry{{Name: "emacs", State: pb.PackageState_PACKAGE_STATE_ABSENT}},
 	}
-	result := MergePackageEntries([]*pb.PackagePolicy{p1, p2})
+	result, _ := MergePackageEntries(packageTestSources(p1, p2))
 	if len(result) != 2 {
 		t.Errorf("expected 2 entries, got %d", len(result))
 	}
@@ -82,7 +149,7 @@ func TestMergePackageEntries_OrderPreservedFirstSeen(t *testing.T) {
 			{Name: "aaa", State: pb.PackageState_PACKAGE_STATE_PRESENT},
 		},
 	}
-	result := MergePackageEntries([]*pb.PackagePolicy{pol})
+	result, _ := MergePackageEntries(packageTestSources(pol))
 	if len(result) != 2 {
 		t.Fatalf("expected 2 entries, got %d", len(result))
 	}

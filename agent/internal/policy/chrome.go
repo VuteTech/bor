@@ -11,8 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
-	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
-	"google.golang.org/protobuf/encoding/protojson"
+	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
 )
 
 // ChromeManagedFilename is the filename Bor writes in each Chrome/Chromium
@@ -20,28 +19,15 @@ import (
 // does not add a _comment key — only real policy keys are written.
 const ChromeManagedFilename = "bor_managed.json"
 
-// SyncChromeFromProto merges multiple ChromePolicy protos and syncs the result
-// to each Chrome managed-policy directory. It uses protojson to convert each
-// proto to Chrome-compatible JSON (respecting json_name options), deep-merges
-// them, then writes bor_managed.json to each directory.
+// SyncChromeFromProto merges the Chrome policies by binding priority and syncs
+// the result to each Chrome managed-policy directory as bor_managed.json.
+// The settings that policies of the same priority disagree about are
+// returned; they are not written.
 // When policies is empty or all nil, bor_managed.json is removed from every dir.
-func SyncChromeFromProto(policies []*pb.ChromePolicy, dirPaths []string) error {
-	merged := make(map[string]interface{})
-
-	opts := protojson.MarshalOptions{EmitUnpopulated: false}
-	for _, pol := range policies {
-		if pol == nil {
-			continue
-		}
-		jsonBytes, err := opts.Marshal(pol)
-		if err != nil {
-			return fmt.Errorf("failed to marshal Chrome policy proto: %w", err)
-		}
-		var partial map[string]interface{}
-		if err := json.Unmarshal(jsonBytes, &partial); err != nil {
-			return fmt.Errorf("failed to parse marshalled Chrome policy: %w", err)
-		}
-		deepMerge(merged, partial)
+func SyncChromeFromProto(policies []BrowserEntry, dirPaths []string) ([]prioritymerge.Conflict, error) {
+	merged, conflicts, err := mergeBrowserPolicies(ChromeItemSetting, policies)
+	if err != nil {
+		return nil, fmt.Errorf("failed to merge Chrome policies: %w", err)
 	}
 
 	if len(merged) == 0 {
@@ -52,12 +38,12 @@ func SyncChromeFromProto(policies []*pb.ChromePolicy, dirPaths []string) error {
 			}
 			_ = removeChromeManaged(dir)
 		}
-		return nil
+		return conflicts, nil
 	}
 
 	data, err := json.MarshalIndent(merged, "", "  ")
 	if err != nil {
-		return fmt.Errorf("failed to marshal merged Chrome policies: %w", err)
+		return nil, fmt.Errorf("failed to marshal merged Chrome policies: %w", err)
 	}
 	data = append(data, '\n')
 
@@ -66,10 +52,10 @@ func SyncChromeFromProto(policies []*pb.ChromePolicy, dirPaths []string) error {
 			continue
 		}
 		if err := writeChromeManaged(dir, data); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return conflicts, nil
 }
 
 // writeChromeManaged creates dir (mode 0755) if needed and atomically writes

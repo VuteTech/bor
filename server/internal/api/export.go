@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/VuteTech/Bor/server/internal/authz"
+	"github.com/VuteTech/Bor/server/internal/bindingconflict"
 	"github.com/VuteTech/Bor/server/internal/export"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/services"
@@ -242,6 +243,17 @@ func (h *ExportHandler) Import(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The preview warns about bindings that would put different values at
+	// the same priority on the same nodes. The warning is advice: a failed
+	// check must not stand in the way of the import.
+	if opts.DryRun && report.Ok && len(report.Planned) > 0 {
+		if conflicts, cerr := h.plannedConflicts(r, report.Planned); cerr != nil {
+			log.Printf("Failed to check the import bundle for binding conflicts: %v", cerr)
+		} else {
+			report.Conflicts = conflicts
+		}
+	}
+
 	if !opts.DryRun {
 		h.audit(r, "policy.import", fmt.Sprintf(`{"created":%d,"updated":%d,"skipped":%d,"errors":%d}`,
 			report.Created, report.Updated, report.Skipped, report.Errors))
@@ -260,6 +272,20 @@ func (h *ExportHandler) Import(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewEncoder(w).Encode(report); err != nil {
 		log.Printf("Failed to encode import report: %v", err)
 	}
+}
+
+// plannedConflicts checks the bindings a dry run would create or change
+// against the bindings the caller can see and against each other.
+func (h *ExportHandler) plannedConflicts(r *http.Request, planned []export.PlannedBinding) ([]export.ConflictWarning, error) {
+	ctx := r.Context()
+	bindings, err := (scopedBindingStore{h: h, r: r}).ListBindings(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list policy bindings: %w", err)
+	}
+	return bindingconflict.DetectPlanned(planned, bindings,
+		func(groupID string) (map[string]int, error) { return h.bindingSvc.SharedNodeCounts(ctx, groupID) },
+		func(id string) (*models.Policy, error) { return h.bindingSvc.GetPolicy(ctx, id) },
+	)
 }
 
 func (h *ExportHandler) audit(r *http.Request, action, details string) {

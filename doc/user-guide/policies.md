@@ -313,7 +313,18 @@ The policy state is not exported.
     | **Update the existing draft** | The priority is set to the one in the file. A binding that already has that priority is reported as `skipped`. |
 
     Changing the option re-runs the preview.
-4. If the preview is valid, select **Import N resources**. Otherwise fix
+4. If the preview shows a warning about **conflicting values at the same
+   priority**, read it before you continue. It lists every binding of
+   the file that would meet another policy of the same type, with the
+   same priority, on the same nodes, and set something differently: a
+   released policy with an enabled binding on the server, or another
+   policy of the same file. Nodes apply neither value for such a setting
+   and report an error on both policies; see
+   [Priority and conflicts](bindings.md#priority-and-conflicts). The
+   warning does not stop the import. New policies arrive as drafts with
+   disabled bindings, so you can still change a priority before anything
+   reaches a node.
+5. If the preview is valid, select **Import N resources**. Otherwise fix
    the file; if any document has an error, nothing is imported.
 
 Rules:
