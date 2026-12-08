@@ -4185,6 +4185,10 @@ of binding priority:</p>
   them.</li>
 <li><strong>Installation name</strong>, <strong>Update interval</strong> and <strong>Operation timeout</strong> come
   from the highest-priority policy that sets them.</li>
+<li>When policies of the <strong>same</strong> priority define a remote, an application
+  or one of those three settings differently, it is left out and both
+  policies report an <strong>Error</strong> for it. A remote or an application the
+  agent set up earlier is removed again until the conflict is resolved.</li>
 </ul>
 <h2 id="compliance">Compliance<a class="headerlink" href="#compliance" title="Permanent link">&para;</a></h2>
 <p>The agent reports one item per remote (schema <code>flatpak:remote</code>) and one per

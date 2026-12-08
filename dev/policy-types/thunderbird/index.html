@@ -3768,9 +3768,10 @@ updates itself.</p>
 <code>example.com</code> and prevents users from changing the list.</p>
 <h2 id="how-multiple-thunderbird-policies-are-merged">How multiple Thunderbird policies are merged<a class="headerlink" href="#how-multiple-thunderbird-policies-are-merged" title="Permanent link">&para;</a></h2>
 <p>Merging works exactly as for <a href="../firefox/#how-multiple-firefox-policies-are-merged">Firefox</a>:
-composite settings are merged field by field, lists are concatenated, and
-when two policies set the same single value differently the result is not
-defined. Binding priority is not used. Keep each setting in one policy.</p>
+composite settings are merged field by field, lists are combined, and when
+two policies set the same single value differently the policy with the
+higher binding priority wins. With the same priority the setting is not
+written and both policies report an <strong>Error</strong>.</p>
 <h2 id="what-users-see">What users see<a class="headerlink" href="#what-users-see" title="Permanent link">&para;</a></h2>
 <p>Thunderbird reads its policies at startup. After a change the agent can
 notify logged-in users to restart Thunderbird (<strong>Settings -&gt; Agent

@@ -4132,7 +4132,18 @@ when a file is imported a second time:</p>
 </tbody>
 </table>
 <p>Changing the option re-runs the preview.
-4. If the preview is valid, select <strong>Import N resources</strong>. Otherwise fix
+4. If the preview shows a warning about <strong>conflicting values at the same
+   priority</strong>, read it before you continue. It lists every binding of
+   the file that would meet another policy of the same type, with the
+   same priority, on the same nodes, and set something differently: a
+   released policy with an enabled binding on the server, or another
+   policy of the same file. Nodes apply neither value for such a setting
+   and report an error on both policies; see
+   <a href="../bindings/#priority-and-conflicts">Priority and conflicts</a>. The
+   warning does not stop the import. New policies arrive as drafts with
+   disabled bindings, so you can still change a priority before anything
+   reaches a node.
+5. If the preview is valid, select <strong>Import N resources</strong>. Otherwise fix
    the file; if any document has an error, nothing is imported.</p>
 </li>
 </ol>

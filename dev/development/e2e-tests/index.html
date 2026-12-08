@@ -3505,6 +3505,10 @@ are left to VM-based tests.</p>
 <td>The dconf keyfile, the lock file and the compiled database.</td>
 </tr>
 <tr>
+<td><code>TestPriorityConflict</code></td>
+<td>Two Firefox policies bound to one node at the same priority disagree on a setting: the server names the conflict before the second binding exists, the node writes neither value, keeps the settings only one policy sets and reports an error on both policies; a higher priority on one binding resolves it.</td>
+</tr>
+<tr>
 <td><code>TestCertificateRenewalAndRevocation</code></td>
 <td>The agent renews its certificate (<code>enrollment.renew_before</code> above the lifetime); the replaced certificate is refused once the new one is in use; revoking the node closes its open stream.</td>
 </tr>
@@ -3524,7 +3528,8 @@ so <code>go test ./...</code> without the tag compiles nothing. The harness is i
 <code>e2e/harness</code>:</p>
 <ul>
 <li><code>stack.API</code>: REST client signed in as admin (<code>CreateGroup</code>,
-  <code>CreateReleasedPolicy</code>, <code>Bind</code>, <code>Unbind</code>, <code>NodeByName</code>, <code>RevokeNode</code>,
+  <code>CreateReleasedPolicy</code>, <code>Bind</code>, <code>Unbind</code>, <code>SetBindingPriority</code>,
+  <code>BindingConflicts</code>, <code>NodeByName</code>, <code>RevokeNode</code>,
   <code>ComplianceFor</code>, or <code>Do</code> for any other call).</li>
 <li><code>newAgent(t, ctx, name, opts)</code>: a node group with one enrolled agent,
   online. On failure the test log gets the agent log and the tail of the

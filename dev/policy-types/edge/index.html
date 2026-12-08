@@ -3785,9 +3785,10 @@ object settings such as <strong>Extension Settings</strong>, <strong>Managed Boo
 <p>The patterns use the same URL filter format as Chrome.</p>
 <h2 id="how-multiple-edge-policies-are-merged">How multiple Edge policies are merged<a class="headerlink" href="#how-multiple-edge-policies-are-merged" title="Permanent link">&para;</a></h2>
 <p>Edge policies are merged exactly like <a href="../chrome/#how-multiple-chrome-policies-are-merged">Chrome policies</a>:
-objects are merged key by key, lists are concatenated, and when two
-policies set the same single value differently the outcome is not defined.
-Binding priority is not used. Keep each setting in one policy.</p>
+objects are merged key by key, lists are combined, and when two policies
+set the same single value differently the policy with the higher binding
+priority wins. With the same priority the setting is not written and both
+policies report an <strong>Error</strong>.</p>
 <h2 id="what-users-see">What users see<a class="headerlink" href="#what-users-see" title="Permanent link">&para;</a></h2>
 <p>Open <code>edge://policy</code> to see every applied policy with its source and
 status, and click <strong>Reload policies</strong> to re-read the files. Edge shows

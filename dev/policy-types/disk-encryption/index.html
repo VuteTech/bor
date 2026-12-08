@@ -4765,7 +4765,10 @@ are bound:</p>
 <li><code>requireEncryption</code>, <code>requireTpm2</code>, <code>requireSecureBoot</code> and
   <code>recovery.escrow</code> are <strong>OR-ed</strong>.</li>
 <li><code>recovery.rotationIntervalDays</code> takes the <strong>smallest non-zero</strong> value.</li>
-<li>Every other setting comes from the <strong>highest-priority</strong> policy that sets it.</li>
+<li>Every other setting comes from the <strong>highest-priority</strong> policy that sets it.
+  When policies of the <strong>same</strong> priority set it differently, the setting
+  stays unset on the node and on the server, and both policies report an
+  <strong>Error</strong> for it.</li>
 <li><strong>Tang server lists are not merged</strong>: the highest-priority list wins
   entirely, because a union would silently widen who can unlock the disk.</li>
 </ul>

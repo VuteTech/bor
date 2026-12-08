@@ -3686,7 +3686,9 @@ administrators.</p>
 <li>Priorities outside 0 to 999 do not produce three-digit names (<code>%03d</code>
   pads but does not truncate, and negative numbers keep their sign), so
   they no longer sort numerically.</li>
-<li>Two policies with the same priority are ordered by their short IDs.</li>
+<li>Two policies with the same priority are ordered by their short IDs.
+  <code>PolkitConflicts</code> finds the actions such policies decide differently;
+  the agent reports them as error items and still writes both files.</li>
 <li>polkitd also loads files from its other rules directory
   (<code>/usr/share/polkit-1/rules.d</code>), sorted together with these by name.</li>
 </ul>

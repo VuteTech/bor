@@ -3992,7 +3992,9 @@ merges each group into one zone file:</p>
 <li><strong>Booleans</strong> (<code>masquerade</code>, <code>icmpBlockInversion</code>) are <strong>OR-ed</strong>: if any
   policy turns them on, they are on.</li>
 <li><strong>Target</strong> is taken from the policy with the <strong>highest binding priority</strong>
-  that sets a target other than <code>default</code>.</li>
+  that sets a target other than <code>default</code>. When policies of the <strong>same</strong>
+  priority set different targets for a zone, no target is written and both
+  policies report an <strong>Error</strong>.</li>
 </ul>
 <p>Because lists are unioned, one policy cannot remove a service that another
 policy allows. To restrict a zone, make sure no other bound policy allows the

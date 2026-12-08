@@ -3811,7 +3811,21 @@ policies. Each binding has:</p>
 to any of its groups.</p>
 <h2 id="how-several-policies-of-the-same-type-are-combined">How several policies of the same type are combined<a class="headerlink" href="#how-several-policies-of-the-same-type-are-combined" title="Permanent link">&para;</a></h2>
 <p>A node often receives more than one policy of the same type. The agent always
-merges them into one result per type, but the merge rules differ by type:</p>
+merges them into one result per type. One rule holds for every type:</p>
+<ul>
+<li>For a setting that takes one value, the policy with the <strong>higher</strong> binding
+  priority wins.</li>
+<li>When two policies with the <strong>same</strong> priority set the same setting to
+  different values, the agent does not pick a winner. Nothing is applied for
+  that setting, and both policies report an <strong>Error</strong> on the Compliance page
+  with the message <code>conflicting values from policies "A" and "B" at the same
+  priority N; raise one binding's priority</code>. All other settings of the two
+  policies still apply.</li>
+<li>The web UI warns about such a conflict before you save a binding, enable
+  it or release a policy; see
+  <a href="../../user-guide/bindings/#priority-and-conflicts">Priority and conflicts</a>.</li>
+</ul>
+<p>What counts as one setting, and what is combined instead, differs by type:</p>
 <table>
 <thead>
 <tr>
@@ -3822,23 +3836,27 @@ merges them into one result per type, but the merge rules differ by type:</p>
 <tbody>
 <tr>
 <td>Firefox, Thunderbird, Chrome, Microsoft Edge</td>
-<td>The policies are merged into one managed file. Settings that only one policy sets are combined; list settings are appended. When two policies set the same single-value setting, the result is not ordered by priority, so avoid binding conflicting values of the same setting to one node.</td>
+<td>The policies are merged into one managed file, setting by setting. Lists (extensions, bookmarks, URL lists) are the union of all policies, whatever their priority.</td>
 </tr>
 <tr>
 <td>KDE Plasma (KConfig)</td>
-<td>Entries from all policies are merged into the managed configuration files.</td>
+<td>Each key of the managed configuration files is one setting. URL restriction rules and hidden applications are combined.</td>
 </tr>
 <tr>
 <td>Dconf</td>
-<td>Policies are applied in ascending priority order, so for the same key the policy with the higher binding priority wins. Keys that lost are reported as overridden in compliance.</td>
+<td>Each schema, path and key is one setting. Keys that lost to a higher priority are reported as overridden.</td>
 </tr>
 <tr>
-<td>Package, Flatpak apps, Firewall</td>
-<td>Merged in priority order; where two policies disagree, the higher-priority policy wins (for example the package state and version, or a Flatpak remote of the same name).</td>
+<td>Package, Flatpak apps</td>
+<td>Each package, repository, remote and application is one setting.</td>
+</tr>
+<tr>
+<td>Firewall</td>
+<td>Services, ports and rules of a zone are combined; the zone target is one setting.</td>
 </tr>
 <tr>
 <td>Polkit</td>
-<td>Each policy becomes its own rules file whose name starts with the zero-padded priority (<code>000-bor-...rules</code>). polkitd evaluates files in name order and the first matching rule wins, so a lower priority number is evaluated first.</td>
+<td>Each policy becomes its own rules file whose name starts with the zero-padded priority (<code>000-bor-...rules</code>). polkitd evaluates files in name order and the first matching rule wins, so here the <strong>lower</strong> priority number is evaluated first. Two policies of the same priority that decide the same action differently both report an Error; both files stay in place.</td>
 </tr>
 </tbody>
 </table>

@@ -3909,10 +3909,15 @@ has not changed the setting, and users can still change it.</p>
 <p>Dconf is one of the types where binding priority matters:</p>
 <ul>
 <li>Entries are merged by schema, path and key. If several policies set the
-  same key, the policy with the <strong>higher</strong> binding priority wins. With
-  equal priorities the winner is not defined.</li>
+  same key, the policy with the <strong>higher</strong> binding priority wins.</li>
+<li>When policies of the <strong>same</strong> priority set a key to different values, or
+  one locks it and the other does not, the key is not written and both
+  policies report an <strong>Error</strong> for it ("conflicting values from policies
+  ... at the same priority ...; raise one binding's priority").</li>
 <li>All entries go into one database. If several policies set a database
-  name, the name from the highest-priority policy that sets one is used.</li>
+  name, the name from the highest-priority policy that sets one is used.
+  Different names at the same priority are a conflict as well; the
+  database <code>local</code> is used until it is resolved.</li>
 <li>In the compliance report, the losing policy shows the overridden key as
   <strong>Inapplicable</strong> with the message "Overridden by a higher-priority
   policy; applied value: ..." so it does not count against the node.</li>

@@ -3810,8 +3810,12 @@ number is evaluated earlier and therefore wins</strong>. This is the opposite of
   <code>50-default.rules</code>). A Bor file named <code>050-...</code> sorts before <code>49-...</code>,
   while <code>500-...</code> sorts after <code>50-default.rules</code>. Check the combined order
   with the command in <a href="#verify-on-the-node">Verify on the node</a>.</li>
-<li>Two policies with the same priority are ordered by their IDs. Avoid
-  equal priorities for policies that match the same actions.</li>
+<li>Two policies with the same priority are ordered by their IDs, which is
+  arbitrary. When such policies decide the same action differently (the
+  same action ID, or an action under a prefix of the other policy, with
+  another result, subject or condition), both report an <strong>Error</strong> naming
+  the action. Both files stay in place, because removing one could open
+  the action to everybody; give one binding another priority.</li>
 <li>Within one policy, rules run in the order they appear in the editor.
   Putting an allow rule and the matching deny rule into the <strong>same</strong>
   policy is the most predictable way to build "allow these users, deny

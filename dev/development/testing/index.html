@@ -3133,10 +3133,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#automated-ui-tests" class="md-nav__link">
+  <a href="#component-tests" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Automated UI tests
+        Component tests
       
     </span>
   </a>
@@ -3534,10 +3534,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#automated-ui-tests" class="md-nav__link">
+  <a href="#component-tests" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Automated UI tests
+        Component tests
       
     </span>
   </a>
@@ -3615,6 +3615,11 @@ and how CI runs them. A pull request is expected to be green on all of them.</p>
 <tr>
 <td>Frontend typecheck</td>
 <td><code>npm run typecheck</code></td>
+<td>yes (<code>build-server-frontend</code> job)</td>
+</tr>
+<tr>
+<td>Frontend component tests</td>
+<td><code>make test-frontend</code></td>
 <td>yes (<code>build-server-frontend</code> job)</td>
 </tr>
 <tr>
@@ -3729,10 +3734,30 @@ with two rules for <code>server/web/frontend/src</code>:</p>
 baseline. After an intentional, reviewed change, regenerate it:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>scripts/check-frontend-tokens.sh<span class="w"> </span>--update
 </code></pre></div>
-<h3 id="automated-ui-tests">Automated UI tests<a class="headerlink" href="#automated-ui-tests" title="Permanent link">&para;</a></h3>
-<p>The frontend has no automated test suite at present (there is no <code>test</code>
-script in <code>package.json</code>). UI changes are verified by the typecheck, the
-lints above, and by checking them in a browser.</p>
+<h3 id="component-tests">Component tests<a class="headerlink" href="#component-tests" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>make<span class="w"> </span>test-frontend<span class="w">   </span><span class="c1"># npm test: vitest run</span>
+</code></pre></div>
+<p>Component tests use <a href="https://vitest.dev">Vitest</a> with
+<a href="https://testing-library.com">Testing Library</a> and run in jsdom, without
+a browser or a server. <code>make test</code> does not run them, because it needs
+no Node installation.</p>
+<ul>
+<li>A test file sits next to the component it tests and is named
+  <code>&lt;Component&gt;.test.tsx</code>. The webpack build never includes it.</li>
+<li>Import <code>describe</code>, <code>it</code>, <code>expect</code> and <code>vi</code> from <code>vitest</code>; there are no
+  globals.</li>
+<li>Find elements the way a user or a screen reader does: by role and
+  accessible name (<code>getByRole("button", { name: "Bind anyway" })</code>), not
+  by CSS class. A test that cannot find a control by its name has found
+  an accessibility problem.</li>
+<li>Replace the API client with <code>vi.mock("../apiClient/...")</code>; a test never
+  talks to a server.</li>
+<li><code>src/testSetup.ts</code> unmounts the rendered components after every test.</li>
+</ul>
+<p>The suite covers the conflict warning of bindings
+(<code>BindingConflictGuard.test.tsx</code>) and of the import preview
+(<code>ImportReportModal.test.tsx</code>). Other UI changes are verified by the
+typecheck, the lints above, and by checking them in a browser.</p>
 <h2 id="verify-ui-changes-in-a-browser">Verify UI changes in a browser<a class="headerlink" href="#verify-ui-changes-in-a-browser" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Start PostgreSQL and the server as described in
@@ -3749,9 +3774,9 @@ lints above, and by checking them in a browser.</p>
 <p>For scripted checks you can log in with curl. Authentication uses cookies:
 <code>bor_session</code> (HttpOnly) carries the session and <code>bor_csrf</code> must be echoed in
 the <code>X-CSRF-Token</code> header on state-changing requests.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>curl<span class="w"> </span>-sk<span class="w"> </span>-c<span class="w"> </span>jar.txt<span class="w"> </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"username":"admin","password":"a-local-dev-password"}'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span>https://localhost:8443/api/v1/auth/login
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>curl<span class="w"> </span>-sk<span class="w"> </span>-c<span class="w"> </span>jar.txt<span class="w"> </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"username":"admin","password":"a-local-dev-password"}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span>https://localhost:8443/api/v1/auth/login
 </code></pre></div>
 <p>Use a fresh database or delete the test objects you created when you are
 done, so that test data and the development admin password do not linger.</p>

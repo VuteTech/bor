@@ -4176,8 +4176,11 @@ merged:</p>
 <li>Packages are deduplicated by <strong>name</strong>; the higher-priority entry wins for
   state, version and optional (so a higher-priority <strong>Absent</strong> overrides a
   lower-priority <strong>Present</strong>).</li>
-<li><strong>Refresh package cache</strong> and <strong>Allow downgrade</strong> are taken from the
-  highest-priority policy.</li>
+<li>When policies of the <strong>same</strong> priority define a package or a repository
+  differently, both report an <strong>Error</strong> for it. The package is left as it
+  is on the node; the repository file is not written.</li>
+<li><strong>Refresh package cache</strong> and <strong>Allow downgrade</strong> are on when a policy of
+  the highest priority turns them on.</li>
 </ul>
 <h2 id="compliance">Compliance<a class="headerlink" href="#compliance" title="Permanent link">&para;</a></h2>
 <p>The agent reports one item per repository and package. A repository is
@@ -4285,8 +4288,8 @@ To remove software, release a policy with <strong>Absent</strong> entries first.
 <td>The repository's key is missing or wrong. The agent only installs trusted packages.</td>
 </tr>
 <tr>
-<td>A package keeps flipping between versions</td>
-<td>Two policies disagree; check binding priorities.</td>
+<td><strong>Error</strong>: "conflicting values from policies ..."</td>
+<td>Two policies of the same priority want the package or repository in different states. Raise the priority of one binding.</td>
 </tr>
 <tr>
 <td>PPA or COPR import shows a warning</td>

@@ -3622,6 +3622,17 @@ priority is an integer; it influences the merge for some policy types.</p>
 <p>If the same policy reaches a node through several enabled bindings (the
 node is in several bound groups), the highest of those binding priorities
 is used for that policy on that node.</p>
+<p><strong>The rule</strong></p>
+<ul>
+<li>For a setting that takes one value, the policy with the <strong>higher</strong>
+  priority wins.</li>
+<li>When policies of the <strong>same</strong> priority set the same setting to different
+  values, nothing is applied for that setting. Both policies report an
+  <strong>Error</strong> on the Compliance page: <code>conflicting values from policies "A"
+  and "B" at the same priority N; raise one binding's priority</code>.</li>
+<li>Lists (browser extensions, firewall services, package holds and similar)
+  are combined from all policies and cannot conflict.</li>
+</ul>
 <p><strong>How each policy type uses priority</strong></p>
 <table>
 <thead>
@@ -3632,24 +3643,32 @@ is used for that policy on that node.</p>
 </thead>
 <tbody>
 <tr>
+<td><strong>Firefox</strong>, <strong>Thunderbird</strong>, <strong>Chrome</strong>, <strong>Microsoft Edge</strong></td>
+<td>Merged setting by setting into one file per product; the higher priority wins a setting. List values from all policies are combined.</td>
+</tr>
+<tr>
+<td><strong>KDE Plasma</strong></td>
+<td>Merged key by key; the higher priority wins a key, the desktop layout and the Konsole profile.</td>
+</tr>
+<tr>
 <td><strong>Dconf</strong></td>
-<td>Policies are applied in ascending priority, so for the same schema, path and key the policy with the <strong>higher</strong> priority wins.</td>
+<td>For the same schema, path and key the policy with the higher priority wins.</td>
 </tr>
 <tr>
 <td><strong>Package</strong></td>
-<td>Applied in ascending priority; for the same package or repository the <strong>higher</strong> priority wins.</td>
+<td>For the same package or repository the higher priority wins.</td>
 </tr>
 <tr>
 <td><strong>Flatpak apps</strong></td>
-<td>Higher priority wins: remotes are de-duplicated by name and apps by app ID and scope, keeping the higher-priority entry. Auto-update and uninstall-unused are enabled if any policy enables them. Installation, update interval and operation timeout come from the highest-priority policy that sets them.</td>
+<td>Remotes are de-duplicated by name and apps by app ID and scope, keeping the higher-priority entry. Auto-update and uninstall-unused are enabled if any policy enables them. Installation, update interval and operation timeout come from the highest-priority policy that sets them.</td>
 </tr>
 <tr>
 <td><strong>Firewall</strong></td>
-<td>List settings (services, ports and so on) are combined from all policies and de-duplicated; boolean settings are on if any policy turns them on; the zone target comes from the <strong>highest</strong>-priority policy that sets it.</td>
+<td>List settings (services, ports and so on) are combined from all policies and de-duplicated; boolean settings are on if any policy turns them on; the zone target comes from the highest-priority policy that sets it.</td>
 </tr>
 <tr>
 <td><strong>Disk encryption</strong></td>
-<td><code>require_*</code> settings and recovery key escrow are on if any policy turns them on; the rotation interval takes the smallest non-zero value; everything else, including the Tang server list, comes from the <strong>highest</strong>-priority policy that sets it.</td>
+<td><code>require_*</code> settings and recovery key escrow are on if any policy turns them on; the rotation interval takes the smallest non-zero value; everything else, including the Tang server list, comes from the highest-priority policy that sets it.</td>
 </tr>
 <tr>
 <td><strong>Polkit</strong></td>
@@ -3659,19 +3678,30 @@ is used for that policy on that node.</p>
 <td><strong>Session Access</strong></td>
 <td>All rules from all policies are combined; priority is not used.</td>
 </tr>
-<tr>
-<td><strong>Firefox</strong>, <strong>Thunderbird</strong>, <strong>Chrome</strong>, <strong>Microsoft Edge</strong>, <strong>KDE Plasma</strong></td>
-<td>All policies are merged into one file per product; priority is not used and the merge order is not defined. List values from several policies are combined.</td>
-</tr>
 </tbody>
 </table>
-<div class="admonition warning">
-<p class="admonition-title">Avoid overlapping settings</p>
-<p>For the types where priority is not used, do not configure the same
-setting in two policies that can reach the same node: which value wins
-is not defined. Keep such settings in a single policy, or make sure the
-groups that receive the conflicting policies do not overlap.</p>
-</div>
+<p>The other types follow the same rule; see
+<a href="../../policy-types/#merging-and-conflicts">Merging and conflicts</a> for
+the full table and the cases where the stricter value wins instead.</p>
+<p><strong>The conflict warning</strong></p>
+<p>The web UI checks for such conflicts before they reach a node. When you
+create a binding, change its priority, enable it, or release a policy that
+has enabled bindings, and another released policy of the same type is
+bound with the same priority to a group that shares nodes with yours and
+sets something differently, a dialog lists:</p>
+<ul>
+<li>the other policy and its group,</li>
+<li>the shared priority,</li>
+<li>the settings both policies set differently (where they can be listed),</li>
+<li>the number of nodes that are in both groups.</li>
+</ul>
+<p>The <a href="../policies/#import">import preview</a> shows the same information for
+the bindings of a file before it is imported.</p>
+<p><strong>Bind anyway</strong> (or <strong>Save anyway</strong>, <strong>Enable anyway</strong>, <strong>Release anyway</strong>)
+continues; the dialog is a warning and never blocks. It is useful to
+continue while you move a setting from one policy to another. Until the
+conflict is resolved, the affected nodes apply neither value and report
+the Error.</p>
 <h3 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h3>
 <table>
 <thead>

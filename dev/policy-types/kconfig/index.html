@@ -4509,9 +4509,12 @@ on, <strong>Enforced</strong> on.</p>
 of files:</p>
 <ul>
 <li>Each key is written once. When two policies set the same key, the policy
-  with the <strong>higher</strong> binding priority wins; with equal priority the
-  policy with the lexically smaller ID wins, so the result does not depend
-  on the order in which changes arrive.</li>
+  with the <strong>higher</strong> binding priority wins.</li>
+<li>When policies of the <strong>same</strong> priority set a key to different values,
+  the key is not written and both policies report an <strong>Error</strong> for it, so
+  the result never depends on the order in which changes arrive. The same
+  holds for two different desktop layouts and two different Konsole
+  profiles of one scope: neither is deployed.</li>
 <li>The losing policy reports that setting as <strong>Inapplicable</strong> with the
   message "Overridden by higher-priority policy <em>name</em>; applied value:
   ..." on the compliance page. If both policies set the same value, both

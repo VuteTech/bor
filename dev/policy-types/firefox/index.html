@@ -3815,15 +3815,18 @@ Firefox Studies</strong> to <strong>Enabled</strong>.</p>
 <li>Settings that only one policy sets are taken as they are.</li>
 <li>Composite settings (for example <strong>Homepage</strong> or <strong>Proxy</strong>) are merged
   field by field.</li>
-<li>Lists are concatenated, so two policies that each install an extension
+<li>Lists are combined, so two policies that each install an extension
   result in both extensions being installed. A value listed by both
-  policies appears twice.</li>
-<li>When two policies set the same single value differently, the result is
-  <strong>not defined</strong>: binding priority is not taken into account for Firefox.</li>
+  policies appears once. Lists are combined whatever the priorities.</li>
+<li>When two policies set the same single value differently, the policy with
+  the <strong>higher</strong> binding priority wins.</li>
+<li>When those two policies have the <strong>same</strong> priority, the setting is not
+  written at all and both policies report an <strong>Error</strong> naming the setting
+  and the other policy. Raise the priority of one binding.</li>
 <li>A sub-setting that is off or empty in one policy does not switch off the
   same sub-setting turned on in another policy.</li>
 </ul>
-<p>Keep each setting in exactly one policy. See
+<p>See
 <a href="../#merging-and-conflicts">merging and conflicts</a>.</p>
 <h2 id="what-users-see">What users see<a class="headerlink" href="#what-users-see" title="Permanent link">&para;</a></h2>
 <p>Firefox reads <code>policies.json</code> only at startup. After a change the agent can

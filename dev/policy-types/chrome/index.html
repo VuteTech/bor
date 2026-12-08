@@ -3838,12 +3838,15 @@ them.</p>
 <li>Settings set by only one policy are copied as they are.</li>
 <li>Object settings (for example <strong>Extension Settings</strong>) are merged key by
   key.</li>
-<li>Lists are concatenated: two policies with URL block lists produce one
-  list with all entries.</li>
-<li>When two policies set the same single value differently, the result is
-  <strong>not defined</strong>; binding priority is not used for this type.</li>
+<li>Lists are combined: two policies with URL block lists produce one
+  list with all entries, each once, whatever the priorities.</li>
+<li>When two policies set the same single value differently, the policy with
+  the <strong>higher</strong> binding priority wins.</li>
+<li>When those two policies have the <strong>same</strong> priority, the setting is not
+  written at all and both policies report an <strong>Error</strong> naming the setting
+  and the other policy. Raise the priority of one binding.</li>
 </ul>
-<p>Keep each setting in exactly one policy. See
+<p>See
 <a href="../#merging-and-conflicts">merging and conflicts</a>.</p>
 <h2 id="what-users-see">What users see<a class="headerlink" href="#what-users-see" title="Permanent link">&para;</a></h2>
 <p>Chrome and Chromium usually pick up policy file changes while running
