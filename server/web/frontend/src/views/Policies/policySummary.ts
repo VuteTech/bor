@@ -31,6 +31,7 @@ import { SSH_SERVER_CHOICES, SSH_SERVER_LISTS, SSH_SERVER_SWITCHES, parseSshServ
 import { apparmorModeLabel, parseApparmorContent } from "./apparmorModel";
 import { CERT_ISSUERS, UNMANAGED_ACTIONS, describeConnection, optionLabel, parseNetworkContent } from "./networkModel";
 import { parseUpdatesContent, updatesModeLabel, updatesRebootLabel } from "./updatesModel";
+import { PORTAL_LOCKDOWN_SWITCHES, decisionLabel, parsePortalsContent, permissionLabel, portalLabel } from "./portalsModel";
 
 export interface SettingsRow {
   setting: string;
@@ -378,6 +379,33 @@ export function buildSettingsRows(policyType: string, content: string): Settings
     if (up.removeUnusedDependencies) rows.push({ setting: "Unused dependencies", value: "removed after updates", locked: null });
     if (!up.installEngine) rows.push({ setting: "Engine", value: "not installed by the policy", locked: null });
     if (up.requireEngine) rows.push({ setting: "Engine required", value: "nodes without an engine are non-compliant", locked: null });
+    return rows;
+  }
+
+  if (policyType === "Portals") {
+    const po = parsePortalsContent(content);
+    for (const r of po.rules) {
+      const who = `${r.appIds.length ? r.appIds.join(", ") : "all applications"}${r.includeHostApps ? " and applications outside a sandbox" : ""}`;
+      rows.push({ setting: `${permissionLabel(r.permission)}: ${who}`, value: decisionLabel(r.decision), locked: null });
+    }
+    for (const sw of PORTAL_LOCKDOWN_SWITCHES) {
+      if (po.lockdown[sw.key]) rows.push({ setting: sw.label, value: "for all applications", locked: "Yes" });
+    }
+    for (const p of po.disabledPortals) rows.push({ setting: `Portal: ${portalLabel(p)}`, value: "switched off", locked: null });
+    for (const o of po.overrides) {
+      const taken = [
+        ...o.denyFilesystems.map((v) => `filesystem ${v}`),
+        ...o.denyDevices.map((v) => `device ${v}`),
+        ...o.denySockets.map((v) => `socket ${v}`),
+        ...o.denyShared.map((v) => `sharing ${v}`),
+        ...o.denyTalkNames.map((v) => `session bus ${v}`),
+        ...o.denySystemTalkNames.map((v) => `system bus ${v}`),
+      ];
+      rows.push({ setting: `Sandbox override: ${o.appIds.length ? o.appIds.join(", ") : "all applications"}`, value: `removes ${taken.join(", ")}`, locked: null });
+    }
+    if (po.pinPortalConfig) rows.push({ setting: "Portal configuration", value: "pinned; files in home directories are ignored", locked: null });
+    if (po.enforceUserOverrides) rows.push({ setting: "Personal Flatpak overrides", value: "countered", locked: null });
+    if (po.notifyUsersOnRestore) rows.push({ setting: "Reverted changes", value: "the user is notified", locked: null });
     return rows;
   }
 

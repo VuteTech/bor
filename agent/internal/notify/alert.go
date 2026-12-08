@@ -33,6 +33,9 @@ type AlertTarget struct {
 	// allowed: gdbus's option parser treats a leading "-" as a flag and
 	// rejects the call, so any negative is clamped to 0.
 	TimeoutMS int
+	// AppName is the sender the desktop shows above the notification.
+	// Empty means the session access name, which the first callers used.
+	AppName string
 }
 
 // gdbusIDRE extracts the notification id from gdbus output "(uint32 7,)".
@@ -63,7 +66,7 @@ var gdbusIDRE = regexp.MustCompile(`uint32 (\d+)`)
 // one function. A native alternative would be a dedicated agent subcommand
 // that drops to the user via SysProcAttr.Credential and uses godbus; worth it
 // only if the string marshalling proves troublesome.
-func SendAlert(a AlertTarget) (uint32, error) {
+func SendAlert(a *AlertTarget) (uint32, error) {
 	urgency := byte(1) // normal
 	if a.Critical {
 		urgency = 2 // critical
@@ -74,12 +77,17 @@ func SendAlert(a AlertTarget) (uint32, error) {
 	}
 	hints := fmt.Sprintf("{'urgency': <byte %d>}", urgency)
 
+	appName := a.AppName
+	if appName == "" {
+		appName = "Bor Session Access"
+	}
+
 	s := session{UID: a.UID, GID: a.GID, User: a.User}
 	out, err := runAsUserOutput(s, "gdbus", "call", "--session",
 		"--dest", "org.freedesktop.Notifications",
 		"--object-path", "/org/freedesktop/Notifications",
 		"--method", "org.freedesktop.Notifications.Notify",
-		"Bor Session Access",
+		appName,
 		strconv.FormatUint(uint64(a.ReplaceID), 10),
 		"dialog-warning",
 		a.Summary,

@@ -607,6 +607,7 @@ To follow the agent logs:
 		log.Println("software updates: no known engine; Software updates policies will report INAPPLICABLE on this node")
 	}
 	defer stopUpdatesReconciler()
+	defer stopPortals()
 	defer stopNetworkReconciler()
 	defer stopUpdatesInventoryTicker()
 	defer stopFactsTicker()
@@ -771,6 +772,7 @@ func runStreamingLoop(ctx context.Context, client *policyclient.Client, cfg *con
 		}
 		startMacInventoryTicker(ctx, client, cfg)
 		startUpdatesInventoryTicker(ctx, client, cfg)
+		startPortals(ctx, client, cfg)
 		networkFactsCfg.Store(cfg)
 		startFactsTicker(ctx, client)
 
@@ -905,6 +907,8 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				apparmorSnapshotStaging = nil
 				updatesCacheReplace(nil)
 				updatesSnapshotStaging = nil
+				portalsCacheReplace(nil)
+				portalsSnapshotStaging = nil
 				sessionAccessReplace(nil)
 				sessionAccessSnapshotStaging = nil
 				syncAllKConfig(ctx, client, cfg)
@@ -926,6 +930,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				go triggerNetworkSync(ctx, client, cfg)
 				go triggerApparmorSync(ctx, client, cfg)
 				go triggerUpdatesSync(ctx, client, cfg)
+				go triggerPortalsSync(ctx, client, cfg)
 				if *postInitialSync {
 					if hadKconfigPolicies {
 						kdeNotifier.ScheduleNotification(notifyConfig, map[string]bool{"kwinrc": true, "kdeglobals": true})
@@ -1061,6 +1066,11 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				updatesSnapshotStaging = make(map[string]updatesCacheEntry)
 			}
 			updatesSnapshotStaging[pi.ID] = updatesCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.UpdatesPolicy}
+		case "Portals":
+			if portalsSnapshotStaging == nil {
+				portalsSnapshotStaging = make(map[string]portalsCacheEntry)
+			}
+			portalsSnapshotStaging[pi.ID] = portalsCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.PortalsPolicy}
 		default:
 			log.Printf("Unknown policy type %q for policy %s, skipping", pi.Type, pi.Name)
 			_ = client.ReportCompliance(ctx, pi.ID, false,
@@ -1179,6 +1189,8 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 			apparmorSnapshotStaging = nil
 			updatesCacheReplace(updatesSnapshotStaging)
 			updatesSnapshotStaging = nil
+			portalsCacheReplace(portalsSnapshotStaging)
+			portalsSnapshotStaging = nil
 
 			// Swap SessionAccess staging into cache.
 			sessionAccessReplace(sessionAccessSnapshotStaging)
@@ -1204,6 +1216,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 			go triggerNetworkSync(ctx, client, cfg)
 			go triggerApparmorSync(ctx, client, cfg)
 			go triggerUpdatesSync(ctx, client, cfg)
+			go triggerPortalsSync(ctx, client, cfg)
 
 			if *postInitialSync {
 				// Resync from a live admin change - notify if content changed.
@@ -1312,6 +1325,9 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 		case "Updates":
 			updatesCachePut(updatesCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.UpdatesPolicy})
 			go triggerUpdatesSync(ctx, client, cfg)
+		case "Portals":
+			portalsCachePut(portalsCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.PortalsPolicy})
+			go triggerPortalsSync(ctx, client, cfg)
 		default:
 			log.Printf("Unknown policy type %q for policy %s, skipping", pi.Type, pi.Name)
 			_ = client.ReportCompliance(ctx, pi.ID, false,
@@ -1385,6 +1401,8 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				go triggerApparmorSync(ctx, client, cfg)
 			case updatesCacheRemove(pi.ID):
 				go triggerUpdatesSync(ctx, client, cfg)
+			case portalsCacheRemove(pi.ID):
+				go triggerPortalsSync(ctx, client, cfg)
 			case sessionAccessRemove(pi.ID):
 				syncAllSessionAccess(ctx, client, cfg)
 			default:
@@ -1445,6 +1463,8 @@ func syncPolicyType(ctx context.Context, client *policyclient.Client, cfg *confi
 		go triggerApparmorSync(ctx, client, cfg)
 	case "Updates":
 		go triggerUpdatesSync(ctx, client, cfg)
+	case "Portals":
+		go triggerPortalsSync(ctx, client, cfg)
 	}
 }
 
@@ -2017,6 +2037,9 @@ func syncAllKConfig(ctx context.Context, client *policyclient.Client, cfg *confi
 			out, err := exec.CommandContext(fctx, cfg.Flatpak.Binary, args...).CombinedOutput() //nolint:gosec // G204: binary from agent config, fixed arguments
 			return string(out), err
 		}
+		// The desktop portals type may manage denials in the same global
+		// override file; this write is the agent's own.
+		suppressManagedWrites(cfg, filepath.Join(policy.PortalsOverridesDir, policy.PortalsGlobalOverride))
 		changed, err := policy.EnsureFlatpakOverride(run, cfg.KConfig.ConfigPath, cfg.KConfig.FlatpakOverride && len(sources) > 0)
 		switch {
 		case err != nil:
@@ -3131,6 +3154,12 @@ func getManagedPaths(cfg *config.Config) []string {
 	// state record.
 	paths = append(paths, updatesManagedPaths(cfg)...)
 
+	// Desktop portals: the Flatpak overrides and portal configuration it
+	// edited, the pinned configuration, the lockdown files and the state
+	// record. The per-user permission stores are not files of the agent;
+	// their change signal is watched instead.
+	paths = append(paths, portalsManagedPaths(cfg)...)
+
 	return paths
 }
 
@@ -3241,6 +3270,9 @@ func onTamperedFile(ctx context.Context, client *policyclient.Client, cfg *confi
 		go triggerApparmorSync(ctx, client, cfg)
 	case isUpdatesManagedPath(cfg, path):
 		go triggerUpdatesSync(ctx, client, cfg)
+	case isPortalsManagedPath(cfg, path):
+		portalsNoteWatcherEvent(path)
+		go triggerPortalsSync(ctx, client, cfg)
 	default:
 		log.Printf("Tamper protection: unrecognised managed path %s - no restore action taken", path)
 	}

@@ -1007,6 +1007,13 @@ func modelToProto(p *models.Policy) *pb.Policy {
 		} else {
 			pol.TypedContent = &pb.Policy_UpdatesPolicy{UpdatesPolicy: &upPol}
 		}
+	case "Portals":
+		var poPol pb.PortalsPolicy
+		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal([]byte(p.Content), &poPol); err != nil {
+			log.Printf("WARNING: failed to unmarshal Portals typed_content for policy %s: %v", p.ID, err)
+		} else {
+			pol.TypedContent = &pb.Policy_PortalsPolicy{PortalsPolicy: &poPol}
+		}
 	}
 
 	return pol

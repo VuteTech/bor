@@ -67,6 +67,8 @@ func newContentMessage(policyType string) proto.Message {
 		return &pb.ApparmorPolicy{}
 	case "Updates":
 		return &pb.UpdatesPolicy{}
+	case "Portals":
+		return &pb.PortalsPolicy{}
 	}
 	return nil
 }

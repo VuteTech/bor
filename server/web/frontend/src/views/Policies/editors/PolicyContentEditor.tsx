@@ -21,6 +21,7 @@ import { SshServerPolicyEditor } from "../SshServerPolicyEditor";
 import { NetworkPolicyEditor } from "../NetworkPolicyEditor";
 import { ApparmorPolicyEditor } from "../ApparmorPolicyEditor";
 import { UpdatesPolicyEditor } from "../UpdatesPolicyEditor";
+import { PortalsPolicyEditor } from "../PortalsPolicyEditor";
 import { SessionAccessPolicyEditor } from "../SessionAccessPolicyEditor";
 import { FlatpakPolicyEditor } from "../FlatpakPolicyEditor";
 import { DiskEncryptionPolicyEditor } from "../DiskEncryptionPolicyEditor";
@@ -165,6 +166,15 @@ export const PolicyContentEditor: React.FC<Props> = ({ type, ...rest }) => {
       case "Updates":
         return (
           <UpdatesPolicyEditor
+            contentRaw={rest.contentRaw}
+            onChange={rest.onChange}
+            isDisabled={rest.isDisabled}
+            onValidityChange={rest.onValidityChange}
+          />
+        );
+      case "Portals":
+        return (
+          <PortalsPolicyEditor
             contentRaw={rest.contentRaw}
             onChange={rest.onChange}
             isDisabled={rest.isDisabled}

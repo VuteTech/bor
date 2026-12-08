@@ -5,7 +5,11 @@ set -e
 # enabled and restarted on the new binary: dpkg runs this last ("configure"
 # with the previous version), rpm runs the old package's preremove after
 # this, so the rpm upgrade leaves a marker for the posttrans script.
-if command -v systemctl > /dev/null 2>&1 && systemctl is-system-running > /dev/null 2>&1; then
+#
+# /run/systemd/system exists exactly when systemd is the running init.
+# "systemctl is-system-running" is not that test: it also fails on a
+# booted system with any failed unit ("degraded").
+if command -v systemctl > /dev/null 2>&1 && [ -d /run/systemd/system ]; then
     systemctl daemon-reload || true
     case "${1:-}" in
         2)

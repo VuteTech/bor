@@ -29,6 +29,7 @@ type Config struct {
 	Apparmor    ApparmorConfig    `yaml:"apparmor"`
 	Mac         MacConfig         `yaml:"mac"`
 	Updates     UpdatesConfig     `yaml:"updates"`
+	Portals     PortalsConfig     `yaml:"portals"`
 	KConfig     KConfigConfig     `yaml:"kconfig"`
 	Enrollment  EnrollmentConfig  `yaml:"enrollment"`
 	Kerberos    KerberosConfig    `yaml:"kerberos"`
@@ -179,6 +180,15 @@ type UpdatesConfig struct {
 	ToolTimeout         time.Duration `yaml:"tool_timeout"`          // maximum run time of one engine or package manager call (default 10m)
 	AllowInstall        bool          `yaml:"allow_install"`         // let policies install the engine package and unattended updates (default true)
 	AllowReboot         bool          `yaml:"allow_reboot"`          // let policies reboot the node (default true)
+}
+
+// PortalsConfig holds the settings of the desktop portals policy. The
+// agent sets per-application portal permissions in the sessions of
+// logged-in users and manages the portal configuration, Flatpak overrides
+// and GNOME lockdown settings.
+type PortalsConfig struct {
+	StatePath         string        `yaml:"state_path"`         // record of what was changed, for putting it back (default /var/lib/bor/agent/portals-state.json)
+	ReconcileInterval time.Duration `yaml:"reconcile_interval"` // how often user sessions are checked for logins, new applications and changes; 0 disables (default 30s)
 }
 
 // FlatpakConfig holds Flatpak enforcement settings. The agent renders the
@@ -347,6 +357,10 @@ func DefaultConfig() *Config {
 			DenialWindow:      24 * time.Hour,
 			CollectDenials:    true,
 			AllowActions:      true,
+		},
+		Portals: PortalsConfig{
+			StatePath:         "/var/lib/bor/agent/portals-state.json",
+			ReconcileInterval: 30 * time.Second,
 		},
 		Updates: UpdatesConfig{
 			Engine:              "auto",

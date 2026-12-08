@@ -124,6 +124,7 @@ nav:
       - Network: policy-types/network.md
       - Software updates: policy-types/updates.md
       - Flatpak: policy-types/flatpak.md
+      - Desktop portals: policy-types/portals.md
       - Packages and repositories: policy-types/packages.md
       - Session access: policy-types/session-access.md
       - Disk encryption: policy-types/disk-encryption.md

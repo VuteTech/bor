@@ -60,13 +60,13 @@ Then add it to `proto/policy/policy.proto`:
 1. `import "widget.proto";` next to the other imports.
 2. A new member of the `typed_content` oneof in `message Policy`, with the
    next free field number (the last one in use is
-   `NetworkPolicy network_policy = 29`):
+   `PortalsPolicy portals_policy = 30`):
 
     ```proto
     oneof typed_content {
       ...
-      NetworkPolicy        network_policy         = 29;
-      WidgetPolicy         widget_policy          = 30;
+      PortalsPolicy        portals_policy         = 30;
+      WidgetPolicy         widget_policy          = 31;
     }
     ```
 

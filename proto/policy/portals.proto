@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Vute Tech LTD
+// Copyright (C) 2026 Bor contributors
+
+syntax = "proto3";
+
+package bor.policy.v1;
+
+option go_package = "github.com/VuteTech/Bor/server/pkg/grpc/policy;policy";
+
+// PortalPermission is one access a sandboxed application requests through
+// xdg-desktop-portal and that the portal remembers per application in the
+// user's permission store.
+enum PortalPermission {
+  PORTAL_PERMISSION_UNSPECIFIED   = 0;
+  // Camera (table "devices", id "camera").
+  PORTAL_PERMISSION_CAMERA        = 1;
+  // Location (table "location", id "location").
+  PORTAL_PERMISSION_LOCATION      = 2;
+  // Running in the background and autostart (table "background").
+  PORTAL_PERMISSION_BACKGROUND    = 3;
+  // Desktop notifications (table "notifications").
+  PORTAL_PERMISSION_NOTIFICATIONS = 4;
+  // Screenshots taken without the interactive dialog (table "screenshot").
+  PORTAL_PERMISSION_SCREENSHOT    = 5;
+  // Setting the desktop wallpaper (table "wallpaper").
+  PORTAL_PERMISSION_WALLPAPER     = 6;
+  // USB device access (table "usb").
+  PORTAL_PERMISSION_USB           = 7;
+}
+
+// PortalDecision is what the administrator decided for a permission.
+enum PortalDecision {
+  PORTAL_DECISION_UNSPECIFIED = 0;
+  // The request is refused without a dialog.
+  PORTAL_DECISION_DENY  = 1;
+  // The request is granted without a dialog.
+  PORTAL_DECISION_ALLOW = 2;
+  // The user is asked every time and the answer is not remembered. Only
+  // camera, background, screenshot and wallpaper know this value.
+  PORTAL_DECISION_ASK   = 3;
+}
+
+// PortalAppRule fixes one permission for a set of applications.
+message PortalAppRule {
+  // Application IDs (for example "org.mozilla.firefox"). Empty means every
+  // sandboxed application installed on the node, including applications
+  // installed later.
+  repeated string app_ids = 1;
+  PortalPermission permission = 2;
+  PortalDecision decision = 3;
+  // Also apply the rule to applications that run outside a sandbox and
+  // have no application ID. They all share one entry, and several portals
+  // do not check it at all, so this is a convenience and not a control.
+  bool include_host_apps = 4;
+}
+
+// PortalLockdown switches an access off for every application. The values
+// are written as locked GNOME settings, which the portal reads through its
+// GTK backend; GNOME applications honour the same settings directly. A
+// false value leaves the setting to the user.
+message PortalLockdown {
+  bool disable_camera               = 1;
+  bool disable_location             = 2;
+  bool disable_printing             = 3;
+  bool disable_save_to_disk         = 4;
+  bool disable_application_handlers = 5;
+}
+
+// PortalOverrideRule removes static sandbox permissions from Flatpak
+// applications, so that an application has to go through a portal instead
+// of holding the access outright.
+message PortalOverrideRule {
+  // Application IDs. Empty means all applications (the global override).
+  repeated string app_ids = 1;
+  // Filesystem locations to take away, as Flatpak names them: "home",
+  // "host", "host-os", "host-etc", "xdg-documents", an absolute path, ...
+  repeated string deny_filesystems = 2;
+  // Devices to take away: "all", "dri", "input", "kvm", "shm", "usb".
+  repeated string deny_devices = 3;
+  // Sockets to take away: "x11", "wayland", "fallback-x11", "pulseaudio",
+  // "session-bus", "system-bus", "ssh-auth", "pcsc", "cups", "gpg-agent".
+  repeated string deny_sockets = 4;
+  // Subsystems to stop sharing: "network", "ipc".
+  repeated string deny_shared = 5;
+  // Session bus names the application may no longer talk to.
+  repeated string deny_talk_names = 6;
+  // System bus names the application may no longer talk to.
+  repeated string deny_system_talk_names = 7;
+}
+
+// PortalsPolicy controls desktop portals: what sandboxed applications may
+// ask for, which portals exist at all, and which static sandbox permissions
+// are taken away.
+//
+// Merge: rules merge by application and permission and the higher binding
+// priority wins, also between a rule naming an application and a rule for
+// all applications; on equal priority the rule naming the application
+// wins. Two policies of equal priority that decide the same application
+// and permission differently are a conflict and nothing is applied for
+// that entry. Lockdown switches, disabled portals and override denials
+// are unions over all bound policies.
+message PortalsPolicy {
+  repeated PortalAppRule rules = 1;
+  PortalLockdown lockdown = 2;
+  // Portal interfaces to switch off for all applications, by short name
+  // ("Screenshot", "ScreenCast", "RemoteDesktop", ...). Only portals that
+  // need a desktop backend can be switched off this way.
+  repeated string disabled_portals = 3;
+  // Make xdg-desktop-portal read its backend configuration only from a
+  // directory Bor renders, so a configuration file in a user's home
+  // directory has no effect.
+  bool pin_portal_config = 4;
+  repeated PortalOverrideRule overrides = 5;
+  // Counter a user's own Flatpak overrides that give back what an override
+  // rule of this policy takes away.
+  bool enforce_user_overrides = 6;
+  // Tell the user with a desktop notification when a change of theirs was
+  // reverted.
+  bool notify_users_on_restore = 7;
+  // 8-15 are reserved.
+}

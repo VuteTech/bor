@@ -19,6 +19,7 @@ import type { MacAction } from "./mac";
 import type { NetworkPolicy } from "./network";
 import type { PackagePolicy } from "./package";
 import type { PolkitPolicy } from "./polkit";
+import type { PortalsPolicy } from "./portals";
 import type { SelinuxPolicy } from "./selinux";
 import type { SessionAccessPolicy } from "./session_access";
 import type { SshServerPolicy } from "./ssh_server_policy";
@@ -85,8 +86,9 @@ export interface Policy {
   updates_policy?: UpdatesPolicy | undefined;
   crypto_policy?: CryptoPolicy | undefined;
   ssh_server_policy?: SshServerPolicy | undefined;
-  network_policy?:
-    | NetworkPolicy
+  network_policy?: NetworkPolicy | undefined;
+  portals_policy?:
+    | PortalsPolicy
     | undefined;
   /**
    * Binding priority delivered to the agent. Equals the maximum priority

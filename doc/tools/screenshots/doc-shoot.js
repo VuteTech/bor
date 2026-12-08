@@ -127,6 +127,27 @@ async function flatpakExample() {
     },
   };
 }
+function portalsExample() {
+  return {
+    name: "Workstations - Application Permissions",
+    description: "Sandboxed applications get no camera or location unless approved, screen sharing stays with the meeting client, and no application holds the home directory outright.",
+    type: "Portals",
+    content: {
+      rules: [
+        { permission: "PORTAL_PERMISSION_CAMERA", decision: "PORTAL_DECISION_DENY" },
+        { appIds: ["us.zoom.Zoom", "org.jitsi.jitsi-meet"], permission: "PORTAL_PERMISSION_CAMERA", decision: "PORTAL_DECISION_ASK" },
+        { permission: "PORTAL_PERMISSION_LOCATION", decision: "PORTAL_DECISION_DENY" },
+        { permission: "PORTAL_PERMISSION_BACKGROUND", decision: "PORTAL_DECISION_DENY" },
+      ],
+      lockdown: { disablePrinting: true },
+      disabledPortals: ["RemoteDesktop", "InputCapture"],
+      pinPortalConfig: true,
+      overrides: [{ denyFilesystems: ["home", "host"], denyDevices: ["all"] }],
+      notifyUsersOnRestore: true,
+    },
+  };
+}
+
 function diskEncryptionExample() {
   return {
     name: "Laptops - Full-Disk Encryption",
@@ -160,6 +181,7 @@ const EDITOR_SHOTS = {
   Selinux: "policy-editor-selinux",
   Apparmor: "policy-editor-apparmor",
   Updates: "policy-editor-updates",
+  Portals: "policy-editor-portals",
 };
 
 const ONLY = process.env.SHOTS ? new Set(process.env.SHOTS.split(",")) : null;
@@ -220,6 +242,7 @@ async function go(page, route, waitFor = "h1") {
     let src = ofType.find((p) => p.state === "released") || ofType[0];
     if (!src && type === "Flatpak") src = await flatpakExample();
     if (!src && type === "DiskEncryption") src = diskEncryptionExample();
+    if (type === "Portals") src = ofType.find((p) => p.state === "released" && !/validation/i.test(p.name)) || portalsExample();
     if (!src) { console.log("no example for", type); continue; }
     const content = typeof src.content === "string" ? src.content : JSON.stringify(src.content, null, 2);
     const p = await api("POST", "/api/v1/policies/all", { name: src.name, description: src.description, type, content });

@@ -163,7 +163,7 @@ func updatesDeps(cfg *config.Config) *policy.UpdatesDeps {
 		}
 	}
 	deps.Notify = func(s updates.UserSession, summary, body string) error {
-		_, err := notify.SendAlert(notify.AlertTarget{UID: s.UID, GID: s.GID, User: s.User, Summary: summary, Body: body, Critical: true})
+		_, err := notify.SendAlert(&notify.AlertTarget{UID: s.UID, GID: s.GID, User: s.User, Summary: summary, Body: body, Critical: true})
 		return err
 	}
 	deps.Reboot = func(ctx context.Context) error { return rebootNode(ctx, cfg) }
