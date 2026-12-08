@@ -18,6 +18,7 @@ const (
 	FactUpdates        = "updates"
 	FactDiskEncryption = "disk_encryption"
 	FactCrypto         = "crypto"
+	FactNetwork        = "network"
 )
 
 // NodeFact is when a node last reported one kind of data.

@@ -140,6 +140,7 @@ type PolicyInfo struct {
 	SystemdPolicy        *pb.SystemdPolicy        // populated from typed_content for Systemd type
 	CryptoPolicy         *pb.CryptoPolicy         // populated from typed_content for CryptoPolicy type
 	SSHServer            *pb.SshServerPolicy      // populated from typed_content for SshServer type
+	Network              *pb.NetworkPolicy        // populated from typed_content for Network type
 	SelinuxPolicy        *pb.SelinuxPolicy        // populated from typed_content for Selinux type
 	ApparmorPolicy       *pb.ApparmorPolicy       // populated from typed_content for Apparmor type
 	UpdatesPolicy        *pb.UpdatesPolicy        // populated from typed_content for Updates type
@@ -454,6 +455,9 @@ func (c *Client) SubscribePolicyUpdates(ctx context.Context, lastKnownRevision i
 			if ssp := p.GetSshServerPolicy(); ssp != nil {
 				pi.SSHServer = ssp
 			}
+			if nwp := p.GetNetworkPolicy(); nwp != nil {
+				pi.Network = nwp
+			}
 			if sep := p.GetSelinuxPolicy(); sep != nil {
 				pi.SelinuxPolicy = sep
 			}
@@ -490,6 +494,13 @@ func (c *Client) SubscribePolicyUpdates(ctx context.Context, lastKnownRevision i
 // ReportComplianceWithStatus sends a four-state compliance report to the server.
 // items may be nil for policy types that do not produce per-entry results.
 func (c *Client) ReportComplianceWithStatus(ctx context.Context, policyID string, status pb.ComplianceStatus, message string, items []*pb.ComplianceItemResult) error {
+	return c.ReportComplianceForVersion(ctx, policyID, 0, status, message, items)
+}
+
+// ReportComplianceForVersion reports the result of one version of a
+// policy, so the server can tell it from a result of the version
+// before. A version of 0 leaves it unstated.
+func (c *Client) ReportComplianceForVersion(ctx context.Context, policyID string, version int32, status pb.ComplianceStatus, message string, items []*pb.ComplianceItemResult) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
@@ -502,6 +513,8 @@ func (c *Client) ReportComplianceWithStatus(ctx context.Context, policyID string
 		ReportedAt: timestamppb.Now(),
 		Status:     status,
 		Items:      items,
+
+		PolicyVersion: version,
 	})
 	if err != nil {
 		return fmt.Errorf("ReportCompliance RPC failed: %w", err)

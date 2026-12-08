@@ -365,6 +365,10 @@ func main() {
 		runLuksCommand(flag.Args()[1:], *configPath)
 		return
 	}
+	if flag.Arg(0) == "network" {
+		runNetworkCommand(flag.Args()[1:], *configPath)
+		return
+	}
 
 	// Resolve enrollment token: --token-file > BOR_ENROLLMENT_TOKEN > --token
 	resolvedToken := resolveEnrollToken(*enrollToken, *enrollTokenFile)
@@ -600,6 +604,7 @@ To follow the agent logs:
 		log.Println("software updates: no known engine; Software updates policies will report INAPPLICABLE on this node")
 	}
 	defer stopUpdatesReconciler()
+	defer stopNetworkReconciler()
 	defer stopUpdatesInventoryTicker()
 	defer stopFactsTicker()
 
@@ -763,6 +768,7 @@ func runStreamingLoop(ctx context.Context, client *policyclient.Client, cfg *con
 		}
 		startMacInventoryTicker(ctx, client, cfg)
 		startUpdatesInventoryTicker(ctx, client, cfg)
+		networkFactsCfg.Store(cfg)
 		startFactsTicker(ctx, client)
 
 		var postInitialSync bool
@@ -889,6 +895,8 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				cryptoPolicySnapshotStaging = nil
 				sshServerCacheReplace(nil)
 				sshServerSnapshotStaging = nil
+				networkCacheReplace(nil)
+				networkSnapshotStaging = nil
 				apparmorCacheReplace(nil)
 				apparmorSnapshotStaging = nil
 				updatesCacheReplace(nil)
@@ -911,6 +919,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				go triggerSelinuxSync(ctx, client, cfg)
 				go triggerCryptoPolicySync(ctx, client, cfg)
 				go triggerSSHServerSync(ctx, client, cfg)
+				go triggerNetworkSync(ctx, client, cfg)
 				go triggerApparmorSync(ctx, client, cfg)
 				go triggerUpdatesSync(ctx, client, cfg)
 				if *postInitialSync {
@@ -1014,6 +1023,11 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				sshServerSnapshotStaging = make(map[string]sshServerCacheEntry)
 			}
 			sshServerSnapshotStaging[pi.ID] = sshServerCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SSHServer}
+		case "Network":
+			if networkSnapshotStaging == nil {
+				networkSnapshotStaging = make(map[string]networkCacheEntry)
+			}
+			networkSnapshotStaging[pi.ID] = networkCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, version: pi.Version, policy: pi.Network}
 		case "Selinux":
 			if selinuxSnapshotStaging == nil {
 				selinuxSnapshotStaging = make(map[string]selinuxCacheEntry)
@@ -1141,6 +1155,8 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 			cryptoPolicySnapshotStaging = nil
 			sshServerCacheReplace(sshServerSnapshotStaging)
 			sshServerSnapshotStaging = nil
+			networkCacheReplace(networkSnapshotStaging)
+			networkSnapshotStaging = nil
 			apparmorCacheReplace(apparmorSnapshotStaging)
 			apparmorSnapshotStaging = nil
 			updatesCacheReplace(updatesSnapshotStaging)
@@ -1166,6 +1182,7 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 			go triggerSelinuxSync(ctx, client, cfg)
 			go triggerCryptoPolicySync(ctx, client, cfg)
 			go triggerSSHServerSync(ctx, client, cfg)
+			go triggerNetworkSync(ctx, client, cfg)
 			go triggerApparmorSync(ctx, client, cfg)
 			go triggerUpdatesSync(ctx, client, cfg)
 
@@ -1253,6 +1270,9 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 		case "SshServer":
 			sshServerCachePut(sshServerCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SSHServer})
 			go triggerSSHServerSync(ctx, client, cfg)
+		case "Network":
+			networkCachePut(networkCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, version: pi.Version, policy: pi.Network})
+			go triggerNetworkSync(ctx, client, cfg)
 		case "Selinux":
 			selinuxCachePut(selinuxCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SelinuxPolicy})
 			go triggerSelinuxSync(ctx, client, cfg)
@@ -1328,6 +1348,8 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 				go triggerCryptoPolicySync(ctx, client, cfg)
 			case sshServerCacheRemove(pi.ID):
 				go triggerSSHServerSync(ctx, client, cfg)
+			case networkCacheRemove(pi.ID):
+				go triggerNetworkSync(ctx, client, cfg)
 			case apparmorCacheRemove(pi.ID):
 				go triggerApparmorSync(ctx, client, cfg)
 			case updatesCacheRemove(pi.ID):
@@ -2981,6 +3003,10 @@ func getManagedPaths(cfg *config.Config) []string {
 	paths = append(paths, selinuxManagedPaths(cfg)...)
 	paths = append(paths, cryptoPolicyManagedPaths()...)
 	paths = append(paths, sshServerManagedPaths()...)
+
+	// Network: the profile files NetworkManager stores for Bor's
+	// profiles, their CA bundles, the drop-in and the state record.
+	paths = append(paths, networkManagedPaths(cfg)...)
 	paths = append(paths, apparmorManagedPaths(cfg)...)
 
 	// Software updates: the engine configuration, the timer drop-in and the
@@ -3091,6 +3117,8 @@ func onTamperedFile(ctx context.Context, client *policyclient.Client, cfg *confi
 		go triggerCryptoPolicySync(ctx, client, cfg)
 	case isSSHServerManagedPath(path):
 		go triggerSSHServerSync(ctx, client, cfg)
+	case isNetworkManagedPath(cfg, path):
+		go triggerNetworkSync(ctx, client, cfg)
 	case isApparmorManagedPath(cfg, path):
 		go triggerApparmorSync(ctx, client, cfg)
 	case isUpdatesManagedPath(cfg, path):

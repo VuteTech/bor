@@ -16,6 +16,7 @@ import type { FirewalldPolicy } from "./firewalld";
 import type { FlatpakPolicy } from "./flatpak";
 import type { KConfigPolicy } from "./kconfig";
 import type { MacAction } from "./mac";
+import type { NetworkPolicy } from "./network";
 import type { PackagePolicy } from "./package";
 import type { PolkitPolicy } from "./polkit";
 import type { SelinuxPolicy } from "./selinux";
@@ -83,8 +84,9 @@ export interface Policy {
   apparmor_policy?: ApparmorPolicy | undefined;
   updates_policy?: UpdatesPolicy | undefined;
   crypto_policy?: CryptoPolicy | undefined;
-  ssh_server_policy?:
-    | SshServerPolicy
+  ssh_server_policy?: SshServerPolicy | undefined;
+  network_policy?:
+    | NetworkPolicy
     | undefined;
   /**
    * Binding priority delivered to the agent. Equals the maximum priority
@@ -242,6 +244,8 @@ export interface ReportComplianceRequest {
   status: ComplianceStatus;
   /** Per-item results for dconf policies.  Empty for other policy types. */
   items: ComplianceItemResult[];
+  /** The version of the policy the result is about. 0: not stated. */
+  policy_version: number;
 }
 
 /** ReportComplianceResponse acknowledges compliance report */

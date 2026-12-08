@@ -18,6 +18,7 @@ import { SystemdPolicyEditor } from "../SystemdPolicyEditor";
 import { SelinuxPolicyEditor } from "../SelinuxPolicyEditor";
 import { CryptoPolicyEditor } from "../CryptoPolicyEditor";
 import { SshServerPolicyEditor } from "../SshServerPolicyEditor";
+import { NetworkPolicyEditor } from "../NetworkPolicyEditor";
 import { ApparmorPolicyEditor } from "../ApparmorPolicyEditor";
 import { UpdatesPolicyEditor } from "../UpdatesPolicyEditor";
 import { SessionAccessPolicyEditor } from "../SessionAccessPolicyEditor";
@@ -141,6 +142,8 @@ export const PolicyContentEditor: React.FC<Props> = ({ type, ...rest }) => {
         return <CryptoPolicyEditor contentRaw={rest.contentRaw} onChange={rest.onChange} isDisabled={rest.isDisabled} />;
       case "SshServer":
         return <SshServerPolicyEditor contentRaw={rest.contentRaw} onChange={rest.onChange} isDisabled={rest.isDisabled} />;
+      case "Network":
+        return <NetworkPolicyEditor contentRaw={rest.contentRaw} onChange={rest.onChange} isDisabled={rest.isDisabled} />;
       case "Selinux":
         return (
           <SelinuxPolicyEditor

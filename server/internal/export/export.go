@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/VuteTech/Bor/server/internal/models"
+	"github.com/VuteTech/Bor/server/internal/policysecret"
 	exportpb "github.com/VuteTech/Bor/server/pkg/grpc/export"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 )
@@ -58,6 +59,8 @@ func newContentMessage(policyType string) proto.Message {
 		return &pb.CryptoPolicy{}
 	case "SshServer":
 		return &pb.SshServerPolicy{}
+	case "Network":
+		return &pb.NetworkPolicy{}
 	case "Selinux":
 		return &pb.SelinuxPolicy{}
 	case "Apparmor":
@@ -124,7 +127,12 @@ func Slugify(name string) string {
 // keys are emitted in fixed order by construction (protojson field order
 // inside each part), so output is byte-stable.
 func BuildPolicyDoc(p *models.Policy, slug string) ([]byte, error) {
-	canon, err := CanonicalizeContent(p.Type, p.Content)
+	// Exported documents carry no secrets.
+	content, err := policysecret.StripContent(p.Type, p.Content)
+	if err != nil {
+		return nil, fmt.Errorf("policy %q: %w", p.Name, err)
+	}
+	canon, err := CanonicalizeContent(p.Type, content)
 	if err != nil {
 		return nil, fmt.Errorf("policy %q: %w", p.Name, err)
 	}

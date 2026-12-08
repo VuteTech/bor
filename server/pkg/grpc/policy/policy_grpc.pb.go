@@ -42,6 +42,9 @@ const (
 	PolicyService_EscrowRecoveryKey_FullMethodName             = "/bor.policy.v1.PolicyService/EscrowRecoveryKey"
 	PolicyService_ConfirmRecoveryKey_FullMethodName            = "/bor.policy.v1.PolicyService/ConfirmRecoveryKey"
 	PolicyService_BeginRecoveryKeyRotation_FullMethodName      = "/bor.policy.v1.PolicyService/BeginRecoveryKeyRotation"
+	PolicyService_RegisterWireguardPeer_FullMethodName         = "/bor.policy.v1.PolicyService/RegisterWireguardPeer"
+	PolicyService_IssueNetworkCertificate_FullMethodName       = "/bor.policy.v1.PolicyService/IssueNetworkCertificate"
+	PolicyService_RelayScep_FullMethodName                     = "/bor.policy.v1.PolicyService/RelayScep"
 )
 
 // PolicyServiceClient is the client API for PolicyService service.
@@ -119,6 +122,17 @@ type PolicyServiceClient interface {
 	// BeginRecoveryKeyRotation releases the active key as the unlock
 	// credential for a pending, server-side rotation task.
 	BeginRecoveryKeyRotation(ctx context.Context, in *BeginRecoveryKeyRotationRequest, opts ...grpc.CallOption) (*BeginRecoveryKeyRotationResponse, error)
+	// RegisterWireguardPeer records the public key a node generated for a
+	// WireGuard connection and returns the addresses the server reserved
+	// for the node.
+	RegisterWireguardPeer(ctx context.Context, in *RegisterWireguardPeerRequest, opts ...grpc.CallOption) (*RegisterWireguardPeerResponse, error)
+	// IssueNetworkCertificate signs a node's request for a device
+	// certificate of a Network policy, or passes it to the organisation's
+	// CA through EST.
+	IssueNetworkCertificate(ctx context.Context, in *IssueNetworkCertificateRequest, opts ...grpc.CallOption) (*IssueNetworkCertificateResponse, error)
+	// RelayScep passes a SCEP message of a node to the service named by
+	// a device certificate of a Network policy.
+	RelayScep(ctx context.Context, in *RelayScepRequest, opts ...grpc.CallOption) (*RelayScepResponse, error)
 }
 
 type policyServiceClient struct {
@@ -371,6 +385,36 @@ func (c *policyServiceClient) BeginRecoveryKeyRotation(ctx context.Context, in *
 	return out, nil
 }
 
+func (c *policyServiceClient) RegisterWireguardPeer(ctx context.Context, in *RegisterWireguardPeerRequest, opts ...grpc.CallOption) (*RegisterWireguardPeerResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RegisterWireguardPeerResponse)
+	err := c.cc.Invoke(ctx, PolicyService_RegisterWireguardPeer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *policyServiceClient) IssueNetworkCertificate(ctx context.Context, in *IssueNetworkCertificateRequest, opts ...grpc.CallOption) (*IssueNetworkCertificateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(IssueNetworkCertificateResponse)
+	err := c.cc.Invoke(ctx, PolicyService_IssueNetworkCertificate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *policyServiceClient) RelayScep(ctx context.Context, in *RelayScepRequest, opts ...grpc.CallOption) (*RelayScepResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RelayScepResponse)
+	err := c.cc.Invoke(ctx, PolicyService_RelayScep_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PolicyServiceServer is the server API for PolicyService service.
 // All implementations must embed UnimplementedPolicyServiceServer
 // for forward compatibility.
@@ -446,6 +490,17 @@ type PolicyServiceServer interface {
 	// BeginRecoveryKeyRotation releases the active key as the unlock
 	// credential for a pending, server-side rotation task.
 	BeginRecoveryKeyRotation(context.Context, *BeginRecoveryKeyRotationRequest) (*BeginRecoveryKeyRotationResponse, error)
+	// RegisterWireguardPeer records the public key a node generated for a
+	// WireGuard connection and returns the addresses the server reserved
+	// for the node.
+	RegisterWireguardPeer(context.Context, *RegisterWireguardPeerRequest) (*RegisterWireguardPeerResponse, error)
+	// IssueNetworkCertificate signs a node's request for a device
+	// certificate of a Network policy, or passes it to the organisation's
+	// CA through EST.
+	IssueNetworkCertificate(context.Context, *IssueNetworkCertificateRequest) (*IssueNetworkCertificateResponse, error)
+	// RelayScep passes a SCEP message of a node to the service named by
+	// a device certificate of a Network policy.
+	RelayScep(context.Context, *RelayScepRequest) (*RelayScepResponse, error)
 	mustEmbedUnimplementedPolicyServiceServer()
 }
 
@@ -524,6 +579,15 @@ func (UnimplementedPolicyServiceServer) ConfirmRecoveryKey(context.Context, *Con
 }
 func (UnimplementedPolicyServiceServer) BeginRecoveryKeyRotation(context.Context, *BeginRecoveryKeyRotationRequest) (*BeginRecoveryKeyRotationResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method BeginRecoveryKeyRotation not implemented")
+}
+func (UnimplementedPolicyServiceServer) RegisterWireguardPeer(context.Context, *RegisterWireguardPeerRequest) (*RegisterWireguardPeerResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RegisterWireguardPeer not implemented")
+}
+func (UnimplementedPolicyServiceServer) IssueNetworkCertificate(context.Context, *IssueNetworkCertificateRequest) (*IssueNetworkCertificateResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method IssueNetworkCertificate not implemented")
+}
+func (UnimplementedPolicyServiceServer) RelayScep(context.Context, *RelayScepRequest) (*RelayScepResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RelayScep not implemented")
 }
 func (UnimplementedPolicyServiceServer) mustEmbedUnimplementedPolicyServiceServer() {}
 func (UnimplementedPolicyServiceServer) testEmbeddedByValue()                       {}
@@ -953,6 +1017,60 @@ func _PolicyService_BeginRecoveryKeyRotation_Handler(srv interface{}, ctx contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PolicyService_RegisterWireguardPeer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RegisterWireguardPeerRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PolicyServiceServer).RegisterWireguardPeer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PolicyService_RegisterWireguardPeer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PolicyServiceServer).RegisterWireguardPeer(ctx, req.(*RegisterWireguardPeerRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PolicyService_IssueNetworkCertificate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(IssueNetworkCertificateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PolicyServiceServer).IssueNetworkCertificate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PolicyService_IssueNetworkCertificate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PolicyServiceServer).IssueNetworkCertificate(ctx, req.(*IssueNetworkCertificateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PolicyService_RelayScep_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RelayScepRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PolicyServiceServer).RelayScep(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PolicyService_RelayScep_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PolicyServiceServer).RelayScep(ctx, req.(*RelayScepRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PolicyService_ServiceDesc is the grpc.ServiceDesc for PolicyService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1047,6 +1165,18 @@ var PolicyService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BeginRecoveryKeyRotation",
 			Handler:    _PolicyService_BeginRecoveryKeyRotation_Handler,
+		},
+		{
+			MethodName: "RegisterWireguardPeer",
+			Handler:    _PolicyService_RegisterWireguardPeer_Handler,
+		},
+		{
+			MethodName: "IssueNetworkCertificate",
+			Handler:    _PolicyService_IssueNetworkCertificate_Handler,
+		},
+		{
+			MethodName: "RelayScep",
+			Handler:    _PolicyService_RelayScep_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

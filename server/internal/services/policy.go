@@ -11,6 +11,7 @@ import (
 
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
+	"github.com/VuteTech/Bor/server/internal/policysecret"
 )
 
 // timeNow is a variable for testing
@@ -95,11 +96,16 @@ func (s *PolicyService) CreatePolicy(ctx context.Context, req *models.CreatePoli
 		return nil, fmt.Errorf("policy type is required")
 	}
 
+	content, err := policysecret.SealContent(req.Type, req.Content)
+	if err != nil {
+		return nil, err
+	}
+
 	policy := &models.Policy{
 		Name:        req.Name,
 		Description: req.Description,
 		Type:        req.Type,
-		Content:     req.Content,
+		Content:     content,
 		Version:     1,
 		State:       models.PolicyStateDraft,
 		CreatedBy:   createdBy,
@@ -142,6 +148,12 @@ func (s *PolicyService) UpdatePolicy(ctx context.Context, id string, req *models
 	if req.Content != nil {
 		policy.Content = *req.Content
 	}
+	// Secrets never reach the database in plain text.
+	sealed, err := policysecret.SealContent(policy.Type, policy.Content)
+	if err != nil {
+		return nil, err
+	}
+	policy.Content = sealed
 
 	if err := s.policyRepo.Update(ctx, policy); err != nil {
 		return nil, fmt.Errorf("failed to update policy: %w", err)
@@ -302,6 +314,8 @@ func validatePolicyContent(policyType, content string) error {
 		return ValidateCryptoPolicyContent(content)
 	case "SshServer":
 		return ValidateSSHServerPolicyContent(content)
+	case "Network":
+		return ValidateNetworkContent(content)
 	case "Selinux":
 		return ValidateSelinuxContent(content)
 	case "Apparmor":

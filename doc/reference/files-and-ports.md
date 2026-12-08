@@ -147,6 +147,10 @@ or the file deleted.
 | SSH server | `/etc/ssh/sshd_config.d/00-bor.conf` | Yes | - |
 | SSH server | `/etc/ssh/bor-banner`, `/etc/ssh/bor-user-ca.pub`, `/etc/ssh/bor-revoked-keys` (only when a policy sets them) | Yes | - |
 | SSH server | `/var/lib/bor/agent/ssh-host-keys/` (host keys moved away by "Replace weak host keys") | No | - |
+| Network | NetworkManager connection profiles, usually `/etc/NetworkManager/system-connections/<name>.nmconnection` | Yes | - |
+| Network | `/etc/bor/network/ca-*.pem`, `/etc/NetworkManager/conf.d/90-bor.conf` (only when a policy sets them) | Yes | - |
+| Network | `/etc/bor/network/cert-<name>.pem` and `.key` (device certificates), `wg-<uuid>.key` (WireGuard), `ta-<uuid>.key`, `tc-<uuid>.key` (OpenVPN static keys); keys are mode 0600 | Yes | - |
+| Network | `/var/lib/bor/agent/network-state.json`, `/var/lib/bor/agent/network-suspend.json` | State file: yes | - |
 | AppArmor | Symlinks `/etc/apparmor.d/disable/<file>` and `/etc/apparmor.d/force-complain/<file>`, profiles `/etc/apparmor.d/bor-<name>`, the Bor block in `/etc/apparmor.d/local/<file>`, `/etc/apparmor.d/tunables/home.d/bor`; with vendor flag edits, the complain flag of a vendor profile file | Yes | `apparmor.profiles_dir` |
 | AppArmor | `/etc/sysctl.d/zz-bor-apparmor.conf` (user namespace switches) | Yes | `apparmor.sysctl_path` |
 | AppArmor | `/var/lib/bor/agent/apparmor-state.json` and backups of edited vendor files under `/var/lib/bor/agent/apparmor-backups/` | Yes | `apparmor.state_path`, `apparmor.backup_dir` |

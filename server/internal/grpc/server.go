@@ -19,6 +19,7 @@ import (
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/pki"
+	"github.com/VuteTech/Bor/server/internal/policysecret"
 	"github.com/VuteTech/Bor/server/internal/services"
 	"github.com/VuteTech/Bor/server/pkg/ext"
 	auditpb "github.com/VuteTech/Bor/server/pkg/grpc/audit"
@@ -28,6 +29,7 @@ import (
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -67,6 +69,9 @@ type PolicyServer struct {
 	// CA (see pki.PostQuantumCA). Without it, agents holding a certificate
 	// of that CA are moved back to the classical one.
 	pqIssuing bool
+	// networkRepo keeps WireGuard peers, issued device certificates and
+	// staged rollouts of Network policies.
+	networkRepo networkRepository
 }
 
 // caTrustSource is what the server currently tells agents to trust
@@ -428,7 +433,14 @@ func (s *PolicyServer) SubscribePolicyUpdates(req *pb.SubscribePolicyUpdatesRequ
 					return err
 				}
 			} else {
-				if err := stream.Send(ev.update); err != nil {
+				update := ev.update
+				if update.GetPolicy().GetNetworkPolicy() != nil {
+					// The event is shared by all streams; this node gets
+					// its own copy.
+					update, _ = proto.Clone(ev.update).(*pb.PolicyUpdate)
+					s.networkForNode(ctx, node, update.GetPolicy())
+				}
+				if err := stream.Send(update); err != nil {
 					return err
 				}
 			}
@@ -497,9 +509,11 @@ func (s *PolicyServer) sendSnapshot(ctx context.Context, stream pb.PolicyService
 
 	for i, p := range policies {
 		isLast := i == len(policies)-1
+		pol := modelToProto(p)
+		s.networkForNode(ctx, node, pol)
 		update := &pb.PolicyUpdate{
 			Type:             pb.PolicyUpdate_SNAPSHOT,
-			Policy:           modelToProto(p),
+			Policy:           pol,
 			Revision:         currentRev,
 			SnapshotComplete: isLast,
 		}
@@ -577,6 +591,7 @@ func (s *PolicyServer) ReportCompliance(ctx context.Context, req *pb.ReportCompl
 		log.Printf("WARNING: ReportCompliance: failed to persist result for node %s policy %s: %v", node.ID, req.GetPolicyId(), err)
 		return nil, status.Errorf(codes.Internal, "failed to persist compliance result")
 	}
+	s.networkReported(ctx, node.ID, req.GetPolicyId(), statusStr, int(req.GetPolicyVersion()))
 	if s.compliance != nil && s.compliance.HasComplianceListeners() {
 		change := &ext.ComplianceChange{
 			NodeID: node.ID, NodeName: node.Name, OSName: derefString(node.OSName), OSVersion: derefString(node.OSVersion),
@@ -942,6 +957,17 @@ func modelToProto(p *models.Policy) *pb.Policy {
 			log.Printf("WARNING: failed to unmarshal SshServer typed_content for policy %s: %v", p.ID, err)
 		} else {
 			pol.TypedContent = &pb.Policy_SshServerPolicy{SshServerPolicy: &sshPol}
+		}
+	case "Network":
+		var nwPol pb.NetworkPolicy
+		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal([]byte(p.Content), &nwPol); err != nil {
+			log.Printf("WARNING: failed to unmarshal Network typed_content for policy %s: %v", p.ID, err)
+		} else if err := policysecret.OpenNetwork(&nwPol); err != nil {
+			// Without its secrets the policy cannot be applied; the agent
+			// reports the missing typed content.
+			log.Printf("WARNING: failed to open the secrets of Network policy %s: %v", p.ID, err)
+		} else {
+			pol.TypedContent = &pb.Policy_NetworkPolicy{NetworkPolicy: &nwPol}
 		}
 	case "Systemd":
 		var sdPol pb.SystemdPolicy

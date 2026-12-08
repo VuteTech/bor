@@ -1,0 +1,615 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Vute Tech LTD
+// Copyright (C) 2026 Bor contributors
+
+syntax = "proto3";
+
+package bor.policy.v1;
+
+option go_package = "github.com/VuteTech/Bor/server/pkg/grpc/policy;policy";
+
+// NetworkPolicy manages NetworkManager connection profiles (Wi-Fi and
+// wired, with 802.1X), the CA certificates they validate servers with,
+// and a small set of NetworkManager daemon settings. The agent creates
+// the profiles through NetworkManager's D-Bus API and restores them when
+// they are changed on the node.
+//
+// Secret fields (a Wi-Fi passphrase, an 802.1X password, a private key
+// password) are write-only: the server stores them encrypted and returns
+// an opaque sealed value instead of the secret.
+message NetworkPolicy {
+  // Connection profiles. Names are unique within the node: when two
+  // policies define the same name, the one with the higher binding
+  // priority is applied as a whole.
+  repeated NetworkConnection connections = 1;
+  // CA certificates that connections refer to by name.
+  repeated NetworkTrustAnchor trust_anchors = 2;
+  // NetworkManager daemon settings, written to one drop-in file.
+  NetworkDaemonSettings daemon = 3;
+  // What to do with Wi-Fi and wired profiles that Bor did not create.
+  NetworkUnmanagedProfiles unmanaged_profiles = 4;
+  // Certificates the node obtains for itself, referenced by name from
+  // 802.1X and VPN settings.
+  repeated NetworkDeviceCertificate device_certificates = 5;
+  // Staged delivery of a new version of this policy.
+  NetworkRollout rollout = 6;
+  // Set by the server for one node, never stored: the node keeps the
+  // profiles it has and applies nothing of this policy until the server
+  // sends the policy again without it.
+  bool hold = 7;
+}
+
+// NetworkConnectionKind is the type of a connection profile. Values 3
+// to 5 are reserved for VPN, WireGuard and MACsec profiles.
+enum NetworkConnectionKind {
+  NETWORK_CONNECTION_KIND_UNSPECIFIED = 0;
+  NETWORK_CONNECTION_KIND_WIFI = 1;
+  NETWORK_CONNECTION_KIND_ETHERNET = 2;
+  NETWORK_CONNECTION_KIND_WIREGUARD = 3;
+  // A VPN through a NetworkManager plugin.
+  NETWORK_CONNECTION_KIND_VPN = 4;
+  NETWORK_CONNECTION_KIND_MACSEC = 5;
+}
+
+// NetworkConnection is one NetworkManager connection profile.
+message NetworkConnection {
+  // Name of the profile as users see it. Letters, digits, spaces and
+  // ". _ -", up to 64 characters.
+  string name = 1;
+  NetworkConnectionKind kind = 2;
+  // Connect automatically when the network is available. Default: true.
+  optional bool autoconnect = 3;
+  // Preference between profiles that can connect at the same time, from
+  // -999 to 999. Higher wins. Default: 0.
+  int32 autoconnect_priority = 4;
+  // Local user names that may use the profile. Empty: every user.
+  repeated string users = 5;
+  // Whether the network is billed by volume.
+  NetworkMetered metered = 6;
+  // firewalld zone of the profile. Empty: the default zone.
+  string zone = 7;
+  // Restrict the profile to one interface name. Empty: any interface of
+  // the right kind.
+  string interface_name = 8;
+  // MAC address the device uses on this network.
+  NetworkMacAddressMode mac_address = 9;
+  NetworkIpSettings ipv4 = 10;
+  NetworkIpSettings ipv6 = 11;
+  // URL of a proxy auto-configuration (PAC) file. Empty: no proxy
+  // setting.
+  string proxy_pac_url = 12;
+  // Wi-Fi settings; required for Wi-Fi profiles.
+  NetworkWifi wifi = 13;
+  // 802.1X authentication: required for enterprise Wi-Fi, optional for
+  // wired profiles.
+  Network8021x ieee8021x = 14;
+  // Report the policy as not compliant while this profile is not
+  // connected.
+  bool must_be_connected = 15;
+  NetworkWireguard wireguard = 16;
+  NetworkVpn vpn = 17;
+  NetworkMacsec macsec = 18;
+  // VPN kinds: how the node reaches the Bor server while the VPN is up.
+  NetworkServerReach server_reach = 19;
+  // Plugin VPNs: the names of managed Wi-Fi and wired connections that
+  // bring this VPN up together with themselves. "*" means all of them.
+  repeated string always_on_with = 20;
+  // The profile is only brought up when no other managed profile has
+  // been connected for fallback_after_minutes.
+  bool fallback = 21;
+  int32 fallback_after_minutes = 22;
+  // When the connection leaves the policy, its profile stays on the node
+  // for this many days with the lowest priority, then is removed.
+  int32 keep_after_removal_days = 23;
+}
+
+enum NetworkServerReach {
+  // Outside the tunnel (the default).
+  NETWORK_SERVER_REACH_UNSPECIFIED = 0;
+  NETWORK_SERVER_REACH_OUTSIDE = 1;
+  NETWORK_SERVER_REACH_THROUGH = 2;
+}
+
+enum NetworkMetered {
+  NETWORK_METERED_UNSPECIFIED = 0; // let NetworkManager guess
+  NETWORK_METERED_YES = 1;
+  NETWORK_METERED_NO = 2;
+}
+
+enum NetworkMacAddressMode {
+  NETWORK_MAC_ADDRESS_MODE_UNSPECIFIED = 0; // NetworkManager default
+  // The hardware address. Use it where access control or DHCP
+  // reservations depend on the address.
+  NETWORK_MAC_ADDRESS_MODE_PERMANENT = 1;
+  // A new random address for every connection.
+  NETWORK_MAC_ADDRESS_MODE_RANDOM = 2;
+  // A generated address that stays the same for this profile.
+  NETWORK_MAC_ADDRESS_MODE_STABLE = 3;
+}
+
+enum NetworkIpMethod {
+  NETWORK_IP_METHOD_UNSPECIFIED = 0; // automatic (DHCP, SLAAC)
+  NETWORK_IP_METHOD_AUTO = 1;
+  NETWORK_IP_METHOD_DISABLED = 2;
+  // Link-local addresses only.
+  NETWORK_IP_METHOD_LINK_LOCAL = 3;
+  // The addresses of the profile. WireGuard profiles always use it.
+  NETWORK_IP_METHOD_MANUAL = 4;
+}
+
+// NetworkIpSettings holds the address family settings of a profile.
+// Static addresses are not offered: one policy serves many nodes.
+message NetworkIpSettings {
+  NetworkIpMethod method = 1;
+  // DNS servers, as IP addresses.
+  repeated string dns = 2;
+  // DNS search domains.
+  repeated string dns_search = 3;
+  // Use only the DNS servers above and ignore the ones the network
+  // announces.
+  bool ignore_auto_dns = 4;
+  // Never use this connection for the default route.
+  bool never_default = 5;
+  // Addresses with prefix length ("10.8.0.2/24"), for the manual method.
+  repeated string addresses = 6;
+  string gateway = 7;
+  // Routes as "destination/prefix" or "destination/prefix via gateway".
+  repeated string routes = 8;
+  // Lower numbers win; a negative value makes these DNS servers the only
+  // ones used while the connection is up.
+  int32 dns_priority = 9;
+}
+
+enum NetworkWifiSecurity {
+  NETWORK_WIFI_SECURITY_UNSPECIFIED = 0;
+  // No encryption.
+  NETWORK_WIFI_SECURITY_OPEN = 1;
+  // Enhanced Open (OWE): encryption without authentication.
+  NETWORK_WIFI_SECURITY_OWE = 2;
+  // WPA2-Personal with a passphrase.
+  NETWORK_WIFI_SECURITY_WPA_PSK = 3;
+  // WPA3-Personal (SAE) with a passphrase.
+  NETWORK_WIFI_SECURITY_SAE = 4;
+  // WPA2-Enterprise or WPA3-Enterprise with 802.1X.
+  NETWORK_WIFI_SECURITY_WPA_EAP = 5;
+  // WPA3-Enterprise 192-bit mode.
+  NETWORK_WIFI_SECURITY_WPA_EAP_SUITE_B_192 = 6;
+}
+
+enum NetworkPmf {
+  NETWORK_PMF_UNSPECIFIED = 0; // NetworkManager default
+  NETWORK_PMF_DISABLED = 1;
+  NETWORK_PMF_OPTIONAL = 2;
+  NETWORK_PMF_REQUIRED = 3;
+}
+
+// NetworkWifi holds the Wi-Fi settings of a profile.
+message NetworkWifi {
+  // Network name (SSID), 1 to 32 bytes.
+  string ssid = 1;
+  // The network does not announce its name.
+  bool hidden = 2;
+  NetworkWifiSecurity security = 3;
+  // Passphrase for WPA2-Personal and WPA3-Personal, 8 to 63 characters.
+  // Secret.
+  string psk = 4;
+  // Protected management frames.
+  NetworkPmf pmf = 5;
+}
+
+enum NetworkEapMethod {
+  NETWORK_EAP_METHOD_UNSPECIFIED = 0;
+  NETWORK_EAP_METHOD_TLS = 1;
+  NETWORK_EAP_METHOD_PEAP = 2;
+  NETWORK_EAP_METHOD_TTLS = 3;
+  NETWORK_EAP_METHOD_PWD = 4;
+}
+
+enum NetworkPhase2Auth {
+  NETWORK_PHASE2_AUTH_UNSPECIFIED = 0;
+  NETWORK_PHASE2_AUTH_MSCHAPV2 = 1;
+  NETWORK_PHASE2_AUTH_PAP = 2;
+  NETWORK_PHASE2_AUTH_GTC = 3;
+}
+
+// NetworkSecretSource says where a password comes from.
+enum NetworkSecretSource {
+  NETWORK_SECRET_SOURCE_UNSPECIFIED = 0;
+  // The user enters it once and it is kept in the user's keyring.
+  NETWORK_SECRET_SOURCE_USER_SAVED = 1;
+  // The user is asked every time.
+  NETWORK_SECRET_SOURCE_USER_ASK = 2;
+  // The value is part of the policy and stored on the node.
+  NETWORK_SECRET_SOURCE_POLICY = 3;
+  // No password is needed (for example an unencrypted private key).
+  NETWORK_SECRET_SOURCE_NONE = 4;
+}
+
+// Network8021x holds the 802.1X (EAP) authentication of a profile.
+message Network8021x {
+  NetworkEapMethod eap = 1;
+  // Inner authentication for PEAP and TTLS.
+  NetworkPhase2Auth phase2_auth = 2;
+  // Identity (user name); required. May contain the placeholders
+  // ${hostname}, ${fqdn}, ${node_id} and ${machine_id}, for example
+  // host/${fqdn}.
+  string identity = 3;
+  // Outer identity sent in the clear, for example anonymous@example.org.
+  string anonymous_identity = 4;
+  // Names of the trust anchors of this policy that may have issued the
+  // authentication server's certificate.
+  repeated string ca_names = 5;
+  // Also accept the certificate authorities trusted by the operating
+  // system.
+  bool system_ca_certs = 6;
+  // The server certificate must be issued for this domain or a
+  // subdomain of it.
+  string domain_suffix_match = 7;
+  // Alternative to the domain: accepted subject alternative names, for
+  // example DNS:radius.example.org.
+  repeated string altsubject_matches = 8;
+  // Where the password of PEAP, TTLS and PWD comes from.
+  NetworkSecretSource password_source = 9;
+  // The password when the source is the policy. Secret.
+  string password = 10;
+  // Client certificate for TLS: an absolute path of a file on the node
+  // or a pkcs11: URI.
+  string client_cert = 11;
+  // Private key for TLS: an absolute path of a file on the node or a
+  // pkcs11: URI.
+  string private_key = 12;
+  // Where the password of the private key (or the token PIN) comes
+  // from.
+  NetworkSecretSource private_key_password_source = 13;
+  // The private key password when the source is the policy. Secret.
+  string private_key_password = 14;
+  // The name of a device certificate of the policy set; replaces
+  // client_cert and private_key.
+  string device_certificate = 15;
+}
+
+// NetworkTrustAnchor is a CA certificate used to validate an
+// authentication server.
+message NetworkTrustAnchor {
+  // Name that connections refer to. Letters, digits and ". _ -".
+  string name = 1;
+  // One or more certificates in PEM format.
+  string pem = 2;
+}
+
+// NetworkDaemonSettings are NetworkManager settings that apply to the
+// whole node.
+message NetworkDaemonSettings {
+  // Check whether the node can reach the internet (captive portal
+  // detection). Unset: the distribution's default.
+  optional bool connectivity_check = 1;
+  // URL the connectivity check requests. Empty: the distribution's
+  // default.
+  string connectivity_check_uri = 2;
+  // Use a random MAC address while scanning for Wi-Fi networks. Unset:
+  // the distribution's default.
+  optional bool wifi_scan_random_mac = 3;
+  // Do not create a default "Wired connection" profile for wired
+  // devices without one. Unset: the distribution's default.
+  optional bool no_auto_default = 4;
+  // Devices NetworkManager must leave alone, as interface names
+  // (wildcards allowed, for example veth*).
+  repeated string unmanaged_devices = 5;
+}
+
+enum NetworkUnmanagedAction {
+  NETWORK_UNMANAGED_ACTION_UNSPECIFIED = 0; // keep
+  NETWORK_UNMANAGED_ACTION_KEEP = 1;
+  // Keep them and report them as a compliance warning.
+  NETWORK_UNMANAGED_ACTION_REPORT = 2;
+  // Delete them, except the profile the node is connected with.
+  NETWORK_UNMANAGED_ACTION_REMOVE = 3;
+}
+
+message NetworkUnmanagedProfiles {
+  NetworkUnmanagedAction action = 1;
+}
+
+// ---------------------------------------------------------------------
+// WireGuard
+
+enum NetworkWireguardKeySource {
+  // The node generates its own key pair and reports the public key.
+  NETWORK_WIREGUARD_KEY_SOURCE_UNSPECIFIED = 0;
+  NETWORK_WIREGUARD_KEY_SOURCE_NODE = 1;
+  // One private key for every node, stored in the policy.
+  NETWORK_WIREGUARD_KEY_SOURCE_POLICY = 2;
+}
+
+message NetworkWireguardPeer {
+  string public_key = 1;
+  // Secret, write-only.
+  string preshared_key = 2;
+  // host:port
+  string endpoint = 3;
+  repeated string allowed_ips = 4;
+  int32 persistent_keepalive = 5;
+}
+
+message NetworkWireguard {
+  NetworkWireguardKeySource key_source = 1;
+  // Secret, write-only. Only with the policy key source.
+  string private_key = 2;
+  int32 listen_port = 3;
+  int32 mtu = 4;
+  repeated NetworkWireguardPeer peers = 5;
+  // The server gives every node one address out of these networks
+  // ("10.8.0.0/24", "fd00:8::/64"). Without a pool the addresses of the
+  // IP settings are used.
+  string address_pool_v4 = 6;
+  string address_pool_v6 = 7;
+}
+
+// ---------------------------------------------------------------------
+// Plugin VPNs
+
+enum NetworkVpnType {
+  NETWORK_VPN_TYPE_UNSPECIFIED = 0;
+  NETWORK_VPN_TYPE_OPENVPN = 1;
+  // IKEv2 through strongSwan.
+  NETWORK_VPN_TYPE_STRONGSWAN = 2;
+  // IKEv2 through Libreswan.
+  NETWORK_VPN_TYPE_LIBRESWAN = 3;
+  NETWORK_VPN_TYPE_OPENCONNECT = 4;
+  // L2TP over IPsec.
+  NETWORK_VPN_TYPE_L2TP = 5;
+}
+
+enum NetworkVpnAuth {
+  NETWORK_VPN_AUTH_UNSPECIFIED = 0;
+  NETWORK_VPN_AUTH_CERTIFICATE = 1;
+  NETWORK_VPN_AUTH_PASSWORD = 2;
+  NETWORK_VPN_AUTH_CERTIFICATE_AND_PASSWORD = 3;
+  // A key shared by every node.
+  NETWORK_VPN_AUTH_PSK = 4;
+  // strongSwan: user name and password through EAP.
+  NETWORK_VPN_AUTH_EAP = 5;
+}
+
+enum NetworkOpenconnectProtocol {
+  NETWORK_OPENCONNECT_PROTOCOL_UNSPECIFIED = 0; // anyconnect
+  NETWORK_OPENCONNECT_PROTOCOL_ANYCONNECT = 1;
+  NETWORK_OPENCONNECT_PROTOCOL_GLOBALPROTECT = 2;
+  NETWORK_OPENCONNECT_PROTOCOL_PULSE = 3;
+  NETWORK_OPENCONNECT_PROTOCOL_NC = 4;
+  NETWORK_OPENCONNECT_PROTOCOL_F5 = 5;
+  NETWORK_OPENCONNECT_PROTOCOL_FORTINET = 6;
+  NETWORK_OPENCONNECT_PROTOCOL_ARRAY = 7;
+}
+
+message NetworkVpn {
+  NetworkVpnType type = 1;
+  // Host name or address of the gateway.
+  string gateway = 2;
+  NetworkVpnAuth auth = 3;
+  string username = 4;
+  NetworkSecretSource password_source = 5;
+  // Secret, write-only.
+  string password = 6;
+  // Secret, write-only. The pre-shared key of IPsec.
+  string psk = 7;
+  // Trust anchors the gateway's certificate must chain to.
+  repeated string ca_names = 8;
+  string client_cert = 9;
+  string private_key = 10;
+  string device_certificate = 11;
+  NetworkSecretSource private_key_password_source = 12;
+  // Secret, write-only.
+  string private_key_password = 13;
+  // IPsec identities.
+  string remote_identity = 14;
+  string local_identity = 15;
+  // IKE and ESP proposals in the syntax of the plugin. Empty: the
+  // defaults of the plugin.
+  string ike = 16;
+  string esp = 17;
+  // OpenVPN.
+  int32 port = 18;
+  bool tcp = 19;
+  // Secret, write-only: the static key of tls-auth or tls-crypt.
+  string tls_auth_key = 20;
+  // 0 or 1; -1 for none.
+  int32 tls_auth_direction = 21;
+  string tls_crypt_key = 22;
+  string verify_x509_name = 23;
+  string data_ciphers = 24;
+  string auth_digest = 25;
+  string tls_version_min = 26;
+  // openconnect.
+  NetworkOpenconnectProtocol protocol = 27;
+  // Further settings of the plugin, from a list the server accepts.
+  map<string, string> extra = 30;
+}
+
+// ---------------------------------------------------------------------
+// MACsec
+
+enum NetworkMacsecMode {
+  NETWORK_MACSEC_MODE_UNSPECIFIED = 0;
+  // A key pair (CAK and CKN) shared with the switch.
+  NETWORK_MACSEC_MODE_PSK = 1;
+  // The key comes out of the 802.1X authentication of the connection.
+  NETWORK_MACSEC_MODE_EAP = 2;
+}
+
+enum NetworkMacsecValidation {
+  NETWORK_MACSEC_VALIDATION_UNSPECIFIED = 0; // strict
+  NETWORK_MACSEC_VALIDATION_STRICT = 1;
+  NETWORK_MACSEC_VALIDATION_CHECK = 2;
+  NETWORK_MACSEC_VALIDATION_DISABLE = 3;
+}
+
+message NetworkMacsec {
+  NetworkMacsecMode mode = 1;
+  // Secret, write-only: 32 or 64 hexadecimal digits.
+  string cak = 2;
+  // 2 to 64 hexadecimal digits.
+  string ckn = 3;
+  // Unset means encrypted.
+  optional bool encrypt = 4;
+  NetworkMacsecValidation validation = 5;
+  // The wired interface, or the name of a managed wired connection.
+  string parent_interface = 6;
+  string parent_connection = 7;
+  int32 port = 8;
+}
+
+// ---------------------------------------------------------------------
+// Device certificates
+
+enum NetworkCertificateIssuer {
+  NETWORK_CERTIFICATE_ISSUER_UNSPECIFIED = 0;
+  // The certificate authority of the Bor server.
+  NETWORK_CERTIFICATE_ISSUER_BOR = 1;
+  // The organisation's CA through EST (RFC 7030); the Bor server passes
+  // the request on.
+  NETWORK_CERTIFICATE_ISSUER_EST = 2;
+  // The organisation's CA through SCEP (RFC 8894); the Bor server passes
+  // the messages on.
+  NETWORK_CERTIFICATE_ISSUER_SCEP = 3;
+}
+
+enum NetworkKeyAlgorithm {
+  NETWORK_KEY_ALGORITHM_UNSPECIFIED = 0; // P-256; RSA 3072 with SCEP
+  NETWORK_KEY_ALGORITHM_ECDSA_P256 = 1;
+  NETWORK_KEY_ALGORITHM_ECDSA_P384 = 2;
+  NETWORK_KEY_ALGORITHM_RSA_3072 = 3;
+  NETWORK_KEY_ALGORITHM_RSA_4096 = 4;
+}
+
+message NetworkDeviceCertificate {
+  string name = 1;
+  NetworkCertificateIssuer issuer = 2;
+  NetworkKeyAlgorithm key_algorithm = 3;
+  // Common name; placeholders allowed. Empty: ${fqdn}.
+  string common_name = 4;
+  // DNS names of the certificate; placeholders allowed.
+  repeated string dns_names = 5;
+  // Bor CA: lifetime in days, 1 to 397. Zero: 90.
+  int32 validity_days = 6;
+  // EST: the base address, for example https://ca.example.org/.well-known/est
+  string est_url = 7;
+  // Trust anchors the EST or SCEP server's TLS certificate chains to.
+  // Empty: the certificate authorities of the Bor server's system.
+  repeated string server_ca_names = 8;
+  string est_username = 9;
+  // Secret, write-only; never sent to nodes.
+  string est_password = 10;
+  // SCEP: the address of the service.
+  string scep_url = 11;
+  // Secret, write-only. The enrolment password of the SCEP service.
+  string scep_challenge = 12;
+  // SHA-256 of the SCEP CA certificate, hexadecimal. Recommended.
+  string scep_ca_fingerprint = 13;
+}
+
+// ---------------------------------------------------------------------
+// Staged rollout
+
+message NetworkRollout {
+  // Percent of the nodes that get a new version first, 1 to 99.
+  // Zero: no staging.
+  int32 canary_percent = 1;
+  // How long the server waits for the first nodes, 5 to 1440 minutes.
+  int32 wait_minutes = 2;
+  // The rollout stops when more than this share of the first nodes has
+  // not confirmed the version. Zero means any failure stops it.
+  int32 max_failure_percent = 3;
+}
+
+// ---------------------------------------------------------------------
+// Agent calls and inventory
+
+message RegisterWireguardPeerRequest {
+  string client_id = 1;
+  string policy_id = 2;
+  string connection = 3;
+  // Base64, 32 bytes.
+  string public_key = 4;
+}
+
+message RegisterWireguardPeerResponse {
+  // Addresses with prefix length from the pools of the connection.
+  repeated string addresses = 1;
+}
+
+message IssueNetworkCertificateRequest {
+  string client_id = 1;
+  string policy_id = 2;
+  // The name of the device certificate in the policy.
+  string certificate = 3;
+  bytes csr_pem = 4;
+}
+
+message IssueNetworkCertificateResponse {
+  bytes certificate_pem = 1;
+  // The issuing chain, without the certificate itself.
+  bytes chain_pem = 2;
+}
+
+message RelayScepRequest {
+  string client_id = 1;
+  string policy_id = 2;
+  string certificate = 3;
+  // "GetCACert" or "PKIOperation".
+  string operation = 4;
+  bytes message = 5;
+}
+
+message RelayScepResponse {
+  bytes body = 1;
+  string content_type = 2;
+}
+
+message NetworkDeviceInfo {
+  string interface = 1;
+  // ethernet, wifi, wireguard, ...
+  string type = 2;
+  string state = 3;
+  bool managed = 4;
+}
+
+message NetworkActiveInfo {
+  // Only for profiles Bor manages; empty otherwise.
+  string name = 1;
+  string type = 2;
+  bool managed = 3;
+  bool default_route = 4;
+  bool vpn = 5;
+}
+
+message NetworkCertificateInfo {
+  string name = 1;
+  string issuer = 2;
+  string subject = 3;
+  string serial = 4;
+  // RFC 3339.
+  string not_after = 5;
+  string key = 6;
+}
+
+message NetworkWireguardInfo {
+  string connection = 1;
+  string public_key = 2;
+  repeated string addresses = 3;
+}
+
+message NetworkInventory {
+  bool available = 1;
+  string version = 2;
+  // Names of the installed VPN plugins.
+  repeated string vpn_plugins = 3;
+  repeated NetworkDeviceInfo devices = 4;
+  repeated NetworkActiveInfo active = 5;
+  repeated NetworkCertificateInfo certificates = 6;
+  repeated NetworkWireguardInfo wireguard = 7;
+  // Wi-Fi and wired profiles Bor did not create. Only the number.
+  int32 unmanaged_profiles = 8;
+  // RFC 3339, set while enforcement is suspended on the node.
+  string suspended_until = 9;
+}

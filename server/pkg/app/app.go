@@ -38,6 +38,7 @@ import (
 	"github.com/VuteTech/Bor/server/internal/metrics"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/pki"
+	"github.com/VuteTech/Bor/server/internal/policysecret"
 	"github.com/VuteTech/Bor/server/internal/ratelimit"
 	"github.com/VuteTech/Bor/server/internal/services"
 	"github.com/VuteTech/Bor/server/pkg/cryptoinventory"
@@ -265,6 +266,7 @@ func Run(opts Options) {
 	macRepo := database.NewMacRepository(db)
 	updatesRepo := database.NewUpdatesRepository(db)
 	factsRepo := database.NewNodeFactsRepository(db)
+	networkRepo := database.NewNetworkRepository(db)
 	polkitRepo := database.NewPolkitRepository(db)
 	go seedPolkitBuiltinActions(context.Background(), polkitRepo)
 	settingsRepo := database.NewSettingsRepository(db)
@@ -556,6 +558,8 @@ func Run(opts Options) {
 		log.Println("WARNING: BOR_ESCROW_PKCS11_KEY_LABEL is set but PKCS#11 escrow KEKs are not implemented yet; escrow stays disabled")
 	}
 	escrowSvc := escrow.NewService(escrowWrapper)
+	// Policy secrets are encrypted with the same key-encryption key.
+	policysecret.SetSealer(escrowSvc)
 	tangSvc := services.NewTangServerService(luksRepo, policySvc, auditSvc)
 	luksEscrowOps := metrics.NewLuksEscrowOperations()
 	luksReveals := metrics.NewLuksReveals()
@@ -848,6 +852,15 @@ func Run(opts Options) {
 	mux.Handle("/api/v1/kconfig/themes", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(kconfigHandler.ListThemes))))
 	mux.Handle("/api/v1/systemd/units", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(systemdHandler.ListUnits))))
 	mux.Handle("/api/v1/systemd/calendar-preview", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(systemdHandler.CalendarPreview))))
+	// Helpers of the network policy editor; neither stores anything.
+	networkHandler := api.NewNetworkHandler().WithStore(networkRepo, policyHub.PublishResync)
+	networkPolicyPerms := gate.RequireScopedMethod([]api.MethodPermission{
+		{Method: http.MethodGet, Resource: "policy", Action: "view"},
+		{Method: http.MethodPost, Resource: "policy", Action: "edit"},
+	})
+	mux.Handle("/api/v1/network/policies/", authMiddleware(networkPolicyPerms(auditMw(http.HandlerFunc(networkHandler.Policy)))))
+	mux.Handle("/api/v1/network/import-profile", authMiddleware(gate.RequireScoped("policy", "edit")(http.HandlerFunc(networkHandler.ImportProfile))))
+	mux.Handle("/api/v1/network/inspect-certificates", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(networkHandler.InspectCertificates))))
 	// SELinux booleans and modules, AppArmor profiles (node-reported and
 	// curated) for the policy editors.
 	mux.Handle("/api/v1/mac/catalogue", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(macHandler.ListCatalogue))))
@@ -1049,20 +1062,23 @@ func Run(opts Options) {
 		grpc.UnaryInterceptor(grpcserver.RequireClientCertInterceptor(map[string]bool{}, revocationRepo)),
 		grpc.StreamInterceptor(grpcserver.RequireClientCertStreamInterceptor(map[string]bool{}, revocationRepo)),
 	)...)
-	pb.RegisterPolicyServiceServer(policyGrpcSrv,
-		grpcserver.NewPolicyServer(policySvc, nodeSvc, settingsSvc, auditSvc, enrollSvc, dconfRepo, polkitRepo, policyHub).
-			WithDiskEncryptionService(diskEncSvc).
-			WithKConfigRepository(kconfigRepo).
-			WithSystemdRepository(systemdRepo).
-			WithSystemdActions(systemdActions).
-			WithMacRepository(macRepo).
-			WithUpdatesRepository(updatesRepo).
-			WithNodeFactsRepository(factsRepo).
-			WithMacActions(macActions).
-			WithUpdatesActions(updatesActions).
-			WithComplianceListener(extLogins).
-			WithCATrust(caTrust, nodeRepo).
-			WithPostQuantumIssuing(pqCA != nil && cfg.CA.PostQuantum))
+	policySrv := grpcserver.NewPolicyServer(policySvc, nodeSvc, settingsSvc, auditSvc, enrollSvc, dconfRepo, polkitRepo, policyHub).
+		WithDiskEncryptionService(diskEncSvc).
+		WithKConfigRepository(kconfigRepo).
+		WithSystemdRepository(systemdRepo).
+		WithSystemdActions(systemdActions).
+		WithMacRepository(macRepo).
+		WithUpdatesRepository(updatesRepo).
+		WithNodeFactsRepository(factsRepo).
+		WithNetworkRepository(networkRepo).
+		WithMacActions(macActions).
+		WithUpdatesActions(updatesActions).
+		WithComplianceListener(extLogins).
+		WithCATrust(caTrust, nodeRepo).
+		WithPostQuantumIssuing(pqCA != nil && cfg.CA.PostQuantum)
+	pb.RegisterPolicyServiceServer(policyGrpcSrv, policySrv)
+	// Staged rollouts of Network policies are decided twice a minute.
+	go policySrv.RunNetworkRollouts(context.Background(), 30*time.Second)
 
 	// ─── UI + Enrollment server (:8443) — VerifyClientCertIfGiven ────────
 	// Key exchange prefers post-quantum hybrids (ML-KEM); the only

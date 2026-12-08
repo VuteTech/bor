@@ -296,3 +296,17 @@ func (s *EnrollmentService) GetCACertPEM() []byte {
 	}
 	return pki.EncodeCertPEM(s.caCert)
 }
+
+// IssueNetworkCertificate signs a node's request for a device
+// certificate of a Network policy with the server's CA and returns the
+// certificate and the CA certificate, both in PEM.
+func (s *EnrollmentService) IssueNetworkCertificate(csrPEM []byte, commonName string, dnsNames []string, validity time.Duration) (certPEM, chainPEM []byte, cert *x509.Certificate, err error) {
+	if s.caCert == nil || s.caKey == nil {
+		return nil, nil, nil, fmt.Errorf("the server has no certificate authority")
+	}
+	certPEM, cert, err = pki.SignNetworkCSR(csrPEM, s.caCert, s.caKey, commonName, dnsNames, validity)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return certPEM, pki.EncodeCertPEM(s.caCert), cert, nil
+}

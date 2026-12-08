@@ -29,6 +29,7 @@ import { parseSelinuxContent } from "./selinuxModel";
 import { cryptoPolicyCommand, parseCryptoPolicyContent } from "./CryptoPolicyEditor";
 import { SSH_SERVER_CHOICES, SSH_SERVER_LISTS, SSH_SERVER_SWITCHES, parseSshServerContent } from "./SshServerPolicyEditor";
 import { apparmorModeLabel, parseApparmorContent } from "./apparmorModel";
+import { CERT_ISSUERS, UNMANAGED_ACTIONS, describeConnection, optionLabel, parseNetworkContent } from "./networkModel";
 import { parseUpdatesContent, updatesModeLabel, updatesRebootLabel } from "./updatesModel";
 
 export interface SettingsRow {
@@ -512,6 +513,29 @@ export function buildSettingsRows(policyType: string, content: string): Settings
     return rows;
   }
 
+  if (policyType === "Network") {
+    const net = parseNetworkContent(content);
+    for (const conn of net.connections ?? []) {
+      rows.push({ setting: `Connection ${conn.name ?? ""}`, value: describeConnection(conn), locked: null });
+    }
+    for (const a of net.trustAnchors ?? []) rows.push({ setting: "CA certificate", value: a.name ?? "", locked: null });
+    for (const c of net.deviceCertificates ?? []) {
+      rows.push({ setting: "Device certificate", value: `${c.name ?? ""} (${optionLabel(CERT_ISSUERS, c.issuer ?? "")})`, locked: null });
+    }
+    if (net.rollout?.canaryPercent) {
+      rows.push({ setting: "Staged rollout", value: `${net.rollout.canaryPercent}% of the nodes first, the others after ${net.rollout.waitMinutes ?? 0} minutes`, locked: null });
+    }
+    const d = net.daemon ?? {};
+    if (d.connectivityCheck !== undefined) rows.push({ setting: "Connectivity check", value: d.connectivityCheck ? "On" : "Off", locked: null });
+    if (d.connectivityCheckUri) rows.push({ setting: "Connectivity check URL", value: d.connectivityCheckUri, locked: null });
+    if (d.wifiScanRandomMac !== undefined) rows.push({ setting: "Random MAC address while scanning", value: d.wifiScanRandomMac ? "On" : "Off", locked: null });
+    if (d.noAutoDefault) rows.push({ setting: "Default wired profile", value: "Not created", locked: null });
+    if (d.unmanagedDevices?.length) rows.push({ setting: "Devices left alone", value: d.unmanagedDevices.join(", "), locked: null });
+    if (net.unmanagedProfiles?.action) {
+      rows.push({ setting: "Profiles Bor did not create", value: optionLabel(UNMANAGED_ACTIONS, net.unmanagedProfiles.action), locked: null });
+    }
+    return rows;
+  }
   if (policyType === "SshServer") {
     const ssh = parseSshServerContent(content);
     for (const { field, keyword, options } of SSH_SERVER_CHOICES) {
