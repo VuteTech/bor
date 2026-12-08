@@ -155,7 +155,7 @@ if _is_fresh_install "$@"; then
 fi  # end fresh-install block
 
 # ── Systemd ────────────────────────────────────────────────────────────────────
-if command -v systemctl > /dev/null 2>&1 && systemctl is-system-running > /dev/null 2>&1; then
+if command -v systemctl > /dev/null 2>&1 && [ -d /run/systemd/system ]; then
     systemctl daemon-reload || true
     # try-restart is a no-op when the service is inactive, so it's safe on
     # fresh installs. On upgrades it picks up unit and capability changes.
