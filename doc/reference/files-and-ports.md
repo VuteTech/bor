@@ -75,6 +75,7 @@ of Flatpak repository catalogs.
 | `/var/lib/bor/agent/agent.key` | root, `0600` | Agent private key. | - |
 | `/var/lib/bor/agent/ca.crt` | root, `0644` | Server CA certificate received during enrollment; used to verify the policy port. | - |
 | `/var/lib/bor/agent/flatpak-state.json` | root | Remotes Bor created or adopted, used to undo changes. | `flatpak.state_file` |
+| `/var/lib/bor/agent/portals-state.json` | root | Values the Desktop portals type replaced, used to undo changes. | `portals.state_path` |
 | `/var/lib/bor/agent/luks-state.json` | root | Disk-encryption rotation progress (never contains keys). | `disk_encryption.state_file` |
 | `/etc/bor/luks-bootstrap/` | root | One-time LUKS provisioning credentials placed by an installer; wiped after adoption. | `disk_encryption.bootstrap_dir` |
 | `/run/bor/luks/` | root, `0700` | Work directory and lock file for disk-encryption operations. | `disk_encryption.run_dir` |
@@ -163,6 +164,12 @@ or the file deleted.
 | Package (dnf) | `/etc/yum.repos.d/bor-<id>.repo`, `/etc/pki/rpm-gpg/bor-<id>.gpg` | Yes | - |
 | Package (zypper) | `/etc/zypp/repos.d/bor-<id>.repo`, `/etc/pki/rpm-gpg/bor-<id>.gpg` | Yes | - |
 | Flatpak apps | `/etc/bor/flatpak/*.flatpakrepo`, `*.filter`, `*.gpg` | Yes | `flatpak.state_dir` |
+| Desktop portals | Denials added to `/var/lib/flatpak/overrides/global` and `/var/lib/flatpak/overrides/<application ID>` (other lines are kept) | Yes | - |
+| Desktop portals | `<interface>=none` lines in `/etc/xdg-desktop-portal/*portals.conf` | Yes | - |
+| Desktop portals | `/etc/bor/portals/` and `/etc/systemd/user/xdg-desktop-portal.service.d/90-bor-portals.conf` (only when a policy pins the configuration) | Yes | - |
+| Desktop portals | `/etc/dconf/db/local.d/90-bor-portals` and `/etc/dconf/db/local.d/locks/bor-portals` (lockdown) | Yes | - |
+| Desktop portals | Entries in each logged-in user's portal permission store; with the personal overrides switch also `~/.local/share/flatpak/overrides/*` | Store: change signal | - |
+| Desktop portals | `/var/lib/bor/agent/portals-state.json` | Yes | `portals.state_path` |
 | Session Access | Bor-managed block in `/etc/security/time.conf` | Yes | - |
 | Session Access (Debian/Ubuntu) | `/usr/share/pam-configs/bor-session-access` (enabled with `pam-auth-update`) | No | - |
 | Disk encryption | `/etc/dracut.conf.d/90-bor-disk-encryption.conf`, `/etc/crypttab` (Bor's options) | Yes | - |

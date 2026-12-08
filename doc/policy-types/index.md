@@ -32,6 +32,7 @@ The **Type** column shows the label used in the create wizard
 | [Software updates](updates.md) | What the node installs unattended (nothing, check only, security, all), the schedule, holds, the reboot after updates with a window, a logged-in users rule and a warning, age limits for compliance, and fwupd's metadata refresh | The engine configuration (`/etc/dnf/automatic.conf`, `/etc/apt/apt.conf.d/90bor-updates`, `/etc/os-update.conf`, `/etc/rpm-ostreed.conf`), a `90-bor.conf` drop-in of the engine timer, zypper locks; `/var/lib/bor/agent/updates-state.json` | dnf, apt, zypper or rpm-ostree; the engine package is installed when missing; `needrestart` or the dnf plugins for the reboot signal |
 | [Services & timers](systemd.md) (systemd) | Enablement (enabled, disabled, masked) and activity (running, stopped) of existing systemd units; timer schedule and service overrides | Enablement symlinks and masks through systemd; `/etc/systemd/system/<unit>.d/90-bor.conf` drop-ins; `/var/lib/bor/agent/systemd-state.json` | systemd as the init system, the D-Bus system bus; `systemd-analyze` for calendar checks |
 | [Flatpak apps](flatpak.md) | Flatpak remotes, required, updated or removed applications, periodic updates | `/etc/bor/flatpak/*.flatpakrepo`, `*.filter`, `*.gpg`; the system Flatpak installation | `flatpak` |
+| [Desktop portals](portals.md) (xdg-desktop-portal) | What sandboxed applications get through the portals (camera, location, background, notifications, screenshots, wallpaper, USB) per application or for all, portals switched off, GNOME lockdown settings and static Flatpak permissions taken away | The portal permission store of every logged-in user; `/var/lib/flatpak/overrides/*`; `/etc/xdg-desktop-portal/*portals.conf`; `/etc/bor/portals` and a user service drop-in when pinned; `/etc/dconf/db/local.d/90-bor-portals`; `/var/lib/bor/agent/portals-state.json` | `xdg-desktop-portal`; `flatpak` for overrides; `dconf` and a backend with the lockdown interface for lockdown |
 | [Package](packages.md) | Software repositories and packages to install or remove | `bor-*` repository and key files in `/etc/apt/sources.list.d`, `/etc/apt/trusted.gpg.d`, `/etc/yum.repos.d`, `/etc/pki/rpm-gpg` or `/etc/zypp/repos.d`; packages through PackageKit | PackageKit for package installs and removals |
 | [Session Access](session-access.md) | Weekly time windows during which users and groups may use the desktop | systemd-logind session lock and terminate; managed block in `/etc/security/time.conf` and the PAM stack | systemd-logind (`loginctl`); `pam_time` for the PAM layer |
 | [Disk encryption](disk-encryption.md) (LUKS) | LUKS2 coverage checks, TPM2 and Tang unlocking, escrowed recovery keys | LUKS2 keyslots and tokens; `/etc/dracut.conf.d/90-bor-disk-encryption.conf` and `/etc/crypttab` options in manage mode | `cryptsetup` and LUKS2 volumes; `systemd-cryptenroll`, `clevis` and dracut depending on the protectors used |
@@ -85,6 +86,7 @@ type**:
 | SELinux | Merged per key: the mode, each boolean, each module, each custom module, file context and login mapping. Permissive domains are a union. | **Higher** binding priority wins. On equal priority enforcing beats permissive; booleans, modules and custom text with different values are a conflict reported as an Error for both policies. |
 | AppArmor | Merged per profile file, custom profile, local override and switch; home directories are a union. | For a profile file an exact entry beats a pattern, then the **higher** binding priority, then the more specific pattern, then the stricter mode. Switches take the stricter value on equal priority; custom texts with different content at equal priority are an Error. |
 | Flatpak apps | Remotes merged by name, applications by ID. | **Higher** binding priority wins. *Auto update* is on if any policy enables it. |
+| Desktop portals | Application permissions merged per application and permission; lockdown switches, switched-off portals and sandbox overrides are unions. | **Higher** binding priority wins; a rule naming the application beats the rule for all applications on equal priority. Two policies of equal priority deciding the same entry differently are an Error for both and nothing is applied for that entry. |
 | Package | Repositories and packages are merged by name. | **Higher** binding priority wins for the same package or repository. |
 | Session Access | Rules from all policies are combined. | A user's allowed time is the union of every rule that targets them. |
 | Disk encryption | `require_*` settings and recovery-key escrow are combined with OR; the shortest non-zero rotation interval applies. | Every other setting, including the full Tang server list, comes from the **higher** priority policy. |
@@ -131,6 +133,7 @@ Watched files per type:
 | SSH server | `/etc/ssh/sshd_config.d/00-bor.conf`, `/etc/ssh/bor-banner`, `/etc/ssh/bor-user-ca.pub` and `/etc/ssh/bor-revoked-keys` |
 | Network | The profile files NetworkManager stores for the connections, the CA certificates, device certificates and keys in `/etc/bor/network`, `/etc/NetworkManager/conf.d/90-bor.conf` and the state file `/var/lib/bor/agent/network-state.json`; a check every ten minutes compares the profiles again |
 | Flatpak apps | The rendered remote files in `/etc/bor/flatpak` (not Flatpak's own `/var/lib/flatpak/repo/config`) |
+| Desktop portals | The denials in the system-wide Flatpak override files, the portal configuration, `/etc/bor/portals` with its service drop-in, the lockdown keyfile and locks, and the state file; permission store entries are watched through the store's change signal and personal overrides by the reconcile pass |
 | Package | Bor-managed `bor-*` repository and key files |
 | Session Access | `/etc/security/time.conf` while a managed block is present |
 | Disk encryption | The dracut drop-in and `/etc/crypttab` in manage mode |
@@ -168,6 +171,9 @@ What "compliant" means depends on the type:
   the policy value. Per-key results are shown in the expandable row.
 - **Polkit**: the rules file on disk is compared with the expected content,
   rule by rule.
+- **Desktop portals**: one item per rule, lockdown switch, portal and
+  override. Permission store entries are read back in every user
+  session, files are compared with the expected lines.
 - **Firewall, Services & timers, SELinux, AppArmor, Software updates,
   Flatpak apps, Package, Session Access, Disk encryption**: the agent
   checks the live state (zone configuration, unit states reported by
@@ -196,6 +202,7 @@ that type. If none remain, it cleans up:
 | SELinux | The mode, each boolean, each module's enabled flag and each login mapping return to what was recorded when Bor first touched them; Bor's modules and their sources are removed and the paths of its file contexts relabelled. |
 | AppArmor | Bor's profiles are unloaded and removed, its blocks leave the local files, the home tunable and the sysctl file are removed, the sysctls restored, every link put back as it was and the profiles reloaded, and vendor files Bor edited are restored from their backups. |
 | Flatpak apps | Remotes Bor created are removed (unless installed applications still depend on them), adopted remotes get their original settings back and the managed files are deleted. Installed applications stay. |
+| Desktop portals | Every permission store entry returns to its earlier value (at the next login for users who are logged out), the denials leave the override files, the `none` lines leave the portal configuration, the pinned directory, drop-in and lockdown files are removed and the portal service restarts. Denials written into personal overrides stay. |
 | Package | Bor-managed repository and key files are removed. Installed packages stay; removing a package always requires an explicit entry. |
 | Session Access | The `time.conf` managed block and Bor's `pam_time` configuration are removed; logind enforcement stops. |
 | Disk encryption | No protection is removed. Keyslots, enrollments and escrowed keys stay; only Bor's dracut drop-in is withdrawn. |

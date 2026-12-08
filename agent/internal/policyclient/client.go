@@ -159,6 +159,7 @@ type PolicyInfo struct {
 	SelinuxPolicy        *pb.SelinuxPolicy        // populated from typed_content for Selinux type
 	ApparmorPolicy       *pb.ApparmorPolicy       // populated from typed_content for Apparmor type
 	UpdatesPolicy        *pb.UpdatesPolicy        // populated from typed_content for Updates type
+	PortalsPolicy        *pb.PortalsPolicy        // populated from typed_content for Portals type
 	// UnitAction carries the command of a SYSTEMD_UNIT_ACTION update; the
 	// other fields are empty then.
 	UnitAction *pb.SystemdUnitAction
@@ -487,6 +488,9 @@ func (c *Client) SubscribePolicyUpdates(ctx context.Context, lastKnownRevision i
 			}
 			if up := p.GetUpdatesPolicy(); up != nil {
 				pi.UpdatesPolicy = up
+			}
+			if pp := p.GetPortalsPolicy(); pp != nil {
+				pi.PortalsPolicy = pp
 			}
 		}
 		if ua := update.GetSystemdUnitAction(); ua != nil {

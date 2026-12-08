@@ -104,21 +104,18 @@ func (c *bridgeConn) Close() error {
 	return c.err
 }
 
-// ConnectUser connects to a user's manager. Root cannot join another
-// user's bus directly (the bus accepts its owner only), so the connection
-// goes through systemd-stdio-bridge running as that user, the way
-// "systemctl --user -M user@" works. bridge is the executable (empty for
-// the default); the caller closes the Bus, which ends the bridge.
-func ConnectUser(sess UserSession, bridge string, jobTimeout time.Duration) (*Bus, error) {
-	if jobTimeout <= 0 {
-		jobTimeout = DefaultJobTimeout
-	}
+// DialUserBus opens a connection to a user's session bus. Root cannot join
+// another user's bus directly (the bus accepts its owner only), so the
+// connection goes through systemd-stdio-bridge running as that user, the
+// way "systemctl --user -M user@" works. bridge is the executable (empty
+// for the default); closing the connection ends the bridge.
+func DialUserBus(sess UserSession, bridge string) (*dbus.Conn, error) {
 	if bridge == "" {
 		bridge = DefaultStdioBridge
 	}
 	path, err := exec.LookPath(bridge)
 	if err != nil {
-		return nil, fmt.Errorf("user manager of %s: %w", sess, err)
+		return nil, fmt.Errorf("session bus of %s: %w", sess, err)
 	}
 	runtimeDir := sess.RuntimeDir
 	if runtimeDir == "" {
@@ -139,23 +136,36 @@ func ConnectUser(sess UserSession, bridge string, jobTimeout time.Duration) (*Bu
 		return nil, err
 	}
 	if err = cmd.Start(); err != nil {
-		return nil, fmt.Errorf("user manager of %s: start %s: %w", sess, bridge, err)
+		return nil, fmt.Errorf("session bus of %s: start %s: %w", sess, bridge, err)
 	}
 	rwc := &bridgeConn{Reader: stdout, WriteCloser: stdin, cmd: cmd}
 	conn, err := dbus.NewConn(rwc)
 	if err != nil {
 		_ = rwc.Close()
-		return nil, fmt.Errorf("user manager of %s: %w", sess, err)
+		return nil, fmt.Errorf("session bus of %s: %w", sess, err)
 	}
 	// The bridge authenticates to the real bus itself and accepts an
 	// anonymous client on its stdio side.
 	if err := conn.Auth([]dbus.Auth{dbus.AuthAnonymous()}); err != nil {
 		_ = conn.Close()
-		return nil, fmt.Errorf("user manager of %s: auth: %w", sess, err)
+		return nil, fmt.Errorf("session bus of %s: auth: %w", sess, err)
 	}
 	if err := conn.Hello(); err != nil {
 		_ = conn.Close()
-		return nil, fmt.Errorf("user manager of %s: hello: %w", sess, err)
+		return nil, fmt.Errorf("session bus of %s: hello: %w", sess, err)
+	}
+	return conn, nil
+}
+
+// ConnectUser connects to a user's manager over DialUserBus. The caller
+// closes the Bus, which ends the bridge.
+func ConnectUser(sess UserSession, bridge string, jobTimeout time.Duration) (*Bus, error) {
+	if jobTimeout <= 0 {
+		jobTimeout = DefaultJobTimeout
+	}
+	conn, err := DialUserBus(sess, bridge)
+	if err != nil {
+		return nil, fmt.Errorf("user manager of %s: %w", sess, err)
 	}
 	b := &Bus{conn: conn, jobTimeout: jobTimeout, user: true}
 	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)

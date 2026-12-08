@@ -33,6 +33,7 @@ import TerminalIcon from "@patternfly/react-icons/dist/esm/icons/terminal-icon";
 import NetworkIcon from "@patternfly/react-icons/dist/esm/icons/network-icon";
 import CogIcon from "@patternfly/react-icons/dist/esm/icons/cog-icon";
 import StopwatchIcon from "@patternfly/react-icons/dist/esm/icons/stopwatch-icon";
+import DoorOpenIcon from "@patternfly/react-icons/dist/esm/icons/door-open-icon";
 
 import { validateNetworkContent } from "../views/Policies/networkModel";
 import { FirefoxMarkIcon } from "../icons/policyTypes/FirefoxMarkIcon";
@@ -45,6 +46,7 @@ import { parseSystemdContent, validateSystemdContent } from "../views/Policies/s
 import { parseSelinuxContent, validateSelinuxContent } from "../views/Policies/selinuxModel";
 import { parseApparmorContent, validateApparmorContent } from "../views/Policies/apparmorModel";
 import { parseUpdatesContent, validateUpdatesContent } from "../views/Policies/updatesModel";
+import { parsePortalsContent, validatePortalsContent } from "../views/Policies/portalsModel";
 
 export type PolicyTypeId =
   | "Firefox"
@@ -65,6 +67,7 @@ export type PolicyTypeId =
   | "SessionAccess"
   | "Package"
   | "Flatpak"
+  | "Portals"
   | "DiskEncryption";
 
 export type PolicyTypeCategory = "browsers" | "desktop" | "system";
@@ -745,6 +748,35 @@ export const POLICY_TYPES: Record<PolicyTypeId, PolicyTypeDef> = {
       return null;
     },
   },
+  Portals: {
+    id: "Portals",
+    label: "Desktop portals",
+    technicalName: "xdg-desktop-portal",
+    category: "desktop",
+    tagline: "What sandboxed applications may ask the desktop for",
+    description:
+      "Decide per application, or for all of them, what Flatpak applications get through the desktop portals: camera, location, background activity, notifications, screenshots, wallpaper and USB devices. Switch whole portals off (screen sharing, remote desktop), lock accesses for everybody the GNOME way, and take static sandbox permissions away so applications have to ask.",
+    manages: [
+      "The portal permission store of every logged-in user (set over the session bus, restored when changed)",
+      "/var/lib/flatpak/overrides (denials added to the global and per-application overrides)",
+      "/etc/xdg-desktop-portal/*portals.conf, and /etc/bor/portals with a service drop-in when the configuration is pinned",
+      "/etc/dconf/db/local.d/90-bor-portals with locks (GNOME lockdown settings)",
+      "/var/lib/bor/agent/portals-state.json (original values, restored on removal)",
+    ],
+    appliesTo: ["Desktops with xdg-desktop-portal; sandbox overrides need Flatpak, lockdown needs dconf"],
+    examples: [
+      "No application gets the camera, except the approved meeting client",
+      "Screen sharing and remote desktop are switched off on exam workstations",
+      "Applications lose direct access to the home directory and have to use the file dialog",
+    ],
+    docsHref: `${DOCS_BASE}/portals.md`,
+    Icon: DoorOpenIcon,
+    defaultContent: () => "{}",
+    validateContent: (content) => {
+      if (!parseObject(content)) return "Desktop portals policy content is not valid JSON";
+      return validatePortalsContent(parsePortalsContent(content));
+    },
+  },
   DiskEncryption: {
     id: "DiskEncryption",
     label: "Disk encryption",
@@ -825,6 +857,7 @@ export const POLICY_TYPE_ORDER: PolicyTypeId[] = [
   "SessionAccess",
   "Package",
   "Flatpak",
+  "Portals",
   "DiskEncryption",
 ];
 

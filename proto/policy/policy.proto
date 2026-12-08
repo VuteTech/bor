@@ -18,6 +18,7 @@ import "mac.proto";
 import "node_facts.proto";
 import "package.proto";
 import "polkit.proto";
+import "portals.proto";
 import "selinux.proto";
 import "session_access.proto";
 import "crypto_policy.proto";
@@ -209,6 +210,7 @@ message Policy {
     CryptoPolicy         crypto_policy         = 27;
     SshServerPolicy      ssh_server_policy     = 28;
     NetworkPolicy        network_policy        = 29;
+    PortalsPolicy        portals_policy        = 30;
   }
 
   // Binding priority delivered to the agent. Equals the maximum priority

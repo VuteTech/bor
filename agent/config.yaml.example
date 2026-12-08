@@ -233,6 +233,13 @@ chrome:
 #  # from the node page of the console (holders of mac:operate).
 #  allow_actions: true
 
+# Desktop portals (Portals policy type). The agent sets per-application
+# portal permissions in the sessions of logged-in users and manages the
+# portal configuration, Flatpak overrides and GNOME lockdown settings.
+portals:
+  state_path: /var/lib/bor/agent/portals-state.json
+  reconcile_interval: 30s   # check sessions for logins, new applications and changes; 0 disables
+
 # Software updates (Updates policy type). The agent configures the
 # distribution's update engine, keeps its timer in step with the policy,
 # decides reboots and reports the update state.

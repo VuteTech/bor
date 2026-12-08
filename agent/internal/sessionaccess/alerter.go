@@ -33,7 +33,7 @@ func (n *NotifyAlerter) Alert(sess *logind.Session, summary, body string, critic
 	replaceID := n.lastID[sess.UID]
 	n.mu.Unlock()
 
-	id, err := notify.SendAlert(notify.AlertTarget{
+	id, err := notify.SendAlert(&notify.AlertTarget{
 		UID:       sess.UID,
 		GID:       gidOf(sess),
 		User:      sess.Name,

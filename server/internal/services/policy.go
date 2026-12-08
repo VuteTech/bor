@@ -327,6 +327,8 @@ func validatePolicyContent(policyType, content string) error {
 		return ValidateApparmorContent(content)
 	case "Updates":
 		return ValidateUpdatesContent(content)
+	case "Portals":
+		return ValidatePortalsContent(content)
 	}
 	return nil
 }
