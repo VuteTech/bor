@@ -1305,6 +1305,67 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Node details">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#software-updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Software updates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#services" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Services
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Actions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3488,6 +3549,67 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Node details">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#software-updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Software updates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#services" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Services
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Actions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3568,7 +3690,7 @@
 <h1 id="nodes">Nodes<a class="headerlink" href="#nodes" title="Permanent link">&para;</a></h1>
 <p>A node is a Linux desktop or laptop running <code>bor-agent</code> that has enrolled
 with the server. This page explains the <strong>Nodes</strong> page: the node list, what
-the status values mean, the node details panel, filtering, moving nodes
+the status values mean, the summary panel and the node page, filtering, moving nodes
 between node groups, decommissioning a node, and re-enrolling a machine.</p>
 <p>Open it from <strong>Fleet -&gt; Nodes</strong> in the sidebar. Viewing nodes requires the
 <code>node:view</code> permission; see <a href="../../reference/permissions/">Permissions</a> for
@@ -3667,25 +3789,76 @@ matches the current search and filters (all pages). To export only some
 nodes, select them with the row checkboxes and choose <strong>Actions -&gt; Export
 selected (CSV)</strong>.</p>
 <h2 id="node-details">Node details<a class="headerlink" href="#node-details" title="Permanent link">&para;</a></h2>
-<p><img alt="Nodes page with the details panel of dev-lap-01 open, showing status, FQDN, machine ID, IP address, OS, desktop, agent version, node groups and last seen time" loading="lazy" src="../../images/screenshots/node-details.webp" /></p>
-<p>Select a row to open the details panel on the right.</p>
+<p>Select a row to open the <strong>summary panel</strong> on the right: <strong>Status</strong>,
+<strong>Last Seen</strong>, <strong>FQDN</strong>, <strong>IP Address</strong>, <strong>OS</strong>, <strong>Node Groups</strong>, the
+update state and the note, with <strong>Open node page</strong> and <strong>Change groups</strong>.</p>
+<p>Select the node's name in the list (or <strong>Open node page</strong> in the summary
+panel) to open the <strong>node page</strong>. Its header shows the name, the status
+and the actions; the rest is split into tabs. The address of the page
+carries the node and the open tab, so it can be bookmarked or shared.</p>
+<table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Overview</strong></td>
+<td>Summary, notes, certificate and connection</td>
+</tr>
+<tr>
+<td><strong>Security</strong></td>
+<td>Disk encryption, network unlock, mandatory access control, cryptography inventory</td>
+</tr>
+<tr>
+<td><strong>Software updates</strong></td>
+<td>Update state, pending updates and the update actions</td>
+</tr>
+<tr>
+<td><strong>Services</strong></td>
+<td>Services &amp; timers</td>
+</tr>
+<tr>
+<td><strong>Network</strong></td>
+<td>NetworkManager state, active connections and devices</td>
+</tr>
+</tbody>
+</table>
+<h3 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h3>
 <dl>
 <dt><strong>Summary</strong></dt>
-<dd><strong>Status</strong>, <strong>FQDN</strong>, <strong>Machine ID</strong>, <strong>IP Address</strong>, <strong>OS</strong>,
-<strong>Desktop</strong>, <strong>Agent Version</strong>, <strong>Node Groups</strong> and <strong>Last Seen</strong> (date
-and relative time).</dd>
+<dd><strong>Status</strong>, <strong>Last seen</strong> (date and relative time), <strong>FQDN</strong>,
+<strong>IP address</strong>, <strong>Machine ID</strong>, <strong>Node groups</strong>, <strong>OS</strong>, <strong>Desktop</strong>,
+<strong>Mandatory access control</strong>, <strong>Agent version</strong> and <strong>Enrolled</strong>.</dd>
 <dt><strong>Notes</strong></dt>
 <dd>A free-text note for the node, for example the owner or location.
 Select <strong>Edit</strong>, type the note and select <strong>Save</strong>. Requires
 <code>node:edit</code>.</dd>
-<dt><strong>Certificate</strong></dt>
-<dd>The client certificate's <strong>Serial</strong> (last 16 characters) and when it
-<strong>Expires</strong>. Agent certificates are valid for 90 days and the agent
-renews its certificate automatically within 30 days of expiry. The
-expiry turns to a warning color within 30 days and red once expired.</dd>
+<dt><strong>Certificate and connection</strong></dt>
+<dd>The client certificate's serial, when it expires and its key
+algorithm, then the key exchange of the agent's latest connection and
+its quantum readiness. Agent certificates are valid for 90 days and
+the agent renews its certificate automatically within 30 days of
+expiry. The expiry turns to a warning color within 30 days and red
+once expired.</dd>
+</dl>
+<h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h3>
+<dl>
 <dt><strong>Disk encryption</strong></dt>
 <dd>Shown when you hold <code>disk_encryption:view</code>: the node's LUKS volumes and
 recovery key status. See <a href="../../policy-types/disk-encryption/">Disk encryption</a>.</dd>
+<dt><strong>Mandatory access control</strong></dt>
+<dd>The SELinux or AppArmor state the node reported. See
+<a href="../../policy-types/selinux/#the-node-details">SELinux</a> and
+<a href="../../policy-types/apparmor/#the-node-details">AppArmor</a>.</dd>
+</dl>
+<h3 id="software-updates">Software updates<a class="headerlink" href="#software-updates" title="Permanent link">&para;</a></h3>
+<p>The update state of the node, its pending updates and the on-demand
+actions. See <a href="../../policy-types/updates/#the-node-details">Software updates</a>.</p>
+<h3 id="services">Services<a class="headerlink" href="#services" title="Permanent link">&para;</a></h3>
+<dl>
 <dt><strong>Services &amp; timers</strong></dt>
 <dd>
 <p>The systemd units the node reported (services, timers, sockets, paths
@@ -3710,19 +3883,20 @@ the policy's next pass (the result says so). Every action is recorded
 in the <a href="../audit-log/">audit log</a> as <code>systemd.unit_action</code>. See
 <a href="../../policy-types/systemd/#on-demand-actions-from-the-node-details">Services &amp; timers</a>.</p>
 </dd>
-<dt><strong>Actions</strong></dt>
-<dd>
+</dl>
+<h3 id="actions">Actions<a class="headerlink" href="#actions" title="Permanent link">&para;</a></h3>
+<p>The header of the node page carries the actions:</p>
 <ul>
 <li><strong>Update metadata</strong> - asks the agent to collect fresh system
   information (OS, desktop, IP address and so on) and report it. Only
   available while the node is <code>online</code>.</li>
 <li><strong>Change groups</strong> - see
   <a href="#move-nodes-between-groups">Move nodes between groups</a>.</li>
-<li><strong>Decommission</strong> - see <a href="#decommission-a-node">Decommission a node</a>.</li>
-<li><strong>Revoke Certificate</strong> - see <a href="#revoke-a-certificate">Revoke a certificate</a>.</li>
+<li><strong>Revoke certificate</strong> (in the actions menu) - see
+  <a href="#revoke-a-certificate">Revoke a certificate</a>.</li>
+<li><strong>Decommission</strong> (in the actions menu) - see
+  <a href="#decommission-a-node">Decommission a node</a>.</li>
 </ul>
-</dd>
-</dl>
 <h2 id="deploy-an-agent">Deploy an agent<a class="headerlink" href="#deploy-an-agent" title="Permanent link">&para;</a></h2>
 <p>To add machines, select <strong>Deploy agent</strong> on this page (or the <strong>Deploy
 agent</strong> icon in the masthead). When the list is empty the page offers
@@ -3736,8 +3910,8 @@ ships the agent package repository. See
 policies bound to all of them. See <a href="../node-groups/">Node groups</a>.</p>
 <p>One dialog sets the whole membership of a node:</p>
 <ol>
-<li>Select one node and open its details panel, or tick several nodes and
-   open <strong>Actions</strong>.</li>
+<li>Select a node to open its summary panel (or open its node page), or
+   tick several nodes and open <strong>Actions</strong>.</li>
 <li>Choose <strong>Change groups</strong>. The dialog lists every node group; the groups
    the node is already in are ticked.</li>
 <li>Tick the groups the node should be in, clear the ones it should leave,
@@ -3768,8 +3942,9 @@ once, restart the agent on the node:</p>
 <p>Decommissioning deletes the node record and revokes its client
 certificate. Use it when a machine is retired, reinstalled or replaced.</p>
 <ol>
-<li>Select the node and choose <strong>Decommission</strong> (or tick several nodes and
-   choose <strong>Actions -&gt; Decommission</strong>).</li>
+<li>Open the node page and choose <strong>Decommission</strong> in its actions menu (or
+   tick one or more nodes in the list and choose <strong>Actions -&gt;
+   Decommission</strong>).</li>
 <li>In <strong>Decommission node</strong>, type the node name to confirm. When several
    nodes are selected, type <code>Yes</code> instead.</li>
 <li>Select <strong>Decommission</strong>.</li>
@@ -3788,11 +3963,11 @@ certificate. Use it when a machine is retired, reinstalled or replaced.</p>
 </ul>
 <p>Decommissioning requires <code>node:delete</code>.</p>
 <h2 id="revoke-a-certificate">Revoke a certificate<a class="headerlink" href="#revoke-a-certificate" title="Permanent link">&para;</a></h2>
-<p><strong>Revoke Certificate</strong> in the node details revokes the node's client
+<p><strong>Revoke certificate</strong> in the actions menu of the node page revokes the node's client
 certificates (the current one and, shortly after a renewal, the one it
 replaced) without deleting the node record. Use it when you suspect the
-machine's credentials are compromised. The panel confirms with
-<strong>Certificate revoked</strong>: an open policy stream closes within a minute and
+machine's credentials are compromised. After you confirm, a
+<strong>Certificate revoked</strong> notice appears: an open policy stream closes within a minute and
 every further request from the agent is denied. The node record, its notes and its group memberships remain. To
 bring the machine back, <a href="#re-enroll-a-node">re-enroll</a> it.</p>
 <p>This action requires <code>node:create</code>.</p>
