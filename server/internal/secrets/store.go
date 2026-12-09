@@ -12,6 +12,7 @@ import (
 	"log"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/VuteTech/Bor/server/internal/database"
@@ -258,16 +259,29 @@ func (s *Store) Backends() []string {
 	return out
 }
 
-// Health reports the state of every backend: "" when usable.
+// Health reports the state of every backend: "" when usable. The
+// backends are asked at the same time, so a store that does not answer
+// costs one time limit, not one per backend.
 func (s *Store) Health(ctx context.Context) map[string]string {
-	out := map[string]string{}
+	var (
+		mu  sync.Mutex
+		wg  sync.WaitGroup
+		out = make(map[string]string, len(s.backends))
+	)
 	for n, b := range s.backends {
-		if err := b.Health(ctx); err != nil {
-			out[n] = err.Error()
-		} else {
-			out[n] = ""
-		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			state := ""
+			if err := b.Health(ctx); err != nil {
+				state = err.Error()
+			}
+			mu.Lock()
+			out[n] = state
+			mu.Unlock()
+		}()
 	}
+	wg.Wait()
 	return out
 }
 

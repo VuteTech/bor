@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/escrow"
@@ -74,6 +75,8 @@ func (r *Repo) Create(_ context.Context, s *database.SecretRow) error {
 	if r.taken(s.Name, "") {
 		return database.ErrSecretNameTaken
 	}
+	s.CreatedAt = time.Now()
+	s.UpdatedAt = s.CreatedAt
 	r.Rows[s.ID] = copyRow(s)
 	return nil
 }
@@ -92,6 +95,8 @@ func (r *Repo) UpdateMeta(_ context.Context, s *database.SecretRow) error {
 	cp := copyRow(old)
 	cp.Name, cp.Kind, cp.Description, cp.Scoped, cp.UpdatedBy = s.Name, s.Kind, s.Description, s.Scoped, s.UpdatedBy
 	cp.GroupIDs = append([]string(nil), s.GroupIDs...)
+	s.UpdatedAt = time.Now()
+	cp.UpdatedAt = s.UpdatedAt
 	r.Rows[s.ID] = cp
 	return nil
 }
@@ -103,6 +108,7 @@ func (r *Repo) ReplaceValue(_ context.Context, s *database.SecretRow, from int) 
 	if old, ok := r.Rows[s.ID]; !ok || old.Version != from {
 		return database.ErrSecretNotFound
 	}
+	s.UpdatedAt = time.Now()
 	r.Rows[s.ID] = copyRow(s)
 	return nil
 }
