@@ -48,6 +48,7 @@ import {
   volumeProtectors,
 } from "../../apiClient/diskEncryptionApi";
 import { RevealKeyModal } from "./RevealKeyModal";
+import { REVEAL_REQUESTS_CHANGED_EVENT } from "./pendingRevealRequests";
 
 function keyAgeDays(v: LuksVolume): number | null {
   const at = v.active_key?.confirmed_at;
@@ -143,6 +144,8 @@ export const DiskEncryptionPage: React.FC = () => {
     ])
       .then(([sum, pageRes, reqRes]) => {
         setRequests(reqRes.items);
+        // The navigation badge and the dashboard card follow this page.
+        window.dispatchEvent(new Event(REVEAL_REQUESTS_CHANGED_EVENT));
         setSummary(sum);
         setVolumes(pageRes.items);
         setTotal(pageRes.total);

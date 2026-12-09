@@ -20,6 +20,7 @@ import { NodesGroupsSection } from "./NodesGroupsSection";
 import { PoliciesOverviewSection } from "./PoliciesOverviewSection";
 import { PolicyBindingsSection } from "./PolicyBindingsSection";
 import { ComplianceTrendSection } from "./ComplianceTrendSection";
+import { PendingRevealRequestsCard } from "../DiskEncryption";
 import { QuantumReadinessSection } from "./QuantumReadinessSection";
 
 const REFRESH_INTERVAL_MS = 30_000;
@@ -123,6 +124,7 @@ export const DashboardPage: React.FC = () => {
         </Flex>
       </PageSection>
       <PageSection>
+        <PendingRevealRequestsCard />
         <FleetOverviewSection data={data.fleet} />
         <ComplianceTrendSection />
         <QuantumReadinessSection />

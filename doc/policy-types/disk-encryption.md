@@ -612,7 +612,10 @@ to make every reveal a two-person action:
    **Fleet -> Disk Encryption**. The request is listed under **Reveal
    requests** with the node, the requester and the reason, and is decided
    with **Approve** or **Deny**. Nobody can decide their own request,
-   whatever their role.
+   whatever their role. Approvers see the number of waiting requests next
+   to **Disk Encryption** in the navigation and a card on the dashboard;
+   both refresh every minute. Bor does not send mail or chat messages
+   about requests, so agree on how the operator reaches an approver.
 3. The operator opens the dialog again (or selects **Show recovery key...**
    next to the approved request), re-authenticates and reveals the key as
    usual.

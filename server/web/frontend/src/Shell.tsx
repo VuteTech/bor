@@ -60,7 +60,7 @@ import { SettingsPage } from "./views/Settings";
 import { AuditLogsPage } from "./views/AuditLogs";
 import { CompliancePage } from "./views/Compliance";
 import { ReportsPage, ReportDetailPage, EditionNotice } from "./views/Reports";
-import { DiskEncryptionPage } from "./views/DiskEncryption";
+import { DiskEncryptionPage, PendingRevealBadge } from "./views/DiskEncryption";
 import { CryptographyPage } from "./views/Cryptography";
 import logoWhite from "./assets/logo-white.svg";
 
@@ -454,7 +454,7 @@ export const Shell: React.FC = () => {
   /* ── Sidebar ── */
   // NavItem renders a real <a href> (bookmarkable, opens in a new tab), while
   // preventDefault + Nav onSelect intercept normal clicks for SPA navigation.
-  const navItem = (key: ScreenKey, label: string) => (
+  const navItem = (key: ScreenKey, label: string, extra?: React.ReactNode) => (
     <NavItem
       itemId={key}
       isActive={activeScreen === key}
@@ -462,6 +462,7 @@ export const Shell: React.FC = () => {
       preventDefault
     >
       {label}
+      {extra}
     </NavItem>
   );
 
@@ -482,7 +483,7 @@ export const Shell: React.FC = () => {
             {navItem("node-groups", "Node Groups")}
             {navItem("compliance", "Compliance")}
             {hasFeature(FEATURE_COMPLIANCE_REPORTS) && hasPermission("report:view") && navItem("reports", "Reports")}
-            {hasPermission("disk_encryption:view") && navItem("disk-encryption", "Disk Encryption")}
+            {hasPermission("disk_encryption:view") && navItem("disk-encryption", "Disk Encryption", <PendingRevealBadge />)}
             {hasFeature(FEATURE_COMPLIANCE_REPORTS) && hasPermission("node:view") && navItem("cryptography", "Quantum Readiness")}
           </NavGroup>
           <NavGroup title="Policy">
