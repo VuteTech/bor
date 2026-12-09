@@ -42,6 +42,7 @@ const (
 	PolicyService_EscrowRecoveryKey_FullMethodName             = "/bor.policy.v1.PolicyService/EscrowRecoveryKey"
 	PolicyService_ConfirmRecoveryKey_FullMethodName            = "/bor.policy.v1.PolicyService/ConfirmRecoveryKey"
 	PolicyService_BeginRecoveryKeyRotation_FullMethodName      = "/bor.policy.v1.PolicyService/BeginRecoveryKeyRotation"
+	PolicyService_GetTangBinding_FullMethodName                = "/bor.policy.v1.PolicyService/GetTangBinding"
 	PolicyService_RegisterWireguardPeer_FullMethodName         = "/bor.policy.v1.PolicyService/RegisterWireguardPeer"
 	PolicyService_IssueNetworkCertificate_FullMethodName       = "/bor.policy.v1.PolicyService/IssueNetworkCertificate"
 	PolicyService_RelayScep_FullMethodName                     = "/bor.policy.v1.PolicyService/RelayScep"
@@ -122,6 +123,9 @@ type PolicyServiceClient interface {
 	// BeginRecoveryKeyRotation releases the active key as the unlock
 	// credential for a pending, server-side rotation task.
 	BeginRecoveryKeyRotation(ctx context.Context, in *BeginRecoveryKeyRotationRequest, opts ...grpc.CallOption) (*BeginRecoveryKeyRotationResponse, error)
+	// GetTangBinding returns the node's binding to the server's built-in
+	// Tang responder and creates the node's exchange key on first use.
+	GetTangBinding(ctx context.Context, in *GetTangBindingRequest, opts ...grpc.CallOption) (*GetTangBindingResponse, error)
 	// RegisterWireguardPeer records the public key a node generated for a
 	// WireGuard connection and returns the addresses the server reserved
 	// for the node.
@@ -385,6 +389,16 @@ func (c *policyServiceClient) BeginRecoveryKeyRotation(ctx context.Context, in *
 	return out, nil
 }
 
+func (c *policyServiceClient) GetTangBinding(ctx context.Context, in *GetTangBindingRequest, opts ...grpc.CallOption) (*GetTangBindingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTangBindingResponse)
+	err := c.cc.Invoke(ctx, PolicyService_GetTangBinding_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *policyServiceClient) RegisterWireguardPeer(ctx context.Context, in *RegisterWireguardPeerRequest, opts ...grpc.CallOption) (*RegisterWireguardPeerResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RegisterWireguardPeerResponse)
@@ -490,6 +504,9 @@ type PolicyServiceServer interface {
 	// BeginRecoveryKeyRotation releases the active key as the unlock
 	// credential for a pending, server-side rotation task.
 	BeginRecoveryKeyRotation(context.Context, *BeginRecoveryKeyRotationRequest) (*BeginRecoveryKeyRotationResponse, error)
+	// GetTangBinding returns the node's binding to the server's built-in
+	// Tang responder and creates the node's exchange key on first use.
+	GetTangBinding(context.Context, *GetTangBindingRequest) (*GetTangBindingResponse, error)
 	// RegisterWireguardPeer records the public key a node generated for a
 	// WireGuard connection and returns the addresses the server reserved
 	// for the node.
@@ -579,6 +596,9 @@ func (UnimplementedPolicyServiceServer) ConfirmRecoveryKey(context.Context, *Con
 }
 func (UnimplementedPolicyServiceServer) BeginRecoveryKeyRotation(context.Context, *BeginRecoveryKeyRotationRequest) (*BeginRecoveryKeyRotationResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method BeginRecoveryKeyRotation not implemented")
+}
+func (UnimplementedPolicyServiceServer) GetTangBinding(context.Context, *GetTangBindingRequest) (*GetTangBindingResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetTangBinding not implemented")
 }
 func (UnimplementedPolicyServiceServer) RegisterWireguardPeer(context.Context, *RegisterWireguardPeerRequest) (*RegisterWireguardPeerResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RegisterWireguardPeer not implemented")
@@ -1017,6 +1037,24 @@ func _PolicyService_BeginRecoveryKeyRotation_Handler(srv interface{}, ctx contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PolicyService_GetTangBinding_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTangBindingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PolicyServiceServer).GetTangBinding(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PolicyService_GetTangBinding_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PolicyServiceServer).GetTangBinding(ctx, req.(*GetTangBindingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _PolicyService_RegisterWireguardPeer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RegisterWireguardPeerRequest)
 	if err := dec(in); err != nil {
@@ -1165,6 +1203,10 @@ var PolicyService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BeginRecoveryKeyRotation",
 			Handler:    _PolicyService_BeginRecoveryKeyRotation_Handler,
+		},
+		{
+			MethodName: "GetTangBinding",
+			Handler:    _PolicyService_GetTangBinding_Handler,
 		},
 		{
 			MethodName: "RegisterWireguardPeer",

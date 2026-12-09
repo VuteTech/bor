@@ -51,6 +51,8 @@ type Keyslot struct {
 	ClevisThreshold        uint32
 	TangURLs               []string
 	TangSigningThumbprints []string
+	// TangExchangeThumbprints are the exchange keys the binding embeds.
+	TangExchangeThumbprints []string
 	// ClevisTPM2 reports a Clevis binding that uses the tpm2 pin; its PCRs
 	// are in TPM2PCRs and the PCR bank in ClevisPCRBank.
 	ClevisTPM2    bool
@@ -223,6 +225,7 @@ func classifyToken(slot *Keyslot, t *headerToken) {
 			slot.ClevisThreshold = info.Threshold
 			slot.TangURLs = info.TangURLs
 			slot.TangSigningThumbprints = info.SigningThumbprints
+			slot.TangExchangeThumbprints = info.ExchangeThumbprints
 			slot.ClevisTPM2 = info.HasTPM2
 			slot.ClevisPCRBank = info.TPM2PCRBank
 			slot.ClevisTopPins = info.TopPins

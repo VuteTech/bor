@@ -156,6 +156,8 @@ export interface DiskEncryptionSummary {
   externally_managed: number;
   clone_suspects: number;
   escrow_configured: boolean;
+  /** The server runs its own Tang responder, so a policy may select it. */
+  tang_responder_enabled?: boolean;
   /** A second person has to approve every reveal. */
   reveal_approval_required?: boolean;
   pending_reveal_requests?: number;
@@ -521,4 +523,35 @@ export function isValidTangUrl(url: string): boolean {
     !/[\s"']/.test(url) &&
     url.length <= 2048
   );
+}
+
+/** A node's key at the server's own Tang responder. */
+export interface NetworkUnlockKey {
+  status: "active" | "disabled";
+  thumbprint: string;
+  disabled_at?: string;
+  last_used_at?: string;
+  use_count: number;
+}
+
+export interface NodeNetworkUnlock {
+  responder_enabled: boolean;
+  key: NetworkUnlockKey | null;
+}
+
+export async function fetchNodeNetworkUnlock(nodeId: string): Promise<NodeNetworkUnlock> {
+  const res = await apiRequest<Partial<NodeNetworkUnlock>>(
+    `/api/v1/nodes/${encodeURIComponent(nodeId)}/network-unlock`,
+    { headers: authHeaders() },
+  );
+  return { responder_enabled: res.responder_enabled === true, key: res.key ?? null };
+}
+
+/** Ends the node's network unlock and revokes its agent certificate. */
+export async function markNodeLost(nodeId: string, reason: string): Promise<void> {
+  await apiRequest<{ status: string }>(`/api/v1/nodes/${encodeURIComponent(nodeId)}/mark-lost`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ reason }),
+  });
 }

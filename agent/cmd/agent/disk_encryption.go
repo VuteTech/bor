@@ -127,6 +127,16 @@ func syncAllDiskEncryption(ctx context.Context, client *policyclient.Client, cfg
 		return
 	}
 
+	// A policy that selects the server's own Tang responder gets this
+	// node's binding added to its server list. Without it nothing is
+	// enforced: the desired set of servers is unknown.
+	merged, rerr := luks.ResolveResponder(ctx, lcfg, client, merged)
+	if rerr != nil {
+		log.Printf("disk encryption: %v", rerr)
+		report(pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, rerr.Error(), nil)
+		return
+	}
+
 	// ── Phase A: inventory + read-only checks (fast) ────────────────────
 	inv, err := luks.BuildInventory(ctx, lcfg)
 	if err != nil {

@@ -142,9 +142,9 @@ func TestValidateDiskEncryptionContent(t *testing.T) {
 			wantErr: "binds with Clevis",
 		},
 		{
-			name:    "bor responder is phase 2",
+			name:    "bor responder needs the responder enabled",
 			content: `{"tang": {"enabled": true, "borResponder": true}}`,
-			wantErr: "Phase 2",
+			wantErr: "not enabled on this server",
 		},
 		{
 			name:    "rotation interval too small",
@@ -279,6 +279,55 @@ func TestEffectiveRotationIntervalDays(t *testing.T) {
 	never := &pb.DiskEncryptionPolicy{Recovery: &pb.RecoveryKeyPolicy{Escrow: true, RotationIntervalDays: uint32Ptr(0)}}
 	if got := EffectiveRotationIntervalDays(never); got != 0 {
 		t.Errorf("explicit 0 interval = %d, want 0 (never)", got)
+	}
+}
+
+func TestValidateTangResponderPolicy(t *testing.T) {
+	tangResponderEnabled.Store(true)
+	t.Cleanup(func() { tangResponderEnabled.Store(false) })
+	thp := strings.Repeat("A", 43)
+	server := func(i int) string {
+		return `{"url": "http://tang` + string(rune('0'+i)) + `.corp", "thumbprint": "` + thp + `"}`
+	}
+	tests := []struct {
+		name    string
+		tang    string
+		wantErr string
+	}{
+		{"responder alone", `{"enabled": true, "borResponder": true}`, ""},
+		{"responder and three servers", `{"enabled": true, "borResponder": true, "servers": [` + server(1) + `,` + server(2) + `,` + server(3) + `]}`, ""},
+		{"responder and four servers", `{"enabled": true, "borResponder": true, "servers": [` + server(1) + `,` + server(2) + `,` + server(3) + `,` + server(4) + `]}`, "at most 4"},
+		{"threshold counts the responder", `{"enabled": true, "borResponder": true, "threshold": 2, "servers": [` + server(1) + `]}`, ""},
+		{"threshold too high", `{"enabled": true, "borResponder": true, "threshold": 2}`, "exceeds"},
+		{"advertisement smuggled in", `{"enabled": true, "servers": [{"url": "http://t.corp", "thumbprint": "` + thp + `", "advertisement": "e30="}]}`, "advertisement"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateDiskEncryptionContent(`{"tang": ` + tt.tang + `}`)
+			switch {
+			case tt.wantErr == "" && err != nil:
+				t.Errorf("unexpected error: %v", err)
+			case tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)):
+				t.Errorf("error = %v, want one containing %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestTangDenialAuditIsSpaced(t *testing.T) {
+	s := &TangResponderService{}
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	if !s.auditDenial("kid", now) {
+		t.Error("first refusal not audited")
+	}
+	if s.auditDenial("kid", now.Add(time.Minute)) {
+		t.Error("retry a minute later audited again")
+	}
+	if !s.auditDenial("other", now.Add(time.Minute)) {
+		t.Error("another key shares the spacing")
+	}
+	if !s.auditDenial("kid", now.Add(11*time.Minute)) {
+		t.Error("refusal after the interval not audited")
 	}
 }
 

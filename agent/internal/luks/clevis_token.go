@@ -32,6 +32,9 @@ type ClevisInfo struct {
 	// keys in the embedded advertisements. A binding whose thumbprints do
 	// not include the registry's preferred key is stale.
 	SigningThumbprints []string
+	// ExchangeThumbprints are the thumbprints of the exchange keys in the
+	// embedded advertisements: the keys the binding can be unlocked with.
+	ExchangeThumbprints []string
 	// TPM2PCRs and TPM2PCRBank are the PCR binding of a tpm2 pin (nested
 	// pins included). HasTPM2 tells a tpm2 pin without PCRs from no tpm2
 	// pin at all.
@@ -90,6 +93,7 @@ func DecodeClevisProtected(protected string) (*ClevisInfo, error) {
 	sort.Strings(info.TopPins)
 	sort.Strings(info.TangURLs)
 	sort.Strings(info.SigningThumbprints)
+	sort.Strings(info.ExchangeThumbprints)
 	return info, nil
 }
 
@@ -114,6 +118,11 @@ func decodeClevisInto(protected string, info *ClevisInfo, depth int) (string, er
 	case "tang":
 		if u := hdr.Clevis.Tang.URL; u != "" && !slices.Contains(info.TangURLs, u) {
 			info.TangURLs = append(info.TangURLs, u)
+		}
+		for _, thp := range advExchangeThumbprints(hdr.Clevis.Tang.Adv) {
+			if !slices.Contains(info.ExchangeThumbprints, thp) {
+				info.ExchangeThumbprints = append(info.ExchangeThumbprints, thp)
+			}
 		}
 		for _, thp := range advSigningThumbprints(hdr.Clevis.Tang.Adv) {
 			if !slices.Contains(info.SigningThumbprints, thp) {
@@ -207,6 +216,16 @@ func parseClevisPCRIDs(raw json.RawMessage) []uint32 {
 // keys in an embedded Tang advertisement (a bare JWKSet or a JWS whose
 // payload is one).
 func advSigningThumbprints(adv json.RawMessage) []string {
+	return advThumbprints(adv, true)
+}
+
+// advExchangeThumbprints extracts the thumbprints of the exchange keys in
+// a Tang advertisement.
+func advExchangeThumbprints(adv json.RawMessage) []string {
+	return advThumbprints(adv, false)
+}
+
+func advThumbprints(adv json.RawMessage, signers bool) []string {
 	if len(adv) == 0 {
 		return nil
 	}
@@ -234,7 +253,8 @@ func advSigningThumbprints(adv json.RawMessage) []string {
 		}
 		isSigner := slices.Contains(k.KeyOps, "verify") ||
 			k.Alg == "ES512" || k.Alg == "ES384" || k.Alg == "ES256"
-		if !isSigner {
+		isExchange := slices.Contains(k.KeyOps, "deriveKey") || k.Alg == "ECMR"
+		if (signers && !isSigner) || (!signers && !isExchange) {
 			continue
 		}
 		if thp, err := jwkThumbprint(k); err == nil {

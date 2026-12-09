@@ -52,6 +52,7 @@ import {
   PCR_PROFILE_OPTIONS,
   serializeDiskEncContent,
   validateDiskEncContent,
+  tangServerCount,
   VOLUME_SCOPE_OPTIONS,
 } from "./diskEncryptionModel";
 
@@ -72,6 +73,7 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
   const [registry, setRegistry] = useState<TangServer[]>([]);
   const [registryError, setRegistryError] = useState<string | null>(null);
   const [escrowConfigured, setEscrowConfigured] = useState<boolean>(true);
+  const [responderEnabled, setResponderEnabled] = useState<boolean>(false);
   const [tangPickerOpen, setTangPickerOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [pcrsDraft, setPcrsDraft] = useState(() => content.tpm2.pcrs.join(", "));
@@ -94,7 +96,10 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
       });
     fetchDiskEncryptionSummary()
       .then((s) => {
-        if (!cancelled) setEscrowConfigured(s.escrow_configured);
+        if (!cancelled) {
+          setEscrowConfigured(s.escrow_configured);
+          setResponderEnabled(s.tang_responder_enabled === true);
+        }
       })
       .catch(() => {
         /* the summary needs disk_encryption:view; keep the editor usable */
@@ -130,7 +135,7 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
   const removeTangServer = (index: number) => {
     update((d) => {
       d.tang.servers.splice(index, 1);
-      if (d.tang.threshold > d.tang.servers.length) d.tang.threshold = d.tang.servers.length;
+      if (d.tang.threshold > tangServerCount(d)) d.tang.threshold = tangServerCount(d);
     });
   };
 
@@ -372,8 +377,35 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
                     message={`The Tang server registry could not be loaded: ${registryError}`}
                   />
                 )}
+                <FormGroup fieldId="de-tang-responder">
+                  <Switch
+                    id="de-tang-responder"
+                    label="Use the Bor Tang responder"
+                    isChecked={content.tang.borResponder}
+                    onChange={(_e, v) =>
+                      update((d) => {
+                        d.tang.borResponder = v;
+                        if (d.tang.threshold > tangServerCount(d)) d.tang.threshold = tangServerCount(d);
+                      })
+                    }
+                    isDisabled={isDisabled || (!responderEnabled && !content.tang.borResponder)}
+                    aria-describedby="de-tang-responder-help"
+                  />
+                  <FormHelperText>
+                    <HelperText id="de-tang-responder-help">
+                      <HelperTextItem>
+                        {responderEnabled
+                          ? "The Bor server answers the unlock request itself, with a separate key for every node. " +
+                            "Each unlock is recorded in the audit log, and marking a node as lost stops its " +
+                            "network unlock. It counts as one of the servers below."
+                          : "This server does not run the Tang responder. An administrator enables it with " +
+                            "BOR_TANG_LISTEN and BOR_TANG_URL."}
+                      </HelperTextItem>
+                    </HelperText>
+                  </FormHelperText>
+                </FormGroup>
                 <FormGroup label="Servers" fieldId="de-tang-servers">
-                  {content.tang.servers.length === 0 && (
+                  {content.tang.servers.length === 0 && !content.tang.borResponder && (
                     <p className="bor-text-secondary">
                       No servers yet - pick one from the registry below.
                     </p>
@@ -441,7 +473,7 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
                     </HelperText>
                   </FormHelperText>
                 </FormGroup>
-                {content.tang.servers.length > 1 && (
+                {tangServerCount(content) > 1 && (
                   <FormGroup
                     label="Servers required to unlock (threshold)"
                     fieldId="de-tang-threshold"
@@ -450,10 +482,10 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
                       id="de-tang-threshold"
                       value={content.tang.threshold || 1}
                       min={1}
-                      max={content.tang.servers.length}
+                      max={tangServerCount(content)}
                       onMinus={() => update((d) => (d.tang.threshold = Math.max(1, (d.tang.threshold || 1) - 1)))}
                       onPlus={() =>
-                        update((d) => (d.tang.threshold = Math.min(d.tang.servers.length, (d.tang.threshold || 1) + 1)))
+                        update((d) => (d.tang.threshold = Math.min(tangServerCount(d), (d.tang.threshold || 1) + 1)))
                       }
                       onChange={(e) => {
                         const v = Number((e.target as HTMLInputElement).value);
@@ -664,8 +696,8 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
           {content.tpm2.enabled && <Label color="green">TPM2 - unattended boot on an intact chain</Label>}{" "}
           {content.tang.enabled && (
             <Label color="green">
-              Tang ({content.tang.servers.length || "no"} server
-              {content.tang.servers.length === 1 ? "" : "s"}) - unattended boot on the corporate network
+              Tang ({tangServerCount(content) || "no"} server
+              {tangServerCount(content) === 1 ? "" : "s"}) - unattended boot on the corporate network
             </Label>
           )}{" "}
           {content.recovery.escrow && <Label color="green">Recovery key - escrowed, typed when all else fails</Label>}{" "}

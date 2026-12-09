@@ -41,6 +41,9 @@ type VolumeState struct {
 // State is the content of luks-state.json.
 type State struct {
 	Volumes map[string]*VolumeState `json:"volumes"`
+	// Responder is the last binding to the Bor Tang responder the server
+	// handed out (public values only).
+	Responder *ResponderBinding `json:"responder,omitempty"`
 }
 
 // LoadState reads the state file; a missing file yields an empty state.

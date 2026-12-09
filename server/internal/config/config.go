@@ -69,8 +69,8 @@ type VaultConfig struct {
 	TimeoutSeconds    int    // BOR_VAULT_TIMEOUT_SECONDS (default 10)
 }
 
-// DiskEncryptionConfig configures LUKS recovery-key escrow and (Phase 2) the
-// Bor Tang responder. Without a
+// DiskEncryptionConfig configures LUKS recovery-key escrow and the
+// built-in Tang responder. Without a
 // KEK the escrow RPCs fail closed and the policy editor shows a blocking
 // warning.
 type DiskEncryptionConfig struct {
@@ -103,10 +103,15 @@ type DiskEncryptionConfig struct {
 	RetiredRetentionDays int // BOR_ESCROW_RETIRED_RETENTION_DAYS - default 30
 	// OrphanRetentionDays keeps keys of volumes whose node was deleted.
 	OrphanRetentionDays int // BOR_ESCROW_ORPHAN_RETENTION_DAYS - default 90
-	// TangListen enables the Phase 2 Bor Tang responder ("" = off).
-	TangListen string // BOR_TANG_LISTEN - Phase 2
-	// TangAllowedNetworks are the CIDRs allowed to call /rec (Phase 2).
-	TangAllowedNetworks []string // BOR_TANG_ALLOWED_NETWORKS - Phase 2
+	// TangListen is the address the built-in Tang responder listens on,
+	// plain HTTP like any Tang server ("" = off).
+	TangListen string // BOR_TANG_LISTEN
+	// TangURL is the address clients reach the responder at from their
+	// initramfs, e.g. http://bor.example.com:8445. Required with TangListen.
+	TangURL string // BOR_TANG_URL
+	// TangAllowedNetworks are the CIDRs recovery requests are answered
+	// for; empty allows every network.
+	TangAllowedNetworks []string // BOR_TANG_ALLOWED_NETWORKS
 }
 
 // AgentRepoConfig locates the static agent package repository that the
@@ -542,6 +547,7 @@ type fileConfig struct {
 		RetiredRetentionDays   int      `yaml:"retired_retention_days"`
 		OrphanRetentionDays    int      `yaml:"orphan_retention_days"`
 		TangListen             string   `yaml:"tang_listen"`
+		TangURL                string   `yaml:"tang_url"`
 		TangAllowedNetworks    []string `yaml:"tang_allowed_networks"`
 	} `yaml:"disk_encryption"`
 	ACME struct {
@@ -960,6 +966,7 @@ func Load() (*Config, error) {
 			RetiredRetentionDays:          escrowRetiredDays,
 			OrphanRetentionDays:           escrowOrphanDays,
 			TangListen:                    getEnv("BOR_TANG_LISTEN", fc.DiskEncryption.TangListen),
+			TangURL:                       strings.TrimRight(getEnv("BOR_TANG_URL", fc.DiskEncryption.TangURL), "/"),
 			TangAllowedNetworks:           tangAllowedNetworks,
 		},
 		UI: UIConfig{

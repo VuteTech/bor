@@ -96,6 +96,25 @@ message TangServer {
   repeated string accepted_thumbprints = 3;
   // UI cache: the tang_servers row it was copied from; ignored by the agent.
   string registry_id = 4;
+  // The server's signed advertisement (JWS). Never part of a policy: the
+  // agent fills it in for the Bor Tang responder from GetTangBinding and
+  // binds with it instead of fetching /adv.
+  bytes advertisement = 5;
+}
+
+// GetTangBindingRequest asks for the node's binding to the Bor Tang
+// responder.
+message GetTangBindingRequest {
+  string client_id = 1;
+}
+
+// GetTangBindingResponse carries what the agent needs to bind a volume to
+// the Bor Tang responder: the URL the initramfs calls, the signing
+// thumbprint to pin and an advertisement holding this node's exchange key.
+message GetTangBindingResponse {
+  string url = 1;
+  string thumbprint = 2;
+  bytes advertisement = 3;
 }
 
 // TangProtector configures Clevis/Tang network-bound unlocking.
@@ -105,9 +124,10 @@ message TangProtector {
   repeated TangServer servers = 2;
   // sss "t"; 0 = 1.
   uint32 threshold = 3;
-  // Phase 2: bind to the Bor Tang responder with a per-node key.
+  // Bind to the Bor Tang responder with a per-node key, in addition to
+  // the listed servers.
   bool bor_responder = 4;
-  // Phase 2: sss t=2 over {tang set, tpm2}.
+  // sss t=2 over {tang set, tpm2}.
   bool require_tpm2_too = 5;
 }
 

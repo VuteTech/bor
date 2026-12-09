@@ -75,6 +75,7 @@ import {
 import { fetchNodeGroups, NodeGroup } from "../../apiClient/nodeGroupsApi";
 import { hasPermission } from "../../apiClient/permissions";
 import { NodeDiskEncryptionSection } from "../DiskEncryption/NodeDiskEncryptionSection";
+import { NodeNetworkUnlockSection } from "../DiskEncryption/NodeNetworkUnlockSection";
 import { NodeSystemdSection } from "./NodeSystemdSection";
 import { ChangeGroupsModal } from "./ChangeGroupsModal";
 import { NodeMacSection } from "./NodeMacSection";
@@ -750,6 +751,8 @@ export const NodesPage: React.FC = () => {
           {hasPermission("disk_encryption:view") && (
             <NodeDiskEncryptionSection nodeId={selectedNode.id} />
           )}
+
+          <NodeNetworkUnlockSection nodeId={selectedNode.id} nodeName={selectedNode.name} />
 
           <NodeSystemdSection nodeId={selectedNode.id} nodeName={selectedNode.name} online={selectedNode.status === "online"} />
 

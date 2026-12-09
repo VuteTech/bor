@@ -280,6 +280,55 @@ unlock (threshold)** sets how many must be reachable at boot.
     servers reachable only from networks where unattended unlocking is
     acceptable.
 
+#### The Bor Tang responder
+
+The Bor server can answer the unlock request itself, in place of or next to
+external Tang servers. **Use the Bor Tang responder** adds it to the
+binding. It speaks the Tang protocol, so the endpoints need nothing beyond
+Clevis, and it differs from an external Tang server in three ways:
+
+- **A key per node.** Every node gets its own exchange key. The agent
+  receives it over its authenticated connection and binds the volume with
+  it; the responder's public advertisement contains no exchange key, so a
+  machine that is not enrolled cannot bind to it.
+- **Every unlock is recorded.** Each answered request writes
+  `tang.recovery` to the audit log with the node and the source address; a
+  refused one writes `tang.recovery_denied` (at most once in ten minutes
+  per node).
+- **One machine can be cut off.** [Mark as lost](#mark-a-node-as-lost)
+  stops the answers for that node only. With a shared Tang key you would
+  have to move the whole fleet to a new key.
+
+The responder counts as one server: it takes part in the threshold and in
+the limit of four servers. It is an addition to external Tang servers, not a
+replacement. Combine both with a threshold of 1 to keep unattended boot
+working while the Bor server is down for maintenance.
+
+The switch is available once an administrator enabled the responder on the
+server:
+
+```bash
+BOR_TANG_LISTEN=:8445                       # plain HTTP, like any Tang server
+BOR_TANG_URL=http://bor.example.com:8445    # the address endpoints reach at boot
+BOR_TANG_ALLOWED_NETWORKS=10.20.0.0/16      # optional: answer these networks only
+```
+
+The responder needs the [escrow key](#1-configure-the-escrow-key-kek): its
+private keys are stored in the database encrypted with it. The listener
+serves plain HTTP because Clevis calls it from the initramfs; the exchange
+is blinded, so someone who records it learns nothing that unlocks a disk.
+Requests from outside `BOR_TANG_ALLOWED_NETWORKS` are refused and audited.
+Behind a reverse proxy the client address is taken from the forwarding
+header only when the proxy is listed in `BOR_TRUSTED_PROXIES`
+(see [Server configuration](../configuration/server.md)).
+
+!!! warning "The Bor server becomes part of the boot path"
+    With the responder as the only server, a machine cannot unlock
+    unattended while the Bor server is unreachable; it asks for the recovery
+    key. Plan the availability of the server accordingly, add an external
+    Tang server, or require the TPM and Tang together so that a copy of the
+    responder's keys alone unlocks nothing.
+
 #### Require the TPM and Tang together
 
 By default the TPM and Tang are two independent keyslots, and either one
@@ -374,7 +423,7 @@ Policy content is the `DiskEncryptionPolicy` message as JSON.
 | `minVolumeKeyBits` | 0 = 512; otherwise 128-4096. |
 | `allowedCiphers` | Empty = `["aes-xts-plain64"]`. |
 | `tpm2` | `enabled`, `pcrProfile` (`TPM_PCR_PROFILE_SECURE_BOOT`, `TPM_PCR_PROFILE_SECURE_BOOT_SHIM`, `TPM_PCR_PROFILE_CUSTOM`), `pcrs`, `autoReseal` (default true), `allowFirmwarePcrs`. |
-| `tang` | `enabled`, `servers[]` (`url`, `thumbprint`, `acceptedThumbprints`), `threshold` (0 = 1). |
+| `tang` | `enabled`, `servers[]` (`url`, `thumbprint`, `acceptedThumbprints`), `borResponder`, `threshold` (0 = 1). |
 | `recovery` | `escrow`, `rotationIntervalDays` (unset = 180, 0 = never), `rotateAfterReveal` (default true), `serverAssistedRotation` (default true). |
 | `initramfsMode` | `INITRAMFS_MODE_VERIFY_ONLY` (default) or `INITRAMFS_MODE_MANAGE`. |
 | `adoptExisting` | Default true. |
@@ -389,7 +438,11 @@ inapplicable with the reason.
 The server rejects it without `tpm2.enabled` and with
 `tpm2.backend: TPM_BACKEND_SYSTEMD`.
 
-The schema also contains fields reserved for later releases (`tpm2.withPin`, `tang.borResponder`,
+`tang.borResponder` (boolean) adds the
+[Bor Tang responder](#the-bor-tang-responder) to the binding. The server
+rejects it while the responder is not enabled.
+
+The schema also contains fields reserved for later releases (`tpm2.withPin`,
 `passphraseMode` remove). The server rejects or the agent reports them as not
 available; do not rely on them.
 
@@ -601,6 +654,32 @@ with a PIN or fingerprint both count (see
 [Step-up authentication](../configuration/mfa.md#step-up-authentication)). The reveal response is sent with
 `Cache-Control: no-store`.
 
+### Mark a node as lost
+
+When a machine is lost or stolen, open the node, and under **Network
+unlock** choose **Mark as lost...**. It needs the `node:mark_lost`
+permission (Super Admin by default) and the node name typed as
+confirmation. The server then
+
+1. disables the node's key at the Bor Tang responder: the machine no longer
+   unlocks its disk from the network, wherever it is plugged in, and
+2. revokes the node's agent certificate, which ends its policy stream
+   within a minute.
+
+The action is recorded as `node.lost` with the reason you entered. The
+**Network unlock** block also shows how often and when the key was last
+used, which tells you whether the machine was booted after it went missing.
+
+Marking as lost does not wipe anything and does not help against external
+Tang servers the policy also lists, or against a TPM-only binding: those
+still unlock as before. The escrowed recovery key stays available.
+
+A machine that is found again does not come back by itself. Delete the
+node, enroll the machine again and run `sudo bor-agent luks adopt` on it
+with its recovery key (the keys of the deleted node stay revealable for
+`BOR_ESCROW_ORPHAN_RETENTION_DAYS`). The agent then binds the volume to the
+node's new key and removes the old binding.
+
 ### Approval by a second person
 
 Set `BOR_ESCROW_REQUIRE_APPROVAL=true` (or `require_reveal_approval: true`)
@@ -766,6 +845,8 @@ never prints secrets.
 | Editor shows **Recovery-key escrow is not configured on the server**; `luks:recovery` is Error | Set `BOR_ESCROW_KEK_FILE` and restart; check the server log for KEK errors (permissions, size). |
 | `cryptsetup is not installed on this node` | Install `cryptsetup`. |
 | `luks:adoption` non-compliant | No usable credential. Run `sudo bor-agent luks adopt` once, or provision a bootstrap key. |
+| `the binding to the Bor Tang responder could not be fetched` | The policy selects the Bor Tang responder and the agent has never received its binding. Check that the server runs the responder (`BOR_TANG_LISTEN`, `BOR_TANG_URL`); a node marked as lost gets `network unlock is disabled for this node`. |
+| The machine asks for a passphrase although the Bor Tang responder is bound | The initramfs cannot reach `BOR_TANG_URL` (network, firewall, `BOR_TANG_ALLOWED_NETWORKS`), or the node was marked as lost. The audit log shows `tang.recovery_denied` with the reason for refused requests. |
 | `luks:tpm2` inapplicable: `TPM enrollment managed by ...` | Another FDE stack owns the TPM. This is by design. |
 | `luks:tpm2` non-compliant after a firmware update | The PCRs changed and auto-reseal is off or already ran this boot. Enable **Re-enroll automatically after PCR changes**, or reboot. |
 | `luks:tang`: `clevis is not installed; install clevis-luks and clevis-dracut` | Install them on the node. |
@@ -792,6 +873,11 @@ never prints secrets.
 - **Tang trusts the network.** Combine it with network placement that matches
   where unattended unlocking is acceptable, or require the TPM and Tang
   together.
+- **The Bor Tang responder puts unlock keys on the server.** Without it the
+  server is not in the boot path. With it, someone who holds the database
+  and the KEK file can answer unlock requests for a stolen disk. Requiring
+  the TPM and Tang together removes that: the disk then also needs its own
+  machine.
 - **Cloned images share a volume key.** Bor detects and flags them; it cannot
   fix them.
 - **Forward the audit log.** Recovery-key events (`recoverykey.reveal`,

@@ -98,6 +98,9 @@ type DiskEncryptionSummary struct {
 	ExternallyManaged int  `json:"externally_managed"`
 	CloneSuspects     int  `json:"clone_suspects"`
 	EscrowConfigured  bool `json:"escrow_configured"`
+	// TangResponderEnabled: the server runs its own Tang responder, so a
+	// policy may select it.
+	TangResponderEnabled bool `json:"tang_responder_enabled"`
 	// RevealApprovalRequired: a second person has to approve every reveal.
 	RevealApprovalRequired bool `json:"reveal_approval_required"`
 	// PendingRevealRequests counts the requests waiting for a decision.

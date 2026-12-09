@@ -230,11 +230,19 @@ func validateTangProtector(t *pb.TangProtector) error {
 	if !t.GetBorResponder() && n == 0 {
 		return fmt.Errorf("the Tang protector requires at least one server")
 	}
-	if n > diskEncMaxTangServers {
-		return fmt.Errorf("at most %d Tang servers are allowed per policy (LUKS2 metadata budget)", diskEncMaxTangServers)
+	// The Bor Tang responder counts as one more server of the binding.
+	total := n
+	if t.GetBorResponder() {
+		if !tangResponderEnabled.Load() {
+			return fmt.Errorf("tang.bor_responder: %w", ErrTangResponderDisabled)
+		}
+		total++
 	}
-	if thr := t.GetThreshold(); thr > uint32(n) && n > 0 { //nolint:gosec // n <= 4
-		return fmt.Errorf("tang.threshold (%d) exceeds the number of servers (%d)", thr, n)
+	if total > diskEncMaxTangServers {
+		return fmt.Errorf("at most %d Tang servers are allowed per policy, the Bor Tang responder included (LUKS2 metadata budget)", diskEncMaxTangServers)
+	}
+	if thr := t.GetThreshold(); thr > uint32(total) { //nolint:gosec // total <= 4
+		return fmt.Errorf("tang.threshold (%d) exceeds the number of servers (%d)", thr, total)
 	}
 	seenURLs := map[string]bool{}
 	for i, s := range t.GetServers() {
@@ -246,6 +254,9 @@ func validateTangProtector(t *pb.TangProtector) error {
 			return fmt.Errorf("%s: duplicate server URL %q", prefix, s.GetUrl())
 		}
 		seenURLs[s.GetUrl()] = true
+		if len(s.GetAdvertisement()) > 0 {
+			return fmt.Errorf("%s: an advertisement cannot be set in a policy", prefix)
+		}
 		if s.GetThumbprint() == "" {
 			return fmt.Errorf("%s: a confirmed signing thumbprint is required (never bind with -y)", prefix)
 		}
@@ -254,9 +265,6 @@ func validateTangProtector(t *pb.TangProtector) error {
 				return fmt.Errorf("%s: invalid thumbprint %q (expected 43 base64url characters, RFC 7638 S256)", prefix, thp)
 			}
 		}
-	}
-	if t.GetBorResponder() {
-		return fmt.Errorf("tang.bor_responder is not available yet (Phase 2)")
 	}
 	return nil
 }
@@ -780,6 +788,7 @@ func (s *DiskEncryptionService) Summary(ctx context.Context) (*models.DiskEncryp
 		return nil, err
 	}
 	sum.EscrowConfigured = s.escrowSvc.Configured()
+	sum.TangResponderEnabled = tangResponderEnabled.Load()
 	sum.RevealApprovalRequired = s.cfg.RequireRevealApproval
 	if n, err := s.repo.CountPendingRevealRequests(ctx); err != nil {
 		log.Printf("WARNING: disk_encryption: count reveal requests: %v", err)

@@ -5,7 +5,7 @@
 // Package tang parses and verifies Tang server advertisements: JWS-signed
 // JWK sets served at GET /adv (github.com/latchset/tang). Signatures are
 // ES512 (raw r||s) and key identity is the RFC 7638 SHA-256 thumbprint.
-// The Phase 2 Bor Tang responder will live in this package too.
+// The built-in Tang responder lives in this package too (responder.go).
 package tang
 
 import (

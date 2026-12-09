@@ -36,6 +36,7 @@ always applies to all objects of its resource type.
 | `node:create` | Add nodes to node groups, request a metadata refresh (**Update metadata**), and revoke a node's certificate. |
 | `node:edit` | Edit node notes. |
 | `node:delete` | Decommission nodes (deletes the node and revokes its certificate) and remove nodes from node groups. |
+| `node:mark_lost` | Mark a node as lost: ends its network unlock at the Bor Tang responder and revokes its certificate. |
 | `node_group:view` | List and open node groups. |
 | `node_group:create` | Create node groups and generate enrollment tokens. |
 | `node_group:edit` | Rename node groups and change their description. |
@@ -153,6 +154,7 @@ together with the report tables; a community server has neither.
 | `node:create` | Y | Y | | | | |
 | `node:edit` | Y | Y | | | | |
 | `node:delete` | Y | Y | | | | |
+| `node:mark_lost` | Y | | | | | |
 | `node_group:view` | Y | Y | | | | Y |
 | `node_group:create` | Y | Y | | | | |
 | `node_group:edit` | Y | Y | | | | |

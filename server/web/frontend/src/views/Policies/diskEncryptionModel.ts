@@ -54,6 +54,8 @@ export interface DiskEncContent {
     threshold: number;
     /** One binding that needs the TPM and Tang together. */
     requireTpm2Too: boolean;
+    /** Bind to the server's own Tang responder, with a key per node. */
+    borResponder: boolean;
   };
   recovery: {
     escrow: boolean;
@@ -119,7 +121,7 @@ export function defaultDiskEncContent(): DiskEncContent {
       autoReseal: true,
       allowFirmwarePcrs: false,
     },
-    tang: { enabled: false, servers: [], threshold: 0, requireTpm2Too: false },
+    tang: { enabled: false, servers: [], threshold: 0, requireTpm2Too: false, borResponder: false },
     recovery: {
       escrow: true,
       rotationIntervalDays: DEFAULT_ROTATION_DAYS,
@@ -178,6 +180,7 @@ export function parseDiskEncContent(raw: string): DiskEncContent {
     out.tang.enabled = tang.enabled === true;
     out.tang.threshold = typeof tang.threshold === "number" ? tang.threshold : 0;
     out.tang.requireTpm2Too = tang.requireTpm2Too === true;
+    out.tang.borResponder = tang.borResponder === true;
     out.tang.servers = Array.isArray(tang.servers)
       ? tang.servers
           .filter((s: any) => s && typeof s === "object")
@@ -243,8 +246,9 @@ export function serializeDiskEncContent(c: DiskEncContent): string {
         ...(s.acceptedThumbprints.length > 0 ? { acceptedThumbprints: s.acceptedThumbprints } : {}),
         ...(s.registryId ? { registryId: s.registryId } : {}),
       })),
-      ...(c.tang.servers.length > 1 ? { threshold: c.tang.threshold || 1 } : {}),
+      ...(tangServerCount(c) > 1 ? { threshold: c.tang.threshold || 1 } : {}),
       ...(c.tang.requireTpm2Too ? { requireTpm2Too: true } : {}),
+      ...(c.tang.borResponder ? { borResponder: true } : {}),
     };
   }
   if (c.recovery.escrow) {
@@ -283,15 +287,17 @@ export function validateDiskEncContent(c: DiskEncContent): string | null {
     }
   }
   if (c.tang.enabled) {
-    if (c.tang.servers.length === 0) return "The Tang protector needs at least one server";
-    if (c.tang.servers.length > 4) return "At most 4 Tang servers are allowed per policy";
+    if (tangServerCount(c) === 0) return "The Tang protector needs at least one server";
+    if (tangServerCount(c) > 4) {
+      return "At most 4 Tang servers are allowed per policy, the Bor Tang responder included";
+    }
     for (const s of c.tang.servers) {
       if (!isValidTangUrl(s.url)) return `Invalid Tang URL "${s.url}"`;
       if (!isValidTangThumbprint(s.thumbprint)) {
         return "Every Tang server needs its confirmed signing thumbprint (43 base64url characters)";
       }
     }
-    if (c.tang.servers.length > 1 && c.tang.threshold > c.tang.servers.length) {
+    if (tangServerCount(c) > 1 && c.tang.threshold > tangServerCount(c)) {
       return "The Tang threshold cannot exceed the number of servers";
     }
     if (c.tang.requireTpm2Too && !c.tpm2.enabled) {
@@ -316,4 +322,9 @@ export function validateDiskEncContent(c: DiskEncContent): string | null {
     return "Require encryption or enable at least one protector before saving";
   }
   return null;
+}
+
+/** The servers of the Tang binding: the listed ones and the Bor responder. */
+export function tangServerCount(c: DiskEncContent): number {
+  return c.tang.servers.length + (c.tang.borResponder ? 1 : 0);
 }

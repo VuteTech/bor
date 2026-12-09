@@ -26,12 +26,19 @@ func tangPinConfig(servers []*pb.TangServer, threshold uint32) (pin, cfg string,
 	if len(servers) == 0 {
 		return "", "", fmt.Errorf("luks: tang binding needs at least one server")
 	}
+	// adv carries the advertisement inline when the server handed it out
+	// over the agent channel (the Bor Tang responder); Clevis then binds
+	// with it instead of fetching /adv.
 	type tangCfg struct {
-		URL string `json:"url"`
-		Thp string `json:"thp"`
+		URL string          `json:"url"`
+		Thp string          `json:"thp"`
+		Adv json.RawMessage `json:"adv,omitempty"`
+	}
+	one := func(s *pb.TangServer) tangCfg {
+		return tangCfg{URL: s.GetUrl(), Thp: s.GetThumbprint(), Adv: json.RawMessage(s.GetAdvertisement())}
 	}
 	if len(servers) == 1 {
-		b, marshalErr := json.Marshal(tangCfg{URL: servers[0].GetUrl(), Thp: servers[0].GetThumbprint()})
+		b, marshalErr := json.Marshal(one(servers[0]))
 		if marshalErr != nil {
 			return "", "", marshalErr
 		}
@@ -42,7 +49,7 @@ func tangPinConfig(servers []*pb.TangServer, threshold uint32) (pin, cfg string,
 	}
 	pins := make([]tangCfg, 0, len(servers))
 	for _, s := range servers {
-		pins = append(pins, tangCfg{URL: s.GetUrl(), Thp: s.GetThumbprint()})
+		pins = append(pins, one(s))
 	}
 	b, err := json.Marshal(map[string]interface{}{
 		"t":    threshold,
@@ -188,6 +195,14 @@ func tangServersMatch(slot *Keyslot, servers []*pb.TangServer) bool {
 	for _, s := range servers {
 		if !slices.Contains(slot.TangSigningThumbprints, s.GetThumbprint()) {
 			return false
+		}
+		// An advertisement handed out by the server names the exchange
+		// key this node has now. A binding to an earlier key (the node
+		// was enrolled again) no longer unlocks and is replaced.
+		for _, thp := range advExchangeThumbprints(s.GetAdvertisement()) {
+			if !slices.Contains(slot.TangExchangeThumbprints, thp) {
+				return false
+			}
 		}
 	}
 	return true

@@ -571,6 +571,33 @@ func Run(opts Options) {
 		WithMetrics(luksEscrowOps, luksReveals)
 	diskEncSvc.StartJanitor(context.Background())
 
+	// The built-in Tang responder: its own plain-HTTP listener, like any
+	// Tang server, with one exchange key per node.
+	var tangResponderSvc *services.TangResponderService
+	var tangResponderServer *http.Server
+	if cfg.DiskEncryption.TangListen != "" {
+		if cfg.DiskEncryption.TangURL == "" {
+			log.Fatalf("BOR_TANG_LISTEN needs BOR_TANG_URL: the address clients reach the Tang responder at")
+		}
+		if !escrowSvc.Configured() {
+			log.Fatalf("BOR_TANG_LISTEN needs the escrow key (BOR_ESCROW_KEK_FILE): it protects the responder's private keys")
+		}
+		tangResponderSvc = services.NewTangResponderService(database.NewTangResponderRepository(db), escrowSvc, auditSvc, cfg.DiskEncryption.TangURL)
+		tangHandler, tangErr := api.NewTangResponderHandler(tangResponderSvc, cfg.DiskEncryption.TangAllowedNetworks, cfg.Audit.AnonymizeIPs)
+		if tangErr != nil {
+			log.Fatalf("Tang responder: %v", tangErr)
+		}
+		tangResponderServer = &http.Server{
+			Addr:              cfg.DiskEncryption.TangListen,
+			Handler:           api.NewRateLimitMiddleware(600, time.Minute)(tangHandler),
+			ReadHeaderTimeout: 5 * time.Second,
+			ReadTimeout:       10 * time.Second,
+			WriteTimeout:      10 * time.Second,
+			IdleTimeout:       30 * time.Second,
+			MaxHeaderBytes:    8 << 10,
+		}
+	}
+
 	stepUpSvc := services.NewStepUpService(authSvc, mfaSvc, cfg.Security.JWTSecret, cfg.DiskEncryption.RequireMFAForReveal)
 	if webauthnSvc != nil {
 		stepUpSvc.WithWebAuthn(webauthnSvc)
@@ -688,6 +715,11 @@ func Run(opts Options) {
 	mux.Handle("/api/v1/nodes/crypto-readiness", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.CryptoReadiness))))
 	mux.Handle("/api/v1/nodes/filter-options", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.FilterOptions))))
 	mux.Handle("/api/v1/nodes/", authMiddleware(nodePerms(auditMw(http.HandlerFunc(nodeHandler.ServeHTTP)))))
+	// A lost or stolen machine: its network unlock and its agent access
+	// end. The service writes the audit event.
+	nodeLostHandler := api.NewNodeLostHandler(nodeHandler, services.NewNodeLostService(enrollSvc, tangResponderSvc, auditSvc), tangResponderSvc, cfg.Audit.AnonymizeIPs)
+	mux.Handle("GET /api/v1/nodes/{id}/network-unlock", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeLostHandler.Get))))
+	mux.Handle("POST /api/v1/nodes/{id}/mark-lost", authMiddleware(gate.RequireScoped("node", "mark_lost")(http.HandlerFunc(nodeLostHandler.MarkLost))))
 	// The Services & timers section of the node details. The unit list is
 	// a node view; an action runs on the node and needs systemd:operate.
 	// The action handler writes its own audit event with the outcome, so
@@ -1097,6 +1129,7 @@ func Run(opts Options) {
 	)...)
 	policySrv := grpcserver.NewPolicyServer(policySvc, nodeSvc, settingsSvc, auditSvc, enrollSvc, dconfRepo, polkitRepo, policyHub).
 		WithDiskEncryptionService(diskEncSvc).
+		WithTangResponder(tangResponderSvc).
 		WithKConfigRepository(kconfigRepo).
 		WithSystemdRepository(systemdRepo).
 		WithSystemdActions(systemdActions).
@@ -1226,6 +1259,15 @@ func Run(opts Options) {
 		}
 	}()
 
+	if tangResponderServer != nil {
+		go func() {
+			log.Printf("Tang responder listening on http://%s (clients use %s)", cfg.DiskEncryption.TangListen, cfg.DiskEncryption.TangURL)
+			if err := tangResponderServer.ListenAndServe(); err != http.ErrServerClosed {
+				log.Fatalf("Tang responder error: %v", err)
+			}
+		}()
+	}
+
 	log.Printf("HTTPS + enrollment gRPC listening on %s", cfg.Server.EnrollmentAddr())
 	log.Printf("Agent policy gRPC (mTLS) listening on %s", cfg.Server.PolicyAddr())
 
@@ -1246,6 +1288,11 @@ func Run(opts Options) {
 	}
 	if err := agentServer.Shutdown(ctx); err != nil {
 		log.Printf("Agent server shutdown error: %v", err)
+	}
+	if tangResponderServer != nil {
+		if err := tangResponderServer.Shutdown(ctx); err != nil {
+			log.Printf("Tang responder shutdown error: %v", err)
+		}
 	}
 	if err := metricsServer.Shutdown(ctx); err != nil {
 		log.Printf("Metrics server shutdown error: %v", err)
