@@ -320,3 +320,26 @@ func TestRollupPolkitCompliance_NonCompliant(t *testing.T) {
 		t.Errorf("expected rule description in message; got %q", msg)
 	}
 }
+
+func TestPolkitPoliciesToJS_AgentNamespaceIsOutOfReach(t *testing.T) {
+	// A broad prefix is written with a guard that skips the agent's own
+	// actions.
+	js, err := policy.PolkitPoliciesToJS(&pb.PolkitPolicy{Rules: []*pb.PolkitRule{{
+		ActionPrefixes: []string{"dev."}, Result: pb.PolkitResult_POLKIT_RESULT_YES,
+	}}})
+	if err != nil {
+		t.Fatalf("PolkitPoliciesToJS: %v", err)
+	}
+	if !strings.Contains(string(js), `action.id.indexOf("dev.getbor.agent.") !== 0`) {
+		t.Fatalf("no guard for the agent's namespace in:\n%s", js)
+	}
+	// Naming the namespace is refused.
+	for _, rule := range []*pb.PolkitRule{
+		{ActionIds: []string{"dev.getbor.agent.remote-shell.approve"}, Result: pb.PolkitResult_POLKIT_RESULT_YES},
+		{ActionPrefixes: []string{"dev.getbor.agent"}, Result: pb.PolkitResult_POLKIT_RESULT_YES},
+	} {
+		if _, err := policy.PolkitPoliciesToJS(&pb.PolkitPolicy{Rules: []*pb.PolkitRule{rule}}); err == nil {
+			t.Fatalf("rule %v was accepted", rule)
+		}
+	}
+}

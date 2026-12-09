@@ -157,7 +157,10 @@ actions. See [Software updates](../policy-types/updates.md#the-node-details).
 A terminal as root on the node, opened on request with a stated reason
 and a fresh confirmation of who you are. The tab is shown to holders of
 `remote_shell:connect`, and the feature is off until it is switched on
-under **Settings -> Remote Access**. See [Remote shell](remote-shell.md).
+under **Settings -> Remote Access**. Where the mode asks the user of the
+node, you file a request on this tab and connect once that user allowed
+it; such nodes carry the label **Remote access approved** in the nodes
+list while your approval can be used. See [Remote shell](remote-shell.md).
 
 ### Actions
 

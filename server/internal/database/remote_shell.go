@@ -24,14 +24,14 @@ func NewRemoteShellRepository(db *DB) *RemoteShellRepository {
 	return &RemoteShellRepository{db: db}
 }
 
-const remoteShellColumns = `id, COALESCE(node_id::text, ''), node_name, COALESCE(user_id::text, ''), username,
+const remoteShellColumns = `id, request_id, COALESCE(node_id::text, ''), node_name, COALESCE(user_id::text, ''), username,
 	reason, consent, applied_consent, state, end_reason, end_message, shell, bytes_in, bytes_out,
 	created_at, started_at, ended_at`
 
 func scanRemoteShellSession(row interface{ Scan(dest ...any) error }) (*models.RemoteShellSession, error) {
 	s := &models.RemoteShellSession{}
 	var started, ended sql.NullTime
-	if err := row.Scan(&s.ID, &s.NodeID, &s.NodeName, &s.UserID, &s.Username, &s.Reason, &s.Consent,
+	if err := row.Scan(&s.ID, &s.RequestID, &s.NodeID, &s.NodeName, &s.UserID, &s.Username, &s.Reason, &s.Consent,
 		&s.AppliedConsent, &s.State, &s.EndReason, &s.EndMessage, &s.Shell, &s.BytesIn, &s.BytesOut,
 		&s.CreatedAt, &started, &ended); err != nil {
 		return nil, err
@@ -52,10 +52,10 @@ func (r *RemoteShellRepository) Create(ctx context.Context, s *models.RemoteShel
 		userID = s.UserID
 	}
 	err := r.db.QueryRowContext(ctx, `
-		INSERT INTO remote_shell_sessions (id, node_id, node_name, user_id, username, reason, consent, state)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO remote_shell_sessions (id, node_id, node_name, user_id, username, reason, consent, state, request_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		RETURNING created_at`,
-		s.ID, s.NodeID, s.NodeName, userID, s.Username, s.Reason, s.Consent, models.RemoteShellStateStarting,
+		s.ID, s.NodeID, s.NodeName, userID, s.Username, s.Reason, s.Consent, models.RemoteShellStateStarting, s.RequestID,
 	).Scan(&s.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("remote shell: create session: %w", err)
@@ -166,4 +166,212 @@ func (r *RemoteShellRepository) list(ctx context.Context, where string, args ...
 		out = append(out, s)
 	}
 	return out, rows.Err()
+}
+
+// ── Access requests ─────────────────────────────────────────────────────
+
+const remoteShellRequestColumns = `id, COALESCE(node_id::text, ''), node_name, COALESCE(user_id::text, ''), username,
+	reason, consent, state, approver, waiting, waiting_user, created_at, expires_at, decided_at, grant_until`
+
+func scanRemoteShellRequest(row interface{ Scan(dest ...any) error }) (*models.RemoteShellRequest, error) {
+	r := &models.RemoteShellRequest{}
+	var decided, grant sql.NullTime
+	if err := row.Scan(&r.ID, &r.NodeID, &r.NodeName, &r.UserID, &r.Username, &r.Reason, &r.Consent, &r.State,
+		&r.Approver, &r.Waiting, &r.WaitingUser, &r.CreatedAt, &r.ExpiresAt, &decided, &grant); err != nil {
+		return nil, err
+	}
+	if decided.Valid {
+		r.DecidedAt = &decided.Time
+	}
+	if grant.Valid {
+		r.GrantUntil = &grant.Time
+	}
+	return r, nil
+}
+
+// CreateRequest records a pending access request.
+func (r *RemoteShellRepository) CreateRequest(ctx context.Context, req *models.RemoteShellRequest) error {
+	var userID any
+	if req.UserID != "" {
+		userID = req.UserID
+	}
+	err := r.db.QueryRowContext(ctx, `
+		INSERT INTO remote_shell_requests (id, node_id, node_name, user_id, username, reason, consent, state, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		RETURNING created_at`,
+		req.ID, req.NodeID, req.NodeName, userID, req.Username, req.Reason, req.Consent,
+		models.RemoteShellRequestPending, req.ExpiresAt,
+	).Scan(&req.CreatedAt)
+	if err != nil {
+		return fmt.Errorf("remote shell: create request: %w", err)
+	}
+	req.State = models.RemoteShellRequestPending
+	return nil
+}
+
+// GetRequest returns a request, or nil when there is none with that id.
+func (r *RemoteShellRepository) GetRequest(ctx context.Context, id string) (*models.RemoteShellRequest, error) {
+	req, err := scanRemoteShellRequest(r.db.QueryRowContext(ctx,
+		`SELECT `+remoteShellRequestColumns+` FROM remote_shell_requests WHERE id = $1`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("remote shell: get request: %w", err)
+	}
+	return req, nil
+}
+
+// DecideRequest moves a request from one of the states in from to state
+// and reports whether it did. approver is kept when empty; grantUntil is
+// set when not nil.
+func (r *RemoteShellRepository) DecideRequest(ctx context.Context, id string, from []string, state, approver string, grantUntil *time.Time) (bool, error) {
+	args := []any{id, state, approver, time.Now(), grantUntil}
+	marks := make([]string, 0, len(from))
+	for _, f := range from {
+		args = append(args, f)
+		marks = append(marks, fmt.Sprintf("$%d", len(args)))
+	}
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE remote_shell_requests SET state = $2, decided_at = $4, waiting = '', waiting_user = '',
+		  approver = CASE WHEN $3 = '' THEN approver ELSE $3 END,
+		  grant_until = COALESCE($5, grant_until)
+		WHERE id = $1 AND state IN (`+joinMarks(marks)+`)`, args...) //nolint:gosec // placeholders only
+	if err != nil {
+		return false, fmt.Errorf("remote shell: decide request: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("remote shell: decide request: %w", err)
+	}
+	return n > 0, nil
+}
+
+func joinMarks(marks []string) string {
+	out := ""
+	for i, m := range marks {
+		if i > 0 {
+			out += ", "
+		}
+		out += m
+	}
+	return out
+}
+
+// ReopenRequest puts an approved request back to pending: the node no
+// longer remembers the approval and asks its user again.
+func (r *RemoteShellRepository) ReopenRequest(ctx context.Context, id string) error {
+	if _, err := r.db.ExecContext(ctx, `
+		UPDATE remote_shell_requests SET state = $2, approver = '', decided_at = NULL, grant_until = NULL
+		WHERE id = $1 AND state = $3 AND expires_at > $4`,
+		id, models.RemoteShellRequestPending, models.RemoteShellRequestApproved, time.Now()); err != nil {
+		return fmt.Errorf("remote shell: reopen request: %w", err)
+	}
+	return nil
+}
+
+// SetRequestWaiting records why a pending request has no answer yet.
+func (r *RemoteShellRepository) SetRequestWaiting(ctx context.Context, id, waiting, user string) error {
+	if _, err := r.db.ExecContext(ctx, `
+		UPDATE remote_shell_requests SET waiting = $2, waiting_user = $3 WHERE id = $1 AND state = $4`,
+		id, waiting, user, models.RemoteShellRequestPending); err != nil {
+		return fmt.Errorf("remote shell: set request waiting: %w", err)
+	}
+	return nil
+}
+
+// OpenRequestsForNode returns the pending and approved requests of a
+// node, oldest first.
+func (r *RemoteShellRepository) OpenRequestsForNode(ctx context.Context, nodeID string) ([]*models.RemoteShellRequest, error) {
+	return r.listRequests(ctx, `WHERE node_id = $1 AND state IN ($2, $3) ORDER BY created_at`,
+		nodeID, models.RemoteShellRequestPending, models.RemoteShellRequestApproved)
+}
+
+// LatestRequest returns the newest request of an operator for a node, or
+// nil.
+func (r *RemoteShellRepository) LatestRequest(ctx context.Context, nodeID, userID string) (*models.RemoteShellRequest, error) {
+	list, err := r.listRequests(ctx, `WHERE node_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT 1`, nodeID, userID)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	return list[0], nil
+}
+
+// RequestsOfUser returns an operator's requests that are open or were
+// created after since, newest first.
+func (r *RemoteShellRepository) RequestsOfUser(ctx context.Context, userID string, since time.Time) ([]*models.RemoteShellRequest, error) {
+	return r.listRequests(ctx, `WHERE user_id = $1 AND (state IN ($2, $3) OR created_at > $4)
+		ORDER BY created_at DESC LIMIT 50`,
+		userID, models.RemoteShellRequestPending, models.RemoteShellRequestApproved, since)
+}
+
+// LapsedRequests returns the open requests whose time is up at now:
+// pending ones past their lifetime and approved ones past their grant.
+func (r *RemoteShellRepository) LapsedRequests(ctx context.Context, now time.Time) ([]*models.RemoteShellRequest, error) {
+	return r.listRequests(ctx, `WHERE (state = $1 AND expires_at <= $3) OR (state = $2 AND grant_until <= $3)
+		ORDER BY created_at LIMIT 200`,
+		models.RemoteShellRequestPending, models.RemoteShellRequestApproved, now)
+}
+
+func (r *RemoteShellRepository) listRequests(ctx context.Context, where string, args ...any) ([]*models.RemoteShellRequest, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT `+remoteShellRequestColumns+` FROM remote_shell_requests `+where, args...)
+	if err != nil {
+		return nil, fmt.Errorf("remote shell: list requests: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []*models.RemoteShellRequest
+	for rows.Next() {
+		req, err := scanRemoteShellRequest(rows)
+		if err != nil {
+			return nil, fmt.Errorf("remote shell: scan request: %w", err)
+		}
+		out = append(out, req)
+	}
+	return out, rows.Err()
+}
+
+// ── Node group modes ────────────────────────────────────────────────────
+
+// GroupConsent returns the node groups that have a mode of their own.
+func (r *RemoteShellRepository) GroupConsent(ctx context.Context) ([]models.RemoteShellGroupConsent, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT c.node_group_id::text, g.name, c.consent
+		FROM remote_shell_group_consent c JOIN node_groups g ON g.id = c.node_group_id
+		ORDER BY g.name`)
+	if err != nil {
+		return nil, fmt.Errorf("remote shell: list group modes: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []models.RemoteShellGroupConsent{}
+	for rows.Next() {
+		var c models.RemoteShellGroupConsent
+		if err := rows.Scan(&c.NodeGroupID, &c.NodeGroupName, &c.Consent); err != nil {
+			return nil, fmt.Errorf("remote shell: scan group mode: %w", err)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// SetGroupConsent replaces the modes of all node groups.
+func (r *RemoteShellRepository) SetGroupConsent(ctx context.Context, list []models.RemoteShellGroupConsent) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("remote shell: set group modes: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM remote_shell_group_consent`); err != nil {
+		return fmt.Errorf("remote shell: set group modes: %w", err)
+	}
+	for _, c := range list {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO remote_shell_group_consent (node_group_id, consent) VALUES ($1, $2)`,
+			c.NodeGroupID, c.Consent); err != nil {
+			return fmt.Errorf("remote shell: set group modes: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("remote shell: set group modes: %w", err)
+	}
+	return nil
 }

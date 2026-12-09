@@ -20,6 +20,7 @@ import (
 
 	"github.com/VuteTech/Bor/server/internal/models"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // Limits of the remote shell.
@@ -41,6 +42,16 @@ const (
 	remoteShellReasonMax = 200
 
 	remoteShellQueue = 256
+
+	// remoteShellDenyCooldown is how long an operator waits before asking
+	// again after a user of the node denied a request.
+	remoteShellDenyCooldown = 15 * time.Minute
+	// remoteShellOpenRequestsPerNode bounds the requests waiting on one
+	// node.
+	remoteShellOpenRequestsPerNode = 5
+	// remoteShellRequestHistory is how far back an operator's decided
+	// requests are listed.
+	remoteShellRequestHistory = 24 * time.Hour
 )
 
 // Setting keys in agent_settings.
@@ -49,6 +60,8 @@ const (
 	remoteShellKeyConsent = "remote_shell.consent"
 	remoteShellKeyMax     = "remote_shell.max_session_seconds"
 	remoteShellKeyIdle    = "remote_shell.idle_timeout_seconds"
+	remoteShellKeyRequest = "remote_shell.request_lifetime_seconds"
+	remoteShellKeyGrant   = "remote_shell.grant_window_seconds"
 )
 
 // RemoteShellError is a refusal with a machine-readable code the console
@@ -73,6 +86,19 @@ type RemoteShellStore interface {
 	EndOpen(ctx context.Context, reason string) ([]*models.RemoteShellSession, error)
 	OpenForNode(ctx context.Context, nodeID string) (*models.RemoteShellSession, error)
 	ListForNode(ctx context.Context, nodeID, userID string, limit int) ([]*models.RemoteShellSession, error)
+
+	CreateRequest(ctx context.Context, req *models.RemoteShellRequest) error
+	GetRequest(ctx context.Context, id string) (*models.RemoteShellRequest, error)
+	DecideRequest(ctx context.Context, id string, from []string, state, approver string, grantUntil *time.Time) (bool, error)
+	ReopenRequest(ctx context.Context, id string) error
+	SetRequestWaiting(ctx context.Context, id, waiting, user string) error
+	OpenRequestsForNode(ctx context.Context, nodeID string) ([]*models.RemoteShellRequest, error)
+	LatestRequest(ctx context.Context, nodeID, userID string) (*models.RemoteShellRequest, error)
+	RequestsOfUser(ctx context.Context, userID string, since time.Time) ([]*models.RemoteShellRequest, error)
+	LapsedRequests(ctx context.Context, now time.Time) ([]*models.RemoteShellRequest, error)
+
+	GroupConsent(ctx context.Context) ([]models.RemoteShellGroupConsent, error)
+	SetGroupConsent(ctx context.Context, list []models.RemoteShellGroupConsent) error
 }
 
 // RemoteShellSettingsStore reads and writes single settings
@@ -92,6 +118,7 @@ type RemoteShellFacts interface {
 // (grpc.PolicyHub).
 type RemoteShellSender interface {
 	SendRemoteShellStart(clientID string, start *pb.RemoteShellStart) bool
+	SendRemoteShellAccess(clientID string, access *pb.RemoteShellAccess) bool
 }
 
 // RemoteShellActor is the operator behind a request.
@@ -164,10 +191,12 @@ func (s *RemoteShellService) DisabledByConfig() bool { return s.disabledByConfig
 // Settings returns the server-wide settings.
 func (s *RemoteShellService) Settings(ctx context.Context) (*models.RemoteShellSettings, error) {
 	out := &models.RemoteShellSettings{
-		Consent:            models.RemoteShellConsentApproval,
-		MaxSessionSeconds:  3600,
-		IdleTimeoutSeconds: 900,
-		DisabledByConfig:   s.disabledByConfig,
+		Consent:                models.RemoteShellConsentApproval,
+		MaxSessionSeconds:      3600,
+		IdleTimeoutSeconds:     900,
+		RequestLifetimeSeconds: 86400,
+		GrantWindowSeconds:     14400,
+		DisabledByConfig:       s.disabledByConfig,
 	}
 	enabled, err := s.settings.Get(ctx, remoteShellKeyEnabled)
 	if err != nil {
@@ -181,14 +210,20 @@ func (s *RemoteShellService) Settings(ctx context.Context) (*models.RemoteShellS
 	if models.RemoteShellConsentRank(consent) > 0 {
 		out.Consent = consent
 	}
-	for key, dest := range map[string]*int{remoteShellKeyMax: &out.MaxSessionSeconds, remoteShellKeyIdle: &out.IdleTimeoutSeconds} {
-		raw, err := s.settings.Get(ctx, key)
-		if err != nil {
-			return nil, err
+	for key, dest := range map[string]*int{
+		remoteShellKeyMax: &out.MaxSessionSeconds, remoteShellKeyIdle: &out.IdleTimeoutSeconds,
+		remoteShellKeyRequest: &out.RequestLifetimeSeconds, remoteShellKeyGrant: &out.GrantWindowSeconds,
+	} {
+		raw, gerr := s.settings.Get(ctx, key)
+		if gerr != nil {
+			return nil, gerr
 		}
 		if n, perr := strconv.Atoi(raw); perr == nil && n > 0 {
 			*dest = n
 		}
+	}
+	if out.GroupConsent, err = s.store.GroupConsent(ctx); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -208,14 +243,46 @@ func (s *RemoteShellService) UpdateSettings(ctx context.Context, in *models.Remo
 	if in.IdleTimeoutSeconds < 60 || in.IdleTimeoutSeconds > in.MaxSessionSeconds {
 		return shellError("invalid", "the idle timeout must be between 1 minute and the maximum session length")
 	}
+	// Settings saved by a console that predates the two request times
+	// keep the stored values.
+	current, err := s.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	if in.RequestLifetimeSeconds == 0 {
+		in.RequestLifetimeSeconds = current.RequestLifetimeSeconds
+	}
+	if in.GrantWindowSeconds == 0 {
+		in.GrantWindowSeconds = current.GrantWindowSeconds
+	}
+	if in.RequestLifetimeSeconds < 600 || in.RequestLifetimeSeconds > 7*86400 {
+		return shellError("invalid", "a request must wait between 10 minutes and 7 days")
+	}
+	if in.GrantWindowSeconds < 300 || in.GrantWindowSeconds > 86400 {
+		return shellError("invalid", "an approval must be usable for between 5 minutes and 24 hours")
+	}
+	seen := map[string]bool{}
+	for _, gc := range in.GroupConsent {
+		if gc.NodeGroupID == "" || seen[gc.NodeGroupID] || models.RemoteShellConsentRank(gc.Consent) == 0 {
+			return shellError("invalid", "every node group mode needs a node group, once, and a valid mode")
+		}
+		seen[gc.NodeGroupID] = true
+	}
 	values := map[string]string{
 		remoteShellKeyEnabled: strconv.FormatBool(in.Enabled),
 		remoteShellKeyConsent: in.Consent,
 		remoteShellKeyMax:     strconv.Itoa(in.MaxSessionSeconds),
 		remoteShellKeyIdle:    strconv.Itoa(in.IdleTimeoutSeconds),
+		remoteShellKeyRequest: strconv.Itoa(in.RequestLifetimeSeconds),
+		remoteShellKeyGrant:   strconv.Itoa(in.GrantWindowSeconds),
 	}
 	for key, value := range values {
 		if err := s.settings.Set(ctx, key, value); err != nil {
+			return err
+		}
+	}
+	if in.GroupConsent != nil {
+		if err := s.store.SetGroupConsent(ctx, in.GroupConsent); err != nil {
 			return err
 		}
 	}
@@ -225,16 +292,36 @@ func (s *RemoteShellService) UpdateSettings(ctx context.Context, in *models.Remo
 	return nil
 }
 
+// consentFor returns the mode the server asks for on a node: the most
+// restrictive mode of the node's groups that have one, otherwise the
+// server-wide mode.
+func consentFor(settings *models.RemoteShellSettings, node *models.Node) string {
+	consent := ""
+	for _, gc := range settings.GroupConsent {
+		for _, id := range node.NodeGroupIDs {
+			if id == gc.NodeGroupID {
+				consent = models.StricterRemoteShellConsent(consent, gc.Consent)
+			}
+		}
+	}
+	if consent == "" {
+		return settings.Consent
+	}
+	return consent
+}
+
 // ── Status ──────────────────────────────────────────────────────────────
 
-// Status tells whether a terminal can be opened on node now.
-func (s *RemoteShellService) Status(ctx context.Context, node *models.Node) (*models.RemoteShellStatus, error) {
+// Status tells whether the operator userID can open a terminal on node
+// now, and where their access request stands when the node's mode asks
+// its user.
+func (s *RemoteShellService) Status(ctx context.Context, node *models.Node, userID string) (*models.RemoteShellStatus, error) {
 	settings, err := s.Settings(ctx)
 	if err != nil {
 		return nil, err
 	}
 	st := &models.RemoteShellStatus{
-		Consent:            settings.Consent,
+		Consent:            consentFor(settings, node),
 		MaxSessionSeconds:  settings.MaxSessionSeconds,
 		IdleTimeoutSeconds: settings.IdleTimeoutSeconds,
 	}
@@ -259,12 +346,31 @@ func (s *RemoteShellService) Status(ctx context.Context, node *models.Node) (*mo
 	if !capability.Enabled {
 		return refuse("disabled_on_node", "The remote shell is disabled in the agent's configuration on this node.")
 	}
-	st.Consent = models.StricterRemoteShellConsent(settings.Consent, capability.MinConsent)
+	st.Consent = models.StricterRemoteShellConsent(st.Consent, capability.MinConsent)
+	st.NeedsApproval = models.RemoteShellNeedsApproval(st.Consent)
 	if capability.MaxDurationSeconds > 0 && capability.MaxDurationSeconds < st.MaxSessionSeconds {
 		st.MaxSessionSeconds = capability.MaxDurationSeconds
 	}
 	if st.IdleTimeoutSeconds > st.MaxSessionSeconds {
 		st.IdleTimeoutSeconds = st.MaxSessionSeconds
+	}
+	usable := !st.NeedsApproval
+	if st.NeedsApproval && userID != "" {
+		latest, lerr := s.store.LatestRequest(ctx, node.ID, userID)
+		if lerr != nil {
+			return nil, lerr
+		}
+		now := s.now()
+		if latest != nil && (latest.State == models.RemoteShellRequestPending || latest.State == models.RemoteShellRequestApproved ||
+			now.Sub(latest.CreatedAt) < remoteShellRequestHistory) {
+			st.Request = latest
+			usable = latest.Usable(now)
+			if latest.State == models.RemoteShellRequestDenied && latest.DecidedAt != nil {
+				if until := latest.DecidedAt.Add(remoteShellDenyCooldown); until.After(now) {
+					st.RetryAfter = &until
+				}
+			}
+		}
 	}
 	open, err := s.store.OpenForNode(ctx, node.ID)
 	if err != nil {
@@ -274,8 +380,8 @@ func (s *RemoteShellService) Status(ctx context.Context, node *models.Node) (*mo
 		st.ActiveSession = open
 		return refuse("busy", "Another remote shell session is open on this node.")
 	}
-	if models.RemoteShellNeedsApproval(st.Consent) {
-		return refuse("approval_unavailable", "This node asks for the user's approval, which this server cannot request yet. Use the notify or silent mode.")
+	if !usable {
+		return refuse("approval_required", "A user of this node has to allow the session.")
 	}
 	if node.StatusCached == models.NodeStatusOffline {
 		return refuse("offline", "The node is not connected.")
@@ -284,22 +390,296 @@ func (s *RemoteShellService) Status(ctx context.Context, node *models.Node) (*mo
 	return st, nil
 }
 
+// ── Access requests ─────────────────────────────────────────────────────
+
+func validShellReason(reason string) (string, error) {
+	reason = strings.TrimSpace(reason)
+	if n := utf8.RuneCountInString(reason); n < remoteShellReasonMin || n > remoteShellReasonMax || strings.ContainsAny(reason, "\x00\r\n") {
+		return "", shellError("invalid_reason", "the reason must be one line of %d to %d characters", remoteShellReasonMin, remoteShellReasonMax)
+	}
+	return reason, nil
+}
+
+// Request files an access request for a node whose mode asks its user.
+// The request waits until a user of the node answers, the operator
+// cancels it or it expires; the node need not be connected.
+func (s *RemoteShellService) Request(ctx context.Context, node *models.Node, actor RemoteShellActor, reason string) (*models.RemoteShellRequest, error) {
+	reason, err := validShellReason(reason)
+	if err != nil {
+		return nil, err
+	}
+	st, err := s.Status(ctx, node, actor.UserID)
+	if err != nil {
+		return nil, err
+	}
+	if !st.NeedsApproval {
+		if st.Available {
+			return nil, shellError("no_approval_needed", "this node needs no approval; open the terminal directly")
+		}
+		return nil, &RemoteShellError{Code: st.Code, Message: st.Message}
+	}
+	if st.Code != "approval_required" && st.Code != "busy" && st.Code != "offline" && st.Code != "" {
+		return nil, &RemoteShellError{Code: st.Code, Message: st.Message}
+	}
+	now := s.now()
+	if r := st.Request; r != nil && (r.State == models.RemoteShellRequestPending || r.Usable(now)) {
+		return nil, shellError("request_open", "you already have a request for this node")
+	}
+	if st.RetryAfter != nil {
+		return nil, shellError("denied_recently", "a user of this node denied your request; you can ask again at %s", st.RetryAfter.Format("15:04"))
+	}
+	open, err := s.store.OpenRequestsForNode(ctx, node.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(open) >= remoteShellOpenRequestsPerNode {
+		return nil, shellError("too_many_requests", "too many requests are waiting on this node")
+	}
+	s.mu.Lock()
+	allowed := s.allowRequestLocked(actor.UserID)
+	s.mu.Unlock()
+	if !allowed {
+		return nil, shellError("rate_limited", "too many remote shell requests; try again in a few minutes")
+	}
+	settings, err := s.Settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := newRemoteShellID()
+	if err != nil {
+		return nil, err
+	}
+	req := &models.RemoteShellRequest{
+		ID: id, NodeID: node.ID, NodeName: node.Name, UserID: actor.UserID, Username: actor.Username,
+		Reason: reason, Consent: st.Consent,
+		ExpiresAt: now.Add(time.Duration(settings.RequestLifetimeSeconds) * time.Second),
+	}
+	if err := s.store.CreateRequest(ctx, req); err != nil {
+		return nil, err
+	}
+	s.auditRequest(ctx, req, actor.IP, "remote_shell.access_requested", map[string]string{"consent": req.Consent})
+	// A node that is not connected gets the request when it connects.
+	s.sendAccess(req, settings, false)
+	return req, nil
+}
+
+// CancelRequest withdraws an operator's own open request and ends the
+// sessions opened under it.
+func (s *RemoteShellService) CancelRequest(ctx context.Context, id string, actor RemoteShellActor) error {
+	req, err := s.store.GetRequest(ctx, id)
+	if err != nil {
+		return err
+	}
+	if req == nil || req.UserID != actor.UserID {
+		return shellError("not_found", "no such request")
+	}
+	changed, err := s.store.DecideRequest(ctx, id,
+		[]string{models.RemoteShellRequestPending, models.RemoteShellRequestApproved}, models.RemoteShellRequestCancelled, "", nil)
+	if err != nil {
+		return err
+	}
+	if !changed {
+		return shellError("not_found", "the request is no longer open")
+	}
+	s.auditRequest(ctx, req, actor.IP, "remote_shell.access_cancelled", nil)
+	s.sendAccess(req, nil, true)
+	s.endSessionsOf(id, "revoked", "the request was cancelled")
+	return nil
+}
+
+// Decision records what the agent of nodeID reported about a request and
+// tells whether the request is still open.
+func (s *RemoteShellService) Decision(ctx context.Context, nodeID, requestID string, decision pb.RemoteShellDecision, user string) (bool, error) {
+	req, err := s.store.GetRequest(ctx, requestID)
+	if err != nil {
+		return false, err
+	}
+	if req == nil || req.NodeID != nodeID {
+		return false, nil
+	}
+	isOpen := req.State == models.RemoteShellRequestPending || req.State == models.RemoteShellRequestApproved
+	details := map[string]string{"node_user": user}
+	switch decision {
+	case pb.RemoteShellDecision_REMOTE_SHELL_DECISION_ALLOWED:
+		settings, serr := s.Settings(ctx)
+		if serr != nil {
+			return isOpen, serr
+		}
+		until := s.now().Add(time.Duration(settings.GrantWindowSeconds) * time.Second)
+		changed, derr := s.store.DecideRequest(ctx, requestID, []string{models.RemoteShellRequestPending},
+			models.RemoteShellRequestApproved, user, &until)
+		if derr != nil {
+			return isOpen, derr
+		}
+		if changed {
+			details["usable_until"] = until.UTC().Format(time.RFC3339)
+			s.auditRequest(ctx, req, "", "remote_shell.access_approved", details)
+			log.Printf("remote shell: request %s on %s by %s approved by %s", req.ID, req.NodeName, req.Username, user)
+		}
+		return isOpen, nil
+	case pb.RemoteShellDecision_REMOTE_SHELL_DECISION_DENIED, pb.RemoteShellDecision_REMOTE_SHELL_DECISION_WITHDRAWN:
+		state, action, message := models.RemoteShellRequestDenied, "remote_shell.access_denied", "a user of the node denied the request"
+		from := []string{models.RemoteShellRequestPending, models.RemoteShellRequestApproved}
+		if decision == pb.RemoteShellDecision_REMOTE_SHELL_DECISION_WITHDRAWN {
+			state, action, message = models.RemoteShellRequestWithdrawn, "remote_shell.access_withdrawn", "the user of the node withdrew the approval"
+			from = []string{models.RemoteShellRequestApproved}
+		}
+		changed, derr := s.store.DecideRequest(ctx, requestID, from, state, user, nil)
+		if derr != nil {
+			return isOpen, derr
+		}
+		if changed {
+			s.auditRequest(ctx, req, "", action, details)
+			log.Printf("remote shell: request %s on %s by %s: %s (%s)", req.ID, req.NodeName, req.Username, state, user)
+			s.endSessionsOf(requestID, "revoked", message)
+		}
+		return false, nil
+	case pb.RemoteShellDecision_REMOTE_SHELL_DECISION_WAITING_FOR_USER:
+		return isOpen, s.store.SetRequestWaiting(ctx, requestID, models.RemoteShellWaitingForUser, "")
+	case pb.RemoteShellDecision_REMOTE_SHELL_DECISION_CANNOT_ASK:
+		return isOpen, s.store.SetRequestWaiting(ctx, requestID, models.RemoteShellWaitingCannot, user)
+	case pb.RemoteShellDecision_REMOTE_SHELL_DECISION_SHOWN:
+		return isOpen, s.store.SetRequestWaiting(ctx, requestID, models.RemoteShellWaitingShown, user)
+	}
+	return isOpen, nil
+}
+
+// NodeConnected sends the open requests of a node to its agent, which
+// keeps them in memory only. Call it when the agent opens its policy
+// stream.
+func (s *RemoteShellService) NodeConnected(ctx context.Context, node *models.Node) {
+	open, err := s.store.OpenRequestsForNode(ctx, node.ID)
+	if err != nil {
+		log.Printf("remote shell: requests of %s: %v", node.Name, err)
+		return
+	}
+	if len(open) == 0 {
+		return
+	}
+	settings, err := s.Settings(ctx)
+	if err != nil {
+		log.Printf("remote shell: %v", err)
+		return
+	}
+	for _, req := range open {
+		s.sendAccess(req, settings, false)
+	}
+}
+
+// MyRequests returns an operator's open requests and those decided in
+// the last day, newest first.
+func (s *RemoteShellService) MyRequests(ctx context.Context, userID string) ([]*models.RemoteShellRequest, error) {
+	list, err := s.store.RequestsOfUser(ctx, userID, s.now().Add(-remoteShellRequestHistory))
+	if err != nil {
+		return nil, err
+	}
+	if list == nil {
+		list = []*models.RemoteShellRequest{}
+	}
+	return list, nil
+}
+
+// Sweep closes the requests whose time is up: unanswered ones past
+// their lifetime and approved ones past their grant.
+func (s *RemoteShellService) Sweep(ctx context.Context) {
+	lapsed, err := s.store.LapsedRequests(ctx, s.now())
+	if err != nil {
+		log.Printf("remote shell: expiring requests: %v", err)
+		return
+	}
+	for _, req := range lapsed {
+		wasPending := req.State == models.RemoteShellRequestPending
+		changed, derr := s.store.DecideRequest(ctx, req.ID, []string{req.State}, models.RemoteShellRequestExpired, "", nil)
+		if derr != nil {
+			log.Printf("remote shell: %v", derr)
+			continue
+		}
+		if !changed {
+			continue
+		}
+		if wasPending {
+			s.auditRequest(ctx, req, "", "remote_shell.access_expired", nil)
+		}
+		s.sendAccess(req, nil, true)
+	}
+}
+
+// RunSweeper calls Sweep every interval until ctx is done.
+func (s *RemoteShellService) RunSweeper(ctx context.Context, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			s.Sweep(ctx)
+		}
+	}
+}
+
+// sendAccess pushes a request, or its cancellation, to the node's agent.
+func (s *RemoteShellService) sendAccess(req *models.RemoteShellRequest, settings *models.RemoteShellSettings, cancelled bool) {
+	if s.sender == nil {
+		return
+	}
+	access := &pb.RemoteShellAccess{RequestId: req.ID, Cancelled: cancelled}
+	if !cancelled {
+		access.RequestedBy, access.Reason = req.Username, req.Reason
+		access.Consent = consentToProto(req.Consent)
+		access.ExpiresAt = timestamppb.New(req.ExpiresAt)
+		if settings != nil {
+			access.GrantWindowSeconds = int32(settings.GrantWindowSeconds) //nolint:gosec // bounded by UpdateSettings
+		}
+	}
+	s.sender.SendRemoteShellAccess(req.NodeName, access)
+}
+
+func (s *RemoteShellService) endSessionsOf(requestID, reason, message string) {
+	s.mu.Lock()
+	var relays []*ShellRelay
+	for _, r := range s.relays {
+		if r.session.RequestID == requestID {
+			relays = append(relays, r)
+		}
+	}
+	s.mu.Unlock()
+	for _, r := range relays {
+		r.End(reason, message)
+	}
+}
+
+func (s *RemoteShellService) auditRequest(ctx context.Context, req *models.RemoteShellRequest, ip, action string, extra map[string]string) {
+	session := &models.RemoteShellSession{
+		ID: "", NodeID: req.NodeID, NodeName: req.NodeName, UserID: req.UserID, Username: req.Username, Reason: req.Reason,
+	}
+	details := map[string]string{"request_id": req.ID}
+	for k, v := range extra {
+		details[k] = v
+	}
+	s.logAudit(ctx, session, ip, action, details)
+}
+
 // ── Sessions ────────────────────────────────────────────────────────────
 
 // Start records a session, asks the node's agent to open it and returns
 // it in the starting state. The caller attaches the operator's browser
 // with AttachBrowser.
 func (s *RemoteShellService) Start(ctx context.Context, node *models.Node, actor RemoteShellActor, reason string, cols, rows uint32) (*models.RemoteShellSession, error) {
-	reason = strings.TrimSpace(reason)
-	if n := utf8.RuneCountInString(reason); n < remoteShellReasonMin || n > remoteShellReasonMax || strings.ContainsAny(reason, "\x00\r\n") {
-		return nil, shellError("invalid_reason", "the reason must be one line of %d to %d characters", remoteShellReasonMin, remoteShellReasonMax)
-	}
-	st, err := s.Status(ctx, node)
+	st, err := s.Status(ctx, node, actor.UserID)
 	if err != nil {
 		return nil, err
 	}
 	if !st.Available {
 		return nil, &RemoteShellError{Code: st.Code, Message: st.Message}
+	}
+	requestID := ""
+	if st.NeedsApproval {
+		// The session runs under the request the user of the node
+		// allowed, with the reason that user was shown.
+		requestID, reason = st.Request.ID, st.Request.Reason
+	} else if reason, err = validShellReason(reason); err != nil {
+		return nil, err
 	}
 	id, err := newRemoteShellID()
 	if err != nil {
@@ -307,7 +687,7 @@ func (s *RemoteShellService) Start(ctx context.Context, node *models.Node, actor
 	}
 	session := &models.RemoteShellSession{
 		ID: id, NodeID: node.ID, NodeName: node.Name, UserID: actor.UserID, Username: actor.Username,
-		Reason: reason, Consent: st.Consent,
+		Reason: reason, Consent: st.Consent, RequestID: requestID,
 	}
 	relay := &ShellRelay{
 		svc:          s,
@@ -363,6 +743,7 @@ func (s *RemoteShellService) Start(ctx context.Context, node *models.Node, actor
 		IdleTimeoutSeconds: int32(st.IdleTimeoutSeconds), //nolint:gosec // bounded by UpdateSettings
 		Cols:               cols,
 		Rows:               rows,
+		RequestId:          requestID,
 	})
 	if !sent {
 		relay.End("not_connected", "the agent is not connected")
@@ -488,6 +869,11 @@ func (s *RemoteShellService) finish(r *ShellRelay) {
 		log.Printf("remote shell: %v", err)
 	}
 	s.forget(r.session.ID)
+	if r.session.RequestID != "" && reason == "refused:not_approved" {
+		// The agent no longer remembers the approval (it restarted); its
+		// user is asked again.
+		s.reopenRequest(ctx, r.session.RequestID)
+	}
 	details := map[string]string{
 		"end_reason": reason,
 		"bytes_in":   strconv.FormatInt(in, 10),
@@ -503,6 +889,22 @@ func (s *RemoteShellService) finish(r *ShellRelay) {
 	log.Printf("remote shell: session %s on %s by %s ended: %s", r.session.ID, r.session.NodeName, r.session.Username, reason)
 }
 
+func (s *RemoteShellService) reopenRequest(ctx context.Context, id string) {
+	if err := s.store.ReopenRequest(ctx, id); err != nil {
+		log.Printf("remote shell: %v", err)
+		return
+	}
+	req, err := s.store.GetRequest(ctx, id)
+	if err != nil || req == nil || req.State != models.RemoteShellRequestPending {
+		return
+	}
+	settings, err := s.Settings(ctx)
+	if err != nil {
+		return
+	}
+	s.sendAccess(req, settings, false)
+}
+
 func (s *RemoteShellService) auditEvent(ctx context.Context, r *ShellRelay, action string, extra map[string]string) {
 	s.logAudit(ctx, &r.session, r.actorIP, action, extra)
 }
@@ -512,9 +914,14 @@ func (s *RemoteShellService) logAudit(ctx context.Context, session *models.Remot
 		return
 	}
 	details := map[string]string{
-		"node":       session.NodeName,
-		"session_id": session.ID,
-		"reason":     session.Reason,
+		"node":   session.NodeName,
+		"reason": session.Reason,
+	}
+	if session.ID != "" {
+		details["session_id"] = session.ID
+	}
+	if session.RequestID != "" {
+		details["request_id"] = session.RequestID
 	}
 	for k, v := range extra {
 		details[k] = v

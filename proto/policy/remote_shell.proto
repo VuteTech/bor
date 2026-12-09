@@ -4,6 +4,8 @@ package bor.policy.v1;
 
 option go_package = "github.com/VuteTech/Bor/server/pkg/grpc/policy;policy";
 
+import "google/protobuf/timestamp.proto";
+
 // RemoteShellConsent says what the person at the node experiences when an
 // operator opens a terminal on it. The values are ordered from the least
 // to the most restrictive; the stricter of what the server asks and what
@@ -40,6 +42,66 @@ message RemoteShellStart {
   // Initial terminal size.
   uint32 cols = 7;
   uint32 rows = 8;
+  // The access request the session runs under, when the consent needs
+  // the user's approval. The agent starts the session only if it saw the
+  // user allow this request.
+  string request_id = 9;
+}
+
+// RemoteShellAccess is the server-to-agent command carried by a
+// PolicyUpdate of type REMOTE_SHELL_ACCESS: ask the user of the node to
+// allow a terminal session, or take such a request back. The agent
+// answers with ReportRemoteShellDecision. The server sends the open
+// requests of a node again whenever its agent connects, so the agent
+// keeps them in memory only.
+message RemoteShellAccess {
+  // Server-generated, random.
+  string request_id = 1;
+  // The request is gone: the operator withdrew it, it expired or its
+  // approval ran out. The agent closes what it shows for it.
+  bool cancelled = 2;
+  // The operator's name and stated reason, shown to the user.
+  string requested_by = 3;
+  string reason = 4;
+  // What the server asks for; the node may tighten it.
+  RemoteShellConsent consent = 5;
+  // When an unanswered request lapses.
+  google.protobuf.Timestamp expires_at = 6;
+  // How long the operator may connect once the user allowed it.
+  int32 grant_window_seconds = 7;
+}
+
+// RemoteShellDecision is what an agent reports about an access request.
+enum RemoteShellDecision {
+  REMOTE_SHELL_DECISION_UNSPECIFIED = 0;
+  // A user allowed the request.
+  REMOTE_SHELL_DECISION_ALLOWED = 1;
+  // A user denied the request.
+  REMOTE_SHELL_DECISION_DENIED = 2;
+  // A user took back an approval; a running session has been ended.
+  REMOTE_SHELL_DECISION_WITHDRAWN = 3;
+  // No answer yet: nobody is logged in to a desktop, or the screen is
+  // locked. The request stays open.
+  REMOTE_SHELL_DECISION_WAITING_FOR_USER = 4;
+  // No answer yet: a user is logged in, but their desktop cannot show
+  // the request. The request stays open.
+  REMOTE_SHELL_DECISION_CANNOT_ASK = 5;
+  // No answer yet: the request is on a user's screen.
+  REMOTE_SHELL_DECISION_SHOWN = 6;
+}
+
+message ReportRemoteShellDecisionRequest {
+  string client_id = 1;
+  string request_id = 2;
+  RemoteShellDecision decision = 3;
+  // The login name of the user who answered or is being asked.
+  string user = 4;
+}
+
+message ReportRemoteShellDecisionResponse {
+  // False when the server no longer knows the request as open; the agent
+  // drops it.
+  bool open = 1;
 }
 
 // RemoteShellCapability is what a node reports about its remote shell
@@ -73,8 +135,8 @@ message RemoteShellHello {
 
 // RemoteShellRefused ends a session before a shell was started.
 message RemoteShellRefused {
-  // Machine-readable cause: "disabled_on_node", "consent_unavailable",
-  // "busy", "start_failed".
+  // Machine-readable cause: "disabled_on_node", "not_approved", "busy",
+  // "start_failed".
   string code = 1;
   string message = 2;
 }
@@ -89,7 +151,7 @@ message RemoteShellStarted {
 message RemoteShellExit {
   int32 exit_code = 1;
   // Machine-readable cause: "shell_exited", "idle_timeout",
-  // "max_duration", "closed", "agent_stopping".
+  // "max_duration", "closed", "user_ended", "agent_stopping".
   string reason = 2;
 }
 

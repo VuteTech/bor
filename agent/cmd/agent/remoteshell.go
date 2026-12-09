@@ -6,36 +6,43 @@ package main
 
 import (
 	"context"
-	"fmt"
-	"html"
+	"errors"
 	"log"
 	"sync"
+	"sync/atomic"
 
 	"github.com/VuteTech/Bor/agent/internal/config"
 	"github.com/VuteTech/Bor/agent/internal/logind"
-	"github.com/VuteTech/Bor/agent/internal/notify"
 	"github.com/VuteTech/Bor/agent/internal/policyclient"
 	"github.com/VuteTech/Bor/agent/internal/remoteshell"
-	"github.com/VuteTech/Bor/agent/internal/updates"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 )
 
-const remoteShellAppName = "Bor Remote Access"
-
 var (
-	remoteShellMu     sync.Mutex
-	remoteShellRunner *remoteshell.Runner
+	remoteShellMu      sync.Mutex
+	remoteShellRunner  *remoteshell.Runner
+	remoteShellConsent *remoteshell.Consent
+	// remoteShellClient is the client the answers of the users are
+	// reported through.
+	remoteShellClient atomic.Pointer[policyclient.Client]
 )
 
-// initRemoteShell builds the session runner from the node's configuration,
-// once: the runner knows whether a session is open and must outlive a
-// reconnect of the policy stream.
+// initRemoteShell builds the session runner and the approval keeper from
+// the node's configuration, once: they know whether a session is open and
+// what the users allowed, and must outlive a reconnect of the policy
+// stream.
 // An unreadable min_consent is treated as the strictest value: a typing
 // mistake must not open the node further than its administrator meant.
-func initRemoteShell(cfg *config.Config) {
+func initRemoteShell(ctx context.Context, client *policyclient.Client, cfg *config.Config) {
+	remoteShellClient.Store(client)
 	remoteShellMu.Lock()
 	defer remoteShellMu.Unlock()
 	if remoteShellRunner != nil {
+		// Reconnected: a server that restarted has to hear again why the
+		// open requests are waiting.
+		if remoteShellConsent != nil {
+			remoteShellConsent.Reset()
+		}
 		return
 	}
 	minConsent, ok := remoteshell.ParseConsent(cfg.RemoteShell.MinConsent)
@@ -47,13 +54,59 @@ func initRemoteShell(cfg *config.Config) {
 	if maxDuration < 0 {
 		maxDuration = 0
 	}
-	remoteShellRunner = remoteshell.NewRunner(remoteshell.Options{
+	opts := remoteshell.Options{
 		Enabled:     cfg.RemoteShell.Enabled,
 		MinConsent:  minConsent,
 		MaxDuration: maxDuration,
 		Start:       remoteshell.StartRootShell,
-		Notify:      notifyRemoteShell,
-	})
+	}
+	if mgr := logind.New(); cfg.RemoteShell.Enabled && mgr.Available() {
+		consent := remoteshell.NewConsent(remoteshell.ConsentOptions{
+			Desktop:    &remoteshell.SystemDesktop{Logind: mgr},
+			Report:     reportRemoteShellDecision,
+			MinConsent: minConsent,
+		})
+		remoteShellConsent = consent
+		opts.Approved = consent.Approved
+		opts.Session = consent.SessionStarted
+		go consent.Run(ctx)
+		// A request shows up the moment a user unlocks the screen.
+		go logind.WatchLockChanges(ctx, consent.Kick)
+	}
+	remoteShellRunner = remoteshell.NewRunner(opts)
+}
+
+func reportRemoteShellDecision(ctx context.Context, requestID string, decision pb.RemoteShellDecision, user string) (bool, error) {
+	client := remoteShellClient.Load()
+	if client == nil {
+		return false, errors.New("not connected")
+	}
+	return client.ReportRemoteShellDecision(ctx, requestID, decision, user)
+}
+
+// handleRemoteShellAccess takes a request for the user's approval, or
+// its withdrawal. A node without a desktop login service cannot ask
+// anybody; the request then waits on the server until it expires.
+func handleRemoteShellAccess(access *pb.RemoteShellAccess) {
+	remoteShellMu.Lock()
+	consent := remoteShellConsent
+	remoteShellMu.Unlock()
+	if consent == nil {
+		if access.GetCancelled() {
+			return
+		}
+		log.Printf("remote shell: %q asks for access (reason: %q), but this node has no desktop login service to ask a user through",
+			access.GetRequestedBy(), access.GetReason())
+		// Tell the server, so the operator sees what the request waits for.
+		go func() {
+			if _, err := reportRemoteShellDecision(context.Background(), access.GetRequestId(),
+				pb.RemoteShellDecision_REMOTE_SHELL_DECISION_WAITING_FOR_USER, ""); err != nil {
+				log.Printf("remote shell: %v", err)
+			}
+		}()
+		return
+	}
+	consent.Handle(access)
 }
 
 func currentRemoteShellRunner() *remoteshell.Runner {
@@ -87,50 +140,4 @@ func runRemoteShell(ctx context.Context, client *policyclient.Client, _ *config.
 	}
 	defer closeConn()
 	runner.Run(sctx, start, stream)
-}
-
-// notifyRemoteShell tells every logged-in graphical user that an
-// administrator has a terminal open on the node, and replaces the notice
-// when the session ends. The operator's name and reason come from the
-// server and are shown as text, never as markup.
-func notifyRemoteShell(start *pb.RemoteShellStart) func() {
-	mgr := logind.New()
-	if !mgr.Available() {
-		return nil
-	}
-	who := html.EscapeString(start.GetRequestedBy())
-	body := fmt.Sprintf("Administrator %s has opened a remote terminal on this computer.", who)
-	if reason := html.EscapeString(start.GetReason()); reason != "" {
-		body += " Reason: " + reason
-	}
-	type shown struct {
-		session updates.UserSession
-		id      uint32
-	}
-	var notices []shown
-	for _, s := range updates.Sessions(mgr) {
-		if !s.Graphical {
-			continue
-		}
-		id, err := notify.SendAlert(&notify.AlertTarget{
-			UID: s.UID, GID: s.GID, User: s.User, AppName: remoteShellAppName,
-			Summary: "Remote support session in progress", Body: body, Critical: true,
-		})
-		if err != nil {
-			log.Printf("remote shell: notifying %s: %v", s.User, err)
-			continue
-		}
-		notices = append(notices, shown{s, id})
-	}
-	return func() {
-		for _, n := range notices {
-			if _, err := notify.SendAlert(&notify.AlertTarget{
-				UID: n.session.UID, GID: n.session.GID, User: n.session.User, AppName: remoteShellAppName,
-				Summary: "Remote support session ended", Body: fmt.Sprintf("The remote terminal of administrator %s is closed.", who),
-				ReplaceID: n.id, TimeoutMS: 10000,
-			}); err != nil {
-				log.Printf("remote shell: notifying %s: %v", n.session.User, err)
-			}
-		}
-	}
 }

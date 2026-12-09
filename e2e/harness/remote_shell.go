@@ -35,9 +35,42 @@ func (a *API) SetRemoteShell(ctx context.Context, enabled bool, consent string) 
 
 // RemoteShellStatus tells whether a terminal can be opened on a node.
 type RemoteShellStatus struct {
-	Available bool   `json:"available"`
-	Code      string `json:"code"`
-	Consent   string `json:"consent"`
+	Available     bool                `json:"available"`
+	Code          string              `json:"code"`
+	Consent       string              `json:"consent"`
+	NeedsApproval bool                `json:"needs_approval"`
+	Request       *RemoteShellRequest `json:"request"`
+}
+
+// RemoteShellRequest is an operator's request for access that a user of
+// the node has to allow.
+type RemoteShellRequest struct {
+	ID      string `json:"id"`
+	State   string `json:"state"`
+	Reason  string `json:"reason"`
+	Waiting string `json:"waiting"`
+}
+
+// RequestRemoteShell files an access request for a node whose mode asks
+// its user.
+func (a *API) RequestRemoteShell(ctx context.Context, nodeID, reason string) (*RemoteShellRequest, error) {
+	var out RemoteShellRequest
+	err := a.Do(ctx, http.MethodPost, "/api/v1/nodes/"+nodeID+"/remote-shell/requests", map[string]string{"reason": reason}, &out)
+	return &out, err
+}
+
+// CancelRemoteShellRequest withdraws the caller's own request.
+func (a *API) CancelRemoteShellRequest(ctx context.Context, requestID string) error {
+	return a.Do(ctx, http.MethodDelete, "/api/v1/remote-shell/requests/"+requestID, nil, nil)
+}
+
+// MyRemoteShellRequests lists the caller's open and recent requests.
+func (a *API) MyRemoteShellRequests(ctx context.Context) ([]RemoteShellRequest, error) {
+	var out struct {
+		Requests []RemoteShellRequest `json:"requests"`
+	}
+	err := a.Do(ctx, http.MethodGet, "/api/v1/remote-shell/requests", nil, &out)
+	return out.Requests, err
 }
 
 // RemoteShellStatus returns the remote shell state of a node.

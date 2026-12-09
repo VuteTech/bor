@@ -16,6 +16,13 @@ root password of every node it covers.
 
 ## How a session works
 
+What you do depends on the mode chosen for the node
+([below](#what-the-user-of-the-node-experiences)). In the two modes that
+**ask the user**, you first file a request and connect after a user of
+the node allowed it; see
+[Asking the user](#asking-the-user). In the two modes that **start at
+once**:
+
 1. Open the node page and select the **Shell** tab. The tab is shown to
    holders of `remote_shell:connect`.
 2. Type a **reason** (5 to 200 characters). It is recorded with the
@@ -33,6 +40,8 @@ page.
 
 A session also ends when:
 
+- a user of the node selects **End session** on the notice, or withdraws
+  their approval,
 - nothing was typed for the idle time (15 minutes unless changed),
 - the longest session length is reached (60 minutes unless changed),
 - the remote shell is switched off, or you lose the permission,
@@ -51,20 +60,91 @@ node when it is taken.
 
 | Mode | What happens on the node |
 |---|---|
-| **Ask the user** | A logged-in user has to allow the session first. This is the default. |
-| **Ask the user, confirmed with their password** | As above, and the user confirms with their own password. |
-| **Start at once and show a notice** | The session starts immediately. Every user logged in to a desktop sees a notification with your name and the reason for as long as the session runs, and another one when it ends. |
+| **Ask the user** | A user logged in to the desktop of the node has to allow your request first. This is the default. |
+| **Ask the user, confirmed with their password** | As above, and the user confirms by authenticating in the desktop's own dialog: password, fingerprint or whatever the node uses. |
+| **Start at once and show a notice** | The session starts immediately. Every user logged in to a desktop sees a notification with your name and the reason for as long as the session runs, with an **End session** button, and another one when it ends. |
 | **Start at once, nothing shown** | The session starts immediately and nothing is shown. Use it for unattended machines such as kiosks, and only where your rules allow it. |
 
-!!! warning "Asking the user is not available yet"
-    The two modes that ask the user are not implemented in this version.
-    While one of them is selected, no session can be opened and the Shell
-    tab says so. To use the remote shell now, select one of the modes that
-    start at once.
+Node groups can use another mode than the rest of the fleet, for example
+nothing shown on the kiosks or a password on the workstations of one
+department: add them under **Node groups with another mode** in
+**Settings -> Remote Access**. A node in several such groups gets the
+most restrictive of their modes; a node in none of them uses the
+server-wide mode.
 
 A node can demand a stricter mode than the server, or refuse sessions
 altogether, in its agent configuration. The stricter of the two applies;
 see [Agent configuration](../configuration/agent.md#remote_shell).
+
+## Asking the user
+
+In the modes that ask the user, a request and the session are two steps,
+and they can be hours apart.
+
+1. On the **Shell** tab, type a reason and select **Ask the user**. No
+   re-authentication is needed for the request itself.
+2. The request appears on the desktop of the node as a notification:
+   "Administrator *name* asks to open a terminal on this computer", with
+   your reason and the buttons **Allow** and **Deny**. In the password
+   mode the buttons are **Review** and **Deny**, and **Review** opens
+   the desktop's authentication dialog.
+3. The Shell tab shows where the request stands: on a user's screen,
+   waiting for somebody to log in or unlock the screen, or waiting for
+   the node to connect.
+4. When the user allowed it, select **Open terminal** and confirm who
+   you are. The session carries the reason the user was shown.
+
+**A request waits for a person.** If nobody is logged in, the screen is
+locked or the node is switched off, the request waits: it is shown when
+a user unlocks the screen or logs in, and it is sent to the node again
+when its agent connects. A request made in the evening can be answered
+the next morning. It lapses after the request lifetime (24 hours unless
+changed) if nobody answers.
+
+**You are told when it is answered.** Holders of `remote_shell:connect`
+with a request get a **Remote access** menu at the top of the console.
+It counts the approvals you can use, lists your requests of the last day
+with a link to each node, and a message appears in the console when a
+user allows or denies a request while you are signed in. After the next
+sign-in the menu shows what happened in the meantime.
+
+**An approval lasts for a while.** After **Allow** you may connect for
+the approval time (4 hours unless changed), more than once. The user
+keeps a notice "Remote support approved until ..." with the button
+**Withdraw approval**, which ends the approval and a running session at
+once. While a session runs the notice also offers **End session**, which
+ends the session and leaves the approval in place.
+
+Other details:
+
+- Dismissing the notification is not an answer. It comes back when the
+  screen is unlocked the next time, and after 30 minutes otherwise.
+- With several users logged in to desktops of one node, each sees the
+  request; the first answer counts.
+- After a **Deny** you can ask again 15 minutes later.
+- **Cancel request** on the Shell tab takes a request back, and
+  **Give the approval back** ends an approval you no longer need. Both
+  remove the notice from the user's screen.
+- If the agent on the node restarts while an approval is in use, it asks
+  the user again.
+- A node without a desktop login (a server, a headless machine) has
+  nobody to ask, and a request for it waits until it lapses. Put such
+  nodes in a node group with a mode that starts at once.
+- The desktop needs a notification service that can show buttons (GNOME
+  and KDE Plasma do) and, for the password mode, a polkit authentication
+  agent, which both bring along. Where the desktop of the logged-in user
+  cannot show the request, the Shell tab says so.
+- A [Polkit policy](../policy-types/polkit.md) cannot answer in the
+  user's place: rules for the actions under `dev.getbor.agent.` are
+  refused, and broader rules do not reach them.
+
+!!! note "What the approval protects"
+    The approval protects the person at the machine from an
+    administrator connecting unseen. It does not protect against
+    malicious software already running in that person's own desktop
+    session, which could press the button for them. The password mode
+    closes that gap, because the authentication dialog cannot be answered
+    by another program.
 
 ## What is recorded
 
@@ -73,6 +153,12 @@ operator, the node, the reason and the mode:
 
 | Event | When |
 |---|---|
+| `remote_shell.access_requested` | An operator asked a user of the node for access. |
+| `remote_shell.access_approved` | A user of the node allowed the request. The event names that user and until when the approval can be used. |
+| `remote_shell.access_denied` | A user of the node denied the request. |
+| `remote_shell.access_withdrawn` | The user took the approval back. |
+| `remote_shell.access_cancelled` | The operator took the request or the approval back. |
+| `remote_shell.access_expired` | Nobody answered within the request lifetime. |
 | `remote_shell.requested` | An operator asked for a session. |
 | `remote_shell.started` | The node started the shell. |
 | `remote_shell.ended` | The session ended, with the cause, its length and the number of bytes in each direction. |
@@ -137,7 +223,9 @@ the permission has to cover **every** group the node is in.
 | The remote shell is disabled on this server | `remote_shell.enabled` is `false` in the server configuration. |
 | This node does not support the remote shell | The agent on the node is older than this feature, or has not reported since it was upgraded. |
 | The remote shell is disabled on this node | `remote_shell.enabled` is `false` in the agent configuration. |
-| This node requires the user's approval | The server setting or the node's `min_consent` asks for a mode that is not available yet. |
+| Waiting for a user to log in to the desktop of the node, or to unlock its screen | Nobody can see the request right now. It is shown as soon as somebody can. |
+| The desktop of *user* cannot show an approval request | The notification service of that desktop has no buttons, `systemd-stdio-bridge` is missing on the node, or, in the password mode, no polkit authentication agent runs in the session. |
+| The session ends with "the node has no approval on record" | The agent restarted since the user allowed the request. The user is asked again. |
 | The node is not connected | The agent is offline. |
 | A session is already open on this node | Wait for it to end; the tab names the operator. |
 | Re-authentication fails with "enroll MFA" | The server requires a second factor for privileged actions and your account has none. Set one up under **Account security**. |

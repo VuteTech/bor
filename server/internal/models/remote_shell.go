@@ -26,6 +26,23 @@ const (
 	RemoteShellStateEnded    = "ended"
 )
 
+// States of a remote shell access request.
+const (
+	RemoteShellRequestPending   = "pending"
+	RemoteShellRequestApproved  = "approved"
+	RemoteShellRequestDenied    = "denied"
+	RemoteShellRequestCancelled = "cancelled"
+	RemoteShellRequestExpired   = "expired"
+	RemoteShellRequestWithdrawn = "withdrawn"
+)
+
+// Why a pending request has no answer yet.
+const (
+	RemoteShellWaitingForUser = "waiting_for_user"
+	RemoteShellWaitingCannot  = "cannot_ask"
+	RemoteShellWaitingShown   = "shown"
+)
+
 // RemoteShellConsentRank orders the consent modes; 0 means unknown.
 func RemoteShellConsentRank(consent string) int {
 	switch consent {
@@ -61,9 +78,50 @@ type RemoteShellSettings struct {
 	Consent            string `json:"consent"`
 	MaxSessionSeconds  int    `json:"max_session_seconds"`
 	IdleTimeoutSeconds int    `json:"idle_timeout_seconds"`
+	// RequestLifetimeSeconds is how long an unanswered access request
+	// waits for the user of the node.
+	RequestLifetimeSeconds int `json:"request_lifetime_seconds"`
+	// GrantWindowSeconds is how long the operator may connect after the
+	// user allowed a request.
+	GrantWindowSeconds int `json:"grant_window_seconds"`
+	// GroupConsent are the node groups that use another mode than
+	// Consent. A node in several of them gets the most restrictive.
+	GroupConsent []RemoteShellGroupConsent `json:"group_consent"`
 	// DisabledByConfig is true when the server configuration switches the
 	// feature off; the other fields then have no effect. Read-only.
 	DisabledByConfig bool `json:"disabled_by_config"`
+}
+
+// RemoteShellGroupConsent is the mode of one node group.
+type RemoteShellGroupConsent struct {
+	NodeGroupID   string `json:"node_group_id"`
+	NodeGroupName string `json:"node_group_name,omitempty"`
+	Consent       string `json:"consent"`
+}
+
+// RemoteShellRequest is an operator's request for access to a node that
+// a user of the node has to allow.
+type RemoteShellRequest struct {
+	ID          string     `json:"id"`
+	NodeID      string     `json:"node_id,omitempty"`
+	NodeName    string     `json:"node_name"`
+	UserID      string     `json:"user_id,omitempty"`
+	Username    string     `json:"username"`
+	Reason      string     `json:"reason"`
+	Consent     string     `json:"consent"`
+	State       string     `json:"state"`
+	Approver    string     `json:"approver,omitempty"`
+	Waiting     string     `json:"waiting,omitempty"`
+	WaitingUser string     `json:"waiting_user,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+	ExpiresAt   time.Time  `json:"expires_at"`
+	DecidedAt   *time.Time `json:"decided_at,omitempty"`
+	GrantUntil  *time.Time `json:"grant_until,omitempty"`
+}
+
+// Usable reports whether the request allows a connection at now.
+func (r *RemoteShellRequest) Usable(now time.Time) bool {
+	return r.State == RemoteShellRequestApproved && r.GrantUntil != nil && now.Before(*r.GrantUntil)
 }
 
 // RemoteShellCapability is what a node reported about its remote shell
@@ -77,6 +135,7 @@ type RemoteShellCapability struct {
 // RemoteShellSession is one terminal session, from the request to its end.
 type RemoteShellSession struct {
 	ID             string     `json:"id"`
+	RequestID      string     `json:"request_id,omitempty"`
 	NodeID         string     `json:"node_id,omitempty"`
 	NodeName       string     `json:"node_name"`
 	UserID         string     `json:"user_id,omitempty"`
@@ -100,8 +159,8 @@ type RemoteShellSession struct {
 type RemoteShellStatus struct {
 	Available bool `json:"available"`
 	// Code names the cause when Available is false: "disabled_by_config",
-	// "disabled", "unsupported", "disabled_on_node", "offline",
-	// "approval_unavailable", "busy".
+	// "disabled", "unsupported", "disabled_on_node", "offline", "busy",
+	// "approval_required" (file a request, or wait for its answer).
 	Code    string `json:"code,omitempty"`
 	Message string `json:"message,omitempty"`
 	// Consent is the mode that would apply: the stricter of the server
@@ -109,6 +168,14 @@ type RemoteShellStatus struct {
 	Consent            string `json:"consent"`
 	MaxSessionSeconds  int    `json:"max_session_seconds"`
 	IdleTimeoutSeconds int    `json:"idle_timeout_seconds"`
+	// NeedsApproval is true when Consent asks the user of the node.
+	NeedsApproval bool `json:"needs_approval"`
+	// Request is the caller's latest access request for the node, when
+	// NeedsApproval; it tells the tab what to show.
+	Request *RemoteShellRequest `json:"request,omitempty"`
+	// RetryAfter is when the caller may file a new request after a user
+	// of the node denied one.
+	RetryAfter *time.Time `json:"retry_after,omitempty"`
 	// ActiveSession is the session that currently runs on the node.
 	ActiveSession *RemoteShellSession `json:"active_session,omitempty"`
 }

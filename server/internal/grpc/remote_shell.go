@@ -24,6 +24,8 @@ const maxRemoteShellOutput = 64 * 1024
 // node (services.RemoteShellService implements it).
 type remoteShellRelays interface {
 	AttachAgent(sessionID, nodeName string) (*services.ShellRelay, error)
+	Decision(ctx context.Context, nodeID, requestID string, decision pb.RemoteShellDecision, user string) (bool, error)
+	NodeConnected(ctx context.Context, node *models.Node)
 }
 
 // WithRemoteShell enables the RemoteShell stream.
@@ -138,4 +140,25 @@ func receiveRemoteShell(ctx context.Context, stream pb.PolicyService_RemoteShell
 			return
 		}
 	}
+}
+
+// ReportRemoteShellDecision records what the user of a node answered to
+// an access request, or why nobody could be asked yet.
+func (s *PolicyServer) ReportRemoteShellDecision(ctx context.Context, req *pb.ReportRemoteShellDecisionRequest) (*pb.ReportRemoteShellDecisionResponse, error) {
+	if s.remoteShell == nil {
+		return nil, status.Errorf(codes.Unimplemented, "remote shell is not available")
+	}
+	node, err := s.resolveNode(ctx, req.GetClientId())
+	if err != nil {
+		return nil, err
+	}
+	requestID := req.GetRequestId()
+	if len(requestID) != 32 {
+		return nil, status.Errorf(codes.InvalidArgument, "request_id is malformed")
+	}
+	open, err := s.remoteShell.Decision(ctx, node.ID, requestID, req.GetDecision(), cleanString(req.GetUser(), 64))
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to record the decision")
+	}
+	return &pb.ReportRemoteShellDecisionResponse{Open: open}, nil
 }

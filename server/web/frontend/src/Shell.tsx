@@ -48,6 +48,7 @@ import { setPermissions, clearPermissions, hasPermission, hasFeature, FEATURE_CO
 import { onSessionExpired } from "./apiClient/session";
 import { PageHeader } from "./components/PageHeader";
 import { DeployAgentProvider, DeployAgentMastheadButton } from "./components/DeployAgentModal";
+import { RemoteAccessIndicator } from "./components/RemoteAccessIndicator";
 import { LoginPage } from "./views/LoginPage";
 import { AccountModal } from "./views/Settings/AccountModal";
 import { MFARequiredGate } from "./views/MFARequiredGate";
@@ -373,6 +374,7 @@ export const Shell: React.FC = () => {
         <Toolbar id="masthead-toolbar" isFullHeight isStatic>
           <ToolbarContent>
             <ToolbarItem align={{ default: "alignEnd" }} style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
+              {hasPermission("remote_shell:connect") && <RemoteAccessIndicator />}
               <DeployAgentMastheadButton />
               <Tooltip
                 content={isHighContrast ? "High contrast on (click to disable)" : "High contrast off (click to enable)"}

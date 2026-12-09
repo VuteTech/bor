@@ -138,6 +138,60 @@ func TestRemoteShell(t *testing.T) {
 		}
 	})
 
+	// The node of the test has no desktop, so nobody can answer: the
+	// request waits, a session cannot start, and the operator can take
+	// the request back.
+	t.Run("the approval mode waits for a user", func(t *testing.T) {
+		if serr := stack.API.SetRemoteShell(ctx, true, "approval"); serr != nil {
+			t.Fatalf("switch to approval: %v", serr)
+		}
+		st, serr := stack.API.RemoteShellStatus(ctx, node.ID)
+		if serr != nil || st.Available || st.Code != "approval_required" || !st.NeedsApproval {
+			t.Fatalf("status = %+v, %v; want approval_required", st, serr)
+		}
+		token, serr := stack.API.StepUp(ctx, "remote_shell", stack.AdminPassword())
+		if serr != nil {
+			t.Fatalf("step-up: %v", serr)
+		}
+		_, serr = stack.API.StartRemoteShell(ctx, node.ID, "end-to-end test", token)
+		var apiErr *harness.APIError
+		if !errors.As(serr, &apiErr) || apiErr.Status != http.StatusConflict || !strings.Contains(apiErr.Body, `"approval_required"`) {
+			t.Fatalf("start without an approval = %v, want 409 approval_required", serr)
+		}
+
+		req, serr := stack.API.RequestRemoteShell(ctx, node.ID, "end-to-end request")
+		if serr != nil || req.State != "pending" {
+			t.Fatalf("request = %+v, %v; want pending", req, serr)
+		}
+		if _, rerr := stack.API.RequestRemoteShell(ctx, node.ID, "a second request"); !errors.As(rerr, &apiErr) || !strings.Contains(apiErr.Body, `"request_open"`) {
+			t.Fatalf("second request = %v, want request_open", rerr)
+		}
+		// The agent received it and said what it waits for.
+		deadline := time.Now().Add(time.Minute)
+		for {
+			st, serr = stack.API.RemoteShellStatus(ctx, node.ID)
+			if serr == nil && st.Request != nil && st.Request.ID == req.ID && st.Request.State == "pending" && st.Request.Waiting == "waiting_for_user" {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("status = %+v (request %+v), %v; want the request waiting for a user\n%s", st, st.Request, serr, tail(agent.Log(ctx), 20))
+			}
+			time.Sleep(time.Second)
+		}
+		mine, serr := stack.API.MyRemoteShellRequests(ctx)
+		if serr != nil || len(mine) != 1 || mine[0].ID != req.ID {
+			t.Fatalf("my requests = %+v, %v", mine, serr)
+		}
+
+		if serr = stack.API.CancelRemoteShellRequest(ctx, req.ID); serr != nil {
+			t.Fatalf("cancel: %v", serr)
+		}
+		st, serr = stack.API.RemoteShellStatus(ctx, node.ID)
+		if serr != nil || st.Request == nil || st.Request.State != "cancelled" {
+			t.Fatalf("status after the cancellation = %+v, %v", st, serr)
+		}
+	})
+
 	t.Run("switching it off refuses new sessions", func(t *testing.T) {
 		if serr := stack.API.SetRemoteShell(ctx, false, "silent"); serr != nil {
 			t.Fatalf("switch off: %v", serr)

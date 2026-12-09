@@ -27,6 +27,8 @@ type Session struct {
 	Class      string // "user" | "manager" | "greeter" | …
 	Active     bool
 	LockedHint bool
+	// Leader is the process id of the session leader; 0 when unknown.
+	Leader uint32
 }
 
 // IsGraphicalUser reports whether the session is an active graphical user
@@ -72,7 +74,7 @@ func runLoginctl(args ...string) (string, error) {
 }
 
 // sessionProps are the properties fetched per session.
-var sessionProps = []string{"Id", "Name", "User", "Seat", "Type", "Class", "Active", "LockedHint"}
+var sessionProps = []string{"Id", "Name", "User", "Seat", "Type", "Class", "Active", "LockedHint", "Leader"}
 
 // ListSessions returns the current user-class sessions with their lock state.
 //
@@ -148,6 +150,7 @@ func parseShowSession(out string) []Session {
 			return
 		}
 		uid, _ := strconv.ParseUint(block["User"], 10, 32)
+		leader, _ := strconv.ParseUint(block["Leader"], 10, 32)
 		sessions = append(sessions, Session{
 			ID:         block["Id"],
 			Name:       block["Name"],
@@ -157,6 +160,7 @@ func parseShowSession(out string) []Session {
 			Class:      block["Class"],
 			Active:     block["Active"] == "yes",
 			LockedHint: block["LockedHint"] == "yes",
+			Leader:     uint32(leader),
 		})
 		block = map[string]string{}
 	}

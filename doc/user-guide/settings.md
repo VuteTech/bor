@@ -79,9 +79,12 @@ terminal on the **Shell** tab of a node page.
 | Setting | Default | Meaning |
 |---|---|---|
 | **Remote shell** | off | Whether holders of `remote_shell:connect` can open a root terminal on nodes. Switching it off ends the sessions that are open. |
-| **What the user of the node experiences** | Ask the user | Ask the user, ask and confirm with their password, start at once with a notice, or start at once with nothing shown. The two modes that ask the user are not available yet: while one is selected no session can be opened. |
+| **What the user of the node experiences** | Ask the user | Ask the user, ask and confirm with their password, start at once with a notice, or start at once with nothing shown. See [Asking the user](remote-shell.md#asking-the-user). |
 | **Longest session** | 60 minutes | A session is ended when it reaches this length. At most 8 hours. |
 | **End a session without input after** | 15 minutes | A session in which nothing is typed for this long is ended. |
+| **An unanswered request waits for** | 24 hours | In the modes that ask the user: how long a request waits for a user of the node to answer. 1 hour to 7 days. |
+| **An approval can be used for** | 240 minutes | How long the operator may connect after the user allowed a request. 5 minutes to 24 hours. The user can withdraw the approval earlier. |
+| **Node groups with another mode** | none | Node groups that use another mode than the one above, for example nothing shown on kiosks. A node in several of these groups gets the most restrictive of their modes. |
 
 A node can refuse sessions, demand a stricter mode or set a shorter
 longest session in its

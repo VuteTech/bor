@@ -21,6 +21,132 @@ type shellStore struct {
 	mu       sync.Mutex
 	sessions map[string]*models.RemoteShellSession
 	ended    chan string
+	requests []*models.RemoteShellRequest
+	groups   []models.RemoteShellGroupConsent
+}
+
+func (s *shellStore) CreateRequest(_ context.Context, req *models.RemoteShellRequest) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	req.State = models.RemoteShellRequestPending
+	req.CreatedAt = time.Now().Add(time.Duration(len(s.requests)) * time.Millisecond)
+	cp := *req
+	s.requests = append(s.requests, &cp)
+	return nil
+}
+
+func (s *shellStore) GetRequest(_ context.Context, id string) (*models.RemoteShellRequest, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.requests {
+		if r.ID == id {
+			cp := *r
+			return &cp, nil
+		}
+	}
+	return nil, nil
+}
+
+func (s *shellStore) DecideRequest(_ context.Context, id string, from []string, state, approver string, grantUntil *time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.requests {
+		if r.ID != id {
+			continue
+		}
+		for _, f := range from {
+			if r.State != f {
+				continue
+			}
+			now := time.Now()
+			r.State, r.DecidedAt, r.Waiting, r.WaitingUser = state, &now, "", ""
+			if approver != "" {
+				r.Approver = approver
+			}
+			if grantUntil != nil {
+				r.GrantUntil = grantUntil
+			}
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (s *shellStore) ReopenRequest(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.requests {
+		if r.ID == id && r.State == models.RemoteShellRequestApproved {
+			r.State, r.Approver, r.DecidedAt, r.GrantUntil = models.RemoteShellRequestPending, "", nil, nil
+		}
+	}
+	return nil
+}
+
+func (s *shellStore) SetRequestWaiting(_ context.Context, id, waiting, user string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.requests {
+		if r.ID == id && r.State == models.RemoteShellRequestPending {
+			r.Waiting, r.WaitingUser = waiting, user
+		}
+	}
+	return nil
+}
+
+func (s *shellStore) filterRequests(keep func(r *models.RemoteShellRequest) bool) []*models.RemoteShellRequest {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []*models.RemoteShellRequest
+	for _, r := range s.requests {
+		if keep(r) {
+			cp := *r
+			out = append(out, &cp)
+		}
+	}
+	return out
+}
+
+func shellRequestOpen(r *models.RemoteShellRequest) bool {
+	return r.State == models.RemoteShellRequestPending || r.State == models.RemoteShellRequestApproved
+}
+
+func (s *shellStore) OpenRequestsForNode(_ context.Context, nodeID string) ([]*models.RemoteShellRequest, error) {
+	return s.filterRequests(func(r *models.RemoteShellRequest) bool { return r.NodeID == nodeID && shellRequestOpen(r) }), nil
+}
+
+func (s *shellStore) LatestRequest(_ context.Context, nodeID, userID string) (*models.RemoteShellRequest, error) {
+	list := s.filterRequests(func(r *models.RemoteShellRequest) bool { return r.NodeID == nodeID && r.UserID == userID })
+	if len(list) == 0 {
+		return nil, nil
+	}
+	return list[len(list)-1], nil
+}
+
+func (s *shellStore) RequestsOfUser(_ context.Context, userID string, since time.Time) ([]*models.RemoteShellRequest, error) {
+	return s.filterRequests(func(r *models.RemoteShellRequest) bool {
+		return r.UserID == userID && (shellRequestOpen(r) || r.CreatedAt.After(since))
+	}), nil
+}
+
+func (s *shellStore) LapsedRequests(_ context.Context, now time.Time) ([]*models.RemoteShellRequest, error) {
+	return s.filterRequests(func(r *models.RemoteShellRequest) bool {
+		return (r.State == models.RemoteShellRequestPending && !r.ExpiresAt.After(now)) ||
+			(r.State == models.RemoteShellRequestApproved && r.GrantUntil != nil && !r.GrantUntil.After(now))
+	}), nil
+}
+
+func (s *shellStore) GroupConsent(context.Context) ([]models.RemoteShellGroupConsent, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]models.RemoteShellGroupConsent{}, s.groups...), nil
+}
+
+func (s *shellStore) SetGroupConsent(_ context.Context, list []models.RemoteShellGroupConsent) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.groups = list
+	return nil
 }
 
 func newShellStore() *shellStore {
@@ -139,6 +265,23 @@ type shellSender struct {
 	mu        sync.Mutex
 	connected bool
 	sent      []*pb.RemoteShellStart
+	access    []*pb.RemoteShellAccess
+}
+
+func (s *shellSender) SendRemoteShellAccess(_ string, access *pb.RemoteShellAccess) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.connected {
+		return false
+	}
+	s.access = append(s.access, access)
+	return true
+}
+
+func (s *shellSender) accessSent() []*pb.RemoteShellAccess {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]*pb.RemoteShellAccess{}, s.access...)
 }
 
 func (s *shellSender) SendRemoteShellStart(_ string, start *pb.RemoteShellStart) bool {
@@ -205,11 +348,11 @@ func TestRemoteShellStatus(t *testing.T) {
 			mutate: func(f *shellFixture) { f.settings.kv[remoteShellKeyEnabled] = "false" }, wantCode: "disabled", wantMode: "notify", wantMax: 3600},
 		{name: "agent without support", consent: "notify", wantCode: "unsupported", wantMode: "notify", wantMax: 3600},
 		{name: "disabled on the node", consent: "notify", capability: &models.RemoteShellCapability{}, wantCode: "disabled_on_node", wantMode: "notify", wantMax: 3600},
-		{name: "approval cannot be asked for", consent: "approval", capability: enabled, wantCode: "approval_unavailable", wantMode: "approval", wantMax: 3600},
+		{name: "approval needs a request", consent: "approval", capability: enabled, wantCode: "approval_required", wantMode: "approval", wantMax: 3600},
 		{name: "the node tightens the consent", consent: "silent",
 			capability: &models.RemoteShellCapability{Enabled: true, MinConsent: "notify"}, wantMode: "notify", wantMax: 3600},
 		{name: "the node demands approval", consent: "silent",
-			capability: &models.RemoteShellCapability{Enabled: true, MinConsent: "approval_password"}, wantCode: "approval_unavailable", wantMode: "approval_password", wantMax: 3600},
+			capability: &models.RemoteShellCapability{Enabled: true, MinConsent: "approval_password"}, wantCode: "approval_required", wantMode: "approval_password", wantMax: 3600},
 		{name: "the node caps the length", consent: "notify",
 			capability: &models.RemoteShellCapability{Enabled: true, MaxDurationSeconds: 600}, wantMode: "notify", wantMax: 600},
 		{name: "offline node", consent: "notify", capability: enabled,
@@ -221,7 +364,7 @@ func TestRemoteShellStatus(t *testing.T) {
 			if tt.mutate != nil {
 				tt.mutate(f)
 			}
-			st, err := f.svc.Status(context.Background(), f.node)
+			st, err := f.svc.Status(context.Background(), f.node, f.actor.UserID)
 			if err != nil {
 				t.Fatalf("Status: %v", err)
 			}
@@ -244,7 +387,7 @@ func TestRemoteShellStatus(t *testing.T) {
 func TestRemoteShellDisabledByConfig(t *testing.T) {
 	f := newShellFixture(t, "notify", &models.RemoteShellCapability{Enabled: true})
 	f.svc.disabledByConfig = true
-	st, err := f.svc.Status(context.Background(), f.node)
+	st, err := f.svc.Status(context.Background(), f.node, f.actor.UserID)
 	if err != nil || st.Code != "disabled_by_config" {
 		t.Fatalf("status = %+v, %v; want disabled_by_config", st, err)
 	}
@@ -535,5 +678,197 @@ func TestRemoteShellConsentOrder(t *testing.T) {
 	}
 	if got := models.StricterRemoteShellConsent("notify", ""); got != "notify" {
 		t.Errorf("an empty minimum changed the consent to %q", got)
+	}
+}
+
+const (
+	shellAllowed   = pb.RemoteShellDecision_REMOTE_SHELL_DECISION_ALLOWED
+	shellDenied    = pb.RemoteShellDecision_REMOTE_SHELL_DECISION_DENIED
+	shellWithdrawn = pb.RemoteShellDecision_REMOTE_SHELL_DECISION_WITHDRAWN
+)
+
+func TestRemoteShellRequestLifecycle(t *testing.T) {
+	ctx := context.Background()
+	f := newShellFixture(t, "approval", &models.RemoteShellCapability{Enabled: true})
+
+	if _, err := f.svc.Start(ctx, f.node, f.actor, "a valid reason", 80, 24); shellCode(err) != "approval_required" {
+		t.Fatalf("Start without a request = %v, want approval_required", err)
+	}
+	req, err := f.svc.Request(ctx, f.node, f.actor, "ticket 4711, printer")
+	if err != nil {
+		t.Fatalf("Request: %v", err)
+	}
+	sent := f.sender.accessSent()
+	if len(sent) != 1 || sent[0].GetRequestId() != req.ID || sent[0].GetCancelled() ||
+		sent[0].GetConsent() != pb.RemoteShellConsent_REMOTE_SHELL_CONSENT_APPROVAL || sent[0].GetGrantWindowSeconds() != 14400 {
+		t.Fatalf("access sent = %v", sent)
+	}
+	if _, err = f.svc.Request(ctx, f.node, f.actor, "a second request"); shellCode(err) != "request_open" {
+		t.Fatalf("second Request = %v, want request_open", err)
+	}
+
+	// The agent reports why there is no answer yet.
+	open, err := f.svc.Decision(ctx, f.node.ID, req.ID, pb.RemoteShellDecision_REMOTE_SHELL_DECISION_WAITING_FOR_USER, "")
+	if err != nil || !open {
+		t.Fatalf("Decision(waiting) = %v, %v", open, err)
+	}
+	st, _ := f.svc.Status(ctx, f.node, f.actor.UserID)
+	if st.Code != "approval_required" || st.Request == nil || st.Request.Waiting != models.RemoteShellWaitingForUser {
+		t.Fatalf("status while waiting = %+v", st)
+	}
+
+	// Another node cannot answer the request.
+	if open, _ = f.svc.Decision(ctx, "node-2", req.ID, shellAllowed, "mallory"); open {
+		t.Fatal("a foreign node's decision was accepted")
+	}
+	if open, err = f.svc.Decision(ctx, f.node.ID, req.ID, shellAllowed, "alice"); err != nil || !open {
+		t.Fatalf("Decision(allowed) = %v, %v", open, err)
+	}
+	st, _ = f.svc.Status(ctx, f.node, f.actor.UserID)
+	if !st.Available || st.Request.Approver != "alice" || st.Request.GrantUntil == nil {
+		t.Fatalf("status after approval = %+v request %+v", st, st.Request)
+	}
+	// Another operator has no approval.
+	if other, _ := f.svc.Status(ctx, f.node, "user-2"); other.Available {
+		t.Fatal("the approval was usable by another operator")
+	}
+
+	session, err := f.svc.Start(ctx, f.node, f.actor, "", 80, 24)
+	if err != nil {
+		t.Fatalf("Start under the approval: %v", err)
+	}
+	if session.RequestID != req.ID || session.Reason != "ticket 4711, printer" {
+		t.Fatalf("session = %+v", session)
+	}
+	if start := f.sender.sent[0]; start.GetRequestId() != req.ID {
+		t.Fatalf("start = %v", start)
+	}
+
+	// The user takes the approval back: the session ends.
+	if open, err = f.svc.Decision(ctx, f.node.ID, req.ID, shellWithdrawn, "alice"); err != nil || open {
+		t.Fatalf("Decision(withdrawn) = %v, %v", open, err)
+	}
+	if reason := f.store.waitEnd(t); reason != "revoked" {
+		t.Fatalf("end reason = %q, want revoked", reason)
+	}
+	got, _ := f.store.GetRequest(ctx, req.ID)
+	if got.State != models.RemoteShellRequestWithdrawn {
+		t.Fatalf("state = %q, want withdrawn", got.State)
+	}
+}
+
+func TestRemoteShellRequestDeniedAndCancelled(t *testing.T) {
+	ctx := context.Background()
+	f := newShellFixture(t, "approval_password", &models.RemoteShellCapability{Enabled: true})
+	req, err := f.svc.Request(ctx, f.node, f.actor, "a valid reason")
+	if err != nil {
+		t.Fatalf("Request: %v", err)
+	}
+	if open, derr := f.svc.Decision(ctx, f.node.ID, req.ID, shellDenied, "alice"); derr != nil || open {
+		t.Fatalf("Decision(denied) = %v, %v", open, derr)
+	}
+	// A late Allow does not revive a denied request.
+	if _, derr := f.svc.Decision(ctx, f.node.ID, req.ID, shellAllowed, "alice"); derr != nil {
+		t.Fatal(derr)
+	}
+	st, _ := f.svc.Status(ctx, f.node, f.actor.UserID)
+	if st.Available || st.Request.State != models.RemoteShellRequestDenied || st.RetryAfter == nil {
+		t.Fatalf("status after denial = %+v request %+v", st, st.Request)
+	}
+	if _, err = f.svc.Request(ctx, f.node, f.actor, "asking once more"); shellCode(err) != "denied_recently" {
+		t.Fatalf("Request after denial = %v, want denied_recently", err)
+	}
+
+	// Another operator asks and cancels.
+	other := RemoteShellActor{UserID: "user-2", Username: "second"}
+	req2, err := f.svc.Request(ctx, f.node, other, "a valid reason")
+	if err != nil {
+		t.Fatalf("Request: %v", err)
+	}
+	if err = f.svc.CancelRequest(ctx, req2.ID, f.actor); shellCode(err) != "not_found" {
+		t.Fatalf("cancel of a foreign request = %v, want not_found", err)
+	}
+	if err = f.svc.CancelRequest(ctx, req2.ID, other); err != nil {
+		t.Fatalf("CancelRequest: %v", err)
+	}
+	sent := f.sender.accessSent()
+	if last := sent[len(sent)-1]; last.GetRequestId() != req2.ID || !last.GetCancelled() {
+		t.Fatalf("last access = %v, want a cancellation", last)
+	}
+}
+
+func TestRemoteShellRequestExpiryAndResend(t *testing.T) {
+	ctx := context.Background()
+	f := newShellFixture(t, "approval", &models.RemoteShellCapability{Enabled: true})
+	f.sender.connected = false
+	f.node.StatusCached = models.NodeStatusOffline
+	now := time.Now()
+	f.svc.now = func() time.Time { return now }
+
+	// A request for a node that is off waits for it.
+	req, err := f.svc.Request(ctx, f.node, f.actor, "a valid reason")
+	if err != nil {
+		t.Fatalf("Request for an offline node: %v", err)
+	}
+	f.sender.connected = true
+	f.svc.NodeConnected(ctx, f.node)
+	if sent := f.sender.accessSent(); len(sent) != 1 || sent[0].GetRequestId() != req.ID {
+		t.Fatalf("access after connect = %v", sent)
+	}
+
+	// Approved, then the grant window passes.
+	if _, err = f.svc.Decision(ctx, f.node.ID, req.ID, shellAllowed, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(5 * time.Hour)
+	f.svc.Sweep(ctx)
+	got, _ := f.store.GetRequest(ctx, req.ID)
+	if got.State != models.RemoteShellRequestExpired {
+		t.Fatalf("state after the grant window = %q, want expired", got.State)
+	}
+
+	// An unanswered request lapses after its lifetime.
+	req2, err := f.svc.Request(ctx, f.node, f.actor, "a valid reason")
+	if err != nil {
+		t.Fatalf("Request: %v", err)
+	}
+	now = now.Add(25 * time.Hour)
+	f.svc.Sweep(ctx)
+	got, _ = f.store.GetRequest(ctx, req2.ID)
+	if got.State != models.RemoteShellRequestExpired {
+		t.Fatalf("state after the lifetime = %q, want expired", got.State)
+	}
+	sent := f.sender.accessSent()
+	if last := sent[len(sent)-1]; last.GetRequestId() != req2.ID || !last.GetCancelled() {
+		t.Fatalf("last access = %v, want a cancellation", last)
+	}
+}
+
+func TestRemoteShellGroupConsent(t *testing.T) {
+	ctx := context.Background()
+	f := newShellFixture(t, "approval", &models.RemoteShellCapability{Enabled: true})
+	f.node.NodeGroupIDs = []string{"g1", "g2"}
+	in := &models.RemoteShellSettings{
+		Enabled: true, Consent: "approval", MaxSessionSeconds: 3600, IdleTimeoutSeconds: 900,
+		GroupConsent: []models.RemoteShellGroupConsent{{NodeGroupID: "g1", Consent: "silent"}},
+	}
+	if err := f.svc.UpdateSettings(ctx, in); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	st, _ := f.svc.Status(ctx, f.node, f.actor.UserID)
+	if st.Consent != "silent" || !st.Available {
+		t.Fatalf("status = %+v, want silent and available", st)
+	}
+	// Two groups with a mode: the most restrictive applies.
+	in.GroupConsent = append(in.GroupConsent, models.RemoteShellGroupConsent{NodeGroupID: "g2", Consent: "notify"})
+	if err := f.svc.UpdateSettings(ctx, in); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if st, _ = f.svc.Status(ctx, f.node, f.actor.UserID); st.Consent != "notify" {
+		t.Fatalf("consent = %q, want notify", st.Consent)
+	}
+	in.GroupConsent = append(in.GroupConsent, models.RemoteShellGroupConsent{NodeGroupID: "g2", Consent: "bogus"})
+	if err := f.svc.UpdateSettings(ctx, in); shellCode(err) != "invalid" {
+		t.Fatalf("UpdateSettings with a bad mode = %v, want invalid", err)
 	}
 }

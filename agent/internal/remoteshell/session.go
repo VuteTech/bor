@@ -37,7 +37,7 @@ const (
 // Causes of a refusal, as sent to the server.
 const (
 	RefusedDisabled = "disabled_on_node"
-	RefusedConsent  = "consent_unavailable"
+	RefusedConsent  = "not_approved"
 	RefusedBusy     = "busy"
 	RefusedStart    = "start_failed"
 )
@@ -74,9 +74,14 @@ type Options struct {
 	MaxDuration time.Duration
 	// Start opens the shell.
 	Start func(sessionID string, cols, rows uint16) (term Terminal, shell string, err error)
-	// Notify tells the logged-in users that a session runs and returns
-	// the function that tells them it ended. May be nil.
-	Notify func(start *pb.RemoteShellStart) (ended func())
+	// Approved reports whether a user of the node allowed the access
+	// request a session runs under. Nil refuses every session that needs
+	// an approval.
+	Approved func(requestID string) bool
+	// Session tells the logged-in users that a session runs under the
+	// given consent; end lets them end it. It returns the function that
+	// tells them the session ended. May be nil.
+	Session func(start *pb.RemoteShellStart, consent pb.RemoteShellConsent, end func(reason string)) (ended func())
 }
 
 // Runner runs one session at a time.
@@ -156,8 +161,9 @@ func (r *Runner) Run(ctx context.Context, start *pb.RemoteShellStart, raw Stream
 		return
 	}
 	consent := EffectiveConsent(start.GetConsent(), r.opts.MinConsent)
-	if consent >= pb.RemoteShellConsent_REMOTE_SHELL_CONSENT_APPROVAL {
-		refuse(RefusedConsent, "this node requires the user's approval, which this agent cannot ask for")
+	if consent >= pb.RemoteShellConsent_REMOTE_SHELL_CONSENT_APPROVAL &&
+		(r.opts.Approved == nil || !r.opts.Approved(start.GetRequestId())) {
+		refuse(RefusedConsent, "no user of this node has allowed the session")
 		return
 	}
 	if !r.busy.CompareAndSwap(false, true) {
@@ -173,14 +179,22 @@ func (r *Runner) Run(ctx context.Context, start *pb.RemoteShellStart, raw Stream
 		refuse(RefusedStart, "the shell could not be started")
 		return
 	}
-	if consent == pb.RemoteShellConsent_REMOTE_SHELL_CONSENT_NOTIFY && r.opts.Notify != nil {
-		if ended := r.opts.Notify(start); ended != nil {
+	// A user of the node can end the session from the notice.
+	local := make(chan string, 1)
+	if r.opts.Session != nil {
+		endLocal := func(why string) {
+			select {
+			case local <- why:
+			default:
+			}
+		}
+		if ended := r.opts.Session(start, consent, endLocal); ended != nil {
 			defer ended()
 		}
 	}
 	log.Printf("remote shell: session %s started for %q (reason: %q, consent: %s)", id, who, start.GetReason(), consentName(consent))
 	began := time.Now()
-	reason, code, received := r.relay(ctx, start, stream, term, shell, consent)
+	reason, code, received := r.relay(ctx, start, stream, term, shell, consent, local)
 	_ = term.Close()
 	if err := stream.send(&pb.RemoteShellAgentFrame{Frame: &pb.RemoteShellAgentFrame_Exit{
 		Exit: &pb.RemoteShellExit{ExitCode: int32(code), Reason: reason}, //nolint:gosec // an exit status
@@ -201,7 +215,7 @@ func (r *Runner) Run(ctx context.Context, start *pb.RemoteShellStart, raw Stream
 // relay moves bytes between the terminal and the stream until the
 // session ends, and returns why it ended. received is closed when the
 // stream has nothing more to deliver.
-func (r *Runner) relay(ctx context.Context, start *pb.RemoteShellStart, stream *lockedStream, term Terminal, shell string, consent pb.RemoteShellConsent) (reason string, exitCode int, received <-chan struct{}) {
+func (r *Runner) relay(ctx context.Context, start *pb.RemoteShellStart, stream *lockedStream, term Terminal, shell string, consent pb.RemoteShellConsent, local <-chan string) (reason string, exitCode int, received <-chan struct{}) {
 	receiveDone := make(chan struct{})
 	if err := stream.send(&pb.RemoteShellAgentFrame{Frame: &pb.RemoteShellAgentFrame_Started{
 		Started: &pb.RemoteShellStarted{Shell: shell, Consent: consent},
@@ -292,6 +306,8 @@ func (r *Runner) relay(ctx context.Context, start *pb.RemoteShellStart, stream *
 			}
 			return "shell_exited", code, receiveDone
 		case why := <-ended:
+			return why, -1, receiveDone
+		case why := <-local:
 			return why, -1, receiveDone
 		case <-activity:
 			if !idleTimer.Stop() {

@@ -36,6 +36,13 @@ contents:
     file_info:
       mode: 0644
 
+  # Polkit action the user authenticates for when a remote shell request
+  # demands their password. Polkit reads actions from /usr/share only.
+  - src: packaging/polkit/dev.getbor.agent.policy
+    dst: /usr/share/polkit-1/actions/dev.getbor.agent.policy
+    file_info:
+      mode: 0644
+
   # Directories
   - dst: /etc/bor
     type: dir

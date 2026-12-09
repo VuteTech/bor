@@ -9,8 +9,35 @@ export type RemoteShellConsent = "silent" | "notify" | "approval" | "approval_pa
 
 export const STEP_UP_PURPOSE_REMOTE_SHELL = "remote_shell";
 
+/** An operator's request for access that a user of the node answers. */
+export interface RemoteShellRequest {
+  id: string;
+  node_id?: string;
+  node_name: string;
+  username: string;
+  reason: string;
+  consent: RemoteShellConsent;
+  state: "pending" | "approved" | "denied" | "cancelled" | "expired" | "withdrawn";
+  /** The user of the node who answered. */
+  approver?: string;
+  /** Why a pending request has no answer yet. */
+  waiting?: "waiting_for_user" | "cannot_ask" | "shown" | "";
+  waiting_user?: string;
+  created_at: string;
+  expires_at: string;
+  decided_at?: string;
+  /** Until when an approved request can be used to connect. */
+  grant_until?: string;
+}
+
+/** Whether a request allows a connection now. */
+export function requestUsable(r?: RemoteShellRequest | null): boolean {
+  return !!r && r.state === "approved" && !!r.grant_until && new Date(r.grant_until).getTime() > Date.now();
+}
+
 export interface RemoteShellSession {
   id: string;
+  request_id?: string;
   node_id?: string;
   node_name: string;
   username: string;
@@ -36,7 +63,19 @@ export interface RemoteShellStatus {
   consent: RemoteShellConsent;
   max_session_seconds: number;
   idle_timeout_seconds: number;
+  /** The mode asks a user of the node; a request has to be approved first. */
+  needs_approval?: boolean;
+  /** The caller's latest request for the node. */
+  request?: RemoteShellRequest;
+  /** When the caller may ask again after a denial. */
+  retry_after?: string;
   active_session?: RemoteShellSession;
+}
+
+export interface RemoteShellGroupConsent {
+  node_group_id: string;
+  node_group_name?: string;
+  consent: RemoteShellConsent;
 }
 
 export interface RemoteShellSettings {
@@ -44,6 +83,12 @@ export interface RemoteShellSettings {
   consent: RemoteShellConsent;
   max_session_seconds: number;
   idle_timeout_seconds: number;
+  /** How long an unanswered request waits for the user of the node. */
+  request_lifetime_seconds: number;
+  /** How long the operator may connect after the user allowed a request. */
+  grant_window_seconds: number;
+  /** Node groups with a mode of their own; the most restrictive applies. */
+  group_consent: RemoteShellGroupConsent[];
   /** The server configuration switches the feature off. Read-only. */
   disabled_by_config?: boolean;
 }
@@ -97,6 +142,28 @@ export function startRemoteShell(
   });
 }
 
+/** Asks a user of the node to allow a terminal session. */
+export function requestRemoteShellAccess(nodeId: string, reason: string): Promise<RemoteShellRequest> {
+  return request(`/api/v1/nodes/${encodeURIComponent(nodeId)}/remote-shell/requests`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ reason }),
+  });
+}
+
+/** Withdraws the caller's own request, pending or approved. */
+export function cancelRemoteShellRequest(requestId: string): Promise<{ cancelled: boolean }> {
+  return request(`/api/v1/remote-shell/requests/${encodeURIComponent(requestId)}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+}
+
+/** The caller's open requests and those decided in the last day. */
+export function fetchMyRemoteShellRequests(): Promise<{ requests: RemoteShellRequest[] }> {
+  return request("/api/v1/remote-shell/requests", { headers: authHeaders() });
+}
+
 /** The WebSocket address of a session's terminal. */
 export function remoteShellAttachUrl(sessionId: string): string {
   const scheme = window.location.protocol === "http:" ? "ws" : "wss";
@@ -127,7 +194,7 @@ const END_REASONS: Record<string, string> = {
   closed: "Closed by the operator",
   idle_timeout: "Closed after no input",
   max_duration: "The maximum session length was reached",
-  revoked: "Ended by the server: no longer allowed",
+  revoked: "Ended: no longer allowed",
   agent_disconnected: "The connection to the node was lost",
   server_disconnected: "The connection to the node was lost",
   agent_timeout: "The node did not answer",
@@ -136,7 +203,8 @@ const END_REASONS: Record<string, string> = {
   server_restart: "The server restarted",
   agent_stopping: "The agent on the node stopped",
   "refused:disabled_on_node": "Refused: disabled in the agent's configuration",
-  "refused:consent_unavailable": "Refused: the node requires the user's approval",
+  user_ended: "Ended by the user of the node",
+  "refused:not_approved": "Refused: the node has no approval on record; its user is asked again",
   "refused:busy": "Refused: another session was open",
   "refused:start_failed": "Refused: the shell could not be started",
 };

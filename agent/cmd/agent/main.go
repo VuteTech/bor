@@ -774,7 +774,7 @@ func runStreamingLoop(ctx context.Context, client *policyclient.Client, cfg *con
 		startUpdatesInventoryTicker(ctx, client, cfg)
 		startPortals(ctx, client, cfg)
 		networkFactsCfg.Store(cfg)
-		initRemoteShell(cfg)
+		initRemoteShell(ctx, client, cfg)
 		startFactsTicker(ctx, client)
 
 		var postInitialSync bool
@@ -783,7 +783,7 @@ func runStreamingLoop(ctx context.Context, client *policyclient.Client, cfg *con
 			func(updateType string, pi *policyclient.PolicyInfo, revision int64, snapshotComplete bool) {
 				// Don't let targeted server-to-agent commands overwrite the
 				// last known revision.
-				if updateType != "METADATA_REQUEST" && updateType != "DISK_ENCRYPTION_TASK" && updateType != "SYSTEMD_UNIT_ACTION" && updateType != "MAC_ACTION" && updateType != "UPDATES_ACTION" && updateType != "REMOTE_SHELL_START" {
+				if updateType != "METADATA_REQUEST" && updateType != "DISK_ENCRYPTION_TASK" && updateType != "SYSTEMD_UNIT_ACTION" && updateType != "MAC_ACTION" && updateType != "UPDATES_ACTION" && updateType != "REMOTE_SHELL_START" && updateType != "REMOTE_SHELL_ACCESS" {
 					lastRevision = revision
 				}
 				handlePolicyUpdate(ctx, client, cfg, updateType, pi, snapshotComplete, &postInitialSync)
@@ -851,6 +851,14 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 		// session runs over a stream of its own.
 		if pi != nil && pi.RemoteShellStart != nil {
 			go runRemoteShell(ctx, client, cfg, pi.RemoteShellStart)
+		}
+		return
+
+	case "REMOTE_SHELL_ACCESS":
+		// An operator asks a user of this node to allow a terminal
+		// session, or takes the request back.
+		if pi != nil && pi.RemoteShellAccess != nil {
+			handleRemoteShellAccess(pi.RemoteShellAccess)
 		}
 		return
 

@@ -414,6 +414,12 @@ func (s *PolicyServer) SubscribePolicyUpdates(req *pb.SubscribePolicyUpdatesRequ
 	updates, cancel := s.hub.Subscribe(ctx, clientID)
 	defer cancel()
 
+	// The agent keeps access requests in memory only; give it the ones
+	// that are open for this node.
+	if s.remoteShell != nil {
+		s.remoteShell.NodeConnected(ctx, node)
+	}
+
 	certCheck := time.NewTicker(streamCertCheckInterval)
 	defer certCheck.Stop()
 

@@ -68,7 +68,7 @@ func remoteShellError(w http.ResponseWriter, err error, op string) {
 	switch refusal.Code {
 	case "invalid", "invalid_reason":
 		status = http.StatusBadRequest
-	case "rate_limited", "too_many_sessions":
+	case "rate_limited", "too_many_sessions", "too_many_requests", "denied_recently":
 		status = http.StatusTooManyRequests
 	case "offline":
 		status = http.StatusServiceUnavailable
@@ -104,7 +104,11 @@ func (h *RemoteShellHandler) Status(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	st, err := h.svc.Status(r.Context(), node)
+	userID := ""
+	if claims := GetUserFromContext(r.Context()); claims != nil {
+		userID = claims.UserID
+	}
+	st, err := h.svc.Status(r.Context(), node, userID)
 	if err != nil {
 		remoteShellError(w, err, "status")
 		return
@@ -154,6 +158,73 @@ func (h *RemoteShellHandler) Start(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	remoteShellJSON(w, http.StatusCreated, session)
+}
+
+type remoteShellRequestBody struct {
+	Reason string `json:"reason"`
+}
+
+func (h *RemoteShellHandler) actor(r *http.Request, claims *services.Claims) services.RemoteShellActor {
+	return services.RemoteShellActor{UserID: claims.UserID, Username: claims.Username, IP: extractAuditIP(r, h.anonymizeIPs)}
+}
+
+// Request handles POST /api/v1/nodes/{id}/remote-shell/requests: on a
+// node whose mode asks its user, it files the request that user answers.
+// Filing shows a question on the node and opens nothing, so it needs the
+// permission and a reason but no re-authentication; opening the terminal
+// under the approved request does.
+func (h *RemoteShellHandler) Request(w http.ResponseWriter, r *http.Request) {
+	claims := GetUserFromContext(r.Context())
+	if claims == nil {
+		writeJSONError(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	node, ok := h.loadNode(w, r)
+	if !ok {
+		return
+	}
+	var body remoteShellRequestBody
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	req, err := h.svc.Request(r.Context(), node, h.actor(r, claims), body.Reason)
+	if err != nil {
+		remoteShellError(w, err, "request")
+		return
+	}
+	remoteShellJSON(w, http.StatusCreated, req)
+}
+
+// CancelRequest handles DELETE /api/v1/remote-shell/requests/{rid}: the
+// operator withdraws their own request.
+func (h *RemoteShellHandler) CancelRequest(w http.ResponseWriter, r *http.Request) {
+	claims := GetUserFromContext(r.Context())
+	if claims == nil {
+		writeJSONError(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	if err := h.svc.CancelRequest(r.Context(), r.PathValue("rid"), h.actor(r, claims)); err != nil {
+		remoteShellError(w, err, "cancel request")
+		return
+	}
+	remoteShellJSON(w, http.StatusOK, map[string]bool{"cancelled": true})
+}
+
+// MyRequests handles GET /api/v1/remote-shell/requests: the caller's
+// open requests and those decided in the last day.
+func (h *RemoteShellHandler) MyRequests(w http.ResponseWriter, r *http.Request) {
+	claims := GetUserFromContext(r.Context())
+	if claims == nil {
+		writeJSONError(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	list, err := h.svc.MyRequests(r.Context(), claims.UserID)
+	if err != nil {
+		remoteShellError(w, err, "requests")
+		return
+	}
+	remoteShellJSON(w, http.StatusOK, map[string]any{"requests": list})
 }
 
 // History handles GET /api/v1/nodes/{id}/remote-shell/sessions: the

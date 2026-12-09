@@ -30,6 +30,30 @@ export enum RemoteShellConsent {
   UNRECOGNIZED = -1,
 }
 
+/** RemoteShellDecision is what an agent reports about an access request. */
+export enum RemoteShellDecision {
+  REMOTE_SHELL_DECISION_UNSPECIFIED = 0,
+  /** REMOTE_SHELL_DECISION_ALLOWED - A user allowed the request. */
+  REMOTE_SHELL_DECISION_ALLOWED = 1,
+  /** REMOTE_SHELL_DECISION_DENIED - A user denied the request. */
+  REMOTE_SHELL_DECISION_DENIED = 2,
+  /** REMOTE_SHELL_DECISION_WITHDRAWN - A user took back an approval; a running session has been ended. */
+  REMOTE_SHELL_DECISION_WITHDRAWN = 3,
+  /**
+   * REMOTE_SHELL_DECISION_WAITING_FOR_USER - No answer yet: nobody is logged in to a desktop, or the screen is
+   * locked. The request stays open.
+   */
+  REMOTE_SHELL_DECISION_WAITING_FOR_USER = 4,
+  /**
+   * REMOTE_SHELL_DECISION_CANNOT_ASK - No answer yet: a user is logged in, but their desktop cannot show
+   * the request. The request stays open.
+   */
+  REMOTE_SHELL_DECISION_CANNOT_ASK = 5,
+  /** REMOTE_SHELL_DECISION_SHOWN - No answer yet: the request is on a user's screen. */
+  REMOTE_SHELL_DECISION_SHOWN = 6,
+  UNRECOGNIZED = -1,
+}
+
 /**
  * RemoteShellStart is the server-to-agent command carried by a
  * PolicyUpdate of type REMOTE_SHELL_START. The agent answers by opening
@@ -53,6 +77,57 @@ export interface RemoteShellStart {
   /** Initial terminal size. */
   cols: number;
   rows: number;
+  /**
+   * The access request the session runs under, when the consent needs
+   * the user's approval. The agent starts the session only if it saw the
+   * user allow this request.
+   */
+  request_id: string;
+}
+
+/**
+ * RemoteShellAccess is the server-to-agent command carried by a
+ * PolicyUpdate of type REMOTE_SHELL_ACCESS: ask the user of the node to
+ * allow a terminal session, or take such a request back. The agent
+ * answers with ReportRemoteShellDecision. The server sends the open
+ * requests of a node again whenever its agent connects, so the agent
+ * keeps them in memory only.
+ */
+export interface RemoteShellAccess {
+  /** Server-generated, random. */
+  request_id: string;
+  /**
+   * The request is gone: the operator withdrew it, it expired or its
+   * approval ran out. The agent closes what it shows for it.
+   */
+  cancelled: boolean;
+  /** The operator's name and stated reason, shown to the user. */
+  requested_by: string;
+  reason: string;
+  /** What the server asks for; the node may tighten it. */
+  consent: RemoteShellConsent;
+  /** When an unanswered request lapses. */
+  expires_at:
+    | Date
+    | undefined;
+  /** How long the operator may connect once the user allowed it. */
+  grant_window_seconds: number;
+}
+
+export interface ReportRemoteShellDecisionRequest {
+  client_id: string;
+  request_id: string;
+  decision: RemoteShellDecision;
+  /** The login name of the user who answered or is being asked. */
+  user: string;
+}
+
+export interface ReportRemoteShellDecisionResponse {
+  /**
+   * False when the server no longer knows the request as open; the agent
+   * drops it.
+   */
+  open: boolean;
 }
 
 /**
@@ -91,8 +166,8 @@ export interface RemoteShellHello {
 /** RemoteShellRefused ends a session before a shell was started. */
 export interface RemoteShellRefused {
   /**
-   * Machine-readable cause: "disabled_on_node", "consent_unavailable",
-   * "busy", "start_failed".
+   * Machine-readable cause: "disabled_on_node", "not_approved", "busy",
+   * "start_failed".
    */
   code: string;
   message: string;
@@ -109,7 +184,7 @@ export interface RemoteShellExit {
   exit_code: number;
   /**
    * Machine-readable cause: "shell_exited", "idle_timeout",
-   * "max_duration", "closed", "agent_stopping".
+   * "max_duration", "closed", "user_ended", "agent_stopping".
    */
   reason: string;
 }

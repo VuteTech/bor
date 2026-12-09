@@ -286,6 +286,17 @@ func (h *PolicyHub) SendRemoteShellStart(clientID string, start *pb.RemoteShellS
 	})
 }
 
+// SendRemoteShellAccess sends a REMOTE_SHELL_ACCESS command (ask the
+// user of the node to allow a terminal session, or withdraw the request)
+// directly to the named client's stream. Returns false if the client is
+// not connected.
+func (h *PolicyHub) SendRemoteShellAccess(clientID string, access *pb.RemoteShellAccess) bool {
+	return h.sendNodeUpdate(clientID, &pb.PolicyUpdate{
+		Type:              pb.PolicyUpdate_REMOTE_SHELL_ACCESS,
+		RemoteShellAccess: access,
+	})
+}
+
 // SendResync asks one connected agent to take a fresh snapshot, for a
 // change that concerns that node alone (its node group membership).
 // Returns false if the client is not connected.

@@ -69,6 +69,36 @@ func (s *shellTestStore) ListForNode(_ context.Context, _, userID string, _ int)
 	return out, nil
 }
 
+func (s *shellTestStore) CreateRequest(context.Context, *models.RemoteShellRequest) error { return nil }
+func (s *shellTestStore) GetRequest(context.Context, string) (*models.RemoteShellRequest, error) {
+	return nil, nil
+}
+func (s *shellTestStore) DecideRequest(context.Context, string, []string, string, string, *time.Time) (bool, error) {
+	return false, nil
+}
+func (s *shellTestStore) ReopenRequest(context.Context, string) error { return nil }
+func (s *shellTestStore) SetRequestWaiting(context.Context, string, string, string) error {
+	return nil
+}
+func (s *shellTestStore) OpenRequestsForNode(context.Context, string) ([]*models.RemoteShellRequest, error) {
+	return nil, nil
+}
+func (s *shellTestStore) LatestRequest(context.Context, string, string) (*models.RemoteShellRequest, error) {
+	return nil, nil
+}
+func (s *shellTestStore) RequestsOfUser(context.Context, string, time.Time) ([]*models.RemoteShellRequest, error) {
+	return nil, nil
+}
+func (s *shellTestStore) LapsedRequests(context.Context, time.Time) ([]*models.RemoteShellRequest, error) {
+	return nil, nil
+}
+func (s *shellTestStore) GroupConsent(context.Context) ([]models.RemoteShellGroupConsent, error) {
+	return nil, nil
+}
+func (s *shellTestStore) SetGroupConsent(context.Context, []models.RemoteShellGroupConsent) error {
+	return nil
+}
+
 type shellTestSettings map[string]string
 
 func (s shellTestSettings) Get(_ context.Context, key string) (string, error) { return s[key], nil }
@@ -86,7 +116,8 @@ func (shellTestFacts) GetNodeFact(_ context.Context, _, _ string, dest any) (*mo
 
 type shellTestSender struct{}
 
-func (shellTestSender) SendRemoteShellStart(string, *pb.RemoteShellStart) bool { return true }
+func (shellTestSender) SendRemoteShellStart(string, *pb.RemoteShellStart) bool   { return true }
+func (shellTestSender) SendRemoteShellAccess(string, *pb.RemoteShellAccess) bool { return true }
 
 type shellTestStepUp struct{ valid string }
 

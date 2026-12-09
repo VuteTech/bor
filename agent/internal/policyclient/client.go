@@ -188,6 +188,9 @@ type PolicyInfo struct {
 	UnitAction *pb.SystemdUnitAction
 	// RemoteShellStart carries the command of a REMOTE_SHELL_START update.
 	RemoteShellStart *pb.RemoteShellStart
+	// RemoteShellAccess carries the command of a REMOTE_SHELL_ACCESS
+	// update.
+	RemoteShellAccess *pb.RemoteShellAccess
 	// MacAction carries the command of a MAC_ACTION update.
 	MacAction *pb.MacAction
 	// UpdatesAction carries the command of an UPDATES_ACTION update.
@@ -419,6 +422,24 @@ func (c *Client) ReportSystemdUnitActionResult(ctx context.Context, actionID str
 	return nil
 }
 
+// ReportRemoteShellDecision tells the server what a user of the node
+// answered to an access request, or why nobody could be asked yet. open
+// false means the server no longer knows the request as open.
+func (c *Client) ReportRemoteShellDecision(ctx context.Context, requestID string, decision pb.RemoteShellDecision, user string) (open bool, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	resp, err := c.client.ReportRemoteShellDecision(ctx, &pb.ReportRemoteShellDecisionRequest{
+		ClientId:  c.clientID,
+		RequestId: requestID,
+		Decision:  decision,
+		User:      user,
+	})
+	if err != nil {
+		return false, fmt.Errorf("ReportRemoteShellDecision RPC failed: %w", err)
+	}
+	return resp.GetOpen(), nil
+}
+
 // PolicyUpdateCallback is called for each policy update received from
 // the server streaming RPC. The revision parameter is the server-side
 // revision after the update; the caller should persist this value to
@@ -535,6 +556,12 @@ func (c *Client) SubscribePolicyUpdates(ctx context.Context, lastKnownRevision i
 				pi = &PolicyInfo{}
 			}
 			pi.RemoteShellStart = rs
+		}
+		if ra := update.GetRemoteShellAccess(); ra != nil {
+			if pi == nil {
+				pi = &PolicyInfo{}
+			}
+			pi.RemoteShellAccess = ra
 		}
 		if ua := update.GetUpdatesAction(); ua != nil {
 			if pi == nil {

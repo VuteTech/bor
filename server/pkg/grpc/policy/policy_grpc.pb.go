@@ -47,6 +47,7 @@ const (
 	PolicyService_IssueNetworkCertificate_FullMethodName       = "/bor.policy.v1.PolicyService/IssueNetworkCertificate"
 	PolicyService_RelayScep_FullMethodName                     = "/bor.policy.v1.PolicyService/RelayScep"
 	PolicyService_RemoteShell_FullMethodName                   = "/bor.policy.v1.PolicyService/RemoteShell"
+	PolicyService_ReportRemoteShellDecision_FullMethodName     = "/bor.policy.v1.PolicyService/ReportRemoteShellDecision"
 )
 
 // PolicyServiceClient is the client API for PolicyService service.
@@ -143,6 +144,9 @@ type PolicyServiceClient interface {
 	// REMOTE_SHELL_START command, on a connection of its own, and names the
 	// session in its first frame.
 	RemoteShell(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[RemoteShellAgentFrame, RemoteShellServerFrame], error)
+	// ReportRemoteShellDecision reports what the user of a node answered
+	// to a REMOTE_SHELL_ACCESS request, or why nobody could be asked yet.
+	ReportRemoteShellDecision(ctx context.Context, in *ReportRemoteShellDecisionRequest, opts ...grpc.CallOption) (*ReportRemoteShellDecisionResponse, error)
 }
 
 type policyServiceClient struct {
@@ -448,6 +452,16 @@ func (c *policyServiceClient) RemoteShell(ctx context.Context, opts ...grpc.Call
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type PolicyService_RemoteShellClient = grpc.BidiStreamingClient[RemoteShellAgentFrame, RemoteShellServerFrame]
 
+func (c *policyServiceClient) ReportRemoteShellDecision(ctx context.Context, in *ReportRemoteShellDecisionRequest, opts ...grpc.CallOption) (*ReportRemoteShellDecisionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportRemoteShellDecisionResponse)
+	err := c.cc.Invoke(ctx, PolicyService_ReportRemoteShellDecision_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PolicyServiceServer is the server API for PolicyService service.
 // All implementations must embed UnimplementedPolicyServiceServer
 // for forward compatibility.
@@ -542,6 +556,9 @@ type PolicyServiceServer interface {
 	// REMOTE_SHELL_START command, on a connection of its own, and names the
 	// session in its first frame.
 	RemoteShell(grpc.BidiStreamingServer[RemoteShellAgentFrame, RemoteShellServerFrame]) error
+	// ReportRemoteShellDecision reports what the user of a node answered
+	// to a REMOTE_SHELL_ACCESS request, or why nobody could be asked yet.
+	ReportRemoteShellDecision(context.Context, *ReportRemoteShellDecisionRequest) (*ReportRemoteShellDecisionResponse, error)
 	mustEmbedUnimplementedPolicyServiceServer()
 }
 
@@ -635,6 +652,9 @@ func (UnimplementedPolicyServiceServer) RelayScep(context.Context, *RelayScepReq
 }
 func (UnimplementedPolicyServiceServer) RemoteShell(grpc.BidiStreamingServer[RemoteShellAgentFrame, RemoteShellServerFrame]) error {
 	return status.Errorf(codes.Unimplemented, "method RemoteShell not implemented")
+}
+func (UnimplementedPolicyServiceServer) ReportRemoteShellDecision(context.Context, *ReportRemoteShellDecisionRequest) (*ReportRemoteShellDecisionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ReportRemoteShellDecision not implemented")
 }
 func (UnimplementedPolicyServiceServer) mustEmbedUnimplementedPolicyServiceServer() {}
 func (UnimplementedPolicyServiceServer) testEmbeddedByValue()                       {}
@@ -1143,6 +1163,24 @@ func _PolicyService_RemoteShell_Handler(srv interface{}, stream grpc.ServerStrea
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type PolicyService_RemoteShellServer = grpc.BidiStreamingServer[RemoteShellAgentFrame, RemoteShellServerFrame]
 
+func _PolicyService_ReportRemoteShellDecision_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReportRemoteShellDecisionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PolicyServiceServer).ReportRemoteShellDecision(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PolicyService_ReportRemoteShellDecision_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PolicyServiceServer).ReportRemoteShellDecision(ctx, req.(*ReportRemoteShellDecisionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PolicyService_ServiceDesc is the grpc.ServiceDesc for PolicyService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1253,6 +1291,10 @@ var PolicyService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RelayScep",
 			Handler:    _PolicyService_RelayScep_Handler,
+		},
+		{
+			MethodName: "ReportRemoteShellDecision",
+			Handler:    _PolicyService_ReportRemoteShellDecision_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

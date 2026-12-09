@@ -212,7 +212,7 @@ func TestRunSession(t *testing.T) {
 	opts := Options{
 		Enabled:    true,
 		MinConsent: pb.RemoteShellConsent_REMOTE_SHELL_CONSENT_NOTIFY,
-		Notify: func(*pb.RemoteShellStart) func() {
+		Session: func(*pb.RemoteShellStart, pb.RemoteShellConsent, func(string)) func() {
 			mu.Lock()
 			notified = true
 			mu.Unlock()

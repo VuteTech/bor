@@ -169,6 +169,11 @@ service PolicyService {
   // session in its first frame.
   rpc RemoteShell(stream RemoteShellAgentFrame)
       returns (stream RemoteShellServerFrame);
+
+  // ReportRemoteShellDecision reports what the user of a node answered
+  // to a REMOTE_SHELL_ACCESS request, or why nobody could be asked yet.
+  rpc ReportRemoteShellDecision(ReportRemoteShellDecisionRequest)
+      returns (ReportRemoteShellDecisionResponse);
 }
 
 // Policy represents a desktop policy configuration
@@ -315,6 +320,11 @@ message PolicyUpdate {
     // open a terminal session; the command is in remote_shell_start and
     // the agent answers by opening the RemoteShell stream.
     REMOTE_SHELL_START = 10;
+    // REMOTE_SHELL_ACCESS is a server-to-agent command asking the user
+    // of the node to allow a terminal session, or withdrawing such a
+    // request; the command is in remote_shell_access and the agent
+    // answers with ReportRemoteShellDecision.
+    REMOTE_SHELL_ACCESS = 11;
   }
 
   UpdateType type = 1;
@@ -340,6 +350,9 @@ message PolicyUpdate {
 
   // The command of a REMOTE_SHELL_START update; unset otherwise.
   RemoteShellStart remote_shell_start = 8;
+
+  // The command of a REMOTE_SHELL_ACCESS update; unset otherwise.
+  RemoteShellAccess remote_shell_access = 9;
 }
 
 // ComplianceItemResult is the compliance result for a single DConf key.

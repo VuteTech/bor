@@ -71,6 +71,8 @@ import { NodeStatusLabel, lastSeenDisplay, macDisplay, osDisplay, timeAgo } from
 import { macLsmLabel } from "../../apiClient/macApi";
 import { NODE_UPDATES_FILTERS } from "../../apiClient/nodesApi";
 import { downloadUpdatesExport } from "../../apiClient/updatesApi";
+import { fetchMyRemoteShellRequests, requestUsable } from "../../apiClient/remoteShellApi";
+import { hasPermission } from "../../apiClient/permissions";
 
 /* ── Helpers ── */
 
@@ -164,6 +166,15 @@ export const NodesPage: React.FC = () => {
   useEffect(() => {
     setSelectedNode((prev) => (prev ? nodes.find((n) => n.id === prev.id) ?? prev : prev));
   }, [nodes]);
+
+  // Nodes whose user allowed the operator's remote shell request.
+  const [accessApproved, setAccessApproved] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!hasPermission("remote_shell:connect")) return;
+    fetchMyRemoteShellRequests()
+      .then((r) => setAccessApproved(new Set((r.requests ?? []).filter(requestUsable).map((q) => q.node_id ?? ""))))
+      .catch(() => undefined); // the label is a convenience
+  }, []);
 
   // Bulk actions dropdown
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -817,6 +828,11 @@ export const NodesPage: React.FC = () => {
                           <Link to={`/nodes/${node.id}`} onClick={(e) => e.stopPropagation()}>
                             {node.name}
                           </Link>
+                          {accessApproved.has(node.id) && (
+                            <Label color="green" isCompact style={{ marginLeft: "0.5rem" }}>
+                              Remote access approved
+                            </Label>
+                          )}
                         </Td>
                         <Td dataLabel="Status">
                           <NodeStatusLabel node={node} />
