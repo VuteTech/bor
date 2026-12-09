@@ -60,6 +60,8 @@ type PolicyServer struct {
 	hub            *PolicyHub
 	diskEncSvc     *services.DiskEncryptionService
 	tangResponder  *services.TangResponderService
+	// remoteShell relays terminal sessions; nil switches the stream off.
+	remoteShell remoteShellRelays
 	// compliance is told about every reported compliance result; nil when
 	// nobody listens.
 	compliance complianceListener

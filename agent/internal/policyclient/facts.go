@@ -34,6 +34,7 @@ const (
 	FactDiskEncryption = "disk_encryption"
 	FactCrypto         = "crypto"
 	FactNetwork        = "network"
+	FactRemoteShell    = "remote_shell"
 )
 
 // FactKind returns the kind of a section from its body.
@@ -53,6 +54,8 @@ func FactKind(sec *pb.NodeFactSection) string {
 		return FactCrypto
 	case *pb.NodeFactSection_Network:
 		return FactNetwork
+	case *pb.NodeFactSection_RemoteShell:
+		return FactRemoteShell
 	}
 	return ""
 }

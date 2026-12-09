@@ -20,6 +20,7 @@ import type { NetworkPolicy } from "./network";
 import type { PackagePolicy } from "./package";
 import type { PolkitPolicy } from "./polkit";
 import type { PortalsPolicy } from "./portals";
+import type { RemoteShellStart } from "./remote_shell";
 import type { SelinuxPolicy } from "./selinux";
 import type { SessionAccessPolicy } from "./session_access";
 import type { SshServerPolicy } from "./ssh_server_policy";
@@ -169,7 +170,11 @@ export interface PolicyUpdate {
     | MacAction
     | undefined;
   /** The command of an UPDATES_ACTION update; unset otherwise. */
-  updates_action: UpdatesAction | undefined;
+  updates_action:
+    | UpdatesAction
+    | undefined;
+  /** The command of a REMOTE_SHELL_START update; unset otherwise. */
+  remote_shell_start: RemoteShellStart | undefined;
 }
 
 /** Update type */
@@ -211,6 +216,12 @@ export enum PolicyUpdate_UpdateType {
    * ReportUpdatesActionResult.
    */
   UPDATES_ACTION = 9,
+  /**
+   * REMOTE_SHELL_START - REMOTE_SHELL_START is a server-to-agent command asking the agent to
+   * open a terminal session; the command is in remote_shell_start and
+   * the agent answers by opening the RemoteShell stream.
+   */
+  REMOTE_SHELL_START = 10,
   UNRECOGNIZED = -1,
 }
 

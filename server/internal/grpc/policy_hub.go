@@ -276,6 +276,16 @@ func (h *PolicyHub) SendUpdatesAction(clientID string, action *pb.UpdatesAction)
 	})
 }
 
+// SendRemoteShellStart sends a REMOTE_SHELL_START command (open a
+// terminal session) directly to the named client's stream. Returns false
+// if the client is not connected.
+func (h *PolicyHub) SendRemoteShellStart(clientID string, start *pb.RemoteShellStart) bool {
+	return h.sendNodeUpdate(clientID, &pb.PolicyUpdate{
+		Type:             pb.PolicyUpdate_REMOTE_SHELL_START,
+		RemoteShellStart: start,
+	})
+}
+
 // SendResync asks one connected agent to take a fresh snapshot, for a
 // change that concerns that node alone (its node group membership).
 // Returns false if the client is not connected.

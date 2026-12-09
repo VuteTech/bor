@@ -19,6 +19,7 @@ import "node_facts.proto";
 import "package.proto";
 import "polkit.proto";
 import "portals.proto";
+import "remote_shell.proto";
 import "selinux.proto";
 import "session_access.proto";
 import "crypto_policy.proto";
@@ -161,6 +162,13 @@ service PolicyService {
   // RelayScep passes a SCEP message of a node to the service named by
   // a device certificate of a Network policy.
   rpc RelayScep(RelayScepRequest) returns (RelayScepResponse);
+
+  // RemoteShell carries one terminal session that an operator opened
+  // from the node page. The agent opens the stream after a
+  // REMOTE_SHELL_START command, on a connection of its own, and names the
+  // session in its first frame.
+  rpc RemoteShell(stream RemoteShellAgentFrame)
+      returns (stream RemoteShellServerFrame);
 }
 
 // Policy represents a desktop policy configuration
@@ -303,6 +311,10 @@ message PolicyUpdate {
     // updates_action and the agent answers with
     // ReportUpdatesActionResult.
     UPDATES_ACTION = 9;
+    // REMOTE_SHELL_START is a server-to-agent command asking the agent to
+    // open a terminal session; the command is in remote_shell_start and
+    // the agent answers by opening the RemoteShell stream.
+    REMOTE_SHELL_START = 10;
   }
 
   UpdateType type = 1;
@@ -325,6 +337,9 @@ message PolicyUpdate {
 
   // The command of an UPDATES_ACTION update; unset otherwise.
   UpdatesAction updates_action = 7;
+
+  // The command of a REMOTE_SHELL_START update; unset otherwise.
+  RemoteShellStart remote_shell_start = 8;
 }
 
 // ComplianceItemResult is the compliance result for a single DConf key.

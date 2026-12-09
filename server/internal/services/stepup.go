@@ -27,6 +27,9 @@ const StepUpPurposeRevealRecoveryKey = "reveal_recovery_key"
 // request to reveal a recovery key.
 const StepUpPurposeApproveReveal = "approve_reveal_request"
 
+// StepUpPurposeRemoteShell gates opening a terminal on a node.
+const StepUpPurposeRemoteShell = "remote_shell"
+
 // stepUpAudience marks step-up tokens so they can never pass as session JWTs.
 const stepUpAudience = "bor-step-up"
 

@@ -379,6 +379,17 @@ editor can search applications by name.
 | `flatpak_catalog.max_download_mb` | `BOR_FLATPAK_CATALOG_MAX_DOWNLOAD_MB` | `64` | Maximum size of one catalog download, in MB. Must be positive. |
 | `flatpak_catalog.allow_private_networks` | `BOR_FLATPAK_CATALOG_ALLOW_PRIVATE_NETWORKS` | `false` | Allow catalog downloads from RFC 1918 and CGNAT addresses (internal mirrors). Loopback, link-local and multicast addresses are always refused. |
 
+## remote_shell
+
+The [remote shell](../user-guide/remote-shell.md) is switched on and off
+in the console under **Settings -> Remote Access**. This key is the
+switch above that one, for installations where the feature must not be
+available at all.
+
+| YAML key | Environment variable | Default | Description |
+|----------|----------------------|---------|-------------|
+| `remote_shell.enabled` | `BOR_REMOTE_SHELL` | `true` | `false` removes the remote shell: no session can be opened and the switch in Settings is locked. `true` leaves the decision to Settings, where the feature is off until an administrator switches it on. |
+
 ## disk_encryption
 
 Escrow of LUKS recovery keys reported by agents. See [Disk

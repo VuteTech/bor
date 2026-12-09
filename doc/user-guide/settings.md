@@ -17,6 +17,7 @@ you can bookmark it.
 | **Roles** | `role:view` | Built-in and custom roles |
 | **User Groups** | `user_group:view` | Groups of users for role assignment |
 | **Agent Notifications** | `settings:manage` | Desktop notifications shown on nodes after policy changes |
+| **Remote Access** | `settings:manage` | The remote shell of the node page: on or off, what the user of the node sees, session limits |
 | **MFA Policy** | `settings:manage` | Whether multi-factor authentication is mandatory |
 | **Flatpak Repositories** | `flatpak_repo:view` | Repository catalog for the Flatpak policy editor |
 | **Tang Servers** | `tang_server:view` | Tang servers for network-bound disk unlocking |
@@ -69,6 +70,25 @@ Select **Save** to store the settings.
     Keep the cooldown high enough that users are not interrupted by
     several notifications while you roll out a series of changes, and
     write the messages in the language your users read.
+
+## Remote Access
+
+The server-wide settings of the [remote shell](remote-shell.md), the
+terminal on the **Shell** tab of a node page.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| **Remote shell** | off | Whether holders of `remote_shell:connect` can open a root terminal on nodes. Switching it off ends the sessions that are open. |
+| **What the user of the node experiences** | Ask the user | Ask the user, ask and confirm with their password, start at once with a notice, or start at once with nothing shown. The two modes that ask the user are not available yet: while one is selected no session can be opened. |
+| **Longest session** | 60 minutes | A session is ended when it reaches this length. At most 8 hours. |
+| **End a session without input after** | 15 minutes | A session in which nothing is typed for this long is ended. |
+
+A node can refuse sessions, demand a stricter mode or set a shorter
+longest session in its
+[agent configuration](../configuration/agent.md#remote_shell). When
+`remote_shell.enabled` is `false` in the
+[server configuration](../configuration/server.md#remote_shell), the tab
+shows the settings but they cannot be changed.
 
 ## MFA Policy
 

@@ -184,6 +184,8 @@ func (s *Stack) startServer(ctx context.Context) error {
 		"BOR_ENROLLMENT_PORT": "8443", "BOR_POLICY_PORT": "8444",
 		"BOR_HOSTNAMES":    s.Server() + ",localhost,127.0.0.1",
 		"BOR_METRICS_ADDR": "127.0.0.1:9090",
+		// The admin of a test run has no second factor to step up with.
+		"BOR_ESCROW_REQUIRE_MFA": "false",
 	} {
 		args = append(args, "-e", k+"="+v)
 	}

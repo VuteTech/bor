@@ -46,6 +46,7 @@ const (
 	PolicyService_RegisterWireguardPeer_FullMethodName         = "/bor.policy.v1.PolicyService/RegisterWireguardPeer"
 	PolicyService_IssueNetworkCertificate_FullMethodName       = "/bor.policy.v1.PolicyService/IssueNetworkCertificate"
 	PolicyService_RelayScep_FullMethodName                     = "/bor.policy.v1.PolicyService/RelayScep"
+	PolicyService_RemoteShell_FullMethodName                   = "/bor.policy.v1.PolicyService/RemoteShell"
 )
 
 // PolicyServiceClient is the client API for PolicyService service.
@@ -137,6 +138,11 @@ type PolicyServiceClient interface {
 	// RelayScep passes a SCEP message of a node to the service named by
 	// a device certificate of a Network policy.
 	RelayScep(ctx context.Context, in *RelayScepRequest, opts ...grpc.CallOption) (*RelayScepResponse, error)
+	// RemoteShell carries one terminal session that an operator opened
+	// from the node page. The agent opens the stream after a
+	// REMOTE_SHELL_START command, on a connection of its own, and names the
+	// session in its first frame.
+	RemoteShell(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[RemoteShellAgentFrame, RemoteShellServerFrame], error)
 }
 
 type policyServiceClient struct {
@@ -429,6 +435,19 @@ func (c *policyServiceClient) RelayScep(ctx context.Context, in *RelayScepReques
 	return out, nil
 }
 
+func (c *policyServiceClient) RemoteShell(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[RemoteShellAgentFrame, RemoteShellServerFrame], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &PolicyService_ServiceDesc.Streams[1], PolicyService_RemoteShell_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[RemoteShellAgentFrame, RemoteShellServerFrame]{ClientStream: stream}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type PolicyService_RemoteShellClient = grpc.BidiStreamingClient[RemoteShellAgentFrame, RemoteShellServerFrame]
+
 // PolicyServiceServer is the server API for PolicyService service.
 // All implementations must embed UnimplementedPolicyServiceServer
 // for forward compatibility.
@@ -518,6 +537,11 @@ type PolicyServiceServer interface {
 	// RelayScep passes a SCEP message of a node to the service named by
 	// a device certificate of a Network policy.
 	RelayScep(context.Context, *RelayScepRequest) (*RelayScepResponse, error)
+	// RemoteShell carries one terminal session that an operator opened
+	// from the node page. The agent opens the stream after a
+	// REMOTE_SHELL_START command, on a connection of its own, and names the
+	// session in its first frame.
+	RemoteShell(grpc.BidiStreamingServer[RemoteShellAgentFrame, RemoteShellServerFrame]) error
 	mustEmbedUnimplementedPolicyServiceServer()
 }
 
@@ -608,6 +632,9 @@ func (UnimplementedPolicyServiceServer) IssueNetworkCertificate(context.Context,
 }
 func (UnimplementedPolicyServiceServer) RelayScep(context.Context, *RelayScepRequest) (*RelayScepResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RelayScep not implemented")
+}
+func (UnimplementedPolicyServiceServer) RemoteShell(grpc.BidiStreamingServer[RemoteShellAgentFrame, RemoteShellServerFrame]) error {
+	return status.Errorf(codes.Unimplemented, "method RemoteShell not implemented")
 }
 func (UnimplementedPolicyServiceServer) mustEmbedUnimplementedPolicyServiceServer() {}
 func (UnimplementedPolicyServiceServer) testEmbeddedByValue()                       {}
@@ -1109,6 +1136,13 @@ func _PolicyService_RelayScep_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PolicyService_RemoteShell_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(PolicyServiceServer).RemoteShell(&grpc.GenericServerStream[RemoteShellAgentFrame, RemoteShellServerFrame]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type PolicyService_RemoteShellServer = grpc.BidiStreamingServer[RemoteShellAgentFrame, RemoteShellServerFrame]
+
 // PolicyService_ServiceDesc is the grpc.ServiceDesc for PolicyService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1226,6 +1260,12 @@ var PolicyService_ServiceDesc = grpc.ServiceDesc{
 			StreamName:    "SubscribePolicyUpdates",
 			Handler:       _PolicyService_SubscribePolicyUpdates_Handler,
 			ServerStreams: true,
+		},
+		{
+			StreamName:    "RemoteShell",
+			Handler:       _PolicyService_RemoteShell_Handler,
+			ServerStreams: true,
+			ClientStreams: true,
 		},
 	},
 	Metadata: "policy.proto",

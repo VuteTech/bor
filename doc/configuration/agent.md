@@ -232,6 +232,21 @@ Settings shared by the SELinux and AppArmor types.
 | `mac.collect_denials` | `true` | Read the journal's audit records for the denial summary. Records are aggregated and redacted on the node. |
 | `mac.allow_actions` | `true` | Answer proposal requests (`audit2allow`, AppArmor rules from denials) from the node page, for holders of `mac:operate`. |
 
+## remote_shell
+
+What this node accepts of the [remote shell](../user-guide/remote-shell.md),
+the terminal an operator can open from the node page of the console. The
+node can only tighten what the server allows, never loosen it.
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `remote_shell.enabled` | `true` | Accept remote shell sessions. `false` refuses every session on this node, whatever the server is set to. The feature is off on the server until an administrator switches it on, so the default does not open a node by itself. |
+| `remote_shell.min_consent` | `none` | The least the user of this node must be told: `none` (whatever the server asks for), `notify` (never a session without a notice), `approval` (never a session the user has not allowed) or `approval_password`. The stricter of this value and the server's setting applies. A value the agent does not know is treated as `approval_password`. The two approval values refuse every session until asking the user is available. |
+| `remote_shell.max_duration` | `0` | Longest session on this node, for example `30m`. `0` leaves it to the server. The shorter of this value and the server's setting applies. |
+
+The agent logs the start and the end of every session with the
+operator's name and reason.
+
 ## updates
 
 | Key | Default | Description |
