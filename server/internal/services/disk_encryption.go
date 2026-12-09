@@ -168,6 +168,17 @@ func ValidateDiskEncryptionContent(content string) error {
 	default:
 		return fmt.Errorf("unknown passphrase_mode %d", int32(pol.GetPassphraseMode()))
 	}
+	if pol.GetPassphraseMode() == pb.PassphraseMode_PASSPHRASE_MODE_REMOVE {
+		// Without the escrowed key nobody could unlock a machine whose
+		// TPM or network fails, and without a protector it would not boot
+		// unattended at all.
+		if !pol.GetRecovery().GetEscrow() {
+			return fmt.Errorf("passphrase_mode REMOVE requires recovery.escrow")
+		}
+		if !pol.GetTpm2().GetEnabled() && !pol.GetTang().GetEnabled() {
+			return fmt.Errorf("passphrase_mode REMOVE requires the TPM2 or the Tang protector")
+		}
+	}
 	switch pol.GetInitramfsMode() {
 	case pb.InitramfsMode_INITRAMFS_MODE_UNSPECIFIED, pb.InitramfsMode_INITRAMFS_MODE_VERIFY_ONLY,
 		pb.InitramfsMode_INITRAMFS_MODE_MANAGE:
@@ -218,6 +229,9 @@ func validateTpm2Protector(t *pb.Tpm2Protector) error {
 		pb.TpmBackend_TPM_BACKEND_SYSTEMD, pb.TpmBackend_TPM_BACKEND_CLEVIS:
 	default:
 		return fmt.Errorf("unknown tpm2.backend %d", int32(t.GetBackend()))
+	}
+	if t.GetWithPin() {
+		return fmt.Errorf("tpm2.with_pin is not available yet")
 	}
 	return nil
 }
@@ -567,6 +581,17 @@ func (s *DiskEncryptionService) ProcessStateReport(ctx context.Context, node *mo
 
 		// A recovery key typed at the boot prompt.
 		s.detectRecoveryUse(ctx, node, volumeID, vol)
+
+		// Passphrase slots the agent wiped under a policy that removes
+		// user passphrases: one audit event per slot.
+		for i, slot := range vol.GetRemovedPassphraseSlots() {
+			if i >= 32 {
+				break
+			}
+			s.emitAudit(ctx, node.Name, "luks.passphrase_removed", true, "luks_volume", volumeID, map[string]interface{}{
+				"node": node.Name, "luks_uuid": model.LuksUUID, "keyslot": slot,
+			})
+		}
 	}
 
 	return s.tasksForNode(ctx, node)

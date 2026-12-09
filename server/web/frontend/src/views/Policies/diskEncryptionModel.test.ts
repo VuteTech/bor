@@ -50,3 +50,33 @@ describe("the Bor Tang responder in a disk encryption policy", () => {
     expect(validateDiskEncContent(c)).toMatch(/at least one server/);
   });
 });
+
+describe("advanced switches", () => {
+  it("round-trip install missing tools and remove passphrases", () => {
+    const c = parseDiskEncContent(
+      JSON.stringify({
+        recovery: { escrow: true },
+        tpm2: { enabled: true },
+        ensurePackages: true,
+        passphraseMode: "PASSPHRASE_MODE_REMOVE",
+      }),
+    );
+    expect(c.ensurePackages).toBe(true);
+    expect(c.removePassphrases).toBe(true);
+    expect(validateDiskEncContent(c)).toBeNull();
+    const out = JSON.parse(serializeDiskEncContent(c));
+    expect(out.ensurePackages).toBe(true);
+    expect(out.passphraseMode).toBe("PASSPHRASE_MODE_REMOVE");
+  });
+
+  it("refuse to remove passphrases without escrow or a protector", () => {
+    const noEscrow = parseDiskEncContent(
+      JSON.stringify({ tpm2: { enabled: true }, passphraseMode: "PASSPHRASE_MODE_REMOVE" }),
+    );
+    expect(validateDiskEncContent(noEscrow)).toMatch(/escrowed recovery key/);
+    const noProtector = parseDiskEncContent(
+      JSON.stringify({ recovery: { escrow: true }, passphraseMode: "PASSPHRASE_MODE_REMOVE" }),
+    );
+    expect(validateDiskEncContent(noProtector)).toMatch(/TPM2 or the Tang/);
+  });
+});

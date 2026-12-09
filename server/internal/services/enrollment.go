@@ -32,7 +32,8 @@ type EnrollmentTokenStore interface {
 
 // EnrollmentService manages enrollment tokens and agent certificate signing.
 type EnrollmentService struct {
-	tokenStore EnrollmentTokenStore
+	reenrollClaim func(ctx context.Context, nodeName string) (string, bool, error)
+	tokenStore    EnrollmentTokenStore
 
 	caCert *x509.Certificate
 	caKey  crypto.Signer
@@ -261,6 +262,18 @@ func (s *EnrollmentService) CreateNodeOnEnroll(ctx context.Context, nodeName, no
 		return "", fmt.Errorf("failed to check for existing node: %w", err)
 	}
 	if existing != nil {
+		// A node restored after it was marked as lost may enroll again
+		// into its record, once, while the window an administrator opened
+		// is open. Its group memberships stay as they are.
+		if s.reenrollClaim != nil {
+			id, ok, cerr := s.reenrollClaim(ctx, nodeName)
+			if cerr != nil {
+				return "", fmt.Errorf("failed to check re-enrollment: %w", cerr)
+			}
+			if ok {
+				return id, nil
+			}
+		}
 		return "", fmt.Errorf("a node named %q already exists; delete it before re-enrolling", nodeName)
 	}
 
@@ -276,6 +289,12 @@ func (s *EnrollmentService) CreateNodeOnEnroll(ctx context.Context, nodeName, no
 		}
 	}
 	return node.ID, nil
+}
+
+// SetReenrollClaim sets the check that lets a restored node enroll again
+// into its existing record. Call it before the service handles requests.
+func (s *EnrollmentService) SetReenrollClaim(claim func(ctx context.Context, nodeName string) (string, bool, error)) {
+	s.reenrollClaim = claim
 }
 
 // SetAgentTrustSource sets where the CA certificates agents receive at

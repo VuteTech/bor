@@ -573,6 +573,7 @@ func Run(opts Options) {
 
 	// The built-in Tang responder: its own plain-HTTP listener, like any
 	// Tang server, with one exchange key per node.
+	tangRecoveries := metrics.NewTangRecoveries()
 	var tangResponderSvc *services.TangResponderService
 	var tangResponderServer *http.Server
 	if cfg.DiskEncryption.TangListen != "" {
@@ -582,7 +583,8 @@ func Run(opts Options) {
 		if !escrowSvc.Configured() {
 			log.Fatalf("BOR_TANG_LISTEN needs the escrow key (BOR_ESCROW_KEK_FILE): it protects the responder's private keys")
 		}
-		tangResponderSvc = services.NewTangResponderService(database.NewTangResponderRepository(db), escrowSvc, auditSvc, cfg.DiskEncryption.TangURL)
+		tangResponderSvc = services.NewTangResponderService(database.NewTangResponderRepository(db), escrowSvc, auditSvc, cfg.DiskEncryption.TangURL).
+			WithMetrics(tangRecoveries)
 		tangHandler, tangErr := api.NewTangResponderHandler(tangResponderSvc, cfg.DiskEncryption.TangAllowedNetworks, cfg.Audit.AnonymizeIPs)
 		if tangErr != nil {
 			log.Fatalf("Tang responder: %v", tangErr)
@@ -717,9 +719,10 @@ func Run(opts Options) {
 	mux.Handle("/api/v1/nodes/", authMiddleware(nodePerms(auditMw(http.HandlerFunc(nodeHandler.ServeHTTP)))))
 	// A lost or stolen machine: its network unlock and its agent access
 	// end. The service writes the audit event.
-	nodeLostHandler := api.NewNodeLostHandler(nodeHandler, services.NewNodeLostService(enrollSvc, tangResponderSvc, auditSvc), tangResponderSvc, cfg.Audit.AnonymizeIPs)
+	nodeLostHandler := api.NewNodeLostHandler(nodeHandler, services.NewNodeLostService(database.NewTangResponderRepository(db), enrollSvc, tangResponderSvc, auditSvc), tangResponderSvc, cfg.Audit.AnonymizeIPs)
 	mux.Handle("GET /api/v1/nodes/{id}/network-unlock", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeLostHandler.Get))))
 	mux.Handle("POST /api/v1/nodes/{id}/mark-lost", authMiddleware(gate.RequireScoped("node", "mark_lost")(http.HandlerFunc(nodeLostHandler.MarkLost))))
+	mux.Handle("POST /api/v1/nodes/{id}/restore-lost", authMiddleware(gate.RequireScoped("node", "mark_lost")(http.HandlerFunc(nodeLostHandler.Restore))))
 	// The Services & timers section of the node details. The unit list is
 	// a node view; an action runs on the node and needs systemd:operate.
 	// The action handler writes its own audit event with the outcome, so
@@ -892,6 +895,11 @@ func Run(opts Options) {
 		}
 		tangServerPerms(auditMw(tangServersHandler)).ServeHTTP(w, r)
 	})))
+
+	// The built-in Tang responder on the same settings page.
+	tangResponderAdmin := api.NewTangResponderAdminHandler(tangResponderSvc, cfg.Audit.AnonymizeIPs)
+	mux.Handle("GET /api/v1/tang-responder", authMiddleware(gate.Require("tang_server", "view")(http.HandlerFunc(tangResponderAdmin.Status))))
+	mux.Handle("POST /api/v1/tang-responder/rotate-signing-key", authMiddleware(tangCheckPerm(http.HandlerFunc(tangResponderAdmin.RotateSigningKey))))
 
 	// DConf schema catalogue — readable by anyone with policy:view
 	mux.Handle("/api/v1/dconf/schemas", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(dconfHandler.ListSchemas))))
@@ -1230,7 +1238,7 @@ func Run(opts Options) {
 		nodeRepo, policyRepo, policyBindingRepo,
 		auditLogRepo, userRepo, dconfRepo, flatpakRepo, luksRepo,
 	)
-	metricsServer := metrics.NewServer(cfg.Metrics.ListenAddr, cfg.Metrics.BearerToken, extLogins.Collectors(), metricsCollector, agentPackageDownloads, flatpakRefreshes, luksEscrowOps, luksReveals, webTLSHandshakes)
+	metricsServer := metrics.NewServer(cfg.Metrics.ListenAddr, cfg.Metrics.BearerToken, extLogins.Collectors(), metricsCollector, agentPackageDownloads, flatpakRefreshes, luksEscrowOps, luksReveals, tangRecoveries, webTLSHandshakes)
 
 	// Start both servers.
 	go func() {

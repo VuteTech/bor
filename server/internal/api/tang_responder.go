@@ -141,9 +141,12 @@ func (h *NodeLostHandler) Get(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	lostAt, reenrollUntil := h.lostSvc.State(r.Context(), node.ID)
 	respondJSON(w, map[string]interface{}{
 		"responder_enabled": h.tangSvc.Enabled(),
 		"key":               h.tangSvc.NodeKeyInfo(r.Context(), node.ID),
+		"lost_at":           lostAt,
+		"reenroll_until":    reenrollUntil,
 	})
 }
 
@@ -154,23 +157,9 @@ func (h *NodeLostHandler) MarkLost(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var req struct {
-		Reason string `json:"reason"`
-	}
-	if r.ContentLength != 0 {
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
-			http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
-			return
-		}
-	}
-	reason := strings.TrimSpace(req.Reason)
-	if len(reason) > 500 {
-		http.Error(w, `{"error":"the reason is too long"}`, http.StatusBadRequest)
+	reason, actor, ok := lostRequest(w, r)
+	if !ok {
 		return
-	}
-	actor := ""
-	if claims := GetUserFromContext(r.Context()); claims != nil {
-		actor = claims.Username
 	}
 	disabled, err := h.lostSvc.MarkLost(r.Context(), actor, extractAuditIP(r, h.anonymizeIPs), node, reason)
 	if err != nil {
@@ -179,6 +168,90 @@ func (h *NodeLostHandler) MarkLost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respondJSON(w, map[string]interface{}{"status": "lost", "network_unlock_disabled": disabled})
+}
+
+// Restore handles POST /api/v1/nodes/{id}/restore-lost. The service writes
+// the audit event.
+func (h *NodeLostHandler) Restore(w http.ResponseWriter, r *http.Request) {
+	node, ok := h.nodes.loadWritableNode(w, r, r.PathValue("id"), "mark_lost")
+	if !ok {
+		return
+	}
+	reason, actor, ok := lostRequest(w, r)
+	if !ok {
+		return
+	}
+	until, enabled, err := h.lostSvc.Restore(r.Context(), actor, extractAuditIP(r, h.anonymizeIPs), node, reason)
+	switch {
+	case errors.Is(err, services.ErrNodeNotLost):
+		http.Error(w, `{"error":"the node is not marked as lost"}`, http.StatusConflict)
+		return
+	case err != nil:
+		log.Printf("restore lost node %s: %v", node.ID, err)
+		http.Error(w, `{"error":"failed to restore the node"}`, http.StatusInternalServerError)
+		return
+	}
+	respondJSON(w, map[string]interface{}{"status": "restored", "reenroll_until": until, "network_unlock_enabled": enabled})
+}
+
+// lostRequest reads the optional reason of a mark-lost or restore request
+// and the acting user. It answers the error itself.
+func lostRequest(w http.ResponseWriter, r *http.Request) (reason, actor string, ok bool) {
+	var req struct {
+		Reason string `json:"reason"`
+	}
+	if r.ContentLength != 0 {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
+			http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+			return "", "", false
+		}
+	}
+	reason = strings.TrimSpace(req.Reason)
+	if len(reason) > 500 {
+		http.Error(w, `{"error":"the reason is too long"}`, http.StatusBadRequest)
+		return "", "", false
+	}
+	if claims := GetUserFromContext(r.Context()); claims != nil {
+		actor = claims.Username
+	}
+	return reason, actor, true
+}
+
+// TangResponderAdminHandler serves the responder's state and the signing
+// key rotation to the settings page.
+type TangResponderAdminHandler struct {
+	svc          *services.TangResponderService // nil without the responder
+	anonymizeIPs bool
+}
+
+// NewTangResponderAdminHandler creates the handler. svc may be nil.
+func NewTangResponderAdminHandler(svc *services.TangResponderService, anonymizeIPs bool) *TangResponderAdminHandler {
+	return &TangResponderAdminHandler{svc: svc, anonymizeIPs: anonymizeIPs}
+}
+
+// Status handles GET /api/v1/tang-responder.
+func (h *TangResponderAdminHandler) Status(w http.ResponseWriter, r *http.Request) {
+	respondJSON(w, h.svc.Status(r.Context()))
+}
+
+// RotateSigningKey handles POST /api/v1/tang-responder/rotate-signing-key.
+// The service writes the audit event.
+func (h *TangResponderAdminHandler) RotateSigningKey(w http.ResponseWriter, r *http.Request) {
+	actor := ""
+	if claims := GetUserFromContext(r.Context()); claims != nil {
+		actor = claims.Username
+	}
+	thp, err := h.svc.RotateSigningKey(r.Context(), actor, extractAuditIP(r, h.anonymizeIPs))
+	switch {
+	case errors.Is(err, services.ErrTangResponderDisabled):
+		http.Error(w, `{"error":"the Bor Tang responder is not enabled on this server"}`, http.StatusConflict)
+		return
+	case err != nil:
+		log.Printf("tang responder: rotate signing key: %v", err)
+		http.Error(w, `{"error":"failed to rotate the signing key"}`, http.StatusInternalServerError)
+		return
+	}
+	respondJSON(w, map[string]string{"signing_thumbprint": thp})
 }
 
 func respondJSON(w http.ResponseWriter, v interface{}) {

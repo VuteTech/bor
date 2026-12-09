@@ -281,6 +281,15 @@ func (h *DiskEncryptionHandler) RevealRequests(w http.ResponseWriter, r *http.Re
 		var req models.DecideRevealRequestRequest
 		// The note is optional and so is the body.
 		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req)
+		// Approving releases a key to somebody else: the approver proves
+		// who they are again, like the person who reveals. Denying does
+		// not need it.
+		if parts[1] == "approve" {
+			if err := h.stepUp.Consume(r.Header.Get(StepUpHeader), claims.UserID, services.StepUpPurposeApproveReveal); err != nil {
+				diskEncHTTPError(w, http.StatusForbidden, err.Error())
+				return
+			}
+		}
 		decided, err := h.svc.DecideRevealRequest(r.Context(), claims.Username, claims.UserID, parts[0], parts[1] == "approve", req.Note)
 		if err != nil {
 			diskEncServiceError(w, err, "decide reveal request")

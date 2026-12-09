@@ -478,6 +478,8 @@ export function buildSettingsRows(policyType: string, content: string): Settings
       };
       initramfsMode?: string;
       adoptExisting?: boolean;
+      ensurePackages?: boolean;
+      passphraseMode?: string;
     };
     const scopeLabel =
       String(de.volumeScope ?? "").replace("LUKS_VOLUME_SCOPE_", "").toLowerCase().replace("_", " ") || "system";
@@ -529,6 +531,10 @@ export function buildSettingsRows(policyType: string, content: string): Settings
       locked: null,
     });
     if (de.adoptExisting === false) rows.push({ setting: "Adopt existing enrollments", value: "No", locked: null });
+    if (de.ensurePackages) rows.push({ setting: "Install missing tools", value: "Yes", locked: null });
+    if (de.passphraseMode === "PASSPHRASE_MODE_REMOVE") {
+      rows.push({ setting: "User passphrases", value: "Removed once automatic unlock is proven", locked: null });
+    }
     return rows;
   }
 

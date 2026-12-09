@@ -14,6 +14,7 @@ import (
 
 	"github.com/VuteTech/Bor/agent/internal/config"
 	"github.com/VuteTech/Bor/agent/internal/luks"
+	"github.com/VuteTech/Bor/agent/internal/policy"
 	"github.com/VuteTech/Bor/agent/internal/policyclient"
 	"github.com/VuteTech/Bor/server/pkg/diskencmerge"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
@@ -121,6 +122,10 @@ func syncAllDiskEncryption(ctx context.Context, client *policyclient.Client, cfg
 		}
 	}
 
+	if merged.GetEnsurePackages() {
+		ensureLuksPackages(ctx, lcfg, merged)
+	}
+
 	if err := checkLuksTooling(lcfg); err != "" {
 		log.Printf("disk encryption: %s", err)
 		report(pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, err, nil)
@@ -165,8 +170,14 @@ func syncAllDiskEncryption(ctx context.Context, client *policyclient.Client, cfg
 	finalInv, err := luks.BuildInventory(ctx, lcfg)
 	if err != nil {
 		finalInv = inv
-	} else if _, rerr := client.ReportDiskEncryptionState(ctx, finalInv.ToProtoReport("", merged)); rerr != nil {
-		log.Printf("disk encryption: final state report failed: %v", rerr)
+	} else {
+		finalReport := finalInv.ToProtoReport("", merged)
+		removed := luks.AttachRemovedSlots(lcfg, finalReport)
+		if _, rerr := client.ReportDiskEncryptionState(ctx, finalReport); rerr != nil {
+			log.Printf("disk encryption: final state report failed: %v", rerr)
+		} else if removed {
+			luks.AckRemovedSlots(lcfg, finalReport)
+		}
 	}
 	allItems := append(append(luks.CheckStatic(finalInv, merged), enforceItems...), initramfsItems...)
 	status, msg := luks.Rollup(allItems)
@@ -361,4 +372,55 @@ func orUnknown(s string) string {
 		return "absent"
 	}
 	return s
+}
+
+// luksPackageAttempts remembers when a package installation was last
+// tried, so a package the repositories do not have is not asked for on
+// every sync.
+var luksPackageAttempts = map[string]time.Time{}
+
+// luksPackageRetry spaces the attempts to install one missing tool.
+const luksPackageRetry = time.Hour
+
+// ensureLuksPackages installs the tools the policy's protectors need and
+// the node lacks, through PackageKit. Failures are logged; the checks that
+// follow report what is still missing.
+func ensureLuksPackages(ctx context.Context, lcfg *luks.Config, pol *pb.DiskEncryptionPolicy) {
+	missing := luks.MissingPackages(pol, luks.CollectPlatform(ctx, lcfg), lcfg)
+	if len(missing) == 0 {
+		return
+	}
+	if pkDBusConn == nil || !policy.IsPackageKitAvailable(pkDBusConn) {
+		log.Printf("disk encryption: %d required tool(s) are missing and PackageKit is not available to install them", len(missing))
+		return
+	}
+	for _, need := range missing {
+		if last, ok := luksPackageAttempts[need.What]; ok && time.Since(last) < luksPackageRetry {
+			continue
+		}
+		luksPackageAttempts[need.What] = time.Now()
+		installed := false
+		for _, name := range need.Candidates {
+			id, found, err := policy.ResolvePackage(ctx, pkDBusConn, name, policy.PkFilterAvailable)
+			if err != nil {
+				log.Printf("disk encryption: look up package %s: %v", name, err)
+				continue
+			}
+			if !found {
+				continue
+			}
+			if err := policy.InstallPackage(ctx, pkDBusConn, id, false); err != nil {
+				log.Printf("disk encryption: install %s (%s): %v", name, need.What, err)
+				continue
+			}
+			log.Printf("disk encryption: installed %s (%s)", name, need.What)
+			installed = true
+			break
+		}
+		if installed {
+			delete(luksPackageAttempts, need.What)
+		} else {
+			log.Printf("disk encryption: %s is missing and none of %v could be installed", need.What, need.Candidates)
+		}
+	}
 }

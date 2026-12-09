@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/prometheus/client_golang/prometheus"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/VuteTech/Bor/server/internal/database"
@@ -56,9 +57,12 @@ type TangResponderService struct {
 
 	// The signing key is needed for every binding: kept unsealed in memory
 	// once loaded.
-	mu      sync.Mutex
-	signing *tang.PrivateKey
-	sigThp  string
+	mu        sync.Mutex
+	signing   *tang.PrivateKey
+	sigThp    string
+	signingID string
+	// recoveries counts unlock requests by result; may be nil.
+	recoveries *prometheus.CounterVec
 	// denied remembers when a refusal was last audited per key: a machine
 	// that is refused retries every second from its initramfs.
 	denied map[string]time.Time
@@ -88,6 +92,18 @@ func NewTangResponderService(repo *database.TangResponderRepository, escrowSvc *
 	s := &TangResponderService{repo: repo, escrowSvc: escrowSvc, auditSvc: auditSvc, url: url}
 	tangResponderEnabled.Store(s.Enabled())
 	return s
+}
+
+// WithMetrics wires the unlock request counter.
+func (s *TangResponderService) WithMetrics(recoveries *prometheus.CounterVec) *TangResponderService {
+	s.recoveries = recoveries
+	return s
+}
+
+func (s *TangResponderService) count(result string) {
+	if s.recoveries != nil {
+		s.recoveries.WithLabelValues(result).Inc()
+	}
 }
 
 // Enabled reports whether the responder can serve: it has a public URL and
@@ -128,10 +144,13 @@ func (s *TangResponderService) open(row *database.TangKeyRow, owner string) (*ta
 func (s *TangResponderService) signingKey(ctx context.Context) (*tang.PrivateKey, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.signing != nil {
+	// The newest key in the database is the one in use: a key rotated on
+	// another replica is picked up here. The unsealed key is kept while
+	// the row stays the same.
+	row, err := s.repo.LatestSigningKey(ctx)
+	if err == nil && s.signing != nil && row.ID == s.signingID {
 		return s.signing, s.sigThp, nil
 	}
-	row, err := s.repo.LatestSigningKey(ctx)
 	if errors.Is(err, database.ErrTangKeyNotFound) {
 		key, gerr := tang.GenerateSigningKey()
 		if gerr != nil {
@@ -156,7 +175,7 @@ func (s *TangResponderService) signingKey(ctx context.Context) (*tang.PrivateKey
 	if err != nil {
 		return nil, "", err
 	}
-	s.signing, s.sigThp = key, row.Thumbprint
+	s.signing, s.sigThp, s.signingID = key, row.Thumbprint, row.ID
 	return key, row.Thumbprint, nil
 }
 
@@ -235,12 +254,15 @@ func (s *TangResponderService) Recover(ctx context.Context, kid string, request 
 	}
 	row, err := s.repo.NodeKeyByThumbprint(ctx, kid)
 	if errors.Is(err, database.ErrTangKeyNotFound) {
+		s.count("unknown_key")
 		return nil, ErrTangKeyUnknown
 	}
 	if err != nil {
+		s.count("error")
 		return nil, err
 	}
 	deny := func(reason string) {
+		s.count("denied")
 		if !s.auditDenial(kid, time.Now()) {
 			return
 		}
@@ -257,6 +279,7 @@ func (s *TangResponderService) Recover(ctx context.Context, kid string, request 
 	}
 	key, err := s.open(row, row.NodeID)
 	if err != nil {
+		s.count("error")
 		return nil, err
 	}
 	reply, err := tang.Recover(key.D, request)
@@ -264,8 +287,10 @@ func (s *TangResponderService) Recover(ctx context.Context, kid string, request 
 		key.D[i] = 0
 	}
 	if err != nil {
+		s.count("bad_request")
 		return nil, err
 	}
+	s.count("answered")
 	if err := s.repo.RecordUse(ctx, row.ID); err != nil {
 		log.Printf("WARNING: tang responder: %v", err)
 	}
@@ -280,6 +305,58 @@ func (s *TangResponderService) DisableNode(ctx context.Context, nodeID, reason s
 		return false, nil
 	}
 	return s.repo.DisableNodeKey(ctx, nodeID, reason)
+}
+
+// TangResponderStatus describes the responder for the settings page.
+type TangResponderStatus struct {
+	Enabled           bool       `json:"enabled"`
+	URL               string     `json:"url,omitempty"`
+	SigningThumbprint string     `json:"signing_thumbprint,omitempty"`
+	SigningKeySince   *time.Time `json:"signing_key_since,omitempty"`
+	NodeKeys          int        `json:"node_keys"`
+	DisabledNodeKeys  int        `json:"disabled_node_keys"`
+}
+
+// Status returns the state of the responder.
+func (s *TangResponderService) Status(ctx context.Context) *TangResponderStatus {
+	if !s.Enabled() {
+		return &TangResponderStatus{}
+	}
+	st := &TangResponderStatus{Enabled: true, URL: s.url}
+	if row, err := s.repo.LatestSigningKey(ctx); err == nil {
+		st.SigningThumbprint = row.Thumbprint
+		st.SigningKeySince = &row.CreatedAt
+	}
+	if total, disabled, err := s.repo.CountNodeKeys(ctx); err == nil {
+		st.NodeKeys, st.DisabledNodeKeys = total, disabled
+	}
+	return st
+}
+
+// RotateSigningKey replaces the key that signs advertisements. The node
+// exchange keys stay, so every existing binding keeps unlocking; agents
+// see the new thumbprint on their next sync and bind again with it.
+func (s *TangResponderService) RotateSigningKey(ctx context.Context, actor, srcIP string) (string, error) {
+	if !s.Enabled() {
+		return "", ErrTangResponderDisabled
+	}
+	key, err := tang.GenerateSigningKey()
+	if err != nil {
+		return "", err
+	}
+	row, err := s.seal(key, "signing", uuid.NewString())
+	for i := range key.D {
+		key.D[i] = 0
+	}
+	if err == nil {
+		err = s.repo.InsertSigningKey(ctx, row)
+	}
+	thp := ""
+	if row != nil {
+		thp = row.Thumbprint
+	}
+	s.emit(ctx, actor, "tang.signing_key_rotated", err == nil, "tang_key", thp, srcIP, nil)
+	return thp, err
 }
 
 // TangNodeKeyInfo describes a node's responder key for the UI.
@@ -337,14 +414,51 @@ func emitServiceAudit(ctx context.Context, auditSvc *AuditService, actor, action
 // NodeLostService handles a machine reported lost or stolen: it must stop
 // unlocking from the network and stop talking to the server.
 type NodeLostService struct {
+	repo      *database.TangResponderRepository
 	enrollSvc *EnrollmentService
 	tangSvc   *TangResponderService // nil without the responder
 	auditSvc  *AuditService
 }
 
+// ReenrollWindow is how long a restored node may enroll again.
+const ReenrollWindow = 24 * time.Hour
+
+// ErrNodeNotLost is returned when a node that is not marked as lost is
+// restored.
+var ErrNodeNotLost = errors.New("the node is not marked as lost")
+
 // NewNodeLostService creates the service. tangSvc may be nil.
-func NewNodeLostService(enrollSvc *EnrollmentService, tangSvc *TangResponderService, auditSvc *AuditService) *NodeLostService {
-	return &NodeLostService{enrollSvc: enrollSvc, tangSvc: tangSvc, auditSvc: auditSvc}
+func NewNodeLostService(repo *database.TangResponderRepository, enrollSvc *EnrollmentService, tangSvc *TangResponderService, auditSvc *AuditService) *NodeLostService {
+	enrollSvc.SetReenrollClaim(repo.ClaimReenrollment)
+	return &NodeLostService{repo: repo, enrollSvc: enrollSvc, tangSvc: tangSvc, auditSvc: auditSvc}
+}
+
+// State returns when the node was marked as lost and until when it may
+// enroll again.
+func (s *NodeLostService) State(ctx context.Context, nodeID string) (lostAt, reenrollUntil *time.Time) {
+	lostAt, reenrollUntil, err := s.repo.NodeLostState(ctx, nodeID)
+	if err != nil {
+		log.Printf("WARNING: %v", err)
+	}
+	return lostAt, reenrollUntil
+}
+
+// Restore takes back "mark as lost" for a machine that was found: its key
+// at the Bor Tang responder answers again, and for ReenrollWindow the
+// machine may enroll again into this node record with an enrollment
+// token. The revoked certificates stay revoked.
+func (s *NodeLostService) Restore(ctx context.Context, actor, srcIP string, node *models.Node, reason string) (reenrollUntil time.Time, keyEnabled bool, err error) {
+	reenrollUntil = time.Now().Add(ReenrollWindow)
+	wasLost, err := s.repo.RestoreLostNode(ctx, node.ID, reenrollUntil)
+	if err == nil && !wasLost {
+		return time.Time{}, false, ErrNodeNotLost
+	}
+	if err == nil && s.tangSvc != nil {
+		keyEnabled, err = s.repo.EnableNodeKey(ctx, node.ID)
+	}
+	emitServiceAudit(ctx, s.auditSvc, actor, "node.lost_restored", err == nil, "node", node.ID, srcIP,
+		map[string]interface{}{"node": node.Name, "reason": reason, "network_unlock_enabled": keyEnabled})
+	return reenrollUntil, keyEnabled, err
 }
 
 // MarkLost disables the node's key at the Bor Tang responder, so the
@@ -358,6 +472,9 @@ func (s *NodeLostService) MarkLost(ctx context.Context, actor, srcIP string, nod
 	}
 	details := map[string]interface{}{"node": node.Name, "reason": reason}
 	keyDisabled, err = s.tangSvc.DisableNode(ctx, node.ID, reason)
+	if err == nil {
+		err = s.repo.SetNodeLost(ctx, node.ID)
+	}
 	if err == nil {
 		_, err = s.enrollSvc.RevokeNode(ctx, node.ID, "node marked as lost: "+reason)
 	}

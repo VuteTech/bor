@@ -147,6 +147,20 @@ func TestValidateDiskEncryptionContent(t *testing.T) {
 			wantErr: "not enabled on this server",
 		},
 		{
+			name:    "removing passphrases needs escrow",
+			content: `{"tpm2": {"enabled": true}, "passphraseMode": "PASSPHRASE_MODE_REMOVE"}`,
+			wantErr: "requires recovery.escrow",
+		},
+		{
+			name:    "removing passphrases needs a protector",
+			content: `{"recovery": {"escrow": true}, "passphraseMode": "PASSPHRASE_MODE_REMOVE"}`,
+			wantErr: "requires the TPM2 or the Tang protector",
+		},
+		{
+			name:    "removing passphrases with escrow and TPM2",
+			content: `{"recovery": {"escrow": true}, "tpm2": {"enabled": true}, "passphraseMode": "PASSPHRASE_MODE_REMOVE", "ensurePackages": true}`,
+		},
+		{
 			name:    "rotation interval too small",
 			content: `{"recovery": {"escrow": true, "rotationIntervalDays": 5}}`,
 			wantErr: "rotation_interval_days",

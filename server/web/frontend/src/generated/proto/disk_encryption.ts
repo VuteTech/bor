@@ -55,7 +55,10 @@ export enum PassphraseMode {
   PASSPHRASE_MODE_UNSPECIFIED = 0,
   /** PASSPHRASE_MODE_KEEP - Unmanaged passphrase slots are left alone. */
   PASSPHRASE_MODE_KEEP = 1,
-  /** PASSPHRASE_MODE_REMOVE - Phase 2: wipe them once protectors + escrow are verified (TPM/Tang-only). */
+  /**
+   * PASSPHRASE_MODE_REMOVE - Wipe them once the escrowed recovery key and an automatic protector
+   * are verified, for machines that unlock without a typed passphrase.
+   */
   PASSPHRASE_MODE_REMOVE = 2,
   UNRECOGNIZED = -1,
 }
@@ -247,7 +250,14 @@ export interface DiskEncryptionPolicy {
   passphrase_mode: PassphraseMode;
   initramfs_mode: InitramfsMode;
   /** Unset = true. */
-  adopt_existing?: boolean | undefined;
+  adopt_existing?:
+    | boolean
+    | undefined;
+  /**
+   * Install the tools the protectors need (Clevis, TPM2 tools) when they
+   * are missing, instead of reporting the node as non-compliant.
+   */
+  ensure_packages: boolean;
 }
 
 /** LuksKeyslot is the agent's view of one LUKS2 keyslot. Carries no secrets. */
@@ -297,6 +307,11 @@ export interface LuksVolumeState {
    * belongs to. One manual unlock is reported on every sync of that boot.
    */
   unlock_boot_id: string;
+  /**
+   * Passphrase keyslots the agent wiped because the policy removes user
+   * passphrases; reported until the server acknowledged the report.
+   */
+  removed_passphrase_slots: number[];
 }
 
 /** DiskEncryptionPlatform carries per-node platform facts. */

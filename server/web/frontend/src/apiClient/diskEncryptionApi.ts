@@ -325,10 +325,26 @@ export async function requestReveal(volumeId: string, reason: string, escrowId?:
   });
 }
 
-export async function decideRevealRequest(id: string, approve: boolean, note?: string): Promise<RevealRequest> {
+/** The step-up purpose for approving another person's reveal request. */
+export const STEP_UP_PURPOSE_APPROVE_REVEAL = "approve_reveal_request";
+
+/**
+ * Approves or denies a reveal request. Approving needs a step-up token for
+ * STEP_UP_PURPOSE_APPROVE_REVEAL; denying does not.
+ */
+export async function decideRevealRequest(
+  id: string,
+  approve: boolean,
+  stepUpToken?: string,
+  note?: string,
+): Promise<RevealRequest> {
   return apiRequest<RevealRequest>(
     `/api/v1/disk-encryption/reveal-requests/${encodeURIComponent(id)}/${approve ? "approve" : "deny"}`,
-    { method: "POST", headers: authHeaders(), body: JSON.stringify({ note: note || undefined }) },
+    {
+      method: "POST",
+      headers: { ...authHeaders(), ...(stepUpToken ? { "X-Bor-Step-Up": stepUpToken } : {}) },
+      body: JSON.stringify({ note: note || undefined }),
+    },
   );
 }
 
@@ -537,6 +553,10 @@ export interface NetworkUnlockKey {
 export interface NodeNetworkUnlock {
   responder_enabled: boolean;
   key: NetworkUnlockKey | null;
+  /** When the node was marked as lost. */
+  lost_at: string | null;
+  /** Until when a restored node may enroll again into this record. */
+  reenroll_until: string | null;
 }
 
 export async function fetchNodeNetworkUnlock(nodeId: string): Promise<NodeNetworkUnlock> {
@@ -544,7 +564,12 @@ export async function fetchNodeNetworkUnlock(nodeId: string): Promise<NodeNetwor
     `/api/v1/nodes/${encodeURIComponent(nodeId)}/network-unlock`,
     { headers: authHeaders() },
   );
-  return { responder_enabled: res.responder_enabled === true, key: res.key ?? null };
+  return {
+    responder_enabled: res.responder_enabled === true,
+    key: res.key ?? null,
+    lost_at: res.lost_at ?? null,
+    reenroll_until: res.reenroll_until ?? null,
+  };
 }
 
 /** Ends the node's network unlock and revokes its agent certificate. */
@@ -553,5 +578,37 @@ export async function markNodeLost(nodeId: string, reason: string): Promise<void
     method: "POST",
     headers: authHeaders(),
     body: JSON.stringify({ reason }),
+  });
+}
+
+/** Takes back "mark as lost": the key answers again and the machine may enroll again. */
+export async function restoreLostNode(nodeId: string, reason: string): Promise<void> {
+  await apiRequest<{ status: string }>(`/api/v1/nodes/${encodeURIComponent(nodeId)}/restore-lost`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ reason }),
+  });
+}
+
+/** The server's own Tang responder, for Settings -> Tang servers. */
+export interface TangResponderStatus {
+  enabled: boolean;
+  url?: string;
+  signing_thumbprint?: string;
+  signing_key_since?: string;
+  node_keys: number;
+  disabled_node_keys: number;
+}
+
+export async function fetchTangResponder(): Promise<TangResponderStatus> {
+  return apiRequest<TangResponderStatus>("/api/v1/tang-responder", { headers: authHeaders() });
+}
+
+/** Replaces the key that signs the responder's advertisements. */
+export async function rotateTangResponderSigningKey(): Promise<void> {
+  await apiRequest<{ signing_thumbprint: string }>("/api/v1/tang-responder/rotate-signing-key", {
+    method: "POST",
+    headers: authHeaders(),
+    body: "{}",
   });
 }

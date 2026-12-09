@@ -31,12 +31,14 @@ import { LiveAlert } from "../../components/LiveAlert";
 import { BorToolbar } from "../../components/BorToolbar";
 import { BorEmptyState } from "../../components/BorEmptyState";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { StepUpModal } from "../../components/StepUpModal";
 import { StatCard } from "../../components/StatCard";
 import { useToast } from "../../components/ToastHost";
 import { hasPermission } from "../../apiClient/permissions";
 import {
   cancelRevealRequest,
   decideRevealRequest,
+  STEP_UP_PURPOSE_APPROVE_REVEAL,
   DiskEncryptionSummary,
   fetchDiskEncryptionSummary,
   fetchLuksVolumes,
@@ -117,6 +119,7 @@ export const DiskEncryptionPage: React.FC = () => {
   const { addToast } = useToast();
   const [requests, setRequests] = useState<RevealRequest[]>([]);
   const [denyTarget, setDenyTarget] = useState<RevealRequest | null>(null);
+  const [approveTarget, setApproveTarget] = useState<RevealRequest | null>(null);
   const [requestBusy, setRequestBusy] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
 
@@ -177,6 +180,14 @@ export const DiskEncryptionPage: React.FC = () => {
     } finally {
       setRotateBusy(false);
     }
+  };
+
+  /** Approves with the step-up token; a failure is shown in the dialog. */
+  const approve = async (r: RevealRequest, stepUpToken: string) => {
+    await decideRevealRequest(r.id, true, stepUpToken);
+    addToast({ variant: "success", title: "Reveal approved", detail: `${r.requester_name} · ${r.node_name}` });
+    setApproveTarget(null);
+    reload();
   };
 
   const decide = async (r: RevealRequest, approve: boolean) => {
@@ -263,7 +274,7 @@ export const DiskEncryptionPage: React.FC = () => {
                   <span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap" }}>
                     {r.status === "pending" && canApprove && !r.mine && (
                       <>
-                        <Button variant="primary" size="sm" isDisabled={requestBusy} onClick={() => void decide(r, true)}>
+                        <Button variant="primary" size="sm" isDisabled={requestBusy} onClick={() => setApproveTarget(r)}>
                           Approve
                         </Button>
                         <Button variant="secondary" size="sm" isDisabled={requestBusy} onClick={() => setDenyTarget(r)}>
@@ -480,6 +491,20 @@ export const DiskEncryptionPage: React.FC = () => {
           if (summary?.reveal_approval_required) reload();
         }}
       />
+      <StepUpModal
+        isOpen={approveTarget !== null}
+        purpose={STEP_UP_PURPOSE_APPROVE_REVEAL}
+        title="Approve this reveal?"
+        confirmLabel="Approve"
+        onConfirm={(token) => (approveTarget ? approve(approveTarget, token) : Promise.resolve())}
+        onCancel={() => setApproveTarget(null)}
+      >
+        <p>
+          <strong>{approveTarget?.requester_name}</strong> asked for the recovery key of{" "}
+          <strong>{approveTarget?.node_name}</strong>: {approveTarget?.reason}
+        </p>
+        <p>Confirm that it is you before the key is released to them.</p>
+      </StepUpModal>
       <ConfirmModal
         isOpen={denyTarget !== null}
         title="Deny this reveal request?"

@@ -322,6 +322,14 @@ Behind a reverse proxy the client address is taken from the forwarding
 header only when the proxy is listed in `BOR_TRUSTED_PROXIES`
 (see [Server configuration](../configuration/server.md)).
 
+**Settings -> Tang servers** shows the responder's address, the number of
+node keys and its signing key. **Rotate signing key...** (needs
+`tang_server:edit`) replaces the key that signs the advertisements, for
+example on a schedule your key management policy sets. The node keys stay,
+so every machine keeps unlocking; each agent binds its volumes again with
+the new signing key on its next sync and removes the old binding. The
+rotation is recorded as `tang.signing_key_rotated`.
+
 !!! warning "The Bor server becomes part of the boot path"
     With the responder as the only server, a machine cannot unlock
     unattended while the Bor server is unreachable; it asks for the recovery
@@ -408,8 +416,57 @@ human reveal.
   Tang keyslots that already match the policy count as managed; mismatching
   ones are replaced only after the new slot verifies. Keyslots of unknown
   types are never touched.
+- **Install missing tools** (off by default): when a protector needs
+  Clevis, its boot-time integration (`clevis-dracut` or
+  `clevis-initramfs`), `clevis-systemd`, the Clevis TPM2 pin or
+  `tpm2-tools` and they are not installed, the agent installs them through
+  PackageKit instead of reporting the node as non-compliant. Only the tools
+  the policy's protectors need on that node are installed. A package the
+  node's repositories do not offer is tried again once an hour and the
+  usual checks keep reporting what is missing. It does nothing on image
+  based systems, where packages are layered differently.
+- **Remove user passphrases** (off by default): for machines that are meant
+  to unlock without anyone typing. See
+  [Remove user passphrases](#remove-user-passphrases).
 
-The user passphrase keyslot is always kept.
+Without **Remove user passphrases** the passphrase keyslots are always kept.
+
+#### Remove user passphrases
+
+With this option the agent wipes the passphrase keyslots it does not manage
+(the install passphrase, and any other slot without a TPM2, Tang or recovery
+token). After that the volume opens with its automatic protector or with
+the recovery key from Bor, and with nothing a user knows.
+
+The agent removes a volume's passphrases only when all of this is true at
+the same time, and reports `luks:passphrase` as non-compliant with the
+reason while it is not:
+
+- a recovery key for the volume is escrowed and confirmed by the server, and
+  no rotation is under way;
+- the current boot unlocked the volume without a typed passphrase, according
+  to the boot journal. This proves that the protector works in the
+  initramfs, not only in the running system. A machine therefore keeps its
+  passphrase until the first reboot that unlocks by itself;
+- a TPM2 or Tang protector unlocks the volume at that moment;
+- the recovery slot and at least one more protector remain afterwards.
+
+The server accepts the option only together with recovery key escrow and
+the TPM2 or Tang protector. Every wiped slot is recorded in the audit log
+as `luks.passphrase_removed`.
+
+!!! warning "This cannot be undone from Bor"
+    A wiped passphrase is gone. If the TPM stops unsealing (firmware update
+    with auto-reseal off, replaced mainboard) or the Tang servers are out of
+    reach, the machine needs its recovery key, which only Bor holds. Check
+    that revealing keys works for your help desk before you enable this,
+    and roll it out to a pilot group first. Removing the policy does not
+    bring a passphrase back; add one with `cryptsetup luksAddKey` and the
+    recovery key if you need to.
+
+The boot journal can tell how a volume was unlocked only on systems with
+systemd in the initramfs (dracut). On initramfs-tools systems (Debian,
+Ubuntu) the condition is never met and the passphrases stay.
 
 ## Setting reference
 
@@ -427,6 +484,8 @@ Policy content is the `DiskEncryptionPolicy` message as JSON.
 | `recovery` | `escrow`, `rotationIntervalDays` (unset = 180, 0 = never), `rotateAfterReveal` (default true), `serverAssistedRotation` (default true). |
 | `initramfsMode` | `INITRAMFS_MODE_VERIFY_ONLY` (default) or `INITRAMFS_MODE_MANAGE`. |
 | `adoptExisting` | Default true. |
+| `ensurePackages` | Install missing Clevis and TPM2 tools. Default false; on when any applied policy sets it. |
+| `passphraseMode` | `PASSPHRASE_MODE_KEEP` (default) or `PASSPHRASE_MODE_REMOVE`. |
 
 `tpm2.backend` selects the tool for the TPM2 keyslot: `TPM_BACKEND_AUTO`
 (default: `systemd-cryptenroll` on dracut systems, Clevis on
@@ -442,9 +501,8 @@ The server rejects it without `tpm2.enabled` and with
 [Bor Tang responder](#the-bor-tang-responder) to the binding. The server
 rejects it while the responder is not enabled.
 
-The schema also contains fields reserved for later releases (`tpm2.withPin`,
-`passphraseMode` remove). The server rejects or the agent reports them as not
-available; do not rely on them.
+The schema also contains a field reserved for later releases
+(`tpm2.withPin`). The server rejects it; do not rely on it.
 
 A policy must require encryption or enable at least one protector. Every
 Tang server needs a confirmed thumbprint.
@@ -674,11 +732,20 @@ Marking as lost does not wipe anything and does not help against external
 Tang servers the policy also lists, or against a TPM-only binding: those
 still unlock as before. The escrowed recovery key stays available.
 
-A machine that is found again does not come back by itself. Delete the
-node, enroll the machine again and run `sudo bor-agent luks adopt` on it
-with its recovery key (the keys of the deleted node stay revealable for
-`BOR_ESCROW_ORPHAN_RETENTION_DAYS`). The agent then binds the volume to the
-node's new key and removes the old binding.
+When the machine is found and back in trusted hands, choose **Restore...**
+in the same block. The node's key answers again, so the machine unlocks at
+boot as before, and for 24 hours the machine may enroll again into the same
+node record: its old certificate stays revoked, so remove the agent's
+`agent.crt` and `agent.key` and start the agent with a new enrollment
+token. The node keeps its groups, its escrowed keys and its binding, and
+nothing has to be adopted. The window closes with the first enrollment. The
+action is recorded as `node.lost_restored`.
+
+If you deleted the node instead, the machine enrolls as a new node with a
+new key. Its old binding no longer unlocks, and the agent has no credential
+to make a new one: run `sudo bor-agent luks adopt` on it with its recovery
+key (the keys of the deleted node stay revealable for
+`BOR_ESCROW_ORPHAN_RETENTION_DAYS`).
 
 ### Approval by a second person
 
@@ -690,8 +757,9 @@ to make every reveal a two-person action:
 2. A second person who holds `disk_encryption:approve_reveal` opens
    **Fleet -> Disk Encryption**. The request is listed under **Reveal
    requests** with the node, the requester and the reason, and is decided
-   with **Approve** or **Deny**. Nobody can decide their own request,
-   whatever their role. Approvers see the number of waiting requests next
+   with **Approve** or **Deny**. Approving asks the approver to
+   re-authenticate, with the same second-factor rule as a reveal. Nobody
+   can decide their own request, whatever their role. Approvers see the number of waiting requests next
    to **Disk Encryption** in the navigation and a card on the dashboard;
    both refresh every minute. Bor does not send mail or chat messages
    about requests, so agree on how the operator reaches an approver.
@@ -786,6 +854,7 @@ appear on the [Compliance](../user-guide/compliance.md) page:
 | `luks:tang` | Binding missing or stale, or Clevis not installed. With the TPM and Tang required together: no TPM, or a keyslot that unlocks with one of them alone could not be removed (`luks:tpm2` reports the same status) | Tang off |
 | `luks:initramfs` | Boot-time unlock support missing | No automatic protector; an initramfs generator other than dracut or initramfs-tools |
 | `luks:bootstrap` | The provisioning slot still exists | No bootstrap key used |
+| `luks:passphrase` | The policy removes user passphrases and a condition for wiping them is not met yet (the message names it) | The policy keeps user passphrases |
 | `luks:adoption` | No unlock credential available | - |
 | `platform:tpm2`, `platform:secureboot` | Requirement not met | Not required |
 

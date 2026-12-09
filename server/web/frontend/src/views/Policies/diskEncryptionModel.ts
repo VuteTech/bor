@@ -65,6 +65,10 @@ export interface DiskEncContent {
   };
   initramfsMode: InitramfsMode;
   adoptExisting: boolean;
+  /** Install missing Clevis / TPM2 tools instead of reporting them. */
+  ensurePackages: boolean;
+  /** Wipe user passphrase slots once automatic unlock is proven. */
+  removePassphrases: boolean;
 }
 
 export const DEFAULT_ROTATION_DAYS = 180;
@@ -130,6 +134,8 @@ export function defaultDiskEncContent(): DiskEncContent {
     },
     initramfsMode: "INITRAMFS_MODE_VERIFY_ONLY",
     adoptExisting: true,
+    ensurePackages: false,
+    removePassphrases: false,
   };
 }
 
@@ -210,6 +216,8 @@ export function parseDiskEncContent(raw: string): DiskEncContent {
 
   if (parsed.initramfsMode === "INITRAMFS_MODE_MANAGE") out.initramfsMode = "INITRAMFS_MODE_MANAGE";
   out.adoptExisting = parsed.adoptExisting !== false;
+  out.ensurePackages = parsed.ensurePackages === true;
+  out.removePassphrases = parsed.passphraseMode === "PASSPHRASE_MODE_REMOVE";
   return out;
 }
 
@@ -261,6 +269,8 @@ export function serializeDiskEncContent(c: DiskEncContent): string {
   }
   doc.initramfsMode = c.initramfsMode;
   if (!c.adoptExisting) doc.adoptExisting = false;
+  if (c.ensurePackages) doc.ensurePackages = true;
+  if (c.removePassphrases) doc.passphraseMode = "PASSPHRASE_MODE_REMOVE";
   return JSON.stringify(doc, null, 2);
 }
 
@@ -302,6 +312,12 @@ export function validateDiskEncContent(c: DiskEncContent): string | null {
     }
     if (c.tang.requireTpm2Too && !c.tpm2.enabled) {
       return "Requiring the TPM and Tang together needs the TPM2 protector enabled";
+    }
+  }
+  if (c.removePassphrases) {
+    if (!c.recovery.escrow) return "Removing user passphrases needs the escrowed recovery key";
+    if (!c.tpm2.enabled && !c.tang.enabled) {
+      return "Removing user passphrases needs the TPM2 or the Tang protector";
     }
   }
   if (

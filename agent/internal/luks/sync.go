@@ -342,6 +342,15 @@ func enforceVolume(ctx context.Context, cfg *Config, client EscrowClient, pol *p
 		}
 	}
 
+	// ── User passphrases ─────────────────────────────────────────
+	if pol.GetPassphraseMode() == pb.PassphraseMode_PASSPHRASE_MODE_REMOVE {
+		if fresh, err := DumpHeader(ctx, cfg.CryptsetupBinary(), vi.DevicePath, vi.LuksUUID); err == nil {
+			header = fresh
+			vi.Header = fresh
+		}
+		items = append(items, removePassphrases(ctx, cfg, pol, vi, header, inv, state)...)
+	}
+
 	_ = state.Save(cfg)
 	return items
 }

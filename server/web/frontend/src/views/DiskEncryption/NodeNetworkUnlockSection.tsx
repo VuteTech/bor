@@ -15,7 +15,12 @@ import BanIcon from "@patternfly/react-icons/dist/esm/icons/ban-icon";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { useToast } from "../../components/ToastHost";
 import { hasPermission } from "../../apiClient/permissions";
-import { fetchNodeNetworkUnlock, markNodeLost, NodeNetworkUnlock } from "../../apiClient/diskEncryptionApi";
+import {
+  fetchNodeNetworkUnlock,
+  markNodeLost,
+  NodeNetworkUnlock,
+  restoreLostNode,
+} from "../../apiClient/diskEncryptionApi";
 
 interface Props {
   nodeId: string;
@@ -30,6 +35,7 @@ export const NodeNetworkUnlockSection: React.FC<Props> = ({ nodeId, nodeName, on
 
   const [state, setState] = useState<NodeNetworkUnlock | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [restoreOpen, setRestoreOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,8 +72,26 @@ export const NodeNetworkUnlockSection: React.FC<Props> = ({ nodeId, nodeName, on
     }
   };
 
-  if (!state || (!state.responder_enabled && !state.key)) return null;
+  const doRestore = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await restoreLostNode(nodeId, reason.trim());
+      addToast({ variant: "success", title: "Node restored", detail: nodeName });
+      setRestoreOpen(false);
+      setReason("");
+      await load();
+      onMarkedLost?.();
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to restore the node");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!state || (!state.responder_enabled && !state.key && !state.lost_at && !state.reenroll_until)) return null;
   const key = state.key;
+  const lost = !!state.lost_at;
 
   return (
     <>
@@ -75,6 +99,19 @@ export const NodeNetworkUnlockSection: React.FC<Props> = ({ nodeId, nodeName, on
         Network unlock
       </Title>
       <div style={{ marginBottom: "0.5rem" }}>
+        {lost && state.lost_at && (
+          <div style={{ marginBottom: "0.25rem" }}>
+            <Label isCompact color="red" icon={<BanIcon />}>
+              Marked as lost {new Date(state.lost_at).toLocaleString()}
+            </Label>
+          </div>
+        )}
+        {state.reenroll_until && (
+          <div className="bor-text-secondary" style={{ marginBottom: "0.25rem" }}>
+            Restored. The machine can enroll again into this node until{" "}
+            {new Date(state.reenroll_until).toLocaleString()}.
+          </div>
+        )}
         {!key && <span className="bor-text-secondary">This node has no key at the Bor Tang responder.</span>}
         {key?.status === "active" && (
           <Label isCompact color="green" icon={<CheckCircleIcon />}>
@@ -95,7 +132,43 @@ export const NodeNetworkUnlockSection: React.FC<Props> = ({ nodeId, nodeName, on
           </div>
         )}
       </div>
-      {canMarkLost && key?.status !== "disabled" && (
+      {canMarkLost && lost && (
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            setError(null);
+            setRestoreOpen(true);
+          }}
+        >
+          Restore…
+        </Button>
+      )}
+      <ConfirmModal
+        isOpen={restoreOpen}
+        title="Restore this node?"
+        confirmLabel="Restore"
+        isBusy={busy}
+        error={error}
+        onConfirm={() => void doRestore()}
+        onCancel={() => setRestoreOpen(false)}
+      >
+        <p>
+          Use this when <strong>{nodeName}</strong> was found and is back in trusted hands. Its
+          network unlock works again, and for 24 hours the machine can enroll again into this node
+          with an enrollment token. Its old certificate stays revoked.
+        </p>
+        <FormGroup label="Reason (recorded in the audit log)" fieldId="restore-lost-reason">
+          <TextInput
+            id="restore-lost-reason"
+            value={reason}
+            maxLength={500}
+            onChange={(_e, v) => setReason(v)}
+            isDisabled={busy}
+          />
+        </FormGroup>
+      </ConfirmModal>
+      {canMarkLost && !lost && key?.status !== "disabled" && (
         <Button
           variant="danger"
           size="sm"
@@ -125,8 +198,8 @@ export const NodeNetworkUnlockSection: React.FC<Props> = ({ nodeId, nodeName, on
           receives policies.
         </p>
         <p>
-          This cannot be undone for this node record: a machine that is found again has to be
-          deleted, enrolled again and adopted with its recovery key.
+          If the machine is found again, <strong>Restore</strong> turns its network unlock back on
+          and lets it enroll again.
         </p>
         <FormGroup label="Reason (recorded in the audit log)" fieldId="mark-lost-reason">
           <TextInput

@@ -54,7 +54,8 @@ enum PassphraseMode {
   PASSPHRASE_MODE_UNSPECIFIED = 0;
   // Unmanaged passphrase slots are left alone.
   PASSPHRASE_MODE_KEEP = 1;
-  // Phase 2: wipe them once protectors + escrow are verified (TPM/Tang-only).
+  // Wipe them once the escrowed recovery key and an automatic protector
+  // are verified, for machines that unlock without a typed passphrase.
   PASSPHRASE_MODE_REMOVE = 2;
 }
 
@@ -167,7 +168,10 @@ message DiskEncryptionPolicy {
   InitramfsMode initramfs_mode = 12;
   // Unset = true.
   optional bool adopt_existing = 13;
-  // Field numbers 14-20 are reserved for future use.
+  // Install the tools the protectors need (Clevis, TPM2 tools) when they
+  // are missing, instead of reporting the node as non-compliant.
+  bool ensure_packages = 14;
+  // Field numbers 15-20 are reserved for future use.
 }
 
 // ─── Agent ↔ server messages ────────────────────────────────────────
@@ -230,6 +234,9 @@ message LuksVolumeState {
   // The kernel boot id (/proc/sys/kernel/random/boot_id) unlock_method
   // belongs to. One manual unlock is reported on every sync of that boot.
   string unlock_boot_id = 13;
+  // Passphrase keyslots the agent wiped because the policy removes user
+  // passphrases; reported until the server acknowledged the report.
+  repeated uint32 removed_passphrase_slots = 14;
 }
 
 // LuksUnlockMethod tells whether somebody typed a passphrase or recovery

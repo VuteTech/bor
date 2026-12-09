@@ -23,6 +23,10 @@ import (
 // StepUpPurposeRevealRecoveryKey gates recovery-key reveals.
 const StepUpPurposeRevealRecoveryKey = "reveal_recovery_key"
 
+// StepUpPurposeApproveReveal gates the approval of another person's
+// request to reveal a recovery key.
+const StepUpPurposeApproveReveal = "approve_reveal_request"
+
 // stepUpAudience marks step-up tokens so they can never pass as session JWTs.
 const stepUpAudience = "bor-step-up"
 

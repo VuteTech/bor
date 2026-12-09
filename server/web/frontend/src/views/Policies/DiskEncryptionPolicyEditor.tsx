@@ -661,6 +661,34 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
             isDisabled={isDisabled}
           />
         </FormGroup>
+        <FormGroup fieldId="de-ensure-packages">
+          <Checkbox
+            id="de-ensure-packages"
+            label="Install missing tools"
+            description="Install Clevis and the TPM2 tools the protectors need through the node's package manager, instead of reporting the node as non-compliant"
+            isChecked={content.ensurePackages}
+            onChange={(_e, v) => update((d) => (d.ensurePackages = v))}
+            isDisabled={isDisabled}
+          />
+        </FormGroup>
+        <FormGroup fieldId="de-remove-passphrases">
+          <Checkbox
+            id="de-remove-passphrases"
+            label="Remove user passphrases"
+            description="Wipe the passphrase keyslots once a recovery key is escrowed and the machine has booted without a typed passphrase"
+            isChecked={content.removePassphrases}
+            onChange={(_e, v) => update((d) => (d.removePassphrases = v))}
+            isDisabled={isDisabled}
+          />
+        </FormGroup>
+        {content.removePassphrases && (
+          <LiveAlert
+            id="de-remove-passphrases-warning"
+            variant="warning"
+            isInline
+            message="After this, a machine whose TPM or Tang unlock fails can only be opened with the recovery key from Bor. Roll it out to a pilot group first."
+          />
+        )}
         <FormGroup label="Minimum volume key size (bits, 0 = default 512)" fieldId="de-min-bits">
           <NumberInput
             id="de-min-bits"
@@ -701,7 +729,11 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
             </Label>
           )}{" "}
           {content.recovery.escrow && <Label color="green">Recovery key - escrowed, typed when all else fails</Label>}{" "}
-          <Label variant="outline">User passphrase - kept</Label>
+          {content.removePassphrases ? (
+            <Label color="orange">User passphrase - removed once automatic unlock is proven</Label>
+          ) : (
+            <Label variant="outline">User passphrase - kept</Label>
+          )}
         </div>
       </FormGroup>
 

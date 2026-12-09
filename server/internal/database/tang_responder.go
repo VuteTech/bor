@@ -30,6 +30,7 @@ type TangKeyRow struct {
 	DisabledAt *time.Time
 	LastUsedAt *time.Time
 	UseCount   int64
+	CreatedAt  time.Time
 }
 
 // TangResponderRepository stores the built-in Tang responder's keys.
@@ -46,9 +47,9 @@ func NewTangResponderRepository(db *DB) *TangResponderRepository {
 func (r *TangResponderRepository) LatestSigningKey(ctx context.Context) (*TangKeyRow, error) {
 	var k TangKeyRow
 	err := r.db.QueryRowContext(ctx, `
-		SELECT id, thumbprint, public_jwk, kek_id, wrapped_dek, ciphertext
-		FROM tang_signing_keys ORDER BY created_at DESC LIMIT 1`).
-		Scan(&k.ID, &k.Thumbprint, &k.PublicJWK, &k.KEKID, &k.WrappedDEK, &k.Ciphertext)
+		SELECT id, thumbprint, public_jwk, kek_id, wrapped_dek, ciphertext, created_at
+		FROM tang_signing_keys ORDER BY created_at DESC, id DESC LIMIT 1`).
+		Scan(&k.ID, &k.Thumbprint, &k.PublicJWK, &k.KEKID, &k.WrappedDEK, &k.Ciphertext, &k.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrTangKeyNotFound
 	}
@@ -142,4 +143,86 @@ func (r *TangResponderRepository) DisableNodeKey(ctx context.Context, nodeID, re
 	}
 	n, _ := res.RowsAffected()
 	return n > 0, nil
+}
+
+// EnableNodeKey lets a disabled key answer again. It reports whether a
+// disabled key was enabled.
+func (r *TangResponderRepository) EnableNodeKey(ctx context.Context, nodeID string) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE tang_node_keys SET status = 'active', disabled_reason = '', disabled_at = NULL
+		WHERE node_id = $1 AND status = 'disabled'`, nodeID)
+	if err != nil {
+		return false, fmt.Errorf("tang: enable node key: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// SetNodeLost stamps a node as lost and closes any re-enrollment window.
+func (r *TangResponderRepository) SetNodeLost(ctx context.Context, nodeID string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE nodes SET lost_at = NOW(), reenroll_until = NULL WHERE id = $1`, nodeID)
+	if err != nil {
+		return fmt.Errorf("mark node lost: %w", err)
+	}
+	return nil
+}
+
+// RestoreLostNode clears the lost stamp and opens the window in which the
+// machine may enroll again into this node record. It reports whether the
+// node was marked as lost.
+func (r *TangResponderRepository) RestoreLostNode(ctx context.Context, nodeID string, until time.Time) (bool, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE nodes SET lost_at = NULL, reenroll_until = $2 WHERE id = $1 AND lost_at IS NOT NULL`, nodeID, until)
+	if err != nil {
+		return false, fmt.Errorf("restore lost node: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// NodeLostState returns when a node was marked as lost and until when it
+// may enroll again; nil for either that does not apply.
+func (r *TangResponderRepository) NodeLostState(ctx context.Context, nodeID string) (lostAt, reenrollUntil *time.Time, err error) {
+	var lost, until sql.NullTime
+	err = r.db.QueryRowContext(ctx,
+		`SELECT lost_at, reenroll_until FROM nodes WHERE id = $1`, nodeID).Scan(&lost, &until)
+	if err != nil {
+		return nil, nil, fmt.Errorf("node lost state: %w", err)
+	}
+	if lost.Valid {
+		lostAt = &lost.Time
+	}
+	if until.Valid && until.Time.After(time.Now()) {
+		reenrollUntil = &until.Time
+	}
+	return lostAt, reenrollUntil, nil
+}
+
+// ClaimReenrollment uses up the re-enrollment window of the node with the
+// given name and returns its id. The window is single-use: the statement
+// clears it. ok is false when no window is open.
+func (r *TangResponderRepository) ClaimReenrollment(ctx context.Context, nodeName string) (nodeID string, ok bool, err error) {
+	err = r.db.QueryRowContext(ctx, `
+		UPDATE nodes SET reenroll_until = NULL
+		WHERE name = $1 AND lost_at IS NULL AND reenroll_until > NOW()
+		RETURNING id`, nodeName).Scan(&nodeID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("claim re-enrollment: %w", err)
+	}
+	return nodeID, true, nil
+}
+
+// CountNodeKeys returns how many nodes have an exchange key and how many
+// of those are disabled.
+func (r *TangResponderRepository) CountNodeKeys(ctx context.Context) (total, disabled int, err error) {
+	err = r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*), COUNT(*) FILTER (WHERE status = 'disabled') FROM tang_node_keys`).Scan(&total, &disabled)
+	if err != nil {
+		return 0, 0, fmt.Errorf("tang: count node keys: %w", err)
+	}
+	return total, disabled, nil
 }
