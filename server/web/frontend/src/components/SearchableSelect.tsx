@@ -16,6 +16,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Divider,
   Select,
   SelectOption,
   SelectList,
@@ -51,7 +52,17 @@ interface SearchableSelectProps {
   isDisabled?: boolean;
   /** Optional explicit id root; falls back to a generated one. */
   id?: string;
+  /** Id of the text input, for a form label that points at it. */
+  inputId?: string;
+  /**
+   * An entry that stays at the end of the menu whatever the filter is, to
+   * do something other than choosing an option ("Create a new ...").
+   */
+  action?: { label: string; onClick: () => void };
 }
+
+// Value of the action entry; no option can carry it.
+const ACTION_VALUE = "\u0000action";
 
 export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   options,
@@ -62,6 +73,8 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   emptyValue,
   isDisabled,
   id,
+  inputId,
+  action,
 }) => {
   const reactId = React.useId();
   const baseId = id ?? reactId;
@@ -111,7 +124,16 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
     setInputValue(selectedLabel); // restore display to the real selection
   };
 
+  const runAction = () => {
+    closeMenu();
+    action?.onClick();
+  };
+
   const choose = (value: string) => {
+    if (action && value === ACTION_VALUE) {
+      runAction();
+      return;
+    }
     onSelect(value);
     setInputValue(labelFor(value));
     setFilter("");
@@ -127,7 +149,8 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   };
 
   const onInputKeyDown = (ev: React.KeyboardEvent<HTMLInputElement>) => {
-    const count = filtered.length;
+    // The action entry follows the options in the arrow-key order.
+    const count = filtered.length + (action ? 1 : 0);
     switch (ev.key) {
       case "ArrowDown":
       case "ArrowUp": {
@@ -147,6 +170,9 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
         if (isOpen && focusedIndex !== null && filtered[focusedIndex]) {
           ev.preventDefault();
           choose(filtered[focusedIndex].value);
+        } else if (isOpen && action && focusedIndex === filtered.length) {
+          ev.preventDefault();
+          runAction();
         }
         break;
       case "Escape":
@@ -176,6 +202,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
           }}
           onChange={onTextChange}
           innerRef={inputRef}
+          inputId={inputId}
           placeholder={placeholder}
           role="combobox"
           aria-label={ariaLabel}
@@ -214,6 +241,18 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
               {o.label}
             </SelectOption>
           ))
+        )}
+        {action && (
+          <>
+            <Divider component="li" />
+            <SelectOption
+              value={ACTION_VALUE}
+              id={optionId(filtered.length)}
+              isFocused={focusedIndex === filtered.length}
+            >
+              {action.label}
+            </SelectOption>
+          </>
         )}
       </SelectList>
     </Select>

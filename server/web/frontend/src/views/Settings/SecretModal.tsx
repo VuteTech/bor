@@ -5,6 +5,8 @@
 /**
  * SecretModal - creates a secret, changes what describes one, or
  * replaces its value. A value is typed and sent; it is never loaded.
+ * The value being typed can be shown while the dialog is open; the
+ * stored one cannot.
  */
 
 import React, { useEffect, useState } from "react";
@@ -18,6 +20,8 @@ import {
   FormSelectOption,
   HelperText,
   HelperTextItem,
+  InputGroup,
+  InputGroupItem,
   Modal,
   ModalBody,
   ModalFooter,
@@ -27,6 +31,9 @@ import {
   TextArea,
   TextInput,
 } from "@patternfly/react-core";
+
+import EyeIcon from "@patternfly/react-icons/dist/esm/icons/eye-icon";
+import EyeSlashIcon from "@patternfly/react-icons/dist/esm/icons/eye-slash-icon";
 
 import { LiveAlert } from "../../components/LiveAlert";
 import type { NodeGroup } from "../../apiClient/nodeGroupsApi";
@@ -51,6 +58,11 @@ interface Props {
   canCreateAll: boolean;
   /** An external secret store is configured. */
   hasExternalStore: boolean;
+  /**
+   * The secret must be available to all node groups: the choice is not
+   * offered.
+   */
+  allGroupsOnly?: boolean;
   onSaved: (saved: Secret) => void;
   onClose: () => void;
 }
@@ -61,7 +73,7 @@ const TITLES: Record<SecretModalMode, string> = {
   replace: "Replace value",
 };
 
-export const SecretModal: React.FC<Props> = ({ isOpen, mode, initial, kinds, groups, canCreateAll, hasExternalStore, onSaved, onClose }) => {
+export const SecretModal: React.FC<Props> = ({ isOpen, mode, initial, kinds, groups, canCreateAll, hasExternalStore, allGroupsOnly, onSaved, onClose }) => {
   const [name, setName] = useState("");
   const [kind, setKind] = useState("generic");
   const [description, setDescription] = useState("");
@@ -70,6 +82,8 @@ export const SecretModal: React.FC<Props> = ({ isOpen, mode, initial, kinds, gro
   const [source, setSource] = useState<"value" | "external">("value");
   const [value, setValue] = useState("");
   const [multiline, setMultiline] = useState(false);
+  // The typed value is shown as text.
+  const [shown, setShown] = useState(false);
   const [externalRef, setExternalRef] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,15 +93,16 @@ export const SecretModal: React.FC<Props> = ({ isOpen, mode, initial, kinds, gro
     setName(initial?.name ?? "");
     setKind(initial?.kind ?? "password");
     setDescription(initial?.description ?? "");
-    setScoped(initial ? initial.scoped : !canCreateAll);
+    setScoped(allGroupsOnly ? false : initial ? initial.scoped : !canCreateAll);
     setGroupIds(new Set(initial?.node_group_ids ?? []));
     setSource("value");
     setValue("");
     setMultiline(false);
+    setShown(false);
     setExternalRef("");
     setError(null);
     setBusy(false);
-  }, [isOpen, initial, canCreateAll]);
+  }, [isOpen, initial, canCreateAll, allGroupsOnly]);
 
   // The typed value does not stay in memory after the dialog closes.
   const close = () => {
@@ -104,9 +119,12 @@ export const SecretModal: React.FC<Props> = ({ isOpen, mode, initial, kinds, gro
     });
 
   const describes = mode !== "replace";
-  const takesValue = mode !== "edit";
+  // An edit may carry a new value; a value kept in the external store
+  // is not Bor's to replace.
+  const valueOptional = mode === "edit";
+  const takesValue = !(mode === "edit" && initial?.external);
   const scopeOk = !scoped || groupIds.size > 0;
-  const valueOk = !takesValue || (source === "value" ? value !== "" : externalRef.trim() !== "");
+  const valueOk = !takesValue || valueOptional || (source === "value" ? value !== "" : externalRef.trim() !== "");
   const canSave = (!describes || (name.trim() !== "" && scopeOk)) && valueOk;
 
   const doSave = async () => {
@@ -124,6 +142,14 @@ export const SecretModal: React.FC<Props> = ({ isOpen, mode, initial, kinds, gro
           scoped,
           node_group_ids: scoped ? [...groupIds] : [],
         });
+        if (takesValue && value !== "") {
+          try {
+            saved = await replaceSecretValue(initial.id, value);
+          } catch (e: unknown) {
+            const why = e instanceof Error ? e.message : "unknown error";
+            throw new Error(`The changes were saved, but the value was not replaced: ${why}`);
+          }
+        }
       } else {
         saved = await createSecret({
           name: name.trim(),
@@ -202,13 +228,13 @@ export const SecretModal: React.FC<Props> = ({ isOpen, mode, initial, kinds, gro
           )}
 
           {takesValue && source === "value" && (
-            <FormGroup label={mode === "replace" ? "New value" : "Value"} isRequired fieldId="secret-value">
+            <FormGroup label={mode === "create" ? "Value" : "New value"} isRequired={!valueOptional} fieldId="secret-value">
               {multiline ? (
                 <TextArea
                   id="secret-value"
                   value={value}
                   onChange={(_e, v) => setValue(v)}
-                  isRequired
+                  isRequired={!valueOptional}
                   rows={8}
                   autoComplete="off"
                   spellCheck={false}
@@ -217,16 +243,31 @@ export const SecretModal: React.FC<Props> = ({ isOpen, mode, initial, kinds, gro
                   aria-describedby={error ? errorId : undefined}
                 />
               ) : (
-                <TextInput
-                  id="secret-value"
-                  type="password"
-                  autoComplete="new-password"
-                  value={value}
-                  onChange={(_e, v) => setValue(v)}
-                  isRequired
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={error ? errorId : undefined}
-                />
+                <InputGroup>
+                  <InputGroupItem isFill>
+                    <TextInput
+                      id="secret-value"
+                      type={shown ? "text" : "password"}
+                      autoComplete="new-password"
+                      spellCheck={false}
+                      value={value}
+                      onChange={(_e, v) => setValue(v)}
+                      isRequired={!valueOptional}
+                      placeholder={valueOptional ? "Leave empty to keep the current value" : undefined}
+                      aria-invalid={error ? true : undefined}
+                      aria-describedby={error ? errorId : undefined}
+                    />
+                  </InputGroupItem>
+                  <InputGroupItem>
+                    <Button
+                      variant="control"
+                      aria-label={shown ? "Hide the value" : "Show the value"}
+                      aria-pressed={shown}
+                      icon={shown ? <EyeSlashIcon /> : <EyeIcon />}
+                      onClick={() => setShown((v) => !v)}
+                    />
+                  </InputGroupItem>
+                </InputGroup>
               )}
               <Checkbox
                 id="secret-multiline"
@@ -240,7 +281,9 @@ export const SecretModal: React.FC<Props> = ({ isOpen, mode, initial, kinds, gro
                   <HelperTextItem>
                     {mode === "replace"
                       ? "The nodes that use the secret get the new value right away. The old value is gone."
-                      : "Stored encrypted. It cannot be shown again, only replaced."}
+                      : mode === "edit"
+                        ? "The current value cannot be shown. Type a new one to replace it: the nodes that use the secret get it right away, and the old value is gone."
+                        : "Stored encrypted. It cannot be shown again, only replaced."}
                   </HelperTextItem>
                 </HelperText>
               </FormHelperText>
@@ -270,7 +313,7 @@ export const SecretModal: React.FC<Props> = ({ isOpen, mode, initial, kinds, gro
             </FormGroup>
           )}
 
-          {describes && (
+          {describes && !allGroupsOnly && (
             <FormGroup label="Available to" role="radiogroup" fieldId="secret-scope">
               <Radio
                 id="secret-scope-all"

@@ -58,8 +58,10 @@ already sets `disk_encryption.escrow_kek_file` needs nothing more.
 1. Select **Add secret**.
 2. Enter a **Name**, choose the **Kind**, and optionally a
    **Description**.
-3. Enter the **Value**. For a key file or another value with several
-   lines, tick **The value has several lines**.
+3. Enter the **Value**. It is masked as you type; the eye button next to
+   the field shows what you have typed, to check it before saving, and
+   hides it again. For a key file or another value with several lines,
+   tick **The value has several lines**.
 4. Under **Available to**, choose **All node groups** or **Selected node
    groups** and tick the groups.
 5. Select **Add secret**.
@@ -77,7 +79,13 @@ field (Wi-Fi passphrase, 802.1X and VPN passwords, WireGuard and OpenVPN
 keys, MACsec key, enrolment passwords) offers two ways:
 
 - type the value, which becomes a new secret on save, or
-- **Use a stored secret**, and choose one from the list.
+- **Use a stored secret**, and choose one from the list. Typing in the
+  field narrows the list to the secrets whose name, kind or description
+  contains the text. **Create a new secret** at the end of the list
+  opens the same dialog as **Add secret** under **Settings -> Secrets**
+  and puts the new secret into the field, so a secret does not have to
+  be prepared before the policy is written. The entry is there for users
+  who may create secrets.
 
 A field that refers to a secret shows the name of the secret and
 **Change**. The value is never loaded into the editor.
@@ -129,10 +137,17 @@ itself does not change and needs no new release.
 The old value is gone. Nodes that are offline pick the new value up when
 they reconnect.
 
+**Edit** does the same when a **New value** is entered there; the field
+is empty when the dialog opens, and leaving it empty keeps the current
+value. In both dialogs the eye button shows only what you are typing.
+The stored value is never loaded and cannot be shown. A secret whose
+value is read from the external secret store has no such field: its
+value is changed in that store.
+
 ## Limit a secret to node groups
 
 **Edit** in the row menu changes the name, kind, description and the node
-groups.
+groups, and can [replace the value](#replace-a-value).
 
 - A secret for **All node groups** is sent to any node whose policy
   refers to it. Only users whose role is not limited to node groups can

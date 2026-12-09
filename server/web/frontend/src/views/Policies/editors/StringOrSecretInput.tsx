@@ -3,12 +3,13 @@
 // Copyright (C) 2026 Bor contributors
 
 import React, { useState } from "react";
-import { Button, FormSelect, FormSelectOption, Label, TextInput } from "@patternfly/react-core";
+import { Button, Label, TextInput } from "@patternfly/react-core";
 
 import KeyIcon from "@patternfly/react-icons/dist/esm/icons/key-icon";
 
-import { isSecretRef, secretRef, secretRefId } from "../../../apiClient/secretsApi";
+import { isSecretRef, secretRefId } from "../../../apiClient/secretsApi";
 import { useSecrets } from "../../../apiClient/useSecrets";
+import { SecretPicker, useCanPickSecret } from "../../../components/SecretPicker";
 import { FieldHelp } from "./FieldHelp";
 
 export interface StringOrSecretInputProps {
@@ -26,7 +27,8 @@ export interface StringOrSecretInputProps {
  * it sends the policy to a node.
  */
 export const StringOrSecretInput: React.FC<StringOrSecretInputProps> = ({ id, value, onChange, isDisabled }) => {
-  const { secrets, canList } = useSecrets();
+  const { secrets } = useSecrets();
+  const canPick = useCanPickSecret();
   const [choosing, setChoosing] = useState(false);
 
   if (isSecretRef(value)) {
@@ -50,22 +52,11 @@ export const StringOrSecretInput: React.FC<StringOrSecretInputProps> = ({ id, va
       </>
     );
   }
-  const canChoose = canList && secrets.length > 0 && !isDisabled;
+  const canChoose = canPick && !isDisabled;
   if (choosing && canChoose) {
     return (
       <>
-        <FormSelect
-          id={id}
-          value=""
-          onChange={(_e, v) => {
-            if (v) onChange(secretRef(v));
-          }}
-        >
-          <FormSelectOption value="" label="Choose a stored secret" isPlaceholder />
-          {secrets.map((s) => (
-            <FormSelectOption key={s.id} value={s.id} label={s.scoped ? `${s.name} (selected node groups)` : s.name} />
-          ))}
-        </FormSelect>
+        <SecretPicker id={id} onChoose={onChange} />
         <FieldHelp>
           Secrets from Settings, Secrets. A secret for selected node groups reaches only the nodes of those groups.{" "}
           <Button variant="link" isInline onClick={() => setChoosing(false)}>
