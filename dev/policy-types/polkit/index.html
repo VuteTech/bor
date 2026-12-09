@@ -1102,6 +1102,8 @@
       
         
       
+        
+      
     
     
     
@@ -1190,6 +1192,34 @@
     
   
     Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/remote-shell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote shell
   
 
     
@@ -3747,6 +3777,15 @@ fields that are set must match (AND). Results:</p>
 </tr>
 </tbody>
 </table>
+<div class="admonition note">
+<p class="admonition-title">Reserved actions</p>
+<p>The actions under <code>dev.getbor.agent.</code> belong to the Bor agent, which
+uses them to ask the logged-in user for approval, for example before
+a <a href="../../user-guide/remote-shell/#asking-the-user">remote shell</a>
+session. A policy with a rule that names them is refused, and a rule
+with a broader prefix does not apply to them, so a policy cannot
+answer in the user's place.</p>
+</div>
 <h2 id="files-on-the-endpoint">Files on the endpoint<a class="headerlink" href="#files-on-the-endpoint" title="Permanent link">&para;</a></h2>
 <p>Each policy that applies to the node is written to its own file:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>/etc/polkit-1/rules.d/&lt;priority&gt;-bor-&lt;id&gt;.rules

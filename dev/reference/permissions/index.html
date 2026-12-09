@@ -1102,6 +1102,8 @@
       
         
       
+        
+      
     
     
     
@@ -1190,6 +1192,34 @@
     
   
     Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/remote-shell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote shell
   
 
     
@@ -2724,6 +2754,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#remote-shell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Remote shell
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#mandatory-access-control" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3574,6 +3615,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#remote-shell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Remote shell
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#mandatory-access-control" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3957,6 +4009,29 @@ hold yourself.</p>
 <tr>
 <td><code>systemd:operate</code></td>
 <td>Start, stop or restart a unit on one node from the <strong>Services &amp; timers</strong> section of the node details. The action runs on the node at once and is audit-logged (<code>systemd.unit_action</code>) with the outcome. Separate from <code>systemd:exec</code> so that operators can be allowed to restart services without being allowed to deploy scripts. Can be delegated per node group.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="remote-shell">Remote shell<a class="headerlink" href="#remote-shell" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Permission</th>
+<th>Allows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>remote_shell:connect</code></td>
+<td>Open a terminal as root on a node from the <strong>Shell</strong> tab of the node page, and see your own sessions. Opening one also requires re-authentication and a stated reason, and is audit-logged (<code>remote_shell.requested</code>, <code>remote_shell.started</code>, <code>remote_shell.ended</code>). The feature is off until it is switched on under <strong>Settings -&gt; Remote Access</strong>. Can be delegated per node group; the grant has to cover every group of the node.</td>
+</tr>
+<tr>
+<td><code>remote_shell:audit</code></td>
+<td>See the remote shell sessions of every operator in the <strong>Recent sessions</strong> list of a node and on the <strong>Remote Access</strong> page, end a running session (<code>remote_shell.terminated</code>) and play session recordings (<code>remote_shell.recording_viewed</code>). Can be delegated per node group.</td>
+</tr>
+<tr>
+<td><code>remote_shell:approve</code></td>
+<td>Approve or deny the remote shell access requests of other operators when <strong>Settings -&gt; Remote Access</strong> requires a second administrator. Nobody can decide on their own request. Can be delegated per node group; the grant has to cover every group of the node.</td>
 </tr>
 </tbody>
 </table>
@@ -4562,6 +4637,33 @@ together with the report tables; a community server has neither.</p>
 </tr>
 <tr>
 <td><code>updates:operate</code></td>
+<td>Y</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>remote_shell:connect</code></td>
+<td>Y</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>remote_shell:audit</code></td>
+<td>Y</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>remote_shell:approve</code></td>
 <td>Y</td>
 <td></td>
 <td></td>

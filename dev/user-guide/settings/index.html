@@ -1104,6 +1104,8 @@
       
         
       
+        
+      
     
     
     
@@ -1195,6 +1197,34 @@
     
   
     Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remote-shell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote shell
   
 
     
@@ -1564,6 +1594,17 @@
     <span class="md-ellipsis">
       
         Agent Notifications
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#remote-access" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Remote Access
       
     </span>
   </a>
@@ -3513,6 +3554,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#remote-access" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Remote Access
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#mfa-policy" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3683,6 +3735,11 @@ you can bookmark it.</p>
 <td>Desktop notifications shown on nodes after policy changes</td>
 </tr>
 <tr>
+<td><strong>Remote Access</strong></td>
+<td><code>settings:manage</code></td>
+<td>The remote shell of the node page: on or off, what the user of the node sees, session limits</td>
+</tr>
+<tr>
 <td><strong>MFA Policy</strong></td>
 <td><code>settings:manage</code></td>
 <td>Whether multi-factor authentication is mandatory</td>
@@ -3772,6 +3829,76 @@ notifications for the whole fleet.</p>
 several notifications while you roll out a series of changes, and
 write the messages in the language your users read.</p>
 </div>
+<h2 id="remote-access">Remote Access<a class="headerlink" href="#remote-access" title="Permanent link">&para;</a></h2>
+<p>The server-wide settings of the <a href="../remote-shell/">remote shell</a>, the
+terminal on the <strong>Shell</strong> tab of a node page.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Remote shell</strong></td>
+<td>off</td>
+<td>Whether holders of <code>remote_shell:connect</code> can open a root terminal on nodes. Switching it off ends the sessions that are open.</td>
+</tr>
+<tr>
+<td><strong>What the user of the node experiences</strong></td>
+<td>Ask the user</td>
+<td>Ask the user, ask and confirm with their password, start at once with a notice, or start at once with nothing shown. See <a href="../remote-shell/#asking-the-user">Asking the user</a>.</td>
+</tr>
+<tr>
+<td><strong>Longest session</strong></td>
+<td>60 minutes</td>
+<td>A session is ended when it reaches this length. At most 8 hours.</td>
+</tr>
+<tr>
+<td><strong>End a session without input after</strong></td>
+<td>15 minutes</td>
+<td>A session in which nothing is typed for this long is ended.</td>
+</tr>
+<tr>
+<td><strong>An unanswered request waits for</strong></td>
+<td>24 hours</td>
+<td>In the modes that ask the user: how long a request waits for a user of the node to answer. 1 hour to 7 days.</td>
+</tr>
+<tr>
+<td><strong>An approval can be used for</strong></td>
+<td>240 minutes</td>
+<td>How long the operator may connect after the user allowed a request. 5 minutes to 24 hours. The user can withdraw the approval earlier.</td>
+</tr>
+<tr>
+<td><strong>Second administrator</strong></td>
+<td>off</td>
+<td>Another administrator, a holder of <code>remote_shell:approve</code>, has to approve every access request. See <a href="../remote-shell/#approval-by-a-second-administrator">Approval by a second administrator</a>.</td>
+</tr>
+<tr>
+<td><strong>Session recording</strong></td>
+<td>off</td>
+<td>Keep what the terminal shows in every session, encrypted. Needs the escrow key-encryption key. See <a href="../remote-shell/#session-recording">Session recording</a>.</td>
+</tr>
+<tr>
+<td><strong>Keep recordings for</strong></td>
+<td>90 days</td>
+<td>After this time a recording is deleted. 1 day to 10 years.</td>
+</tr>
+<tr>
+<td><strong>Node groups with another mode</strong></td>
+<td>none</td>
+<td>Node groups that use another mode than the one above, for example nothing shown on kiosks. A node in several of these groups gets the most restrictive of their modes.</td>
+</tr>
+</tbody>
+</table>
+<p>A node can refuse sessions, demand a stricter mode or set a shorter
+longest session in its
+<a href="../../configuration/agent/#remote_shell">agent configuration</a>. When
+<code>remote_shell.enabled</code> is <code>false</code> in the
+<a href="../../configuration/server/#remote_shell">server configuration</a>, the tab
+shows the settings but they cannot be changed.</p>
 <h2 id="mfa-policy">MFA Policy<a class="headerlink" href="#mfa-policy" title="Permanent link">&para;</a></h2>
 <p><img alt="Settings, MFA Policy tab: Require MFA for all users, Set up MFA while signing in, and the TOTP algorithm" loading="lazy" src="../../images/screenshots/settings-mfa-policy.webp" /></p>
 <p>Controls multi-factor authentication for web UI sign-in.</p>

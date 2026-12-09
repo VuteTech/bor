@@ -1170,6 +1170,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#remote_shell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        remote_shell
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#disk_encryption" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1413,6 +1424,8 @@
       
         
       
+        
+      
     
     
     
@@ -1501,6 +1514,34 @@
     
   
     Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/remote-shell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote shell
   
 
     
@@ -3777,6 +3818,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#remote_shell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        remote_shell
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#disk_encryption" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4816,6 +4868,29 @@ editor can search applications by name.</p>
 <td><code>BOR_FLATPAK_CATALOG_ALLOW_PRIVATE_NETWORKS</code></td>
 <td><code>false</code></td>
 <td>Allow catalog downloads from RFC 1918 and CGNAT addresses (internal mirrors). Loopback, link-local and multicast addresses are always refused.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="remote_shell">remote_shell<a class="headerlink" href="#remote_shell" title="Permanent link">&para;</a></h2>
+<p>The <a href="../../user-guide/remote-shell/">remote shell</a> is switched on and off
+in the console under <strong>Settings -&gt; Remote Access</strong>. This key is the
+switch above that one, for installations where the feature must not be
+available at all.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>remote_shell.enabled</code></td>
+<td><code>BOR_REMOTE_SHELL</code></td>
+<td><code>true</code></td>
+<td><code>false</code> removes the remote shell: no session can be opened and the switch in Settings is locked. <code>true</code> leaves the decision to Settings, where the feature is off until an administrator switches it on.</td>
 </tr>
 </tbody>
 </table>

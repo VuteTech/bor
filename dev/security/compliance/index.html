@@ -1102,6 +1102,8 @@
       
         
       
+        
+      
     
     
     
@@ -1190,6 +1192,34 @@
     
   
     Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/remote-shell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote shell
   
 
     
@@ -2749,6 +2779,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#remote-access-to-workstations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Remote access to workstations
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3978,6 +4019,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#remote-access-to-workstations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Remote access to workstations
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5050,6 +5102,11 @@ Bor does not do or only partly does.</p>
 <td>Plaintext</td>
 </tr>
 <tr>
+<td>Remote shell requests and sessions: operator, node, stated reason, mode, the login name of the user of the node who answered, times, end cause, byte counts. Never what was typed or shown.</td>
+<td><code>remote_shell_requests</code>, <code>remote_shell_sessions</code></td>
+<td>Plaintext (personal data)</td>
+</tr>
+<tr>
 <td>Audit log: time, user ID, username, action, resource, details (redacted request body), IP address</td>
 <td><code>audit_logs</code></td>
 <td>Plaintext</td>
@@ -5122,6 +5179,34 @@ over TCP with <code>sslmode: disable</code>. For PostgreSQL over TCP use
 console and writes it to <code>server.yaml</code>. Remove it after the first login as
 described in the <a href="../hardening/#replace-the-initial-admin-password">Hardening guide</a>.</p>
 </div>
+<h3 id="remote-access-to-workstations">Remote access to workstations<a class="headerlink" href="#remote-access-to-workstations" title="Permanent link">&para;</a></h3>
+<p>The <a href="../../user-guide/remote-shell/">remote shell</a> gives an operator a
+root terminal on a node. On a workstation a person works at, that is
+also a way to look at what the person does, which data protection and
+co-determination rules in many countries restrict. The feature is built
+so that the customer decides this deliberately:</p>
+<ul>
+<li>It is <strong>off</strong> until an administrator switches it on, and it can be
+  switched off for good in the server configuration and per node in the
+  agent configuration.</li>
+<li>The default mode <strong>asks the user of the node</strong> and nothing starts
+  without their answer; a stricter mode adds their password. The
+  approval is limited in time and the user can withdraw it.</li>
+<li>The mode that starts without telling anybody is never a default and is
+  meant for machines without a personal user (kiosks, signage, lab
+  machines). A node can refuse it in its own configuration
+  (<code>remote_shell.min_consent</code>).</li>
+<li>Every request, answer and session is in the audit log with the
+  operator, the stated reason and the user who answered, and in the
+  agent's log on the node, where the owner of the machine can read it.</li>
+<li>A second administrator can be required for every access request
+  (four-eyes principle), and an administrator can end any running
+  session.</li>
+<li>What is typed and shown in a terminal is not recorded by default.
+  Session recording is a separate switch; it keeps the output only,
+  encrypted, for a set retention time, tells the user of the node, and
+  logs every playback.</li>
+</ul>
 <h2 id="audit-logging-for-compliance">Audit logging for compliance<a class="headerlink" href="#audit-logging-for-compliance" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

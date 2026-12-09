@@ -16,7 +16,7 @@
         <link rel="prev" href="../web-ui/">
       
       
-        <link rel="next" href="../node-groups/">
+        <link rel="next" href="../remote-shell/">
       
       
         
@@ -1104,6 +1104,8 @@
       
         
       
+        
+      
     
     
     
@@ -1353,6 +1355,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#shell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shell
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#actions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1427,6 +1440,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remote-shell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote shell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -3597,6 +3638,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#shell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shell
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#actions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3824,6 +3876,10 @@ carries the node and the open tab, so it can be bookmarked or shared.</p>
 <td><strong>Network</strong></td>
 <td>NetworkManager state, active connections and devices</td>
 </tr>
+<tr>
+<td><strong>Shell</strong></td>
+<td>A terminal as root on the node (holders of <code>remote_shell:connect</code>)</td>
+</tr>
 </tbody>
 </table>
 <h3 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h3>
@@ -3884,6 +3940,17 @@ in the <a href="../audit-log/">audit log</a> as <code>systemd.unit_action</code>
 <a href="../../policy-types/systemd/#on-demand-actions-from-the-node-details">Services &amp; timers</a>.</p>
 </dd>
 </dl>
+<h3 id="shell">Shell<a class="headerlink" href="#shell" title="Permanent link">&para;</a></h3>
+<p>A terminal as root on the node, opened on request with a stated reason
+and a fresh confirmation of who you are. The tab is shown to holders of
+<code>remote_shell:connect</code>, and the feature is off until it is switched on
+under <strong>Settings -&gt; Remote Access</strong>. Where the mode asks the user of the
+node, you file a request on this tab and connect once that user allowed
+it; such nodes carry the label <strong>Remote access approved</strong> in the nodes
+list while your approval can be used. The <strong>Remote shell</strong> filter of the
+nodes list finds the nodes that refuse the remote shell in their agent
+configuration, those that allow it, and those whose agent is too old to
+report it. See <a href="../remote-shell/">Remote shell</a>.</p>
 <h3 id="actions">Actions<a class="headerlink" href="#actions" title="Permanent link">&para;</a></h3>
 <p>The header of the node page carries the actions:</p>
 <ul>
@@ -4056,13 +4123,13 @@ enrollment, which needs no token.</p>
         
         
           
-          <a href="../node-groups/" class="md-footer__link md-footer__link--next" aria-label="Next: Node groups">
+          <a href="../remote-shell/" class="md-footer__link md-footer__link--next" aria-label="Next: Remote shell">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Node groups
+                Remote shell
               </div>
             </div>
             <div class="md-footer__button md-icon">

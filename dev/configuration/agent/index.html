@@ -1176,6 +1176,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#remote_shell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        remote_shell
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#updates" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1413,6 +1424,8 @@
       
         
       
+        
+      
     
     
     
@@ -1501,6 +1514,34 @@
     
   
     Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/remote-shell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote shell
   
 
     
@@ -3755,6 +3796,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#remote_shell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        remote_shell
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#updates" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4442,6 +4494,43 @@ Complete setup steps are in <a href="../kerberos/">Kerberos enrollment</a>.</p>
 </tr>
 </tbody>
 </table>
+<h2 id="remote_shell">remote_shell<a class="headerlink" href="#remote_shell" title="Permanent link">&para;</a></h2>
+<p>What this node accepts of the <a href="../../user-guide/remote-shell/">remote shell</a>,
+the terminal an operator can open from the node page of the console. The
+node can only tighten what the server allows, never loosen it.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>remote_shell.enabled</code></td>
+<td><code>true</code></td>
+<td>Accept remote shell sessions. <code>false</code> refuses every session on this node, whatever the server is set to. The feature is off on the server until an administrator switches it on, so the default does not open a node by itself.</td>
+</tr>
+<tr>
+<td><code>remote_shell.min_consent</code></td>
+<td><code>none</code></td>
+<td>The least the user of this node must be told: <code>none</code> (whatever the server asks for), <code>notify</code> (never a session without a notice), <code>approval</code> (never a session the user has not allowed) or <code>approval_password</code>. The stricter of this value and the server's setting applies. A value the agent does not know is treated as <code>approval_password</code>. With one of the two approval values the user of the node is asked before every access; see <a href="../../user-guide/remote-shell/#asking-the-user">Asking the user</a>.</td>
+</tr>
+<tr>
+<td><code>remote_shell.max_duration</code></td>
+<td><code>0</code></td>
+<td>Longest session on this node, for example <code>30m</code>. <code>0</code> leaves it to the server. The shorter of this value and the server's setting applies.</td>
+</tr>
+</tbody>
+</table>
+<p>The agent logs every access request, who answered it, and the start and
+the end of every session with the operator's name and reason.</p>
+<p>Asking the user needs <code>loginctl</code>, <code>systemd-stdio-bridge</code> (part of
+systemd) and a desktop whose notification service shows buttons. The
+password mode also needs the polkit action
+<code>dev.getbor.agent.remote-shell.approve</code>, which the agent packages install
+to <code>/usr/share/polkit-1/actions/dev.getbor.agent.policy</code>.</p>
 <h2 id="updates">updates<a class="headerlink" href="#updates" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
