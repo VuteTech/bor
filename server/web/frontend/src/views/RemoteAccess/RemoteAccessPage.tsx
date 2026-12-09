@@ -29,6 +29,7 @@ import {
   CONSENT_LABELS,
   decideRemoteShellRequest,
   endReasonText,
+  kindLabel,
   fetchRemoteShellOverview,
   RemoteShellOverview,
   RemoteShellRequest,
@@ -163,6 +164,7 @@ export const RemoteAccessPage: React.FC = () => {
                   <Tr>
                     <Th>Asked</Th>
                     <Th>Node</Th>
+                  <Th>Kind</Th>
                     <Th>Operator</Th>
                     <Th>Reason</Th>
                     <Th>Mode</Th>
@@ -174,6 +176,7 @@ export const RemoteAccessPage: React.FC = () => {
                     <Tr key={r.id}>
                       <Td dataLabel="Asked">{time(r.created_at)}</Td>
                       <Td dataLabel="Node">{nodeLink(r.node_id, r.node_name)}</Td>
+                    <Td dataLabel="Kind">{kindLabel(r.kind)}</Td>
                       <Td dataLabel="Operator">{r.username}</Td>
                       <Td dataLabel="Reason">{r.reason}</Td>
                       <Td dataLabel="Mode">{CONSENT_LABELS[r.consent] ?? r.consent}</Td>
@@ -207,13 +210,14 @@ export const RemoteAccessPage: React.FC = () => {
         <CardTitle>Open sessions</CardTitle>
         <CardBody>
           {active.length === 0 ? (
-            <Content component="p">No terminal is open.</Content>
+            <Content component="p">No session is open.</Content>
           ) : (
             <Table aria-label="Open remote shell sessions" variant="compact">
               <Thead>
                 <Tr>
                   <Th>Started</Th>
                   <Th>Node</Th>
+                  <Th>Kind</Th>
                   <Th>Operator</Th>
                   <Th>Reason</Th>
                   <Th>Mode</Th>
@@ -226,6 +230,7 @@ export const RemoteAccessPage: React.FC = () => {
                   <Tr key={s.id}>
                     <Td dataLabel="Started">{time(s.started_at ?? s.created_at)}</Td>
                     <Td dataLabel="Node">{nodeLink(s.node_id, s.node_name)}</Td>
+                    <Td dataLabel="Kind">{kindLabel(s.kind)}</Td>
                     <Td dataLabel="Operator">{s.username}</Td>
                     <Td dataLabel="Reason">{s.reason}</Td>
                     <Td dataLabel="Mode">{CONSENT_LABELS[s.applied_consent ?? s.consent] ?? s.consent}</Td>
@@ -256,6 +261,7 @@ export const RemoteAccessPage: React.FC = () => {
                 <Tr>
                   <Th>Asked</Th>
                   <Th>Node</Th>
+                  <Th>Kind</Th>
                   <Th>Operator</Th>
                   <Th>Reason</Th>
                   <Th>State</Th>
@@ -266,6 +272,7 @@ export const RemoteAccessPage: React.FC = () => {
                   <Tr key={r.id}>
                     <Td dataLabel="Asked">{time(r.created_at)}</Td>
                     <Td dataLabel="Node">{nodeLink(r.node_id, r.node_name)}</Td>
+                    <Td dataLabel="Kind">{kindLabel(r.kind)}</Td>
                     <Td dataLabel="Operator">{r.username}</Td>
                     <Td dataLabel="Reason">{r.reason}</Td>
                     <Td dataLabel="State">
@@ -291,6 +298,7 @@ export const RemoteAccessPage: React.FC = () => {
                 <Tr>
                   <Th>Requested</Th>
                   <Th>Node</Th>
+                  <Th>Kind</Th>
                   <Th>Operator</Th>
                   <Th>Reason</Th>
                   <Th>Outcome</Th>
@@ -302,6 +310,7 @@ export const RemoteAccessPage: React.FC = () => {
                   <Tr key={s.id}>
                     <Td dataLabel="Requested">{time(s.created_at)}</Td>
                     <Td dataLabel="Node">{nodeLink(s.node_id, s.node_name)}</Td>
+                    <Td dataLabel="Kind">{kindLabel(s.kind)}</Td>
                     <Td dataLabel="Operator">{s.username}</Td>
                     <Td dataLabel="Reason">{s.reason}</Td>
                     <Td dataLabel="Outcome">{endReasonText(s.end_reason)}</Td>
@@ -337,7 +346,8 @@ export const RemoteAccessPage: React.FC = () => {
         {decision && (
           <>
             <Content component="p">
-              {decision.request.username} asks for a root terminal on {decision.request.node_name}. Reason:{" "}
+              {decision.request.username} asks {decision.request.kind === "desktop" ? "to view the screen of" : "for a root terminal on"}{" "}
+              {decision.request.node_name}. Reason:{" "}
               {decision.request.reason}
             </Content>
             <FormGroup label="Note (optional)" fieldId="ra-decision-note">
@@ -366,7 +376,8 @@ export const RemoteAccessPage: React.FC = () => {
           setActionError(null);
         }}
       >
-        {terminate && `The terminal of ${terminate.username} on ${terminate.node_name} closes at once.`}
+        {terminate &&
+          `The ${terminate.kind === "desktop" ? "desktop session" : "terminal"} of ${terminate.username} on ${terminate.node_name} closes at once.`}
       </ConfirmModal>
 
       <RecordingPlayer session={playing} onClose={() => setPlaying(null)} />

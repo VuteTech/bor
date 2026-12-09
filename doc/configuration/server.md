@@ -390,6 +390,16 @@ available at all.
 |----------|----------------------|---------|-------------|
 | `remote_shell.enabled` | `BOR_REMOTE_SHELL` | `true` | `false` removes the remote shell: no session can be opened and the switch in Settings is locked. `true` leaves the decision to Settings, where the feature is off until an administrator switches it on. |
 
+## remote_desktop
+
+[Desktop assistance](../user-guide/desktop-assistance.md) is switched on
+and off in the console under **Settings -> Remote Access**. This key is
+the switch above that one.
+
+| YAML key | Environment variable | Default | Description |
+|----------|----------------------|---------|-------------|
+| `remote_desktop.enabled` | `BOR_REMOTE_DESKTOP` | `true` | `false` removes desktop assistance: no screen can be shown and the switch in Settings is locked. `true` leaves the decision to Settings, where the feature is off until an administrator switches it on. |
+
 ## disk_encryption
 
 Escrow of LUKS recovery keys reported by agents. See [Disk

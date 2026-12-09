@@ -411,7 +411,7 @@ func (h *RemoteShellHandler) History(w http.ResponseWriter, r *http.Request) {
 	if requestGrants(r).Scope("remote_shell", "audit").AllowsAll(node.NodeGroupIDs) {
 		onlyUser = ""
 	}
-	list, err := h.svc.History(r.Context(), node.ID, onlyUser)
+	list, err := h.svc.History(r.Context(), node.ID, onlyUser, models.RemoteAccessShell)
 	if err != nil {
 		remoteShellError(w, err, "history")
 		return

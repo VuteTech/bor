@@ -43,6 +43,13 @@ contents:
     file_info:
       mode: 0644
 
+  # The name the desktop shows in its own screen sharing dialog during
+  # desktop assistance. The entry is not listed in application menus.
+  - src: packaging/desktop/dev.getbor.agent.desktop
+    dst: /usr/share/applications/dev.getbor.agent.desktop
+    file_info:
+      mode: 0644
+
   # Directories
   - dst: /etc/bor
     type: dir

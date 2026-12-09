@@ -361,6 +361,12 @@ func main() {
 	flag.Parse()
 
 	// Subcommands run before the daemon start-up path.
+	if flag.Arg(0) == desktopHelperCommand {
+		// Started by the agent as the user of a desktop session; it
+		// reads no configuration and holds no credentials of the node.
+		runDesktopHelper()
+		return
+	}
 	if flag.Arg(0) == "luks" {
 		runLuksCommand(flag.Args()[1:], *configPath)
 		return
@@ -851,6 +857,14 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 		// session runs over a stream of its own.
 		if pi != nil && pi.RemoteShellStart != nil {
 			go runRemoteShell(ctx, client, cfg, pi.RemoteShellStart)
+		}
+		return
+
+	case "REMOTE_DESKTOP_START":
+		// An operator asks to see the screen of the user who allowed it;
+		// the session runs over a stream of its own.
+		if pi != nil && pi.RemoteDesktopStart != nil {
+			go runRemoteDesktop(ctx, client, pi.RemoteDesktopStart)
 		}
 		return
 

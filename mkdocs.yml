@@ -97,6 +97,7 @@ nav:
       - The web interface: user-guide/web-ui.md
       - Nodes: user-guide/nodes.md
       - Remote shell: user-guide/remote-shell.md
+      - Desktop assistance: user-guide/desktop-assistance.md
       - Node groups: user-guide/node-groups.md
       - Policies: user-guide/policies.md
       - Policy bindings: user-guide/bindings.md

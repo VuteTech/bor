@@ -20,6 +20,7 @@ import "package.proto";
 import "polkit.proto";
 import "portals.proto";
 import "remote_shell.proto";
+import "remote_desktop.proto";
 import "selinux.proto";
 import "session_access.proto";
 import "crypto_policy.proto";
@@ -174,6 +175,13 @@ service PolicyService {
   // to a REMOTE_SHELL_ACCESS request, or why nobody could be asked yet.
   rpc ReportRemoteShellDecision(ReportRemoteShellDecisionRequest)
       returns (ReportRemoteShellDecisionResponse);
+
+  // RemoteDesktop carries one desktop assistance session that an
+  // operator opened from the node page. The agent opens the stream after
+  // a REMOTE_DESKTOP_START command, on a connection of its own, and
+  // names the session in its first frame.
+  rpc RemoteDesktop(stream RemoteDesktopAgentFrame)
+      returns (stream RemoteDesktopServerFrame);
 }
 
 // Policy represents a desktop policy configuration
@@ -325,6 +333,11 @@ message PolicyUpdate {
     // request; the command is in remote_shell_access and the agent
     // answers with ReportRemoteShellDecision.
     REMOTE_SHELL_ACCESS = 11;
+    // REMOTE_DESKTOP_START is a server-to-agent command asking the agent
+    // to show the screen of the logged-in user; the command is in
+    // remote_desktop_start and the agent answers by opening the
+    // RemoteDesktop stream.
+    REMOTE_DESKTOP_START = 12;
   }
 
   UpdateType type = 1;
@@ -353,6 +366,9 @@ message PolicyUpdate {
 
   // The command of a REMOTE_SHELL_ACCESS update; unset otherwise.
   RemoteShellAccess remote_shell_access = 9;
+
+  // The command of a REMOTE_DESKTOP_START update; unset otherwise.
+  RemoteDesktopStart remote_desktop_start = 10;
 }
 
 // ComplianceItemResult is the compliance result for a single DConf key.

@@ -253,6 +253,27 @@ password mode also needs the polkit action
 `dev.getbor.agent.remote-shell.approve`, which the agent packages install
 to `/usr/share/polkit-1/actions/dev.getbor.agent.policy`.
 
+## remote_desktop
+
+Whether this node takes part in
+[desktop assistance](../user-guide/desktop-assistance.md), the view of
+the screen an operator can ask for from the node page of the console.
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `remote_desktop.enabled` | `true` | Accept desktop sessions. `false` refuses every session on this node, whatever the server is set to. The feature is off on the server until an administrator switches it on, and the user of the node is asked before every session, so the default does not open a node by itself. |
+
+`remote_shell.min_consent: approval_password` and
+`remote_shell.max_duration` apply to desktop sessions too.
+
+The screen is captured by a helper process that the agent starts as the
+user who allowed the request, inside their session, and that ends with
+the session. It needs a Wayland session of GNOME or KDE Plasma,
+`xdg-desktop-portal` and the PipeWire library (`libpipewire-0.3`). The
+agent packages install `/usr/share/applications/dev.getbor.agent.desktop`,
+which gives the desktop's screen sharing dialog the name
+"Bor remote assistance".
+
 ## updates
 
 | Key | Default | Description |

@@ -191,8 +191,17 @@ func (s *shellStore) OpenRequestsForNode(_ context.Context, nodeID string) ([]*m
 	return s.filterRequests(func(r *models.RemoteShellRequest) bool { return r.NodeID == nodeID && shellRequestOpen(r) }), nil
 }
 
-func (s *shellStore) LatestRequest(_ context.Context, nodeID, userID string) (*models.RemoteShellRequest, error) {
-	list := s.filterRequests(func(r *models.RemoteShellRequest) bool { return r.NodeID == nodeID && r.UserID == userID })
+func testKind(kind string) string {
+	if kind == "" {
+		return models.RemoteAccessShell
+	}
+	return kind
+}
+
+func (s *shellStore) LatestRequest(_ context.Context, nodeID, userID, kind string) (*models.RemoteShellRequest, error) {
+	list := s.filterRequests(func(r *models.RemoteShellRequest) bool {
+		return r.NodeID == nodeID && r.UserID == userID && testKind(r.Kind) == testKind(kind)
+	})
 	if len(list) == 0 {
 		return nil, nil
 	}
@@ -272,11 +281,11 @@ func (s *shellStore) EndOpen(context.Context, string) ([]*models.RemoteShellSess
 	return nil, nil
 }
 
-func (s *shellStore) OpenForNode(_ context.Context, nodeID string) (*models.RemoteShellSession, error) {
+func (s *shellStore) OpenForNode(_ context.Context, nodeID, kind string) (*models.RemoteShellSession, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, v := range s.sessions {
-		if v.NodeID == nodeID && v.State != models.RemoteShellStateEnded {
+		if v.NodeID == nodeID && v.State != models.RemoteShellStateEnded && testKind(v.Kind) == testKind(kind) {
 			cp := *v
 			return &cp, nil
 		}
@@ -284,12 +293,12 @@ func (s *shellStore) OpenForNode(_ context.Context, nodeID string) (*models.Remo
 	return nil, nil
 }
 
-func (s *shellStore) ListForNode(_ context.Context, nodeID, userID string, _ int) ([]*models.RemoteShellSession, error) {
+func (s *shellStore) ListForNode(_ context.Context, nodeID, userID, kind string, _ int) ([]*models.RemoteShellSession, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []*models.RemoteShellSession
 	for _, v := range s.sessions {
-		if v.NodeID == nodeID && (userID == "" || v.UserID == userID) {
+		if v.NodeID == nodeID && (userID == "" || v.UserID == userID) && testKind(v.Kind) == testKind(kind) {
 			cp := *v
 			out = append(out, &cp)
 		}
@@ -326,15 +335,25 @@ func (s *shellSettings) Set(_ context.Context, key, value string) error {
 	return nil
 }
 
-type shellFacts struct{ capability *models.RemoteShellCapability }
+type shellFacts struct {
+	capability *models.RemoteShellCapability
+	// screen is what the node reported about desktop assistance.
+	screen *models.RemoteDesktopCapability
+}
 
-func (f shellFacts) GetNodeFact(_ context.Context, _, _ string, dest any) (*models.NodeFact, error) {
-	if f.capability == nil {
+func (f shellFacts) GetNodeFact(_ context.Context, _, kind string, dest any) (*models.NodeFact, error) {
+	var body any
+	switch {
+	case kind == models.FactRemoteDesktop && f.screen != nil:
+		body = f.screen
+	case kind == models.FactRemoteShell && f.capability != nil:
+		body = f.capability
+	default:
 		return nil, nil
 	}
-	raw, _ := json.Marshal(f.capability)
+	raw, _ := json.Marshal(body)
 	_ = json.Unmarshal(raw, dest)
-	return &models.NodeFact{Kind: models.FactRemoteShell}, nil
+	return &models.NodeFact{Kind: kind}, nil
 }
 
 type shellSender struct {
@@ -342,6 +361,17 @@ type shellSender struct {
 	connected bool
 	sent      []*pb.RemoteShellStart
 	access    []*pb.RemoteShellAccess
+	screens   []*pb.RemoteDesktopStart
+}
+
+func (s *shellSender) SendRemoteDesktopStart(_ string, start *pb.RemoteDesktopStart) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.connected {
+		return false
+	}
+	s.screens = append(s.screens, start)
+	return true
 }
 
 func (s *shellSender) SendRemoteShellAccess(_ string, access *pb.RemoteShellAccess) bool {
@@ -391,7 +421,7 @@ func newShellFixture(t *testing.T, consent string, capability *models.RemoteShel
 		node:   &models.Node{ID: "node-1", Name: "alpha", StatusCached: models.NodeStatusOnline, NodeGroupIDs: []string{"g1"}},
 		actor:  RemoteShellActor{UserID: "user-1", Username: "operator"},
 	}
-	f.svc = NewRemoteShellService(f.store, f.settings, shellFacts{capability}, f.sender, nil, false)
+	f.svc = NewRemoteShellService(f.store, f.settings, shellFacts{capability: capability}, f.sender, nil, false)
 	f.svc.tick = 5 * time.Millisecond
 	return f
 }

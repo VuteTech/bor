@@ -114,6 +114,15 @@ hold yourself.
 | `remote_shell:audit` | See the remote shell sessions of every operator in the **Recent sessions** list of a node and on the **Remote Access** page, end a running session (`remote_shell.terminated`) and play session recordings (`remote_shell.recording_viewed`). Can be delegated per node group. |
 | `remote_shell:approve` | Approve or deny the remote shell access requests of other operators when **Settings -> Remote Access** requires a second administrator. Nobody can decide on their own request. Can be delegated per node group; the grant has to cover every group of the node. |
 
+`remote_shell:audit` and `remote_shell:approve` cover the sessions and
+requests of desktop assistance as well.
+
+### Desktop assistance
+
+| Permission | Allows |
+|---|---|
+| `remote_desktop:view` | Ask the user of a node to show their screen and, after they allowed it, view it from the **Desktop** tab of the node page; see your own sessions. Viewing only: the operator cannot control the node. Opening a session also requires re-authentication and a stated reason, and is audit-logged (`remote_desktop.access_requested`, `remote_desktop.started`, `remote_desktop.ended`). The feature is off until it is switched on under **Settings -> Remote Access**. Can be delegated per node group; the grant has to cover every group of the node. |
+
 ### Mandatory access control
 
 | Permission | Allows |
@@ -207,6 +216,7 @@ together with the report tables; a community server has neither.
 | `remote_shell:connect` | Y | | | | | |
 | `remote_shell:audit` | Y | | | | | |
 | `remote_shell:approve` | Y | | | | | |
+| `remote_desktop:view` | Y | | | | | |
 
 Built-in roles cannot be modified or deleted. To grant a different
 combination, create a custom role. Because `policy:release` is not

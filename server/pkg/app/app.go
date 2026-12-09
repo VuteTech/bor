@@ -518,6 +518,10 @@ func Run(opts Options) {
 		WithAccessCheck(func(ctx context.Context, userID string, nodeGroupIDs []string) bool {
 			grants, gerr := az.Grants(ctx, userID)
 			return gerr == nil && grants.Scope("remote_shell", "connect").AllowsAll(nodeGroupIDs)
+		}).
+		WithDesktopAssistance(!cfg.RemoteDesktop.Enabled, func(ctx context.Context, userID string, nodeGroupIDs []string) bool {
+			grants, gerr := az.Grants(ctx, userID)
+			return gerr == nil && grants.Scope("remote_desktop", "view").AllowsAll(nodeGroupIDs)
 		})
 	remoteShellSvc.WithRecordingSealer(escrowSvc)
 	remoteShellSvc.CloseStale(context.Background())
@@ -632,6 +636,7 @@ func Run(opts Options) {
 		stepUpSvc.WithWebAuthn(webauthnSvc)
 	}
 	remoteShellHandler := api.NewRemoteShellHandler(nodeSvc, remoteShellSvc, stepUpSvc, cfg.Audit.AnonymizeIPs)
+	remoteDesktopHandler := api.NewRemoteDesktopHandler(nodeSvc, remoteShellSvc, stepUpSvc, cfg.Audit.AnonymizeIPs)
 	diskEncHandler := api.NewDiskEncryptionHandler(diskEncSvc, stepUpSvc, cfg.Audit.AnonymizeIPs)
 	tangServersHandler := api.NewTangServersHandler(tangSvc)
 	stepUpHandler := api.NewStepUpHandler(stepUpSvc).WithExternalStepUp(authSvc.GetUser, extLogins.ResolveStepUp)
@@ -781,13 +786,23 @@ func Run(opts Options) {
 	mux.Handle("GET /api/v1/nodes/{id}/remote-shell/sessions", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.History))))
 	mux.Handle("POST /api/v1/nodes/{id}/remote-shell/sessions", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.Start))))
 	mux.Handle("POST /api/v1/nodes/{id}/remote-shell/requests", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.Request))))
-	mux.Handle("GET /api/v1/remote-shell/requests", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.MyRequests))))
-	mux.Handle("DELETE /api/v1/remote-shell/requests/{rid}", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.CancelRequest))))
+	// A caller's own requests, of either kind: the handlers confine both
+	// routes to the requests the caller filed.
+	mux.Handle("GET /api/v1/remote-shell/requests", authMiddleware(gate.Authenticated()(http.HandlerFunc(remoteShellHandler.MyRequests))))
+	mux.Handle("DELETE /api/v1/remote-shell/requests/{rid}", authMiddleware(gate.Authenticated()(http.HandlerFunc(remoteShellHandler.CancelRequest))))
 	mux.Handle("GET /api/v1/remote-shell/overview", authMiddleware(gate.Authenticated()(http.HandlerFunc(remoteShellHandler.Overview))))
 	mux.Handle("POST /api/v1/remote-shell/requests/{rid}/decision", authMiddleware(gate.RequireScoped("remote_shell", "approve")(http.HandlerFunc(remoteShellHandler.AdminDecision))))
 	mux.Handle("POST /api/v1/remote-shell/sessions/{sid}/terminate", authMiddleware(gate.RequireScoped("remote_shell", "audit")(http.HandlerFunc(remoteShellHandler.Terminate))))
 	mux.Handle("GET /api/v1/remote-shell/sessions/{sid}/recording", authMiddleware(gate.RequireScoped("remote_shell", "audit")(http.HandlerFunc(remoteShellHandler.Recording))))
 	mux.Handle("GET /api/v1/remote-shell/sessions/{sid}/attach", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.Attach))))
+	// Desktop assistance: the screen of the logged-in user, shown after
+	// that user allowed it. Requests are withdrawn, approved and listed
+	// through the remote shell's routes above.
+	mux.Handle("GET /api/v1/nodes/{id}/remote-desktop", authMiddleware(gate.RequireScoped("remote_desktop", "view")(http.HandlerFunc(remoteDesktopHandler.Status))))
+	mux.Handle("GET /api/v1/nodes/{id}/remote-desktop/sessions", authMiddleware(gate.RequireScoped("remote_desktop", "view")(http.HandlerFunc(remoteDesktopHandler.History))))
+	mux.Handle("POST /api/v1/nodes/{id}/remote-desktop/sessions", authMiddleware(gate.RequireScoped("remote_desktop", "view")(http.HandlerFunc(remoteDesktopHandler.Start))))
+	mux.Handle("POST /api/v1/nodes/{id}/remote-desktop/requests", authMiddleware(gate.RequireScoped("remote_desktop", "view")(http.HandlerFunc(remoteDesktopHandler.Request))))
+	mux.Handle("GET /api/v1/remote-desktop/sessions/{sid}/attach", authMiddleware(gate.RequireScoped("remote_desktop", "view")(http.HandlerFunc(remoteDesktopHandler.Attach))))
 	// Software updates state of a node.
 	mux.Handle("GET /api/v1/nodes/{id}/updates", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(updatesNodeHandler.Get))))
 	mux.Handle("GET /api/v1/nodes/{id}/updates/pending", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(updatesNodeHandler.ListPending))))
@@ -866,6 +881,7 @@ func Run(opts Options) {
 	// Settings routes
 	mux.Handle("/api/v1/settings/agent-notifications", authMiddleware(gate.Require("settings", "manage")(auditMw(http.HandlerFunc(settingsHandler.AgentNotifications)))))
 	mux.Handle("/api/v1/settings/remote-shell", authMiddleware(gate.Require("settings", "manage")(auditMw(http.HandlerFunc(remoteShellHandler.Settings)))))
+	mux.Handle("/api/v1/settings/remote-desktop", authMiddleware(gate.Require("settings", "manage")(auditMw(http.HandlerFunc(remoteDesktopHandler.Settings)))))
 	mux.Handle("/api/v1/settings/mfa", authMiddleware(gate.Require("settings", "manage")(auditMw(http.HandlerFunc(settingsHandler.MFASettings)))))
 
 	// Flatpak repositories (server catalog sources) and the read-only catalog

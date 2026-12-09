@@ -38,6 +38,16 @@ type Config struct {
 	DiskEncryption DiskEncryptionConfig
 	Secrets        SecretsConfig
 	RemoteShell    RemoteShellConfig
+	RemoteDesktop  RemoteDesktopConfig
+}
+
+// RemoteDesktopConfig is the configuration-file switch of desktop
+// assistance.
+type RemoteDesktopConfig struct {
+	// Enabled false removes the feature whatever the settings in the
+	// console say. Default true (the feature still has to be switched on
+	// in Settings).
+	Enabled bool // BOR_REMOTE_DESKTOP
 }
 
 // RemoteShellConfig is the configuration-file switch of the remote shell.
@@ -535,6 +545,9 @@ type fileConfig struct {
 	RemoteShell struct {
 		Enabled *bool `yaml:"enabled"`
 	} `yaml:"remote_shell"`
+	RemoteDesktop struct {
+		Enabled *bool `yaml:"enabled"`
+	} `yaml:"remote_desktop"`
 	Secrets struct {
 		Backend string `yaml:"backend"`
 		Vault   struct {
@@ -954,6 +967,9 @@ func Load() (*Config, error) {
 		},
 		RemoteShell: RemoteShellConfig{
 			Enabled: getEnvBool("BOR_REMOTE_SHELL", fc.RemoteShell.Enabled == nil || *fc.RemoteShell.Enabled),
+		},
+		RemoteDesktop: RemoteDesktopConfig{
+			Enabled: getEnvBool("BOR_REMOTE_DESKTOP", fc.RemoteDesktop.Enabled == nil || *fc.RemoteDesktop.Enabled),
 		},
 		Secrets: SecretsConfig{
 			Backend: getEnv("BOR_SECRETS_BACKEND", fc.Secrets.Backend),

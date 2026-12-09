@@ -26,7 +26,7 @@ func NewRemoteShellRepository(db *DB) *RemoteShellRepository {
 
 const remoteShellColumns = `id, request_id, COALESCE(node_id::text, ''), node_name, COALESCE(user_id::text, ''), username,
 	reason, consent, applied_consent, state, end_reason, end_message, shell, bytes_in, bytes_out,
-	created_at, started_at, ended_at, recorded,
+	created_at, started_at, ended_at, recorded, kind,
 	EXISTS (SELECT 1 FROM remote_shell_recordings rec WHERE rec.session_id = remote_shell_sessions.id)`
 
 func scanRemoteShellSession(row interface{ Scan(dest ...any) error }) (*models.RemoteShellSession, error) {
@@ -34,7 +34,7 @@ func scanRemoteShellSession(row interface{ Scan(dest ...any) error }) (*models.R
 	var started, ended sql.NullTime
 	if err := row.Scan(&s.ID, &s.RequestID, &s.NodeID, &s.NodeName, &s.UserID, &s.Username, &s.Reason, &s.Consent,
 		&s.AppliedConsent, &s.State, &s.EndReason, &s.EndMessage, &s.Shell, &s.BytesIn, &s.BytesOut,
-		&s.CreatedAt, &started, &ended, &s.Recorded, &s.HasRecording); err != nil {
+		&s.CreatedAt, &started, &ended, &s.Recorded, &s.Kind, &s.HasRecording); err != nil {
 		return nil, err
 	}
 	if started.Valid {
@@ -53,10 +53,11 @@ func (r *RemoteShellRepository) Create(ctx context.Context, s *models.RemoteShel
 		userID = s.UserID
 	}
 	err := r.db.QueryRowContext(ctx, `
-		INSERT INTO remote_shell_sessions (id, node_id, node_name, user_id, username, reason, consent, state, request_id, recorded)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		INSERT INTO remote_shell_sessions (id, node_id, node_name, user_id, username, reason, consent, state, request_id, recorded, kind)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		RETURNING created_at`,
 		s.ID, s.NodeID, s.NodeName, userID, s.Username, s.Reason, s.Consent, models.RemoteShellStateStarting, s.RequestID, s.Recorded,
+		remoteAccessKind(s.Kind),
 	).Scan(&s.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("remote shell: create session: %w", err)
@@ -120,10 +121,20 @@ func (r *RemoteShellRepository) EndOpen(ctx context.Context, reason string) ([]*
 	return open, nil
 }
 
-// OpenForNode returns the session of a node that is not ended, or nil.
-func (r *RemoteShellRepository) OpenForNode(ctx context.Context, nodeID string) (*models.RemoteShellSession, error) {
-	list, err := r.list(ctx, `WHERE node_id = $1 AND state <> $2 ORDER BY created_at DESC LIMIT 1`,
-		nodeID, models.RemoteShellStateEnded)
+// remoteAccessKind is the stored kind: a session or request without one
+// is a shell.
+func remoteAccessKind(kind string) string {
+	if kind == "" {
+		return models.RemoteAccessShell
+	}
+	return kind
+}
+
+// OpenForNode returns the session of the given kind on a node that is
+// not ended, or nil.
+func (r *RemoteShellRepository) OpenForNode(ctx context.Context, nodeID, kind string) (*models.RemoteShellSession, error) {
+	list, err := r.list(ctx, `WHERE node_id = $1 AND state <> $2 AND kind = $3 ORDER BY created_at DESC LIMIT 1`,
+		nodeID, models.RemoteShellStateEnded, remoteAccessKind(kind))
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
@@ -140,16 +151,17 @@ func (r *RemoteShellRepository) CountOpen(ctx context.Context) (int, error) {
 	return n, nil
 }
 
-// ListForNode returns the latest sessions of a node, newest first. A
-// non-empty userID keeps only that operator's sessions.
-func (r *RemoteShellRepository) ListForNode(ctx context.Context, nodeID, userID string, limit int) ([]*models.RemoteShellSession, error) {
+// ListForNode returns the latest sessions of the given kind on a node,
+// newest first. A non-empty userID keeps only that operator's sessions.
+func (r *RemoteShellRepository) ListForNode(ctx context.Context, nodeID, userID, kind string, limit int) ([]*models.RemoteShellSession, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
+	kind = remoteAccessKind(kind)
 	if userID != "" {
-		return r.list(ctx, `WHERE node_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT $3`, nodeID, userID, limit)
+		return r.list(ctx, `WHERE node_id = $1 AND kind = $2 AND user_id = $3 ORDER BY created_at DESC LIMIT $4`, nodeID, kind, userID, limit)
 	}
-	return r.list(ctx, `WHERE node_id = $1 ORDER BY created_at DESC LIMIT $2`, nodeID, limit)
+	return r.list(ctx, `WHERE node_id = $1 AND kind = $2 ORDER BY created_at DESC LIMIT $3`, nodeID, kind, limit)
 }
 
 func (r *RemoteShellRepository) list(ctx context.Context, where string, args ...any) ([]*models.RemoteShellSession, error) {
@@ -173,14 +185,14 @@ func (r *RemoteShellRepository) list(ctx context.Context, where string, args ...
 
 const remoteShellRequestColumns = `id, COALESCE(node_id::text, ''), node_name, COALESCE(user_id::text, ''), username,
 	reason, consent, state, approver, waiting, waiting_user, created_at, expires_at, decided_at, grant_until,
-	admin_state, admin_approver, admin_note, admin_decided_at`
+	admin_state, admin_approver, admin_note, admin_decided_at, kind`
 
 func scanRemoteShellRequest(row interface{ Scan(dest ...any) error }) (*models.RemoteShellRequest, error) {
 	r := &models.RemoteShellRequest{}
 	var decided, grant, adminDecided sql.NullTime
 	if err := row.Scan(&r.ID, &r.NodeID, &r.NodeName, &r.UserID, &r.Username, &r.Reason, &r.Consent, &r.State,
 		&r.Approver, &r.Waiting, &r.WaitingUser, &r.CreatedAt, &r.ExpiresAt, &decided, &grant,
-		&r.AdminState, &r.AdminApprover, &r.AdminNote, &adminDecided); err != nil {
+		&r.AdminState, &r.AdminApprover, &r.AdminNote, &adminDecided, &r.Kind); err != nil {
 		return nil, err
 	}
 	if adminDecided.Valid {
@@ -202,11 +214,11 @@ func (r *RemoteShellRepository) CreateRequest(ctx context.Context, req *models.R
 		userID = req.UserID
 	}
 	err := r.db.QueryRowContext(ctx, `
-		INSERT INTO remote_shell_requests (id, node_id, node_name, user_id, username, reason, consent, state, expires_at, admin_state)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		INSERT INTO remote_shell_requests (id, node_id, node_name, user_id, username, reason, consent, state, expires_at, admin_state, kind)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		RETURNING created_at`,
 		req.ID, req.NodeID, req.NodeName, userID, req.Username, req.Reason, req.Consent,
-		models.RemoteShellRequestPending, req.ExpiresAt, req.AdminState,
+		models.RemoteShellRequestPending, req.ExpiresAt, req.AdminState, remoteAccessKind(req.Kind),
 	).Scan(&req.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("remote shell: create request: %w", err)
@@ -293,10 +305,11 @@ func (r *RemoteShellRepository) OpenRequestsForNode(ctx context.Context, nodeID 
 		nodeID, models.RemoteShellRequestPending, models.RemoteShellRequestApproved)
 }
 
-// LatestRequest returns the newest request of an operator for a node, or
-// nil.
-func (r *RemoteShellRepository) LatestRequest(ctx context.Context, nodeID, userID string) (*models.RemoteShellRequest, error) {
-	list, err := r.listRequests(ctx, `WHERE node_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT 1`, nodeID, userID)
+// LatestRequest returns the newest request of the given kind an operator
+// filed for a node, or nil.
+func (r *RemoteShellRepository) LatestRequest(ctx context.Context, nodeID, userID, kind string) (*models.RemoteShellRequest, error) {
+	list, err := r.listRequests(ctx, `WHERE node_id = $1 AND user_id = $2 AND kind = $3 ORDER BY created_at DESC LIMIT 1`,
+		nodeID, userID, remoteAccessKind(kind))
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}

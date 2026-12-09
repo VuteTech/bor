@@ -286,6 +286,16 @@ func (h *PolicyHub) SendRemoteShellStart(clientID string, start *pb.RemoteShellS
 	})
 }
 
+// SendRemoteDesktopStart sends a REMOTE_DESKTOP_START command (show the
+// screen of the logged-in user) directly to the named client's stream.
+// Returns false if the client is not connected.
+func (h *PolicyHub) SendRemoteDesktopStart(clientID string, start *pb.RemoteDesktopStart) bool {
+	return h.sendNodeUpdate(clientID, &pb.PolicyUpdate{
+		Type:               pb.PolicyUpdate_REMOTE_DESKTOP_START,
+		RemoteDesktopStart: start,
+	})
+}
+
 // SendRemoteShellAccess sends a REMOTE_SHELL_ACCESS command (ask the
 // user of the node to allow a terminal session, or withdraw the request)
 // directly to the named client's stream. Returns false if the client is

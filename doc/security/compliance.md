@@ -336,7 +336,7 @@ Bor does not do or only partly does.
 | Revoked certificate serials | `revoked_certificates` | Plaintext |
 | Policies and bindings | `policies`, `policy_bindings` | Plaintext; delivered to every agent in the bound groups. Do not put secrets in policies. |
 | Compliance results | `compliance_results` | Plaintext |
-| Remote shell requests and sessions: operator, node, stated reason, mode, the login name of the user of the node who answered, times, end cause, byte counts. Never what was typed or shown. | `remote_shell_requests`, `remote_shell_sessions` | Plaintext (personal data) |
+| Remote shell and desktop assistance requests and sessions: operator, node, stated reason, mode, the login name of the user of the node who answered, times, end cause, byte counts. Never what was typed or shown. | `remote_shell_requests`, `remote_shell_sessions` | Plaintext (personal data) |
 | Audit log: time, user ID, username, action, resource, details (redacted request body), IP address | `audit_logs` | Plaintext |
 | LUKS volume inventory | `luks_volumes`, `node_disk_encryption` | Plaintext |
 | Escrowed LUKS recovery keys | `luks_recovery_keys` | AES-256-GCM under a per-record DEK, DEK wrapped by the KEK |
@@ -398,6 +398,19 @@ so that the customer decides this deliberately:
 - A second administrator can be required for every access request
   (four-eyes principle), and an administrator can end any running
   session.
+
+[Desktop assistance](../user-guide/desktop-assistance.md) shows an
+operator the screen of the person at the node. It is a separate switch
+with stricter rules that cannot be relaxed:
+
+- The person at the node is **always asked**, by Bor with the operator's
+  name and reason and then by their desktop, which lets them choose the
+  screen. There is no mode without consent.
+- The operator can look and cannot control the computer.
+- The picture is **never recorded** or stored, on the server or on the
+  node. Only the fact of the session is logged.
+- The session ends when the screen locks, and the person at the node can
+  end it at any moment.
 - What is typed and shown in a terminal is not recorded by default.
   Session recording is a separate switch; it keeps the output only,
   encrypted, for a set retention time, tells the user of the node, and

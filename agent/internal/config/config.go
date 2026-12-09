@@ -29,11 +29,13 @@ type Config struct {
 	Apparmor    ApparmorConfig    `yaml:"apparmor"`
 	Mac         MacConfig         `yaml:"mac"`
 	RemoteShell RemoteShellConfig `yaml:"remote_shell"`
-	Updates     UpdatesConfig     `yaml:"updates"`
-	Portals     PortalsConfig     `yaml:"portals"`
-	KConfig     KConfigConfig     `yaml:"kconfig"`
-	Enrollment  EnrollmentConfig  `yaml:"enrollment"`
-	Kerberos    KerberosConfig    `yaml:"kerberos"`
+	// RemoteDesktop is the node's say over desktop assistance.
+	RemoteDesktop RemoteDesktopConfig `yaml:"remote_desktop"`
+	Updates       UpdatesConfig       `yaml:"updates"`
+	Portals       PortalsConfig       `yaml:"portals"`
+	KConfig       KConfigConfig       `yaml:"kconfig"`
+	Enrollment    EnrollmentConfig    `yaml:"enrollment"`
+	Kerberos      KerberosConfig      `yaml:"kerberos"`
 
 	DiskEncryption DiskEncryptionConfig `yaml:"disk_encryption"`
 }
@@ -165,6 +167,14 @@ type RemoteShellConfig struct {
 	Enabled     bool          `yaml:"enabled"`      // accept remote shell sessions (default true; the server-side switch is off by default)
 	MinConsent  string        `yaml:"min_consent"`  // least restrictive consent accepted: none, notify, approval, approval_password (default none)
 	MaxDuration time.Duration `yaml:"max_duration"` // cap on one session; 0 leaves it to the server (default 0)
+}
+
+// RemoteDesktopConfig is the node's say over desktop assistance: an
+// operator of the Bor console sees the screen of the logged-in user,
+// who is asked every time. The least restrictive consent and the cap on
+// a session are those of remote_shell.
+type RemoteDesktopConfig struct {
+	Enabled bool `yaml:"enabled"` // accept desktop assistance sessions (default true; the server-side switch is off by default)
 }
 
 // MacConfig holds what both mandatory access control types share: the
@@ -366,6 +376,7 @@ func DefaultConfig() *Config {
 			Enabled:    true,
 			MinConsent: "none",
 		},
+		RemoteDesktop: RemoteDesktopConfig{Enabled: true},
 		Mac: MacConfig{
 			InventoryInterval: time.Hour,
 			DenialWindow:      24 * time.Hour,

@@ -10,6 +10,19 @@ import "time"
 // shell capability.
 const FactRemoteShell = "remote_shell"
 
+// FactRemoteDesktop is the node facts kind that carries a node's
+// desktop assistance capability.
+const FactRemoteDesktop = "remote_desktop"
+
+// Kinds of remote access. Requests and sessions of both kinds share
+// their tables, their life cycle and their approvals.
+const (
+	// RemoteAccessShell is a terminal as root.
+	RemoteAccessShell = "shell"
+	// RemoteAccessDesktop shows the screen of the logged-in user.
+	RemoteAccessDesktop = "desktop"
+)
+
 // Consent modes of the remote shell, from the least to the most
 // restrictive.
 const (
@@ -120,7 +133,9 @@ type RemoteShellGroupConsent struct {
 // RemoteShellRequest is an operator's request for access to a node that
 // a user of the node has to allow.
 type RemoteShellRequest struct {
-	ID          string     `json:"id"`
+	ID string `json:"id"`
+	// Kind is what is asked for: "shell" or "desktop".
+	Kind        string     `json:"kind"`
 	NodeID      string     `json:"node_id,omitempty"`
 	NodeName    string     `json:"node_name"`
 	UserID      string     `json:"user_id,omitempty"`
@@ -166,9 +181,36 @@ type RemoteShellCapability struct {
 	MaxDurationSeconds int    `json:"max_duration_seconds,omitempty"`
 }
 
-// RemoteShellSession is one terminal session, from the request to its end.
+// RemoteDesktopCapability is what a node reported about desktop
+// assistance (the body of the "remote_desktop" node fact).
+type RemoteDesktopCapability struct {
+	Enabled   bool   `json:"enabled"`
+	Available bool   `json:"available"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+// RemoteDesktopSettings are the server-wide settings of desktop
+// assistance. How long a request waits, how long an approval can be
+// used and the second-administrator approval are those of the remote
+// shell.
+type RemoteDesktopSettings struct {
+	Enabled           bool `json:"enabled"`
+	MaxSessionSeconds int  `json:"max_session_seconds"`
+	// MaxFPS bounds the picture updates per second and Quality is the
+	// JPEG quality of a changing picture.
+	MaxFPS  int `json:"max_fps"`
+	Quality int `json:"quality"`
+	// DisabledByConfig is true when the server configuration switches the
+	// feature off; the other fields then have no effect. Read-only.
+	DisabledByConfig bool `json:"disabled_by_config"`
+}
+
+// RemoteShellSession is one session, from the request to its end.
 type RemoteShellSession struct {
-	ID             string `json:"id"`
+	ID string `json:"id"`
+	// Kind is "shell" or "desktop". A desktop session carries the name
+	// of the desktop in Shell and counts picture bytes in BytesOut.
+	Kind           string `json:"kind"`
 	RequestID      string `json:"request_id,omitempty"`
 	NodeID         string `json:"node_id,omitempty"`
 	NodeName       string `json:"node_name"`

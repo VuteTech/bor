@@ -63,7 +63,7 @@ func (d *SystemDesktop) Sessions() []DesktopSession {
 		}
 		ds := DesktopSession{
 			ID: s.ID, UID: s.UID, GID: s.UID, User: s.Name, Leader: s.Leader,
-			Active: s.Active, Locked: s.LockedHint,
+			Active: s.Active, Locked: s.LockedHint, Wayland: s.Type == "wayland",
 		}
 		if u, lerr := user.LookupId(strconv.FormatUint(uint64(s.UID), 10)); lerr == nil {
 			if g, gerr := strconv.ParseUint(u.Gid, 10, 32); gerr == nil {

@@ -297,3 +297,27 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+/* ── Desktop assistance ──────────────────────────────────────────────────
+   The picture of a remote screen, scaled to the width of the page. In full
+   screen it is centred on black and keeps its proportions. */
+.bor-desktop-viewer {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: var(--pf-t--global--background--color--secondary--default);
+  border: var(--pf-t--global--border--width--regular) solid var(--pf-t--global--border--color--default);
+}
+
+.bor-desktop-frame:fullscreen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--pf-t--global--background--color--inverse--default, black);
+}
+
+.bor-desktop-frame:fullscreen .bor-desktop-viewer {
+  max-height: 100vh;
+  width: auto;
+  border: 0;
+}
