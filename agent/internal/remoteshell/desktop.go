@@ -7,6 +7,7 @@ package remoteshell
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"os/user"
 	"strconv"
@@ -252,6 +253,12 @@ func (d *SystemDesktop) Authenticate(ctx context.Context, s *DesktopSession, mes
 	if err != nil {
 		return false, fmt.Errorf("%w: %v", ErrCannotAsk, err) //nolint:errorlint // the cause is for the log only
 	}
+	// polkit types the uid of a process subject as a signed 32-bit
+	// integer; a uid beyond that cannot be named to it.
+	if s.UID > math.MaxInt32 {
+		return false, fmt.Errorf("%w: uid %d is out of range for polkit", ErrCannotAsk, s.UID)
+	}
+	uid := int32(s.UID)
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
 		return false, fmt.Errorf("%w: system bus: %v", ErrCannotAsk, err) //nolint:errorlint // the cause is for the log only
@@ -261,7 +268,7 @@ func (d *SystemDesktop) Authenticate(ctx context.Context, s *DesktopSession, mes
 	subject := polkitSubject{Kind: "unix-process", Details: map[string]dbus.Variant{
 		"pid":        dbus.MakeVariant(s.Leader),
 		"start-time": dbus.MakeVariant(started),
-		"uid":        dbus.MakeVariant(int32(s.UID)), //nolint:gosec // a uid as polkit types it
+		"uid":        dbus.MakeVariant(uid),
 	}}
 	cancelID := fmt.Sprintf("bor-remote-shell-%s-%d", s.ID, time.Now().UnixNano())
 	const allowInteraction = uint32(1)
