@@ -9,6 +9,7 @@ import type { CryptoInventory, HardwareInfo } from "./crypto_inventory";
 import type { ReportDiskEncryptionStateRequest } from "./disk_encryption";
 import type { ReportMacInventoryRequest } from "./mac";
 import type { NetworkInventory } from "./network";
+import type { RemoteShellCapability } from "./remote_shell";
 import type { UpdatesInventory } from "./updates";
 
 export const protobufPackage = "bor.policy.v1";
@@ -56,6 +57,7 @@ export interface NodeFactSection {
   disk_encryption?: ReportDiskEncryptionStateRequest | undefined;
   crypto?: CryptoInventory | undefined;
   network?: NetworkInventory | undefined;
+  remote_shell?: RemoteShellCapability | undefined;
 }
 
 export interface ReportNodeFactsRequest {

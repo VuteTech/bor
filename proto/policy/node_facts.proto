@@ -13,6 +13,7 @@ import "crypto_inventory.proto";
 import "disk_encryption.proto";
 import "mac.proto";
 import "updates.proto";
+import "remote_shell.proto";
 
 // SystemFacts identifies the node: name, address, operating system,
 // desktops, agent version and the active MAC system.
@@ -48,6 +49,7 @@ message NodeFactSection {
     ReportDiskEncryptionStateRequest disk_encryption = 14;
     CryptoInventory crypto = 15;
     NetworkInventory network = 16;
+    RemoteShellCapability remote_shell = 17;
   }
 }
 

@@ -26,6 +26,9 @@ type Client struct {
 	conn     *grpc.ClientConn
 	client   pb.PolicyServiceClient
 	clientID string
+	// target and dialOpts open further connections to the same server.
+	target   string
+	dialOpts []grpc.DialOption
 	facts    factsState
 	// complianceOverride, when set, is asked before every compliance
 	// report; see SetComplianceOverride.
@@ -97,7 +100,7 @@ func New(serverAddr, clientID, caCertPath, clientCertPath, clientKeyPath string,
 	if caCertPath != "" {
 		creds = &trustFileCredentials{TransportCredentials: creds, config: tlsCfg, caCertPath: caCertPath}
 	}
-	conn, err := grpc.NewClient(serverAddr,
+	dialOpts := []grpc.DialOption{
 		grpc.WithTransportCredentials(creds),
 		// HTTP/2 pings so a dead connection is noticed within about a
 		// minute. After a suspend, a NAT reset or a server restart the TCP
@@ -109,7 +112,8 @@ func New(serverAddr, clientID, caCertPath, clientCertPath, clientKeyPath string,
 			Timeout:             20 * time.Second,
 			PermitWithoutStream: true,
 		}),
-	)
+	}
+	conn, err := grpc.NewClient(serverAddr, dialOpts...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to gRPC server %s: %w", serverAddr, err)
 	}
@@ -118,7 +122,26 @@ func New(serverAddr, clientID, caCertPath, clientCertPath, clientKeyPath string,
 		conn:     conn,
 		client:   pb.NewPolicyServiceClient(conn),
 		clientID: clientID,
+		target:   serverAddr,
+		dialOpts: dialOpts,
 	}, nil
+}
+
+// OpenRemoteShell opens the RemoteShell stream on a connection of its
+// own, so a terminal session neither shares flow control with the policy
+// stream nor ends when that connection is replaced. close releases the
+// connection.
+func (c *Client) OpenRemoteShell(ctx context.Context) (stream pb.PolicyService_RemoteShellClient, closeConn func(), err error) {
+	conn, err := grpc.NewClient(c.target, c.dialOpts...)
+	if err != nil {
+		return nil, nil, fmt.Errorf("remote shell: connect to %s: %w", c.target, err)
+	}
+	stream, err = pb.NewPolicyServiceClient(conn).RemoteShell(ctx)
+	if err != nil {
+		_ = conn.Close()
+		return nil, nil, fmt.Errorf("RemoteShell RPC failed: %w", err)
+	}
+	return stream, func() { _ = conn.Close() }, nil
 }
 
 // Close closes the gRPC connection.
@@ -163,6 +186,11 @@ type PolicyInfo struct {
 	// UnitAction carries the command of a SYSTEMD_UNIT_ACTION update; the
 	// other fields are empty then.
 	UnitAction *pb.SystemdUnitAction
+	// RemoteShellStart carries the command of a REMOTE_SHELL_START update.
+	RemoteShellStart *pb.RemoteShellStart
+	// RemoteShellAccess carries the command of a REMOTE_SHELL_ACCESS
+	// update.
+	RemoteShellAccess *pb.RemoteShellAccess
 	// MacAction carries the command of a MAC_ACTION update.
 	MacAction *pb.MacAction
 	// UpdatesAction carries the command of an UPDATES_ACTION update.
@@ -394,6 +422,24 @@ func (c *Client) ReportSystemdUnitActionResult(ctx context.Context, actionID str
 	return nil
 }
 
+// ReportRemoteShellDecision tells the server what a user of the node
+// answered to an access request, or why nobody could be asked yet. open
+// false means the server no longer knows the request as open.
+func (c *Client) ReportRemoteShellDecision(ctx context.Context, requestID string, decision pb.RemoteShellDecision, user string) (open bool, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	resp, err := c.client.ReportRemoteShellDecision(ctx, &pb.ReportRemoteShellDecisionRequest{
+		ClientId:  c.clientID,
+		RequestId: requestID,
+		Decision:  decision,
+		User:      user,
+	})
+	if err != nil {
+		return false, fmt.Errorf("ReportRemoteShellDecision RPC failed: %w", err)
+	}
+	return resp.GetOpen(), nil
+}
+
 // PolicyUpdateCallback is called for each policy update received from
 // the server streaming RPC. The revision parameter is the server-side
 // revision after the update; the caller should persist this value to
@@ -504,6 +550,18 @@ func (c *Client) SubscribePolicyUpdates(ctx context.Context, lastKnownRevision i
 				pi = &PolicyInfo{}
 			}
 			pi.MacAction = ma
+		}
+		if rs := update.GetRemoteShellStart(); rs != nil {
+			if pi == nil {
+				pi = &PolicyInfo{}
+			}
+			pi.RemoteShellStart = rs
+		}
+		if ra := update.GetRemoteShellAccess(); ra != nil {
+			if pi == nil {
+				pi = &PolicyInfo{}
+			}
+			pi.RemoteShellAccess = ra
 		}
 		if ua := update.GetUpdatesAction(); ua != nil {
 			if pi == nil {

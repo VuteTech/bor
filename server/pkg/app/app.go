@@ -513,6 +513,15 @@ func Run(opts Options) {
 	systemdNodeHandler := api.NewSystemdNodeHandler(nodeSvc, systemdRepo, policyHub, systemdActions, auditSvc, cfg.Audit.AnonymizeIPs)
 	macHandler := api.NewMacHandler(macRepo)
 	macActions := services.NewMacActionBroker()
+	// Remote shell: terminal sessions on nodes, relayed by this process.
+	remoteShellSvc := services.NewRemoteShellService(database.NewRemoteShellRepository(db), settingsRepo, factsRepo, policyHub, auditSvc, !cfg.RemoteShell.Enabled).
+		WithAccessCheck(func(ctx context.Context, userID string, nodeGroupIDs []string) bool {
+			grants, gerr := az.Grants(ctx, userID)
+			return gerr == nil && grants.Scope("remote_shell", "connect").AllowsAll(nodeGroupIDs)
+		})
+	remoteShellSvc.WithRecordingSealer(escrowSvc)
+	remoteShellSvc.CloseStale(context.Background())
+	go remoteShellSvc.RunSweeper(context.Background(), time.Minute)
 	macNodeHandler := api.NewMacNodeHandler(nodeSvc, macRepo, policyHub, macActions, auditSvc, cfg.Audit.AnonymizeIPs)
 	updatesActions := services.NewUpdatesActionBroker()
 	updatesNodeHandler := api.NewUpdatesNodeHandler(nodeSvc, updatesRepo, policyHub, updatesActions, auditSvc, cfg.Audit.AnonymizeIPs)
@@ -622,6 +631,7 @@ func Run(opts Options) {
 	if webauthnSvc != nil {
 		stepUpSvc.WithWebAuthn(webauthnSvc)
 	}
+	remoteShellHandler := api.NewRemoteShellHandler(nodeSvc, remoteShellSvc, stepUpSvc, cfg.Audit.AnonymizeIPs)
 	diskEncHandler := api.NewDiskEncryptionHandler(diskEncSvc, stepUpSvc, cfg.Audit.AnonymizeIPs)
 	tangServersHandler := api.NewTangServersHandler(tangSvc)
 	stepUpHandler := api.NewStepUpHandler(stepUpSvc).WithExternalStepUp(authSvc.GetUser, extLogins.ResolveStepUp)
@@ -763,6 +773,21 @@ func Run(opts Options) {
 	mux.Handle("GET /api/v1/nodes/{id}/mac", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(macNodeHandler.Get))))
 	mux.Handle("GET /api/v1/nodes/{id}/mac/items", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(macNodeHandler.ListItems))))
 	mux.Handle("POST /api/v1/nodes/{id}/mac/actions", authMiddleware(gate.RequireScoped("mac", "operate")(http.HandlerFunc(macNodeHandler.Action))))
+	// Remote shell of a node. The handler confines every route to nodes
+	// whose groups are all in the caller's scope and the service writes
+	// the audit events; the WebSocket route must stay outside the audit
+	// middleware and is open to the operator who requested the session.
+	mux.Handle("GET /api/v1/nodes/{id}/remote-shell", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.Status))))
+	mux.Handle("GET /api/v1/nodes/{id}/remote-shell/sessions", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.History))))
+	mux.Handle("POST /api/v1/nodes/{id}/remote-shell/sessions", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.Start))))
+	mux.Handle("POST /api/v1/nodes/{id}/remote-shell/requests", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.Request))))
+	mux.Handle("GET /api/v1/remote-shell/requests", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.MyRequests))))
+	mux.Handle("DELETE /api/v1/remote-shell/requests/{rid}", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.CancelRequest))))
+	mux.Handle("GET /api/v1/remote-shell/overview", authMiddleware(gate.Authenticated()(http.HandlerFunc(remoteShellHandler.Overview))))
+	mux.Handle("POST /api/v1/remote-shell/requests/{rid}/decision", authMiddleware(gate.RequireScoped("remote_shell", "approve")(http.HandlerFunc(remoteShellHandler.AdminDecision))))
+	mux.Handle("POST /api/v1/remote-shell/sessions/{sid}/terminate", authMiddleware(gate.RequireScoped("remote_shell", "audit")(http.HandlerFunc(remoteShellHandler.Terminate))))
+	mux.Handle("GET /api/v1/remote-shell/sessions/{sid}/recording", authMiddleware(gate.RequireScoped("remote_shell", "audit")(http.HandlerFunc(remoteShellHandler.Recording))))
+	mux.Handle("GET /api/v1/remote-shell/sessions/{sid}/attach", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.Attach))))
 	// Software updates state of a node.
 	mux.Handle("GET /api/v1/nodes/{id}/updates", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(updatesNodeHandler.Get))))
 	mux.Handle("GET /api/v1/nodes/{id}/updates/pending", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(updatesNodeHandler.ListPending))))
@@ -840,6 +865,7 @@ func Run(opts Options) {
 
 	// Settings routes
 	mux.Handle("/api/v1/settings/agent-notifications", authMiddleware(gate.Require("settings", "manage")(auditMw(http.HandlerFunc(settingsHandler.AgentNotifications)))))
+	mux.Handle("/api/v1/settings/remote-shell", authMiddleware(gate.Require("settings", "manage")(auditMw(http.HandlerFunc(remoteShellHandler.Settings)))))
 	mux.Handle("/api/v1/settings/mfa", authMiddleware(gate.Require("settings", "manage")(auditMw(http.HandlerFunc(settingsHandler.MFASettings)))))
 
 	// Flatpak repositories (server catalog sources) and the read-only catalog
@@ -1175,6 +1201,7 @@ func Run(opts Options) {
 		WithNetworkRepository(networkRepo).
 		WithSecrets(secretStore).
 		WithMacActions(macActions).
+		WithRemoteShell(remoteShellSvc).
 		WithUpdatesActions(updatesActions).
 		WithComplianceListener(extLogins).
 		WithCATrust(caTrust, nodeRepo).

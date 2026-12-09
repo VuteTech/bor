@@ -197,6 +197,12 @@ func PolkitPoliciesToJS(pol *pb.PolkitPolicy) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// polkitAgentNamespace holds the actions the agent itself asks polkit
+// about, such as a user's approval of a remote shell request. No policy
+// may decide them: a rule that allowed them would answer in the user's
+// place.
+const polkitAgentNamespace = "dev.getbor.agent."
+
 // writeRuleJS writes a single polkit.addRule(...) call to buf.
 func writeRuleJS(buf *bytes.Buffer, rule *pb.PolkitRule) error {
 	if len(rule.GetActionIds()) == 0 && len(rule.GetActionPrefixes()) == 0 {
@@ -204,6 +210,11 @@ func writeRuleJS(buf *bytes.Buffer, rule *pb.PolkitRule) error {
 	}
 	if rule.GetResult() == pb.PolkitResult_POLKIT_RESULT_NOT_SET {
 		return fmt.Errorf("rule %q has result NOT_SET", rule.GetDescription())
+	}
+	for _, id := range append(append([]string{}, rule.GetActionIds()...), rule.GetActionPrefixes()...) {
+		if strings.HasPrefix(id, strings.TrimSuffix(polkitAgentNamespace, ".")) {
+			return fmt.Errorf("rule %q names the reserved action namespace %s", rule.GetDescription(), polkitAgentNamespace)
+		}
 	}
 
 	if rule.GetDescription() != "" {
@@ -245,6 +256,9 @@ func writeRuleJS(buf *bytes.Buffer, rule *pb.PolkitRule) error {
 			subjectConds = append(subjectConds, fmt.Sprintf("subject.system_unit === %q", subj.GetSystemUnit()))
 		}
 	}
+
+	// A broad prefix must not reach the agent's own actions.
+	subjectConds = append(subjectConds, fmt.Sprintf("action.id.indexOf(%q) !== 0", polkitAgentNamespace))
 
 	// Build the outer if condition.
 	// Multiple action parts are wrapped in parens so || binds before && with subject.

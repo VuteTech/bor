@@ -88,6 +88,7 @@ carries the node and the open tab, so it can be bookmarked or shared.
 | **Software updates** | Update state, pending updates and the update actions |
 | **Services** | Services & timers |
 | **Network** | NetworkManager state, active connections and devices |
+| **Shell** | A terminal as root on the node (holders of `remote_shell:connect`) |
 
 ### Overview
 
@@ -150,6 +151,19 @@ actions. See [Software updates](../policy-types/updates.md#the-node-details).
     the policy's next pass (the result says so). Every action is recorded
     in the [audit log](audit-log.md) as `systemd.unit_action`. See
     [Services & timers](../policy-types/systemd.md#on-demand-actions-from-the-node-details).
+
+### Shell
+
+A terminal as root on the node, opened on request with a stated reason
+and a fresh confirmation of who you are. The tab is shown to holders of
+`remote_shell:connect`, and the feature is off until it is switched on
+under **Settings -> Remote Access**. Where the mode asks the user of the
+node, you file a request on this tab and connect once that user allowed
+it; such nodes carry the label **Remote access approved** in the nodes
+list while your approval can be used. The **Remote shell** filter of the
+nodes list finds the nodes that refuse the remote shell in their agent
+configuration, those that allow it, and those whose agent is too old to
+report it. See [Remote shell](remote-shell.md).
 
 ### Actions
 

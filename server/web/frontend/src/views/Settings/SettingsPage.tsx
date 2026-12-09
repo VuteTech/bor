@@ -16,6 +16,7 @@ import { UsersTab } from "./UsersTab";
 import { RolesTab } from "./RolesTab";
 import { UserGroupsTab } from "./UserGroupsTab";
 import { AgentNotificationsTab } from "./AgentNotificationsTab";
+import { RemoteAccessTab } from "./RemoteAccessTab";
 import { MFAPolicyTab } from "./MFAPolicyTab";
 import { FlatpakRepositoriesTab } from "./FlatpakRepositoriesTab";
 import { TangServersTab } from "./TangServersTab";
@@ -105,6 +106,13 @@ export const SettingsPage: React.FC = () => {
             <Tab key="agent-notifications" eventKey="agent-notifications" title={<TabTitleText>Agent Notifications</TabTitleText>}>
               <div style={{ paddingTop: 16 }}>
                 <AgentNotificationsTab />
+              </div>
+            </Tab>
+          ),
+          canSettings && (
+            <Tab key="remote-access" eventKey="remote-access" title={<TabTitleText>Remote Access</TabTitleText>}>
+              <div style={{ paddingTop: 16 }}>
+                <RemoteAccessTab />
               </div>
             </Tab>
           ),

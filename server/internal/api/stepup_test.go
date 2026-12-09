@@ -79,4 +79,9 @@ func TestStepUpHandler_MethodWithoutSecurityKey(t *testing.T) {
 	if resp.Method != "password" || resp.WebAuthn {
 		t.Errorf("method = %+v, want password without a security key", resp)
 	}
+	// The dialog needs both to tell the user to enroll a second factor
+	// instead of asking for a code they cannot have.
+	if resp.TOTP || !resp.MFARequired {
+		t.Errorf("method = %+v, want no authenticator app and a required second factor", resp)
+	}
 }

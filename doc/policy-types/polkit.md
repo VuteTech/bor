@@ -44,6 +44,14 @@ fields that are set must match (AND). Results:
 | **Ask administrator to authenticate** | `AUTH_ADMIN` | An administrator must authenticate |
 | **Ask administrator to authenticate (cached)** | `AUTH_ADMIN_KEEP` | Same, remembered for a short time |
 
+!!! note "Reserved actions"
+    The actions under `dev.getbor.agent.` belong to the Bor agent, which
+    uses them to ask the logged-in user for approval, for example before
+    a [remote shell](../user-guide/remote-shell.md#asking-the-user)
+    session. A policy with a rule that names them is refused, and a rule
+    with a broader prefix does not apply to them, so a policy cannot
+    answer in the user's place.
+
 ## Files on the endpoint
 
 Each policy that applies to the node is written to its own file:

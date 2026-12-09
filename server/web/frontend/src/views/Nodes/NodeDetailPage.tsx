@@ -62,12 +62,13 @@ import { NodeNetworkUnlockSection } from "../DiskEncryption/NodeNetworkUnlockSec
 import { ChangeGroupsModal } from "./ChangeGroupsModal";
 import { NodeCryptoSection } from "./NodeCryptoSection";
 import { NodeMacSection } from "./NodeMacSection";
+import { NodeShellSection } from "./NodeShellSection";
 import { NodeNetworkSection } from "./NodeNetworkSection";
 import { NodeSystemdSection } from "./NodeSystemdSection";
 import { NodeUpdatesSection } from "./NodeUpdatesSection";
 import { NodeStatusLabel, lastSeenDisplay, macDisplay, osDisplay } from "./nodeDisplay";
 
-const TABS = ["overview", "security", "updates", "services", "network"] as const;
+const TABS = ["overview", "security", "updates", "services", "network", "shell"] as const;
 type TabKey = (typeof TABS)[number];
 
 const MS_PER_DAY = 86_400_000;
@@ -494,6 +495,12 @@ export const NodeDetailPage: React.FC = () => {
           <Tab eventKey="network" title={<TabTitleText>Network</TabTitleText>}>
             <NodeNetworkSection nodeId={node.id} showUnreported />
           </Tab>
+
+          {hasPermission("remote_shell:connect") && (
+            <Tab eventKey="shell" title={<TabTitleText>Shell</TabTitleText>}>
+              <NodeShellSection nodeId={node.id} nodeName={node.name} />
+            </Tab>
+          )}
         </Tabs>
       </PageSection>
 

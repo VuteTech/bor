@@ -336,6 +336,7 @@ Bor does not do or only partly does.
 | Revoked certificate serials | `revoked_certificates` | Plaintext |
 | Policies and bindings | `policies`, `policy_bindings` | Plaintext; delivered to every agent in the bound groups. Do not put secrets in policies. |
 | Compliance results | `compliance_results` | Plaintext |
+| Remote shell requests and sessions: operator, node, stated reason, mode, the login name of the user of the node who answered, times, end cause, byte counts. Never what was typed or shown. | `remote_shell_requests`, `remote_shell_sessions` | Plaintext (personal data) |
 | Audit log: time, user ID, username, action, resource, details (redacted request body), IP address | `audit_logs` | Plaintext |
 | LUKS volume inventory | `luks_volumes`, `node_disk_encryption` | Plaintext |
 | Escrowed LUKS recovery keys | `luks_recovery_keys` | AES-256-GCM under a per-record DEK, DEK wrapped by the KEK |
@@ -372,6 +373,35 @@ over TCP with `sslmode: disable`. For PostgreSQL over TCP use
     On a fresh install the package prints the generated admin password to the
     console and writes it to `server.yaml`. Remove it after the first login as
     described in the [Hardening guide](hardening.md#replace-the-initial-admin-password).
+
+### Remote access to workstations
+
+The [remote shell](../user-guide/remote-shell.md) gives an operator a
+root terminal on a node. On a workstation a person works at, that is
+also a way to look at what the person does, which data protection and
+co-determination rules in many countries restrict. The feature is built
+so that the customer decides this deliberately:
+
+- It is **off** until an administrator switches it on, and it can be
+  switched off for good in the server configuration and per node in the
+  agent configuration.
+- The default mode **asks the user of the node** and nothing starts
+  without their answer; a stricter mode adds their password. The
+  approval is limited in time and the user can withdraw it.
+- The mode that starts without telling anybody is never a default and is
+  meant for machines without a personal user (kiosks, signage, lab
+  machines). A node can refuse it in its own configuration
+  (`remote_shell.min_consent`).
+- Every request, answer and session is in the audit log with the
+  operator, the stated reason and the user who answered, and in the
+  agent's log on the node, where the owner of the machine can read it.
+- A second administrator can be required for every access request
+  (four-eyes principle), and an administrator can end any running
+  session.
+- What is typed and shown in a terminal is not recorded by default.
+  Session recording is a separate switch; it keeps the output only,
+  encrypted, for a set retention time, tells the user of the node, and
+  logs every playback.
 
 ## Audit logging for compliance
 

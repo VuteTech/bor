@@ -31,6 +31,7 @@ vi.mock("./NodeCryptoSection", () => ({ NodeCryptoSection: () => <div>crypto-sec
 vi.mock("./NodeUpdatesSection", () => ({ NodeUpdatesSection: () => <div>updates-section</div> }));
 vi.mock("./NodeSystemdSection", () => ({ NodeSystemdSection: () => <div>systemd-section</div> }));
 vi.mock("./NodeNetworkSection", () => ({ NodeNetworkSection: () => <div>network-section</div> }));
+vi.mock("./NodeShellSection", () => ({ NodeShellSection: () => <div>shell-section</div> }));
 
 const fetchMock = vi.mocked(fetchNode);
 const deleteMock = vi.mocked(deleteNode);

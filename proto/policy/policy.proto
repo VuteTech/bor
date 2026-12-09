@@ -19,6 +19,7 @@ import "node_facts.proto";
 import "package.proto";
 import "polkit.proto";
 import "portals.proto";
+import "remote_shell.proto";
 import "selinux.proto";
 import "session_access.proto";
 import "crypto_policy.proto";
@@ -161,6 +162,18 @@ service PolicyService {
   // RelayScep passes a SCEP message of a node to the service named by
   // a device certificate of a Network policy.
   rpc RelayScep(RelayScepRequest) returns (RelayScepResponse);
+
+  // RemoteShell carries one terminal session that an operator opened
+  // from the node page. The agent opens the stream after a
+  // REMOTE_SHELL_START command, on a connection of its own, and names the
+  // session in its first frame.
+  rpc RemoteShell(stream RemoteShellAgentFrame)
+      returns (stream RemoteShellServerFrame);
+
+  // ReportRemoteShellDecision reports what the user of a node answered
+  // to a REMOTE_SHELL_ACCESS request, or why nobody could be asked yet.
+  rpc ReportRemoteShellDecision(ReportRemoteShellDecisionRequest)
+      returns (ReportRemoteShellDecisionResponse);
 }
 
 // Policy represents a desktop policy configuration
@@ -303,6 +316,15 @@ message PolicyUpdate {
     // updates_action and the agent answers with
     // ReportUpdatesActionResult.
     UPDATES_ACTION = 9;
+    // REMOTE_SHELL_START is a server-to-agent command asking the agent to
+    // open a terminal session; the command is in remote_shell_start and
+    // the agent answers by opening the RemoteShell stream.
+    REMOTE_SHELL_START = 10;
+    // REMOTE_SHELL_ACCESS is a server-to-agent command asking the user
+    // of the node to allow a terminal session, or withdrawing such a
+    // request; the command is in remote_shell_access and the agent
+    // answers with ReportRemoteShellDecision.
+    REMOTE_SHELL_ACCESS = 11;
   }
 
   UpdateType type = 1;
@@ -325,6 +347,12 @@ message PolicyUpdate {
 
   // The command of an UPDATES_ACTION update; unset otherwise.
   UpdatesAction updates_action = 7;
+
+  // The command of a REMOTE_SHELL_START update; unset otherwise.
+  RemoteShellStart remote_shell_start = 8;
+
+  // The command of a REMOTE_SHELL_ACCESS update; unset otherwise.
+  RemoteShellAccess remote_shell_access = 9;
 }
 
 // ComplianceItemResult is the compliance result for a single DConf key.

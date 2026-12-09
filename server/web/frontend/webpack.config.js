@@ -32,6 +32,8 @@ module.exports = {
   output: {
     path: OUTPUT_FOLDER,
     filename: "bor.js",
+    // Parts loaded on demand (the terminal of the node page).
+    chunkFilename: "bor-[name].js",
     // Absolute so bundle/asset URLs resolve from any client route (e.g. a
     // refresh on /audit-logs), not relative to the current path.
     publicPath: "/",
@@ -39,6 +41,11 @@ module.exports = {
   },
   resolve: {
     extensions: [".tsx", ".ts", ".jsx", ".js"],
+  },
+  // One file per part loaded on demand, under a stable name: the built
+  // files are tracked in the repository.
+  optimization: {
+    splitChunks: false,
   },
   module: {
     rules: [babelTransformRule, cssInlineRule, assetRule],

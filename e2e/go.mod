@@ -4,6 +4,7 @@ go 1.27.0
 
 require (
 	github.com/VuteTech/Bor/server v0.0.0
+	github.com/coder/websocket v1.8.16
 	google.golang.org/grpc v1.85.0
 )
 

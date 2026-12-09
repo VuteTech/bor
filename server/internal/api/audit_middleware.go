@@ -197,6 +197,10 @@ func (r *statusRecorder) WriteHeader(code int) {
 	r.ResponseWriter.WriteHeader(code)
 }
 
+// Unwrap lets http.ResponseController reach the underlying writer, which
+// protocol upgrades and flushes need.
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
 // policyRevisionAction names the audit action of a request on the pending
 // revision of a policy; the HTTP method alone would record its discard as
 // the deletion of the policy. Empty for every other request.

@@ -270,6 +270,13 @@ type StepUpMethodResponse struct {
 	// WebAuthn reports that the user may use a registered security key or
 	// passkey instead of the password (method "password" only).
 	WebAuthn bool `json:"webauthn,omitempty"`
+	// TOTP reports that the user has an authenticator app enrolled, so a
+	// code is asked for with the password (method "password" only).
+	TOTP bool `json:"totp"`
+	// MFARequired reports that the deployment demands a second factor
+	// for re-authentication: a user with neither an authenticator app
+	// nor a security key has to enroll one first.
+	MFARequired bool `json:"mfa_required"`
 }
 
 // StepUpResponse carries the single-use step-up token.

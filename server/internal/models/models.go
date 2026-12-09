@@ -533,6 +533,7 @@ type NodeListRequest struct {
 	AgentVersion string `json:"agent_version,omitempty"` // matches agent_version
 	LSM          string `json:"lsm,omitempty"`           // matches lsm ("selinux", "apparmor", "none")
 	Updates      string `json:"updates,omitempty"`       // "security" (pending), "reboot" (pending), "engine-missing", "not-reported"
+	RemoteShell  string `json:"remote_shell,omitempty"`  // "disabled" (in the agent configuration), "enabled", "not-reported"
 	Group        string `json:"group,omitempty"`         // node group id, or "none" for unassigned
 	ExcludeGroup string `json:"exclude_group,omitempty"` // node group id whose members are left out
 	SortField    string `json:"sort_field,omitempty"`

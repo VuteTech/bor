@@ -27,6 +27,9 @@ const StepUpPurposeRevealRecoveryKey = "reveal_recovery_key"
 // request to reveal a recovery key.
 const StepUpPurposeApproveReveal = "approve_reveal_request"
 
+// StepUpPurposeRemoteShell gates opening a terminal on a node.
+const StepUpPurposeRemoteShell = "remote_shell"
+
 // stepUpAudience marks step-up tokens so they can never pass as session JWTs.
 const stepUpAudience = "bor-step-up"
 
@@ -99,6 +102,21 @@ func (s *StepUpService) HasWebAuthn(ctx context.Context, userID string) bool {
 	}
 	has, err := s.webauthn.HasCredentials(ctx, userID)
 	return err == nil && has
+}
+
+// HasTOTP reports whether the user has an authenticator app enrolled; a
+// code is then asked for at every re-authentication with the password.
+func (s *StepUpService) HasTOTP(ctx context.Context, userID string) bool {
+	if s.mfaSvc == nil {
+		return false
+	}
+	enrolled, err := s.mfaSvc.IsMFAEnabled(ctx, userID)
+	return err == nil && enrolled
+}
+
+// RequiresMFA reports whether re-authentication demands a second factor.
+func (s *StepUpService) RequiresMFA() bool {
+	return s.requireMFA
 }
 
 // BeginWebAuthn starts a security key re-authentication for purpose and

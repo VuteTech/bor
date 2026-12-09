@@ -45,6 +45,9 @@ var scopableResources = map[string]bool{
 	// A secret belongs to node groups; the store confines every
 	// operation, and the delivery of the value, to them.
 	"secret": true,
+	// remote_shell:connect opens a terminal on one node; the handler
+	// requires the permission for every group the node is in.
+	"remote_shell": true,
 }
 
 // scopableMu guards scopableResources against registrations by extension

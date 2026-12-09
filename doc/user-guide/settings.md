@@ -17,6 +17,7 @@ you can bookmark it.
 | **Roles** | `role:view` | Built-in and custom roles |
 | **User Groups** | `user_group:view` | Groups of users for role assignment |
 | **Agent Notifications** | `settings:manage` | Desktop notifications shown on nodes after policy changes |
+| **Remote Access** | `settings:manage` | The remote shell of the node page: on or off, what the user of the node sees, session limits |
 | **MFA Policy** | `settings:manage` | Whether multi-factor authentication is mandatory |
 | **Flatpak Repositories** | `flatpak_repo:view` | Repository catalog for the Flatpak policy editor |
 | **Tang Servers** | `tang_server:view` | Tang servers for network-bound disk unlocking |
@@ -69,6 +70,31 @@ Select **Save** to store the settings.
     Keep the cooldown high enough that users are not interrupted by
     several notifications while you roll out a series of changes, and
     write the messages in the language your users read.
+
+## Remote Access
+
+The server-wide settings of the [remote shell](remote-shell.md), the
+terminal on the **Shell** tab of a node page.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| **Remote shell** | off | Whether holders of `remote_shell:connect` can open a root terminal on nodes. Switching it off ends the sessions that are open. |
+| **What the user of the node experiences** | Ask the user | Ask the user, ask and confirm with their password, start at once with a notice, or start at once with nothing shown. See [Asking the user](remote-shell.md#asking-the-user). |
+| **Longest session** | 60 minutes | A session is ended when it reaches this length. At most 8 hours. |
+| **End a session without input after** | 15 minutes | A session in which nothing is typed for this long is ended. |
+| **An unanswered request waits for** | 24 hours | In the modes that ask the user: how long a request waits for a user of the node to answer. 1 hour to 7 days. |
+| **An approval can be used for** | 240 minutes | How long the operator may connect after the user allowed a request. 5 minutes to 24 hours. The user can withdraw the approval earlier. |
+| **Second administrator** | off | Another administrator, a holder of `remote_shell:approve`, has to approve every access request. See [Approval by a second administrator](remote-shell.md#approval-by-a-second-administrator). |
+| **Session recording** | off | Keep what the terminal shows in every session, encrypted. Needs the escrow key-encryption key. See [Session recording](remote-shell.md#session-recording). |
+| **Keep recordings for** | 90 days | After this time a recording is deleted. 1 day to 10 years. |
+| **Node groups with another mode** | none | Node groups that use another mode than the one above, for example nothing shown on kiosks. A node in several of these groups gets the most restrictive of their modes. |
+
+A node can refuse sessions, demand a stricter mode or set a shorter
+longest session in its
+[agent configuration](../configuration/agent.md#remote_shell). When
+`remote_shell.enabled` is `false` in the
+[server configuration](../configuration/server.md#remote_shell), the tab
+shows the settings but they cannot be changed.
 
 ## MFA Policy
 

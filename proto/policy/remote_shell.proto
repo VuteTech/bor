@@ -1,0 +1,182 @@
+syntax = "proto3";
+
+package bor.policy.v1;
+
+option go_package = "github.com/VuteTech/Bor/server/pkg/grpc/policy;policy";
+
+import "google/protobuf/timestamp.proto";
+
+// RemoteShellConsent says what the person at the node experiences when an
+// operator opens a terminal on it. The values are ordered from the least
+// to the most restrictive; the stricter of what the server asks and what
+// the node's own configuration demands applies.
+enum RemoteShellConsent {
+  REMOTE_SHELL_CONSENT_UNSPECIFIED = 0;
+  // The session starts at once and nothing is shown on the node.
+  REMOTE_SHELL_CONSENT_SILENT = 1;
+  // The session starts at once; logged-in users see a notice for as long
+  // as it runs.
+  REMOTE_SHELL_CONSENT_NOTIFY = 2;
+  // A logged-in user has to allow the session first.
+  REMOTE_SHELL_CONSENT_APPROVAL = 3;
+  // As APPROVAL, and the user confirms by authenticating.
+  REMOTE_SHELL_CONSENT_APPROVAL_PASSWORD = 4;
+}
+
+// RemoteShellStart is the server-to-agent command carried by a
+// PolicyUpdate of type REMOTE_SHELL_START. The agent answers by opening
+// the RemoteShell stream on a connection of its own and naming session_id
+// in its first frame.
+message RemoteShellStart {
+  // Server-generated, random, single use.
+  string session_id = 1;
+  // The operator's name and stated reason, for the notice on the node and
+  // the agent's log.
+  string requested_by = 2;
+  string reason = 3;
+  // What the server asks for; the node may tighten it.
+  RemoteShellConsent consent = 4;
+  // Limits the agent enforces itself; 0 means the agent's default.
+  int32 max_duration_seconds = 5;
+  int32 idle_timeout_seconds = 6;
+  // Initial terminal size.
+  uint32 cols = 7;
+  uint32 rows = 8;
+  // The access request the session runs under, when the consent needs
+  // the user's approval. The agent starts the session only if it saw the
+  // user allow this request.
+  string request_id = 9;
+  // The terminal output of the session is recorded on the server; the
+  // notice on the node says so.
+  bool recorded = 10;
+}
+
+// RemoteShellAccess is the server-to-agent command carried by a
+// PolicyUpdate of type REMOTE_SHELL_ACCESS: ask the user of the node to
+// allow a terminal session, or take such a request back. The agent
+// answers with ReportRemoteShellDecision. The server sends the open
+// requests of a node again whenever its agent connects, so the agent
+// keeps them in memory only.
+message RemoteShellAccess {
+  // Server-generated, random.
+  string request_id = 1;
+  // The request is gone: the operator withdrew it, it expired or its
+  // approval ran out. The agent closes what it shows for it.
+  bool cancelled = 2;
+  // The operator's name and stated reason, shown to the user.
+  string requested_by = 3;
+  string reason = 4;
+  // What the server asks for; the node may tighten it.
+  RemoteShellConsent consent = 5;
+  // When an unanswered request lapses.
+  google.protobuf.Timestamp expires_at = 6;
+  // How long the operator may connect once the user allowed it.
+  int32 grant_window_seconds = 7;
+  // Sessions under this request are recorded on the server; the request
+  // shown to the user says so.
+  bool recorded = 8;
+}
+
+// RemoteShellDecision is what an agent reports about an access request.
+enum RemoteShellDecision {
+  REMOTE_SHELL_DECISION_UNSPECIFIED = 0;
+  // A user allowed the request.
+  REMOTE_SHELL_DECISION_ALLOWED = 1;
+  // A user denied the request.
+  REMOTE_SHELL_DECISION_DENIED = 2;
+  // A user took back an approval; a running session has been ended.
+  REMOTE_SHELL_DECISION_WITHDRAWN = 3;
+  // No answer yet: nobody is logged in to a desktop, or the screen is
+  // locked. The request stays open.
+  REMOTE_SHELL_DECISION_WAITING_FOR_USER = 4;
+  // No answer yet: a user is logged in, but their desktop cannot show
+  // the request. The request stays open.
+  REMOTE_SHELL_DECISION_CANNOT_ASK = 5;
+  // No answer yet: the request is on a user's screen.
+  REMOTE_SHELL_DECISION_SHOWN = 6;
+}
+
+message ReportRemoteShellDecisionRequest {
+  string client_id = 1;
+  string request_id = 2;
+  RemoteShellDecision decision = 3;
+  // The login name of the user who answered or is being asked.
+  string user = 4;
+}
+
+message ReportRemoteShellDecisionResponse {
+  // False when the server no longer knows the request as open; the agent
+  // drops it.
+  bool open = 1;
+}
+
+// RemoteShellCapability is what a node reports about its remote shell
+// support (node facts kind "remote_shell").
+message RemoteShellCapability {
+  // False when the node's configuration switches the feature off.
+  bool enabled = 1;
+  // The least restrictive consent the node accepts.
+  RemoteShellConsent min_consent = 2;
+  // Upper bound for a session on this node; 0 leaves it to the server.
+  int32 max_duration_seconds = 3;
+}
+
+// RemoteShellAgentFrame is one message from the agent on the RemoteShell
+// stream. The first frame is hello; then either refused, or started
+// followed by output frames and a final exit.
+message RemoteShellAgentFrame {
+  oneof frame {
+    RemoteShellHello hello = 1;
+    RemoteShellRefused refused = 2;
+    RemoteShellStarted started = 3;
+    // Terminal output, at most 32 KiB per frame.
+    bytes output = 4;
+    RemoteShellExit exit = 5;
+  }
+}
+
+message RemoteShellHello {
+  string session_id = 1;
+}
+
+// RemoteShellRefused ends a session before a shell was started.
+message RemoteShellRefused {
+  // Machine-readable cause: "disabled_on_node", "not_approved", "busy",
+  // "start_failed".
+  string code = 1;
+  string message = 2;
+}
+
+message RemoteShellStarted {
+  // The program that runs on the terminal, for example "/bin/bash".
+  string shell = 1;
+  // The consent that was applied after the node's own minimum.
+  RemoteShellConsent consent = 2;
+}
+
+message RemoteShellExit {
+  int32 exit_code = 1;
+  // Machine-readable cause: "shell_exited", "idle_timeout",
+  // "max_duration", "closed", "user_ended", "agent_stopping".
+  string reason = 2;
+}
+
+// RemoteShellServerFrame is one message from the server on the
+// RemoteShell stream.
+message RemoteShellServerFrame {
+  oneof frame {
+    // Terminal input.
+    bytes input = 1;
+    RemoteShellResize resize = 2;
+    RemoteShellClose close = 3;
+  }
+}
+
+message RemoteShellResize {
+  uint32 cols = 1;
+  uint32 rows = 2;
+}
+
+message RemoteShellClose {
+  string reason = 1;
+}

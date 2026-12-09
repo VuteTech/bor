@@ -60,6 +60,8 @@ type PolicyServer struct {
 	hub            *PolicyHub
 	diskEncSvc     *services.DiskEncryptionService
 	tangResponder  *services.TangResponderService
+	// remoteShell relays terminal sessions; nil switches the stream off.
+	remoteShell remoteShellRelays
 	// compliance is told about every reported compliance result; nil when
 	// nobody listens.
 	compliance complianceListener
@@ -411,6 +413,12 @@ func (s *PolicyServer) SubscribePolicyUpdates(req *pb.SubscribePolicyUpdatesRequ
 	// ── Watch mode ────────────────────────────────────────────────────
 	updates, cancel := s.hub.Subscribe(ctx, clientID)
 	defer cancel()
+
+	// The agent keeps access requests in memory only; give it the ones
+	// that are open for this node.
+	if s.remoteShell != nil {
+		s.remoteShell.NodeConnected(ctx, node)
+	}
 
 	certCheck := time.NewTicker(streamCertCheckInterval)
 	defer certCheck.Stop()

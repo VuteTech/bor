@@ -41,6 +41,9 @@ var factCollectors = []factCollector{
 	{policyclient.FactNetwork, time.Hour, 30 * time.Second, func(context.Context) *pb.NodeFactSection {
 		return collectNetworkFacts(networkFactsConfig())
 	}},
+	{policyclient.FactRemoteShell, time.Hour, 5 * time.Second, func(context.Context) *pb.NodeFactSection {
+		return &pb.NodeFactSection{Body: &pb.NodeFactSection_RemoteShell{RemoteShell: remoteShellCapability()}}
+	}},
 }
 
 var (

@@ -82,7 +82,12 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
   // The account has a security key; the password form stays as a fallback.
   const keyAvailable = !isRedirect && method?.webauthn === true;
   const [usePassword, setUsePassword] = useState(false);
-  const useKey = keyAvailable && !usePassword;
+  // With a second factor required, the password alone is not enough: the
+  // user needs an authenticator app with it, or a security key instead.
+  const passwordUsable = isRedirect || method?.totp !== false || method?.mfa_required !== true;
+  const useKey = keyAvailable && (!usePassword || !passwordUsable);
+  const mfaMissing = method !== null && !passwordUsable && !keyAvailable;
+  const askTotp = method?.totp !== false;
   // Approval by a second person: null until the server answered.
   const [approvalRequired, setApprovalRequired] = useState<boolean | null>(null);
   const [request, setRequest] = useState<RevealRequest | null>(null);
@@ -210,6 +215,7 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
     reason.trim() !== "" &&
     !busy &&
     approvalRequired !== null &&
+    !mfaMissing &&
     (isRedirect ? !totpNeeded || totpCode !== "" : method !== null && (useKey || password !== ""));
 
   return (
@@ -288,7 +294,13 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
                 aria-label="Reason for revealing the recovery key"
               />
             </FormGroup>
-            {isRedirect ? (
+            {mfaMissing ? (
+              <LiveAlert
+                variant="warning"
+                isInline
+                message="This action needs a second factor, and your account has none. Open Account security in the user menu, set up an authenticator app or a security key, then try again."
+              />
+            ) : isRedirect ? (
               <Content component="p">
                 {totpNeeded
                   ? "Signed in again. Enter your authenticator code to reveal the key."
@@ -313,7 +325,7 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
                 />
               </FormGroup>
             )}
-            {(isRedirect ? totpNeeded : !useKey) && (
+            {!mfaMissing && (isRedirect ? totpNeeded : !useKey && askTotp) && (
               <FormGroup
                 label={
                   <>
@@ -339,7 +351,7 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
                 </FormHelperText>
               </FormGroup>
             )}
-            {keyAvailable && (
+            {keyAvailable && passwordUsable && (
               <div>
                 <Button
                   variant="link"

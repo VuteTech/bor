@@ -363,6 +363,8 @@ func validatePolicyContent(policyType, content string) error {
 		return ValidateUpdatesContent(content)
 	case "Portals":
 		return ValidatePortalsContent(content)
+	case "Polkit":
+		return ValidatePolkitContent(content)
 	}
 	return nil
 }

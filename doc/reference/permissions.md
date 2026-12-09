@@ -106,6 +106,14 @@ hold yourself.
 | `systemd:exec` | Create, save, import or release a Services & timers policy that runs commands on nodes: one with scheduled tasks or raw `Exec*` directives. Checked on top of `policy:create` / `policy:edit`; every such save and release is audit-logged (`policy.systemd_exec`) with the task names and a SHA-256 of each script. A policy that only manages existing units needs no extra permission. |
 | `systemd:operate` | Start, stop or restart a unit on one node from the **Services & timers** section of the node details. The action runs on the node at once and is audit-logged (`systemd.unit_action`) with the outcome. Separate from `systemd:exec` so that operators can be allowed to restart services without being allowed to deploy scripts. Can be delegated per node group. |
 
+### Remote shell
+
+| Permission | Allows |
+|---|---|
+| `remote_shell:connect` | Open a terminal as root on a node from the **Shell** tab of the node page, and see your own sessions. Opening one also requires re-authentication and a stated reason, and is audit-logged (`remote_shell.requested`, `remote_shell.started`, `remote_shell.ended`). The feature is off until it is switched on under **Settings -> Remote Access**. Can be delegated per node group; the grant has to cover every group of the node. |
+| `remote_shell:audit` | See the remote shell sessions of every operator in the **Recent sessions** list of a node and on the **Remote Access** page, end a running session (`remote_shell.terminated`) and play session recordings (`remote_shell.recording_viewed`). Can be delegated per node group. |
+| `remote_shell:approve` | Approve or deny the remote shell access requests of other operators when **Settings -> Remote Access** requires a second administrator. Nobody can decide on their own request. Can be delegated per node group; the grant has to cover every group of the node. |
+
 ### Mandatory access control
 
 | Permission | Allows |
@@ -196,6 +204,9 @@ together with the report tables; a community server has neither.
 | `mac:author` | Y | | | | | |
 | `mac:operate` | Y | | | | | |
 | `updates:operate` | Y | | | | | |
+| `remote_shell:connect` | Y | | | | | |
+| `remote_shell:audit` | Y | | | | | |
+| `remote_shell:approve` | Y | | | | | |
 
 Built-in roles cannot be modified or deleted. To grant a different
 combination, create a custom role. Because `policy:release` is not

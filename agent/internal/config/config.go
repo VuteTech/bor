@@ -28,6 +28,7 @@ type Config struct {
 	Selinux     SelinuxConfig     `yaml:"selinux"`
 	Apparmor    ApparmorConfig    `yaml:"apparmor"`
 	Mac         MacConfig         `yaml:"mac"`
+	RemoteShell RemoteShellConfig `yaml:"remote_shell"`
 	Updates     UpdatesConfig     `yaml:"updates"`
 	Portals     PortalsConfig     `yaml:"portals"`
 	KConfig     KConfigConfig     `yaml:"kconfig"`
@@ -155,6 +156,15 @@ type ApparmorConfig struct {
 	AllowVendorFlagEdits bool          `yaml:"allow_vendor_flag_edits"` // let policies edit the mode flags inside vendor profile files (default false)
 	FollowAudit          bool          `yaml:"follow_audit"`            // follow the audit log so a manual change is reconciled within seconds (default true)
 	ToolTimeout          time.Duration `yaml:"tool_timeout"`            // maximum run time of one apparmor_parser call (default 2m)
+}
+
+// RemoteShellConfig is the node's say over the terminal sessions an
+// operator can open from the Bor console. The node can only tighten what
+// the server allows.
+type RemoteShellConfig struct {
+	Enabled     bool          `yaml:"enabled"`      // accept remote shell sessions (default true; the server-side switch is off by default)
+	MinConsent  string        `yaml:"min_consent"`  // least restrictive consent accepted: none, notify, approval, approval_password (default none)
+	MaxDuration time.Duration `yaml:"max_duration"` // cap on one session; 0 leaves it to the server (default 0)
 }
 
 // MacConfig holds what both mandatory access control types share: the
@@ -351,6 +361,10 @@ func DefaultConfig() *Config {
 			AllowCustomProfiles: true,
 			FollowAudit:         true,
 			ToolTimeout:         2 * time.Minute,
+		},
+		RemoteShell: RemoteShellConfig{
+			Enabled:    true,
+			MinConsent: "none",
 		},
 		Mac: MacConfig{
 			InventoryInterval: time.Hour,

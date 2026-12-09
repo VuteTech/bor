@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Bor</vendor>
+  <vendor_url>https://getbor.dev</vendor_url>
+
+  <!--
+    Checked by the Bor agent for the logged-in user when an administrator
+    asks for a remote terminal on a node whose remote shell mode demands
+    the user's password. The user authenticates as themselves; the
+    result is never kept.
+  -->
+  <action id="dev.getbor.agent.remote-shell.approve">
+    <description>Allow a remote support session</description>
+    <message>Authentication is required to allow an administrator to open a remote terminal on this computer</message>
+    <icon_name>preferences-desktop-remote-desktop</icon_name>
+    <defaults>
+      <allow_any>auth_self</allow_any>
+      <allow_inactive>auth_self</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

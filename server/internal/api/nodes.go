@@ -63,6 +63,7 @@ func (h *NodeHandler) List(w http.ResponseWriter, r *http.Request) {
 		AgentVersion: q.Get("agent_version"),
 		LSM:          q.Get("lsm"),
 		Updates:      q.Get("updates"),
+		RemoteShell:  q.Get("remote_shell"),
 		Group:        q.Get("group"),
 		ExcludeGroup: q.Get("exclude_group"),
 		SortField:    q.Get("sort_field"),

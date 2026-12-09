@@ -37,6 +37,16 @@ type Config struct {
 	FlatpakCatalog FlatpakCatalogConfig
 	DiskEncryption DiskEncryptionConfig
 	Secrets        SecretsConfig
+	RemoteShell    RemoteShellConfig
+}
+
+// RemoteShellConfig is the configuration-file switch of the remote shell.
+type RemoteShellConfig struct {
+	// Enabled false removes the feature whatever the settings in the
+	// console say: no session can be requested and the switch in Settings
+	// is locked. Default true (the feature still has to be switched on in
+	// Settings).
+	Enabled bool // BOR_REMOTE_SHELL
 }
 
 // SecretsConfig configures where the secrets manager keeps values. The
@@ -522,6 +532,9 @@ type fileConfig struct {
 		MaxDownloadMB        int  `yaml:"max_download_mb"`
 		AllowPrivateNetworks bool `yaml:"allow_private_networks"`
 	} `yaml:"flatpak_catalog"`
+	RemoteShell struct {
+		Enabled *bool `yaml:"enabled"`
+	} `yaml:"remote_shell"`
 	Secrets struct {
 		Backend string `yaml:"backend"`
 		Vault   struct {
@@ -938,6 +951,9 @@ func Load() (*Config, error) {
 			RefreshEnabled:       getEnvBool("BOR_FLATPAK_CATALOG_REFRESH", fc.FlatpakCatalog.RefreshEnabled),
 			MaxDownloadMB:        flatpakMaxDownloadMB,
 			AllowPrivateNetworks: getEnvBool("BOR_FLATPAK_CATALOG_ALLOW_PRIVATE_NETWORKS", fc.FlatpakCatalog.AllowPrivateNetworks),
+		},
+		RemoteShell: RemoteShellConfig{
+			Enabled: getEnvBool("BOR_REMOTE_SHELL", fc.RemoteShell.Enabled == nil || *fc.RemoteShell.Enabled),
 		},
 		Secrets: SecretsConfig{
 			Backend: getEnv("BOR_SECRETS_BACKEND", fc.Secrets.Backend),

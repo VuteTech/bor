@@ -74,6 +74,13 @@ export const NODE_UPDATES_FILTERS: { value: string; label: string }[] = [
   { value: "not-reported", label: "Not reported" },
 ];
 
+/** Values of the remote shell filter of the nodes list. */
+export const NODE_REMOTE_SHELL_FILTERS: { value: string; label: string }[] = [
+  { value: "disabled", label: "Disabled on the node" },
+  { value: "enabled", label: "Allowed by the node" },
+  { value: "not-reported", label: "Not reported" },
+];
+
 export interface UpdateNodeRequest {
   name?: string;
   groups?: string;
@@ -96,6 +103,7 @@ export interface NodeListParams {
   agent_version?: string;
   lsm?: string;
   updates?: string;
+  remote_shell?: string;
   group?: string;
   /** Leave out the members of this node group. */
   exclude_group?: string;

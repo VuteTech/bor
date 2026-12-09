@@ -64,6 +64,11 @@ func (e *APIError) Error() string {
 // response into out (nil to discard). State-changing requests carry the
 // CSRF token from the bor_csrf cookie.
 func (a *API) Do(ctx context.Context, method, path string, body, out any) error {
+	return a.DoWithHeaders(ctx, method, path, nil, body, out)
+}
+
+// DoWithHeaders is Do with extra request headers.
+func (a *API) DoWithHeaders(ctx context.Context, method, path string, headers map[string]string, body, out any) error {
 	var rd io.Reader
 	if body != nil {
 		buf, err := json.Marshal(body)
@@ -78,6 +83,9 @@ func (a *API) Do(ctx context.Context, method, path string, body, out any) error 
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
 	}
 	if method != http.MethodGet {
 		u, _ := url.Parse(a.base)
