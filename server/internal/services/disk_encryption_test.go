@@ -7,7 +7,9 @@ package services
 import (
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/pkg/diskencmerge"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
@@ -277,5 +279,75 @@ func TestEffectiveRotationIntervalDays(t *testing.T) {
 	never := &pb.DiskEncryptionPolicy{Recovery: &pb.RecoveryKeyPolicy{Escrow: true, RotationIntervalDays: uint32Ptr(0)}}
 	if got := EffectiveRotationIntervalDays(never); got != 0 {
 		t.Errorf("explicit 0 interval = %d, want 0 (never)", got)
+	}
+}
+
+func TestRecoveryKeyOnly(t *testing.T) {
+	slot := func(k pb.LuksKeyslotKind) *pb.LuksKeyslot { return &pb.LuksKeyslot{Kind: k} }
+	tests := []struct {
+		name  string
+		slots []*pb.LuksKeyslot
+		want  bool
+	}{
+		{"recovery and automatic protectors", []*pb.LuksKeyslot{
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_BOR_RECOVERY),
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_TPM2),
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_CLEVIS)}, true},
+		{"a passphrase can be typed too", []*pb.LuksKeyslot{
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_BOR_RECOVERY),
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_PASSWORD)}, false},
+		{"a foreign recovery key", []*pb.LuksKeyslot{
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_BOR_RECOVERY),
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_RECOVERY)}, false},
+		{"an unidentified slot", []*pb.LuksKeyslot{
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_BOR_RECOVERY),
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_OTHER)}, false},
+		{"no Bor recovery key", []*pb.LuksKeyslot{slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_TPM2)}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := recoveryKeyOnly(&pb.LuksVolumeState{Keyslots: tt.slots}); got != tt.want {
+				t.Errorf("recoveryKeyOnly = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestTypedRecoveryKey(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	at := func(h int) *time.Time { ts := now.Add(time.Duration(h) * time.Hour); return &ts }
+	key := func(id, status string, createdH int, confirmed *time.Time, reveals int) *models.LuksRecoveryKeyMeta {
+		return &models.LuksRecoveryKeyMeta{ID: id, Status: status, CreatedAt: *at(createdH), ConfirmedAt: confirmed, RevealCount: reveals}
+	}
+	tests := []struct {
+		name string
+		keys []*models.LuksRecoveryKeyMeta
+		want string
+	}{
+		{"active key revealed", []*models.LuksRecoveryKeyMeta{
+			key("new", models.RecoveryKeyStatusActive, -100, at(-100), 1)}, "new"},
+		{"rotated a moment ago after a reveal", []*models.LuksRecoveryKeyMeta{
+			key("new", models.RecoveryKeyStatusActive, -1, at(-1), 0),
+			key("old", models.RecoveryKeyStatusSuperseded, -100, at(-100), 1),
+			key("older", models.RecoveryKeyStatusRetired, -200, at(-200), 3)}, "old"},
+		{"rotated long ago", []*models.LuksRecoveryKeyMeta{
+			key("new", models.RecoveryKeyStatusActive, -48, at(-48), 0),
+			key("old", models.RecoveryKeyStatusRetired, -100, at(-100), 1)}, "new"},
+		{"previous key never revealed", []*models.LuksRecoveryKeyMeta{
+			key("new", models.RecoveryKeyStatusActive, -1, at(-1), 0),
+			key("old", models.RecoveryKeyStatusSuperseded, -100, at(-100), 0)}, "new"},
+		{"no active key", []*models.LuksRecoveryKeyMeta{
+			key("old", models.RecoveryKeyStatusRetired, -100, at(-100), 1)}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ""
+			if k := typedRecoveryKey(tt.keys, now); k != nil {
+				got = k.ID
+			}
+			if got != tt.want {
+				t.Errorf("typed key = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

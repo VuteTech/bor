@@ -95,6 +95,7 @@ hold yourself.
 |---|---|
 | `disk_encryption:view` | The **Disk Encryption** page and the disk encryption section of the node details. |
 | `disk_encryption:reveal` | Reveal an escrowed LUKS recovery key. Revealing also requires re-authentication and is always audit-logged. |
+| `disk_encryption:approve_reveal` | Approve or deny another person's request to reveal a recovery key, when the server requires approval. Nobody can decide their own request. |
 | `disk_encryption:rotate` | Request rotation of a recovery key. |
 
 ### Services & timers
@@ -186,6 +187,7 @@ together with the report tables; a community server has neither.
 | `secret:manage` | Y | Y | | | | |
 | `disk_encryption:view` | Y | Y | | | | Y |
 | `disk_encryption:reveal` | Y | | | | | |
+| `disk_encryption:approve_reveal` | Y | | | | | |
 | `disk_encryption:rotate` | Y | | | | | |
 | `systemd:exec` | Y | | | | | |
 | `systemd:operate` | Y | | | | | |

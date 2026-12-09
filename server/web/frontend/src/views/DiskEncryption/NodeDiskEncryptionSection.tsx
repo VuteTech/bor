@@ -24,6 +24,7 @@ import {
   LuksVolume,
   NodeDiskEncryptionDetail,
   rotateRecoveryKey,
+  recoveryKeyTypedAtBoot,
   volumeProtectors,
 } from "../../apiClient/diskEncryptionApi";
 import { RevealKeyModal } from "./RevealKeyModal";
@@ -177,6 +178,11 @@ export const NodeDiskEncryptionSection: React.FC<Props> = ({ nodeId }) => {
                 {age && <> · {age}</>} · revealed {v.active_key.reveal_count}×
                 {v.rotation_requested_at && (
                   <Label isCompact color="orange" style={{ marginLeft: 6 }}>rotation pending</Label>
+                )}
+                {recoveryKeyTypedAtBoot(v) && v.manual_unlock_at && (
+                  <Label isCompact color="orange" icon={<ExclamationTriangleIcon />} style={{ marginLeft: 6 }}>
+                    recovery key typed at boot {new Date(v.manual_unlock_at).toLocaleDateString()}
+                  </Label>
                 )}
               </div>
             )}

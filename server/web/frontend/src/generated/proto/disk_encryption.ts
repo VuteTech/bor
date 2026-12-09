@@ -92,6 +92,20 @@ export enum LuksKeyslotKind {
   UNRECOGNIZED = -1,
 }
 
+/**
+ * LuksUnlockMethod tells whether somebody typed a passphrase or recovery
+ * key to unlock a volume at boot.
+ */
+export enum LuksUnlockMethod {
+  /** LUKS_UNLOCK_METHOD_UNSPECIFIED - The boot journal has no evidence either way. */
+  LUKS_UNLOCK_METHOD_UNSPECIFIED = 0,
+  /** LUKS_UNLOCK_METHOD_AUTOMATIC - A token (TPM2, Tang) unlocked the volume without a prompt. */
+  LUKS_UNLOCK_METHOD_AUTOMATIC = 1,
+  /** LUKS_UNLOCK_METHOD_MANUAL - The prompt was answered by a person. */
+  LUKS_UNLOCK_METHOD_MANUAL = 2,
+  UNRECOGNIZED = -1,
+}
+
 /** SecureBootState is the platform Secure Boot state read from efivars. */
 export enum SecureBootState {
   SECURE_BOOT_STATE_UNSPECIFIED = 0,
@@ -111,6 +125,8 @@ export enum RecoveryKeyReason {
   RECOVERY_KEY_REASON_ADMIN_REQUEST = 4,
   RECOVERY_KEY_REASON_DRIFT = 5,
   RECOVERY_KEY_REASON_AFTER_RELEASE = 6,
+  /** RECOVERY_KEY_REASON_AFTER_USE - The recovery key was typed at the boot prompt. */
+  RECOVERY_KEY_REASON_AFTER_USE = 7,
   UNRECOGNIZED = -1,
 }
 
@@ -243,6 +259,16 @@ export interface LuksVolumeState {
   initramfs_status: string;
   /** LUKS2 metadata budget remaining for new tokens. */
   json_area_free_bytes: number;
+  /**
+   * How the volume was unlocked in the boot named by unlock_boot_id, as far
+   * as the boot journal tells.
+   */
+  unlock_method: LuksUnlockMethod;
+  /**
+   * The kernel boot id (/proc/sys/kernel/random/boot_id) unlock_method
+   * belongs to. One manual unlock is reported on every sync of that boot.
+   */
+  unlock_boot_id: string;
 }
 
 /** DiskEncryptionPlatform carries per-node platform facts. */

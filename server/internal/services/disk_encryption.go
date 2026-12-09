@@ -357,9 +357,12 @@ type DiskEncryptionTaskSender interface {
 
 // DiskEncryptionConfig carries the escrow retention and MFA settings.
 type DiskEncryptionConfig struct {
-	RequireMFAForReveal  bool
-	RetiredRetentionDays int
-	OrphanRetentionDays  int
+	RequireMFAForReveal bool
+	// RequireRevealApproval makes a reveal consume a request that a
+	// second person approved.
+	RequireRevealApproval bool
+	RetiredRetentionDays  int
+	OrphanRetentionDays   int
 }
 
 // DiskEncryptionService implements the LUKS recovery-key escrow flows, the
@@ -553,6 +556,9 @@ func (s *DiskEncryptionService) ProcessStateReport(ctx context.Context, node *mo
 
 		// Clones: the same LUKS UUID on more than one node.
 		s.detectClone(ctx, node, model.LuksUUID)
+
+		// A recovery key typed at the boot prompt.
+		s.detectRecoveryUse(ctx, node, volumeID, vol)
 	}
 
 	return s.tasksForNode(ctx, node)
@@ -774,6 +780,12 @@ func (s *DiskEncryptionService) Summary(ctx context.Context) (*models.DiskEncryp
 		return nil, err
 	}
 	sum.EscrowConfigured = s.escrowSvc.Configured()
+	sum.RevealApprovalRequired = s.cfg.RequireRevealApproval
+	if n, err := s.repo.CountPendingRevealRequests(ctx); err != nil {
+		log.Printf("WARNING: disk_encryption: count reveal requests: %v", err)
+	} else {
+		sum.PendingRevealRequests = n
+	}
 	return sum, nil
 }
 
@@ -825,7 +837,7 @@ func (s *DiskEncryptionService) NodeDetail(ctx context.Context, nodeID string) (
 // Reveal decrypts an escrowed key for an authorised human. RBAC and step-up
 // are enforced by the HTTP handler; the handler also emits the audit events
 // so denied step-ups are captured.
-func (s *DiskEncryptionService) Reveal(ctx context.Context, actor, volumeID string, req *models.RevealRecoveryKeyRequest) (*models.RevealRecoveryKeyResponse, error) {
+func (s *DiskEncryptionService) Reveal(ctx context.Context, actor, actorID, volumeID string, req *models.RevealRecoveryKeyRequest) (*models.RevealRecoveryKeyResponse, error) {
 	if !s.escrowSvc.Configured() {
 		return nil, ErrEscrowNotConfigured
 	}
@@ -850,6 +862,16 @@ func (s *DiskEncryptionService) Reveal(ctx context.Context, actor, volumeID stri
 	}
 	if len(row.Ciphertext) == 0 {
 		return nil, diskEncInvalid("this key has been destroyed (crypto-shredded) and can no longer be revealed")
+	}
+	// With approval required the reveal uses up the caller's approved
+	// request for exactly this volume and key.
+	approvedBy := ""
+	if s.cfg.RequireRevealApproval {
+		approval, aerr := s.repo.ConsumeRevealRequest(ctx, volumeID, actorID, req.EscrowID)
+		if aerr != nil {
+			return nil, aerr
+		}
+		approvedBy = approval.ApproverName
 	}
 	keyBytes, err := s.escrowSvc.Open(row.WrappedDEK, row.Ciphertext, row.KEKID, row.VolumeID, row.VolumeUUID, row.ID)
 	if err != nil {
@@ -881,6 +903,7 @@ func (s *DiskEncryptionService) Reveal(ctx context.Context, actor, volumeID stri
 		Keyslot:         row.Keyslot,
 		CreatedAt:       row.CreatedAt,
 		RotationPending: rotationPending,
+		ApprovedBy:      approvedBy,
 	}
 	// The QR code is a convenience: a failure to draw it never blocks a
 	// reveal that is already audited.
@@ -1028,6 +1051,15 @@ func (s *DiskEncryptionService) JanitorPass(ctx context.Context) {
 				"luks_uuid": row.VolumeUUID,
 				"detail":    "a released recovery key was not rotated within 15 minutes",
 			})
+		}
+	}
+
+	// Reveal requests nobody decided, and approvals nobody used.
+	if ids, err := s.repo.ExpireRevealRequests(ctx); err != nil {
+		log.Printf("WARNING: disk_encryption janitor: expire reveal requests: %v", err)
+	} else {
+		for _, id := range ids {
+			s.emitAudit(ctx, "janitor", "recoverykey.reveal_request_expired", true, "reveal_request", id, nil)
 		}
 	}
 

@@ -204,6 +204,23 @@ message LuksVolumeState {
   string initramfs_status = 10;
   // LUKS2 metadata budget remaining for new tokens.
   uint32 json_area_free_bytes = 11;
+  // How the volume was unlocked in the boot named by unlock_boot_id, as far
+  // as the boot journal tells.
+  LuksUnlockMethod unlock_method = 12;
+  // The kernel boot id (/proc/sys/kernel/random/boot_id) unlock_method
+  // belongs to. One manual unlock is reported on every sync of that boot.
+  string unlock_boot_id = 13;
+}
+
+// LuksUnlockMethod tells whether somebody typed a passphrase or recovery
+// key to unlock a volume at boot.
+enum LuksUnlockMethod {
+  // The boot journal has no evidence either way.
+  LUKS_UNLOCK_METHOD_UNSPECIFIED = 0;
+  // A token (TPM2, Tang) unlocked the volume without a prompt.
+  LUKS_UNLOCK_METHOD_AUTOMATIC = 1;
+  // The prompt was answered by a person.
+  LUKS_UNLOCK_METHOD_MANUAL = 2;
 }
 
 // SecureBootState is the platform Secure Boot state read from efivars.
@@ -256,6 +273,8 @@ enum RecoveryKeyReason {
   RECOVERY_KEY_REASON_ADMIN_REQUEST = 4;
   RECOVERY_KEY_REASON_DRIFT = 5;
   RECOVERY_KEY_REASON_AFTER_RELEASE = 6;
+  // The recovery key was typed at the boot prompt.
+  RECOVERY_KEY_REASON_AFTER_USE = 7;
 }
 
 // DiskEncryptionTask is a server-to-agent work item.

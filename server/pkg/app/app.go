@@ -561,9 +561,10 @@ func Run(opts Options) {
 	luksReveals := metrics.NewLuksReveals()
 	diskEncSvc := services.NewDiskEncryptionService(luksRepo, nodeSvc, policySvc, escrowSvc, auditSvc,
 		services.DiskEncryptionConfig{
-			RequireMFAForReveal:  cfg.DiskEncryption.RequireMFAForReveal,
-			RetiredRetentionDays: cfg.DiskEncryption.RetiredRetentionDays,
-			OrphanRetentionDays:  cfg.DiskEncryption.OrphanRetentionDays,
+			RequireMFAForReveal:   cfg.DiskEncryption.RequireMFAForReveal,
+			RequireRevealApproval: cfg.DiskEncryption.RequireRevealApproval,
+			RetiredRetentionDays:  cfg.DiskEncryption.RetiredRetentionDays,
+			OrphanRetentionDays:   cfg.DiskEncryption.OrphanRetentionDays,
 		}).
 		WithTaskSender(policyHub).
 		WithTangService(tangSvc).
@@ -823,6 +824,23 @@ func Run(opts Options) {
 		default:
 			diskEncViewPerm(http.HandlerFunc(diskEncHandler.Volumes)).ServeHTTP(w, r)
 		}
+	})))
+	// Reveal requests: asking needs the reveal permission, deciding its own
+	// one. The handler writes the audit events.
+	diskEncApprovePerm := gate.Require("disk_encryption", "approve_reveal")
+	mux.Handle("/api/v1/disk-encryption/reveal-requests", authMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			diskEncRevealPerm(http.HandlerFunc(diskEncHandler.RevealRequests)).ServeHTTP(w, r)
+			return
+		}
+		diskEncViewPerm(http.HandlerFunc(diskEncHandler.RevealRequests)).ServeHTTP(w, r)
+	})))
+	mux.Handle("/api/v1/disk-encryption/reveal-requests/", authMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if api.IsRevealDecisionPath(r) {
+			diskEncApprovePerm(http.HandlerFunc(diskEncHandler.RevealRequests)).ServeHTTP(w, r)
+			return
+		}
+		diskEncRevealPerm(http.HandlerFunc(diskEncHandler.RevealRequests)).ServeHTTP(w, r)
 	})))
 	mux.Handle("/api/v1/disk-encryption/nodes/", authMiddleware(diskEncViewPerm(http.HandlerFunc(diskEncHandler.NodeDetail))))
 

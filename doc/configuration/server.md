@@ -392,6 +392,7 @@ configured here is the server's one such key: it also protects the
 | `disk_encryption.escrow_kek_id` | `BOR_ESCROW_KEK_ID` | `file-1` | Label stored with each record wrapped by the current key. Change it when you rotate the key. |
 | `disk_encryption.escrow_kek_previous_files` | `BOR_ESCROW_KEK_PREVIOUS_FILES` | none | Old keys kept readable during rotation, as `id=path` entries. A background job re-wraps records under the current key. |
 | `disk_encryption.require_mfa_for_reveal` | `BOR_ESCROW_REQUIRE_MFA` | `true` | Revealing a recovery key requires a second factor: the user's authenticator (TOTP) code in addition to the password, or a security key that verifies the user with a PIN or fingerprint. See [Step-up authentication](mfa.md#step-up-authentication). |
+| `disk_encryption.require_reveal_approval` | `BOR_ESCROW_REQUIRE_APPROVAL` | `false` | Every reveal of a recovery key needs a request that a second person with `disk_encryption:approve_reveal` approved. See [Approval by a second person](../policy-types/disk-encryption.md#approval-by-a-second-person). |
 | `disk_encryption.retired_retention_days` | `BOR_ESCROW_RETIRED_RETENTION_DAYS` | `30` | Days a replaced recovery key stays revealable before it is destroyed. |
 | `disk_encryption.orphan_retention_days` | `BOR_ESCROW_ORPHAN_RETENTION_DAYS` | `90` | Days the keys of a deleted node are kept. |
 | `disk_encryption.escrow_pkcs11_key_label` | `BOR_ESCROW_PKCS11_KEY_LABEL` | `""` | The same setting as `security.master_key_pkcs11.key_label`, which takes precedence when both are set. |

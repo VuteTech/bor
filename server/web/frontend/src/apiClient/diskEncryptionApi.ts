@@ -131,6 +131,20 @@ export interface LuksVolume {
   created_at: string;
   active_key?: RecoveryKeyMeta;
   clone_suspected?: boolean;
+  /** When the server last learned of a boot unlocked by hand. */
+  manual_unlock_at?: string | null;
+  /** At that boot only the Bor recovery key could be typed. */
+  manual_unlock_recovery?: boolean;
+}
+
+/**
+ * The recovery key was typed at the boot prompt and is still the active
+ * one. Once a newer key is confirmed the finding is history.
+ */
+export function recoveryKeyTypedAtBoot(v: LuksVolume): boolean {
+  if (!v.manual_unlock_recovery || !v.manual_unlock_at) return false;
+  const confirmed = v.active_key?.confirmed_at;
+  return !confirmed || new Date(confirmed).getTime() < new Date(v.manual_unlock_at).getTime();
 }
 
 export interface DiskEncryptionSummary {
@@ -142,6 +156,9 @@ export interface DiskEncryptionSummary {
   externally_managed: number;
   clone_suspects: number;
   escrow_configured: boolean;
+  /** A second person has to approve every reveal. */
+  reveal_approval_required?: boolean;
+  pending_reveal_requests?: number;
 }
 
 export interface LuksVolumePage {
@@ -227,6 +244,8 @@ export interface RevealRecoveryKeyResponse {
   rotation_pending: boolean;
   /** The key as a QR code (PNG data URI). */
   qr_image?: string;
+  /** Who approved the reveal, when approval is required. */
+  approved_by?: string;
 }
 
 /**
@@ -247,6 +266,74 @@ export async function revealRecoveryKey(
       headers: { ...authHeaders(), "X-Bor-Step-Up": stepUpToken },
       body: JSON.stringify({ reason, escrow_id: escrowId || undefined }),
     },
+  );
+}
+
+/* ── Reveal requests (approval by a second person) ── */
+
+export type RevealRequestStatus = "pending" | "approved" | "denied" | "cancelled" | "expired" | "used";
+
+export interface RevealRequest {
+  id: string;
+  volume_id: string;
+  /** Empty: the active key. */
+  escrow_id?: string;
+  requester_name: string;
+  reason: string;
+  status: RevealRequestStatus;
+  approver_name?: string;
+  decision_note?: string;
+  created_at: string;
+  decided_at?: string | null;
+  expires_at: string;
+  node_name: string;
+  mapping_name: string;
+  luks_uuid: string;
+  /** The signed-in user filed this request. */
+  mine: boolean;
+}
+
+export interface RevealRequestList {
+  items: RevealRequest[];
+  approval_required: boolean;
+}
+
+export async function fetchRevealRequests(params: {
+  open?: boolean;
+  mine?: boolean;
+  volumeId?: string;
+}): Promise<RevealRequestList> {
+  const q = new URLSearchParams();
+  if (params.open) q.set("open", "1");
+  if (params.mine) q.set("mine", "1");
+  if (params.volumeId) q.set("volume_id", params.volumeId);
+  const res = await apiRequest<Partial<RevealRequestList>>(
+    `/api/v1/disk-encryption/reveal-requests?${q.toString()}`,
+    { headers: authHeaders() },
+  );
+  return { items: res.items ?? [], approval_required: res.approval_required ?? false };
+}
+
+/** Asks a second person to approve revealing a volume's key. */
+export async function requestReveal(volumeId: string, reason: string, escrowId?: string): Promise<RevealRequest> {
+  return apiRequest<RevealRequest>("/api/v1/disk-encryption/reveal-requests", {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ volume_id: volumeId, reason, escrow_id: escrowId || undefined }),
+  });
+}
+
+export async function decideRevealRequest(id: string, approve: boolean, note?: string): Promise<RevealRequest> {
+  return apiRequest<RevealRequest>(
+    `/api/v1/disk-encryption/reveal-requests/${encodeURIComponent(id)}/${approve ? "approve" : "deny"}`,
+    { method: "POST", headers: authHeaders(), body: JSON.stringify({ note: note || undefined }) },
+  );
+}
+
+export async function cancelRevealRequest(id: string): Promise<void> {
+  await apiRequest<{ status: string }>(
+    `/api/v1/disk-encryption/reveal-requests/${encodeURIComponent(id)}/cancel`,
+    { method: "POST", headers: authHeaders(), body: "{}" },
   );
 }
 

@@ -7,11 +7,13 @@
  * StatCards, a search
  * tuned for help-desk input (hostname, LUKS UUID or escrow-id prefix with or
  * without dashes, mapping name), per-volume protectors and key age, and the
- * reveal / rotate actions.
+ * reveal / rotate actions. Open reveal requests are listed above the
+ * directory, where a second person approves or denies them.
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Button,
   Gallery,
   Label,
   MenuToggle,
@@ -33,11 +35,16 @@ import { StatCard } from "../../components/StatCard";
 import { useToast } from "../../components/ToastHost";
 import { hasPermission } from "../../apiClient/permissions";
 import {
+  cancelRevealRequest,
+  decideRevealRequest,
   DiskEncryptionSummary,
   fetchDiskEncryptionSummary,
   fetchLuksVolumes,
+  fetchRevealRequests,
   LuksVolume,
+  RevealRequest,
   rotateRecoveryKey,
+  recoveryKeyTypedAtBoot,
   volumeProtectors,
 } from "../../apiClient/diskEncryptionApi";
 import { RevealKeyModal } from "./RevealKeyModal";
@@ -105,7 +112,12 @@ function protectorLabels(v: LuksVolume): React.ReactNode {
 export const DiskEncryptionPage: React.FC = () => {
   const canReveal = hasPermission("disk_encryption:reveal");
   const canRotate = hasPermission("disk_encryption:rotate");
+  const canApprove = hasPermission("disk_encryption:approve_reveal");
   const { addToast } = useToast();
+  const [requests, setRequests] = useState<RevealRequest[]>([]);
+  const [denyTarget, setDenyTarget] = useState<RevealRequest | null>(null);
+  const [requestBusy, setRequestBusy] = useState(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
 
   const [summary, setSummary] = useState<DiskEncryptionSummary | null>(null);
   const [volumes, setVolumes] = useState<LuksVolume[]>([]);
@@ -126,8 +138,11 @@ export const DiskEncryptionPage: React.FC = () => {
     Promise.all([
       fetchDiskEncryptionSummary(),
       fetchLuksVolumes({ search: search.trim(), page, perPage }),
+      // The requests are an extra: the directory works without them.
+      fetchRevealRequests({ open: true }).catch(() => ({ items: [], approval_required: false })),
     ])
-      .then(([sum, pageRes]) => {
+      .then(([sum, pageRes, reqRes]) => {
+        setRequests(reqRes.items);
         setSummary(sum);
         setVolumes(pageRes.items);
         setTotal(pageRes.total);
@@ -160,6 +175,117 @@ export const DiskEncryptionPage: React.FC = () => {
       setRotateBusy(false);
     }
   };
+
+  const decide = async (r: RevealRequest, approve: boolean) => {
+    setRequestBusy(true);
+    setRequestError(null);
+    try {
+      await decideRevealRequest(r.id, approve);
+      addToast({
+        variant: "success",
+        title: approve ? "Reveal approved" : "Reveal denied",
+        detail: `${r.requester_name} · ${r.node_name}`,
+      });
+      setDenyTarget(null);
+      reload();
+    } catch (e: unknown) {
+      setRequestError(e instanceof Error ? e.message : "The decision failed");
+    } finally {
+      setRequestBusy(false);
+    }
+  };
+
+  const withdraw = async (r: RevealRequest) => {
+    setRequestBusy(true);
+    setRequestError(null);
+    try {
+      await cancelRevealRequest(r.id);
+      reload();
+    } catch (e: unknown) {
+      setRequestError(e instanceof Error ? e.message : "The request could not be withdrawn");
+    } finally {
+      setRequestBusy(false);
+    }
+  };
+
+  /** Opens the reveal dialog for the volume of the caller's approved request. */
+  const revealFor = (r: RevealRequest) =>
+    setRevealTarget(
+      volumes.find((v) => v.id === r.volume_id) ??
+        ({ id: r.volume_id, node_name: r.node_name, mapping_name: r.mapping_name, luks_uuid: r.luks_uuid } as LuksVolume),
+    );
+
+  const requestsPanel =
+    requests.length === 0 ? null : (
+      <section aria-labelledby="de-reveal-requests-title" style={{ marginBottom: 16 }}>
+        <h2 id="de-reveal-requests-title" className="pf-v6-c-title pf-m-lg" style={{ marginBottom: 8 }}>
+          Reveal requests
+        </h2>
+        <LiveAlert id="de-reveal-requests-error" variant="danger" isInline message={requestError} style={{ marginBottom: 8 }} />
+        <Table aria-label="Open reveal requests" variant="compact">
+          <Thead>
+            <Tr>
+              <Th>Node</Th>
+              <Th>Requested by</Th>
+              <Th>Reason</Th>
+              <Th>Status</Th>
+              <Th screenReaderText="Actions" />
+            </Tr>
+          </Thead>
+          <Tbody>
+            {requests.map((r) => (
+              <Tr key={r.id}>
+                <Td dataLabel="Node">
+                  {r.node_name} <span className="bor-text-secondary">· {r.mapping_name || r.luks_uuid}</span>
+                  {r.escrow_id && <span className="bor-text-secondary"> · earlier key {r.escrow_id.slice(0, 8)}</span>}
+                </Td>
+                <Td dataLabel="Requested by">
+                  {r.requester_name}
+                  <div className="bor-text-secondary">{new Date(r.created_at).toLocaleString()}</div>
+                </Td>
+                <Td dataLabel="Reason">{r.reason}</Td>
+                <Td dataLabel="Status">
+                  {r.status === "approved" ? (
+                    <Label isCompact color="green" icon={<CheckCircleIcon />}>
+                      Approved by {r.approver_name}
+                    </Label>
+                  ) : (
+                    <Label isCompact color="orange" icon={<ExclamationTriangleIcon />}>
+                      Waiting for approval
+                    </Label>
+                  )}
+                  <div className="bor-text-secondary">until {new Date(r.expires_at).toLocaleString()}</div>
+                </Td>
+                <Td dataLabel="Actions" isActionCell>
+                  <span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap" }}>
+                    {r.status === "pending" && canApprove && !r.mine && (
+                      <>
+                        <Button variant="primary" size="sm" isDisabled={requestBusy} onClick={() => void decide(r, true)}>
+                          Approve
+                        </Button>
+                        <Button variant="secondary" size="sm" isDisabled={requestBusy} onClick={() => setDenyTarget(r)}>
+                          Deny
+                        </Button>
+                      </>
+                    )}
+                    {r.mine && r.status === "approved" && canReveal && (
+                      <Button variant="primary" size="sm" onClick={() => revealFor(r)}>
+                        Show recovery key…
+                      </Button>
+                    )}
+                    {r.mine && (
+                      <Button variant="link" size="sm" isDanger isDisabled={requestBusy} onClick={() => void withdraw(r)}>
+                        Withdraw
+                      </Button>
+                    )}
+                  </span>
+                </Td>
+              </Tr>
+            ))}
+          </Tbody>
+        </Table>
+      </section>
+    );
 
   const rowActions = (v: LuksVolume): IAction[] => {
     const items: IAction[] = [];
@@ -213,6 +339,7 @@ export const DiskEncryptionPage: React.FC = () => {
         />
       )}
       {summaryCards}
+      {requestsPanel}
       {error && <LiveAlert variant="danger" isInline message={error} style={{ marginBottom: 12 }} />}
 
       <BorToolbar
@@ -293,6 +420,13 @@ export const DiskEncryptionPage: React.FC = () => {
                               rotation pending
                             </Label>
                           )}
+                          {recoveryKeyTypedAtBoot(v) && v.manual_unlock_at && (
+                            <Tooltip content="The boot journal shows that somebody typed a key at the boot prompt, and the recovery key is the only key of this volume a person can type.">
+                              <Label isCompact color="orange" icon={<ExclamationTriangleIcon />} style={{ marginLeft: 6 }} tabIndex={0}>
+                                typed at boot {new Date(v.manual_unlock_at).toLocaleDateString()}
+                              </Label>
+                            </Tooltip>
+                          )}
                         </>
                       ) : (
                         <span className="bor-text-secondary">not escrowed</span>
@@ -335,7 +469,28 @@ export const DiskEncryptionPage: React.FC = () => {
         </>
       )}
 
-      <RevealKeyModal volume={revealTarget} onClose={() => setRevealTarget(null)} />
+      <RevealKeyModal
+        volume={revealTarget}
+        onClose={() => {
+          setRevealTarget(null);
+          // A request may have been filed, withdrawn or used up.
+          if (summary?.reveal_approval_required) reload();
+        }}
+      />
+      <ConfirmModal
+        isOpen={denyTarget !== null}
+        title="Deny this reveal request?"
+        confirmLabel="Deny"
+        isBusy={requestBusy}
+        error={requestError}
+        onConfirm={() => denyTarget && void decide(denyTarget, false)}
+        onCancel={() => setDenyTarget(null)}
+      >
+        <p>
+          <strong>{denyTarget?.requester_name}</strong> asked for the recovery key of{" "}
+          <strong>{denyTarget?.node_name}</strong>: {denyTarget?.reason}
+        </p>
+      </ConfirmModal>
       <ConfirmModal
         isOpen={!!rotateTarget}
         title="Rotate the recovery key?"

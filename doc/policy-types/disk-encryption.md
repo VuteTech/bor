@@ -149,6 +149,7 @@ operate and the policy editor shows
 | `BOR_ESCROW_KEK_ID` | `escrow_kek_id` | `file-1` | Label stored on records wrapped with the current KEK. |
 | `BOR_ESCROW_KEK_PREVIOUS_FILES` | `escrow_kek_previous_files` | (none) | Old KEKs as comma-separated `id=path` entries, kept readable during KEK rotation. |
 | `BOR_ESCROW_REQUIRE_MFA` | `require_mfa_for_reveal` | `true` | Require a second factor when revealing a key. |
+| `BOR_ESCROW_REQUIRE_APPROVAL` | `require_reveal_approval` | `false` | Require a second person to approve every reveal (see [Approval by a second person](#approval-by-a-second-person)). |
 | `BOR_ESCROW_RETIRED_RETENTION_DAYS` | `retired_retention_days` | `30` | How long rotated-away keys stay revealable. |
 | `BOR_ESCROW_ORPHAN_RETENTION_DAYS` | `orphan_retention_days` | `90` | How long keys of a deleted node are kept. |
 
@@ -204,6 +205,7 @@ delete the old key on the Tang host only when its count reaches zero.
 |---|---|---|
 | `disk_encryption:view` | The **Disk Encryption** page and key *metadata* | Every role that has `node:view` |
 | `disk_encryption:reveal` | Revealing a recovery key | **Super Admin** only |
+| `disk_encryption:approve_reveal` | Approving or denying another person's reveal request | **Super Admin** only |
 | `disk_encryption:rotate` | **Rotate now** | **Super Admin** only |
 | `tang_server:view`, `create`, `edit`, `delete` | **Settings -> Tang Servers** | Roles with `settings:manage` |
 
@@ -599,14 +601,71 @@ with a PIN or fingerprint both count (see
 [Step-up authentication](../configuration/mfa.md#step-up-authentication)). The reveal response is sent with
 `Cache-Control: no-store`.
 
+### Approval by a second person
+
+Set `BOR_ESCROW_REQUIRE_APPROVAL=true` (or `require_reveal_approval: true`)
+to make every reveal a two-person action:
+
+1. The operator chooses **Show recovery key...**, enters the reason and
+   selects **Request approval**. Nothing is revealed yet.
+2. A second person who holds `disk_encryption:approve_reveal` opens
+   **Fleet -> Disk Encryption**. The request is listed under **Reveal
+   requests** with the node, the requester and the reason, and is decided
+   with **Approve** or **Deny**. Nobody can decide their own request,
+   whatever their role.
+3. The operator opens the dialog again (or selects **Show recovery key...**
+   next to the approved request), re-authenticates and reveals the key as
+   usual.
+
+A request waits 24 hours for a decision. An approval is good for one reveal
+of that volume's key by the person who asked, within one hour; after that a
+new request is needed. The operator can withdraw an open request with
+**Withdraw**. Requests for an earlier (retired) key are separate from
+requests for the current one.
+
+Grant `disk_encryption:approve_reveal` to at least two people, or to a role
+other than the one that reveals: with a single approver who also takes the
+help-desk calls, nobody can approve that person's requests.
+
+Every step is audited: `recoverykey.reveal_request`,
+`recoverykey.reveal_approve`, `recoverykey.reveal_deny`,
+`recoverykey.reveal_cancel`, `recoverykey.reveal_request_expired`, and the
+`recoverykey.reveal` event names the approver.
+
+### Recovery key typed at boot
+
+The agent reads the journal of the running boot and reports when a volume
+was unlocked by somebody typing at the boot prompt instead of by the TPM
+or Tang. When the Bor recovery key is the only key of that volume a person
+can type (no passphrase slot is left), the server knows the recovery key
+was used and:
+
+- records a `recoverykey.use_detected` audit event with the boot id;
+- schedules a new key, when the policy keeps **Replace the key after every
+  reveal**, so a key that was used once does not stay valid;
+- marks the volume **typed at boot** on the Disk Encryption page until the
+  new key is confirmed.
+
+If the key was typed although it was never revealed through Bor, the event
+carries `"revealed": false` and is exported with a failure outcome:
+somebody holds the key outside the audited path (an old printout, a copy
+taken at provisioning). Treat it like a leaked credential.
+
+The detection needs systemd in the initramfs (dracut, as on Fedora, RHEL
+and openSUSE). On initramfs-tools systems (Debian, Ubuntu) the unlock
+happens before the journal runs and is not reported. A volume that still
+has a passphrase slot is not flagged, because the journal cannot tell a
+passphrase from the recovery key.
+
 ## Recovery-key lifecycle and retention
 
 ```mermaid
 --8<-- "diagrams/recovery-key-lifecycle.mmd"
 ```
 
-Rotations are triggered by the policy interval, a reveal, **Rotate now**,
-drift detection, or a server-assisted release. An hourly maintenance job on
+Rotations are triggered by the policy interval, a reveal, the recovery key
+being typed at boot, **Rotate now**, drift detection, or a server-assisted
+release. An hourly maintenance job on
 the server expires stale pending keys, alerts on unconfirmed releases,
 schedules due rotations, rewraps keys after a KEK change, and destroys keys
 past retention. Destroying a key is crypto-shredding: the ciphertext and
@@ -627,7 +686,9 @@ wrapped data key are deleted.
 reported LUKS volume with its **Node**, **Mount**, **Protectors** and
 **Recovery key** state, and summary cards such as **Volumes**, **Keys
 escrowed**, **Rotations pending**, **Unencrypted mounts**, **Clone suspects**
-and **Externally managed**.
+and **Externally managed**. Open reveal requests are listed above the
+table when [approval by a second person](#approval-by-a-second-person) is
+in use.
 
 ## Compliance
 
@@ -713,7 +774,7 @@ never prints secrets.
 | `luks:initramfs`: `the initramfs cannot unlock with the TPM` (or `with Tang`) on Debian or Ubuntu | Install the packages the message names and run `update-initramfs -u -k all`. Bor does not rebuild the initramfs on these systems, also not in **Manage** mode. |
 | `luks:initramfs` non-compliant in verify mode | The message names the missing piece (`tpm2-tss` dracut module, Clevis module, `tpm2-device=auto` crypttab option, `rd.neednet=1`). Fix it manually or switch to **Manage (dracut)**. |
 | `initramfs rebuild rate-limited` | A rebuild ran less than 10 minutes ago; the next sync retries. |
-| Reveal is denied | Missing `disk_encryption:reveal`, wrong password or code, or MFA required but not enrolled. |
+| Reveal is denied | Missing `disk_encryption:reveal`, wrong password or code, MFA required but not enrolled, or approval required and no approved request (an approval is used up by one reveal and lapses after an hour). |
 | A rotation stays pending | The node is offline or waiting at a boot prompt; the rotation runs on its next connect. |
 | Tang server shows **New key advertised** | The Tang keys were rotated; confirm the new thumbprint against `tang-show-keys`. |
 
@@ -731,7 +792,9 @@ never prints secrets.
 - **Cloned images share a volume key.** Bor detects and flags them; it cannot
   fix them.
 - **Forward the audit log.** Recovery-key events (`recoverykey.reveal`,
-  `recoverykey.reveal_denied`, `recoverykey.escrow`, `recoverykey.confirm`,
+  `recoverykey.reveal_denied`, `recoverykey.reveal_request`,
+  `recoverykey.reveal_approve`, `recoverykey.reveal_deny`,
+  `recoverykey.use_detected`, `recoverykey.escrow`, `recoverykey.confirm`,
   `recoverykey.release`, `recoverykey.release_unconfirmed`,
   `recoverykey.rotate_request`, `recoverykey.destroy`) and `luks.*` events
   should be forwarded off the server for tamper evidence; see

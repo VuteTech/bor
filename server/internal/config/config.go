@@ -95,6 +95,9 @@ type DiskEncryptionConfig struct {
 	// RequireMFAForReveal demands a second factor during step-up before a
 	// recovery key is revealed (NIS2: MFA for privileged access).
 	RequireMFAForReveal bool // BOR_ESCROW_REQUIRE_MFA - default true
+	// RequireRevealApproval makes every reveal wait for the approval of a
+	// second person who holds disk_encryption:approve_reveal.
+	RequireRevealApproval bool // BOR_ESCROW_REQUIRE_APPROVAL - default false
 	// RetiredRetentionDays keeps retired keys revealable before they are
 	// crypto-shredded (covers disks restored from older header backups).
 	RetiredRetentionDays int // BOR_ESCROW_RETIRED_RETENTION_DAYS - default 30
@@ -535,6 +538,7 @@ type fileConfig struct {
 		EscrowKEKPreviousFiles []string `yaml:"escrow_kek_previous_files"`
 		EscrowPKCS11KeyLabel   string   `yaml:"escrow_pkcs11_key_label"`
 		RequireMFAForReveal    *bool    `yaml:"require_mfa_for_reveal"`
+		RequireRevealApproval  bool     `yaml:"require_reveal_approval"`
 		RetiredRetentionDays   int      `yaml:"retired_retention_days"`
 		OrphanRetentionDays    int      `yaml:"orphan_retention_days"`
 		TangListen             string   `yaml:"tang_listen"`
@@ -952,6 +956,7 @@ func Load() (*Config, error) {
 
 			EscrowPKCS11PreviousKeyLabels: kekPKCS11Previous,
 			RequireMFAForReveal:           escrowRequireMFA,
+			RequireRevealApproval:         getEnvBool("BOR_ESCROW_REQUIRE_APPROVAL", fc.DiskEncryption.RequireRevealApproval),
 			RetiredRetentionDays:          escrowRetiredDays,
 			OrphanRetentionDays:           escrowOrphanDays,
 			TangListen:                    getEnv("BOR_TANG_LISTEN", fc.DiskEncryption.TangListen),

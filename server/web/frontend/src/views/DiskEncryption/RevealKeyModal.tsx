@@ -11,6 +11,10 @@
  * needed). The key is shown once, never cached in
  * client state beyond this modal, and auto-hidden after two minutes. It
  * is shown as text and as a QR code the server draws.
+ *
+ * When the server requires approval, the modal first files a request with
+ * the reason, then waits for a second person, and offers the reveal only
+ * once the request is approved. An approval is good for one reveal.
  */
 
 import React, { useEffect, useRef, useState } from "react";
@@ -35,13 +39,17 @@ import {
 import { LiveAlert } from "../../components/LiveAlert";
 import {
   beginStepUp,
+  cancelRevealRequest,
   collectStepUp,
+  fetchRevealRequests,
   getStepUpMethod,
   issueStepUp,
   issueStepUpWithKey,
   LuksVolume,
+  requestReveal,
   revealRecoveryKey,
   RevealRecoveryKeyResponse,
+  RevealRequest,
   STEP_UP_PURPOSE_REVEAL,
   StepUpMethod,
 } from "../../apiClient/diskEncryptionApi";
@@ -75,6 +83,11 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
   const keyAvailable = !isRedirect && method?.webauthn === true;
   const [usePassword, setUsePassword] = useState(false);
   const useKey = keyAvailable && !usePassword;
+  // Approval by a second person: null until the server answered.
+  const [approvalRequired, setApprovalRequired] = useState<boolean | null>(null);
+  const [request, setRequest] = useState<RevealRequest | null>(null);
+  // The reveal form shows only without approval or with an approved request.
+  const needsRequest = approvalRequired === true && request?.status !== "approved";
 
   useEffect(() => {
     if (!volume) return;
@@ -89,6 +102,9 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
     setReauthDone(false);
     setTotpNeeded(false);
     setUsePassword(false);
+    setApprovalRequired(null);
+    setRequest(null);
+    loadRequest(volume.id);
     getStepUpMethod(STEP_UP_PURPOSE_REVEAL)
       .then(setMethod)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : "Re-authentication is not available"));
@@ -96,6 +112,44 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
       if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
     };
   }, [volume, escrowId]);
+
+  const loadRequest = (volumeId: string) => {
+    fetchRevealRequests({ open: true, mine: true, volumeId })
+      .then((res) => {
+        const own = res.items.find((r) => (r.escrow_id ?? "") === (escrowId ?? "")) ?? null;
+        setApprovalRequired(res.approval_required);
+        setRequest(own);
+        if (own) setReason(own.reason);
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : "Reveal requests are not available"));
+  };
+
+  const doRequest = async () => {
+    if (!volume) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setRequest(await requestReveal(volume.id, reason.trim(), escrowId));
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "The request failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doWithdraw = async () => {
+    if (!request) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await cancelRevealRequest(request.id);
+      setRequest(null);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "The request could not be withdrawn");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const doReveal = async () => {
     if (!volume) return;
@@ -155,6 +209,7 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
   const canSubmit =
     reason.trim() !== "" &&
     !busy &&
+    approvalRequired !== null &&
     (isRedirect ? !totpNeeded || totpCode !== "" : method !== null && (useKey || password !== ""));
 
   return (
@@ -173,7 +228,38 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
         }
       />
       <ModalBody>
-        {!revealed ? (
+        {!revealed && needsRequest ? (
+          <Form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!request && reason.trim() !== "" && !busy) void doRequest();
+            }}
+          >
+            <LiveAlert
+              id="reveal-approval-explainer"
+              variant="info"
+              isInline
+              message={
+                request
+                  ? `Waiting for a second person to approve. Requested ${new Date(request.created_at).toLocaleString()}; the request lapses ${new Date(request.expires_at).toLocaleString()}.`
+                  : "Revealing a recovery key needs the approval of a second person. The request and the decision are audited."
+              }
+            />
+            <FormGroup label="Reason or ticket number" isRequired fieldId="reveal-request-reason">
+              <TextInput
+                id="reveal-request-reason"
+                value={reason}
+                onChange={(_e, v) => setReason(v)}
+                isRequired
+                readOnlyVariant={request ? "default" : undefined}
+                aria-label="Reason for revealing the recovery key"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "reveal-error" : undefined}
+              />
+            </FormGroup>
+            <LiveAlert id="reveal-error" variant="danger" isInline message={error} />
+          </Form>
+        ) : !revealed ? (
           <Form
             onSubmit={(e) => {
               e.preventDefault();
@@ -186,7 +272,10 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
               isInline
               message={
                 "Revealing is audited with your name and reason" +
-                (escrowId ? "." : ", and the key is replaced automatically after the device next connects (when the policy keeps the default).")
+                (escrowId ? "." : ", and the key is replaced automatically after the device next connects (when the policy keeps the default).") +
+                (request?.status === "approved"
+                  ? ` Approved by ${request.approver_name || "a second person"}; the approval is good for one reveal until ${new Date(request.expires_at).toLocaleString()}.`
+                  : "")
               }
             />
             <FormGroup label="Reason or ticket number" isRequired fieldId="reveal-reason">
@@ -195,6 +284,7 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
                 value={reason}
                 onChange={(_e, v) => setReason(v)}
                 isRequired
+                readOnlyVariant={request ? "default" : undefined}
                 aria-label="Reason for revealing the recovery key"
               />
             </FormGroup>
@@ -316,14 +406,43 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
                 id="reveal-hidden"
                 variant="info"
                 isInline
-                message="The key was hidden after two minutes. Reveal it again if you still need it (each reveal is audited)."
+                message={
+                  approvalRequired
+                    ? "The key was hidden after two minutes. An approval is good for one reveal: ask for a new one if you still need the key."
+                    : "The key was hidden after two minutes. Reveal it again if you still need it (each reveal is audited)."
+                }
               />
             )}
           </div>
         )}
       </ModalBody>
       <ModalFooter>
-        {!revealed ? (
+        {!revealed && needsRequest ? (
+          <>
+            {request ? (
+              <>
+                <Button variant="secondary" onClick={() => volume && loadRequest(volume.id)} isDisabled={busy}>
+                  Check again
+                </Button>
+                <Button variant="link" isDanger onClick={() => void doWithdraw()} isDisabled={busy}>
+                  Withdraw request
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="primary"
+                onClick={() => void doRequest()}
+                isDisabled={reason.trim() === "" || busy}
+                isLoading={busy}
+              >
+                Request approval
+              </Button>
+            )}
+            <Button variant="link" onClick={close} isDisabled={busy}>
+              Close
+            </Button>
+          </>
+        ) : !revealed ? (
           <>
             <Button variant="danger" onClick={() => void doReveal()} isDisabled={!canSubmit} isLoading={busy}>
               {isRedirect && !reauthDone

@@ -42,6 +42,8 @@ type Inventory struct {
 	Mounts   []*Mount
 	// ExternallyManaged names the vendor FDE stack owning the TPM, or "".
 	ExternallyManaged string
+	// Unlocks tells how the volumes were unlocked in this boot.
+	Unlocks *Unlocks
 }
 
 // ByUUID finds a volume by LUKS UUID.
@@ -93,6 +95,7 @@ func BuildInventory(ctx context.Context, cfg *Config) (*Inventory, error) {
 		Mounts:            mounts,
 		ExternallyManaged: ExternallyManagedBy(),
 	}
+	inv.Unlocks = DetectUnlocks(ctx, volumes)
 	for _, v := range volumes {
 		vi := &VolumeInfo{Volume: v}
 		if v.LuksUUID != "" && lookPath(cfg.CryptsetupBinary()) == nil {
@@ -126,6 +129,10 @@ func (inv *Inventory) ToProtoReport(clientID string, pol *pb.DiskEncryptionPolic
 			IsSystem:            vi.IsSystem,
 			LuksVersion:         uint32(vi.LuksVersionNumber()), //nolint:gosec // 1 or 2
 			ExternallyManagedBy: inv.ExternallyManaged,
+			UnlockMethod:        inv.Unlocks.Method(vi.LuksUUID),
+		}
+		if inv.Unlocks != nil {
+			state.UnlockBootId = inv.Unlocks.BootID
 		}
 		if vi.Header != nil {
 			state.Cipher = vi.Header.Cipher
