@@ -46,6 +46,7 @@ import {
   publishPolicyRevision,
 } from "../../apiClient/policiesApi";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import ArrowLeftIcon from "@patternfly/react-icons/dist/esm/icons/arrow-left-icon";
 import { useUnsavedChangesGuard } from "../../components/UnsavedChangesGuard";
 import { useToast } from "../../components/ToastHost";
 import { LiveAlert } from "../../components/LiveAlert";
@@ -71,6 +72,8 @@ interface PolicyEditorProps {
   onClose: () => void;
   onSaved: () => void;
   onDeleted?: () => void;
+  /** Label of the back link above the title; names the page onClose returns to. */
+  backLabel?: string;
   policy: Policy;
 }
 
@@ -87,6 +90,7 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
   onClose,
   onSaved,
   onDeleted,
+  backLabel = "Back to policies",
   policy,
 }) => {
   // Form state, seeded from the loaded policy so child editors see the real
@@ -605,17 +609,12 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
     <>
       <LiveAlert message={error} variant="danger" isInline style={{ marginBottom: "1rem" }} />
 
-      {/* Lifecycle status bar — visible on every tab */}
+      {/* Lifecycle actions - visible on every tab (the state itself sits next to the title) */}
       <Flex
           alignItems={{ default: "alignItemsCenter" }}
           spaceItems={{ default: "spaceItemsSm" }}
           style={{ marginBottom: "1rem" }}
         >
-          <FlexItem>
-            <Label color={status === "released" ? "green" : status === "archived" ? "red" : "blue"}>
-              {status.charAt(0).toUpperCase() + status.slice(1)}
-            </Label>
-          </FlexItem>
           {status === "draft" && (
             <FlexItem>
               <Button
@@ -627,11 +626,6 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
               >
                 Release
               </Button>
-            </FlexItem>
-          )}
-          {status === "released" && hasRevision && (
-            <FlexItem>
-              <Label color="orange">Revision pending</Label>
             </FlexItem>
           )}
           {status === "released" && !isRevisionMode && canEditPolicy && (
@@ -808,9 +802,38 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
     <>
       <PageSection isFilled style={{ display: "flex", flexDirection: "column", padding: "1.5rem 2rem" }}>
         {/* The Shell's PageHeader already renders the page <h1>; this is the section heading. */}
-        <Title headingLevel="h2" size="2xl" style={{ marginBottom: "1rem" }}>
-          {editorTitle}
-        </Title>
+        <div>
+          <Button
+            variant="link"
+            isInline
+            icon={<ArrowLeftIcon />}
+            onClick={handleClose}
+            style={{ marginBottom: "0.75rem" }}
+          >
+            {backLabel}
+          </Button>
+        </div>
+        <Flex
+          alignItems={{ default: "alignItemsCenter" }}
+          spaceItems={{ default: "spaceItemsSm" }}
+          style={{ marginBottom: "1rem" }}
+        >
+          <FlexItem>
+            <Title headingLevel="h2" size="2xl">
+              {editorTitle}
+            </Title>
+          </FlexItem>
+          <FlexItem>
+            <Label color={status === "released" ? "green" : status === "archived" ? "red" : "blue"}>
+              {status.charAt(0).toUpperCase() + status.slice(1)}
+            </Label>
+          </FlexItem>
+          {status === "released" && hasRevision && (
+            <FlexItem>
+              <Label color="orange">Revision pending</Label>
+            </FlexItem>
+          )}
+        </Flex>
         <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>{editorBody}</div>
         <div
           style={{

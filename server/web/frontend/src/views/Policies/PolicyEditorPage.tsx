@@ -58,6 +58,7 @@ export const PolicyEditorPage: React.FC = () => {
   }, [policyId]);
 
   const backToList = () => navigate(from);
+  const backLabel = from === "/policy-bindings" ? "Back to policy bindings" : "Back to policies";
 
   if (loading) {
     return (
@@ -85,7 +86,7 @@ export const PolicyEditorPage: React.FC = () => {
           onClick={backToList}
           style={{ marginTop: "1rem", paddingLeft: 0 }}
         >
-          Back to policies
+          {backLabel}
         </Button>
       </PageSection>
     );
@@ -103,6 +104,7 @@ export const PolicyEditorPage: React.FC = () => {
     <PolicyEditor
       policy={policy}
       onClose={backToList}
+      backLabel={backLabel}
       onSaved={() => {
         /* origin page refreshes on return */
       }}
