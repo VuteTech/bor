@@ -50,12 +50,12 @@ import {
 
 // ─── Known filter values ──────────────────────────────────────────────────────
 
-const KNOWN_ACTIONS = ["create", "update", "delete", "revoke_role", "access_denied", "tamper_detected", "systemd.unit_action", "mac.action", "updates.action"];
+const KNOWN_ACTIONS = ["create", "update", "delete", "revoke_role", "access_denied", "tamper_detected", "systemd.unit_action", "mac.action", "updates.action", "secret.create", "secret.update", "secret.replace", "secret.delete", "secret.rewrap"];
 // policy.updates_hold is listed with the other policy audit actions in the type-specific filters below.
 const KNOWN_RESOURCE_TYPES = [
   "policies", "nodes", "node-groups", "users", "roles",
   "user-groups", "user-role-bindings", "user_role_binding",
-  "user_group_role_binding", "policy-bindings", "managed_file", "systemd_unit", "managed_selinux", "managed_apparmor", "managed_updates", "settings",
+  "user_group_role_binding", "policy-bindings", "managed_file", "systemd_unit", "managed_selinux", "managed_apparmor", "managed_updates", "settings", "secret",
   // Permission resources, used by access_denied events.
   "user_group", "user", "role", "policy", "node", "node_group", "binding",
 ];
@@ -79,6 +79,9 @@ const ACTION_LABEL_COLOR: Record<string, LabelColor> = {
   "systemd.unit_action": "teal",
   "mac.action": "teal",
   "updates.action": "teal",
+  // A replaced or re-encrypted secret is a change to it.
+  replace: "blue",
+  rewrap: "blue",
 };
 const DEFAULT_ACTION_LABEL_COLOR: LabelColor = "grey";
 
@@ -87,8 +90,16 @@ const FILTER_LABEL_COLOR: Record<Exclude<FilterType, "action">, LabelColor> = {
   username: "grey",
 };
 
+// Events that a subsystem records itself carry its name in front of what
+// happened ("secret.delete", "report.delete"); those of the generic REST
+// audit carry only what happened ("delete"). Both get the colour of what
+// happened, so a deletion is red whoever recorded it.
 function actionLabelColor(action: string): LabelColor {
-  return ACTION_LABEL_COLOR[action] ?? DEFAULT_ACTION_LABEL_COLOR;
+  return (
+    ACTION_LABEL_COLOR[action] ??
+    ACTION_LABEL_COLOR[action.slice(action.lastIndexOf(".") + 1)] ??
+    DEFAULT_ACTION_LABEL_COLOR
+  );
 }
 
 function chipLabelColor(chip: FilterChip): LabelColor {

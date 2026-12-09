@@ -29,8 +29,9 @@ import KeyIcon from "@patternfly/react-icons/dist/esm/icons/key-icon";
 
 import { LiveAlert } from "../../components/LiveAlert";
 import { fetchNodeGroups, NodeGroup } from "../../apiClient/nodeGroupsApi";
-import { secretRef, secretRefId } from "../../apiClient/secretsApi";
+import { secretRefId } from "../../apiClient/secretsApi";
 import { useSecrets } from "../../apiClient/useSecrets";
+import { SecretPicker, useCanPickSecret } from "../../components/SecretPicker";
 import {
   createSchedule,
   ReportSchedule,
@@ -104,9 +105,9 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({ isOpen, schedule, 
   // whether the list to choose from is open.
   const [chosenSecret, setChosenSecret] = useState("");
   const [choosingSecret, setChoosingSecret] = useState(false);
-  const { secrets, canList } = useSecrets();
+  const { secrets } = useSecrets();
   // The server signs for all node groups: only such secrets qualify.
-  const usableSecrets = secrets.filter((x) => !x.scoped);
+  const canPickSecret = useCanPickSecret(true);
   const [emailTo, setEmailTo] = useState("");
   const [attach, setAttach] = useState<string[]>(["pdf"]);
   const [error, setError] = useState<string | null>(null);
@@ -307,23 +308,16 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({ isOpen, schedule, 
                   </Button>
                 </div>
               ) : choosingSecret ? (
-                <FormSelect
+                <SecretPicker
                   id="schedule-secret"
-                  value=""
-                  onChange={(_e, v) => {
-                    if (v) {
-                      setChosenSecret(secretRef(v));
-                      setWebhookSecret("");
-                      setChoosingSecret(false);
-                    }
+                  allGroupsOnly
+                  onChoose={(ref) => {
+                    setChosenSecret(ref);
+                    setWebhookSecret("");
+                    setChoosingSecret(false);
                   }}
                   isDisabled={clearSecret}
-                >
-                  <FormSelectOption value="" label="Choose a stored secret" isPlaceholder />
-                  {usableSecrets.map((x) => (
-                    <FormSelectOption key={x.id} value={x.id} label={x.name} />
-                  ))}
-                </FormSelect>
+                />
               ) : (
                 <TextInput
                   id="schedule-secret"
@@ -348,7 +342,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({ isOpen, schedule, 
                     ) : (
                       <>
                         A typed value is stored as a secret of this schedule and never shown again.
-                        {canList && usableSecrets.length > 0 && (
+                        {canPickSecret && (
                           <>
                             {" "}
                             <Button variant="link" isInline isDisabled={clearSecret} onClick={() => setChoosingSecret(true)}>

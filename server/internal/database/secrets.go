@@ -133,19 +133,21 @@ func setSecretScopes(ctx context.Context, tx *sql.Tx, id string, groupIDs []stri
 }
 
 // Create stores a new secret under the id it already carries (the id
-// is part of what the value is encrypted for) and its node groups.
+// is part of what the value is encrypted for) and its node groups. It
+// sets the times of the row to those the database recorded.
 func (r *SecretRepository) Create(ctx context.Context, s *SecretRow) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("secret: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err = tx.ExecContext(ctx, `
+	if err = tx.QueryRowContext(ctx, `
 		INSERT INTO secrets (id, name, kind, description, backend, external, external_ref, version, scoped,
 		  created_by, updated_by, wrapped_dek, ciphertext, kek_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $12, $13)`,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $12, $13)
+		RETURNING created_at, updated_at`,
 		s.ID, s.Name, s.Kind, s.Description, s.Backend, s.External, s.ExternalRef, s.Version, s.Scoped,
-		s.CreatedBy, s.WrappedDEK, s.Ciphertext, s.KEKID); err != nil {
+		s.CreatedBy, s.WrappedDEK, s.Ciphertext, s.KEKID).Scan(&s.CreatedAt, &s.UpdatedAt); err != nil {
 		return fmt.Errorf("secret: %w", secretNameError(err))
 	}
 	if err = setSecretScopes(ctx, tx, s.ID, s.GroupIDs); err != nil {
@@ -157,21 +159,23 @@ func (r *SecretRepository) Create(ctx context.Context, s *SecretRow) error {
 	return nil
 }
 
-// UpdateMeta changes the name, kind, description and node groups.
+// UpdateMeta changes the name, kind, description and node groups, and
+// sets the time of the change on the row.
 func (r *SecretRepository) UpdateMeta(ctx context.Context, s *SecretRow) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("secret: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	res, err := tx.ExecContext(ctx, `
+	err = tx.QueryRowContext(ctx, `
 		UPDATE secrets SET name = $2, kind = $3, description = $4, scoped = $5, updated_by = $6, updated_at = now()
-		WHERE id = $1`, s.ID, s.Name, s.Kind, s.Description, s.Scoped, s.UpdatedBy)
+		WHERE id = $1
+		RETURNING updated_at`, s.ID, s.Name, s.Kind, s.Description, s.Scoped, s.UpdatedBy).Scan(&s.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrSecretNotFound
+	}
 	if err != nil {
 		return fmt.Errorf("secret: %w", secretNameError(err))
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrSecretNotFound
 	}
 	if err = setSecretScopes(ctx, tx, s.ID, s.GroupIDs); err != nil {
 		return fmt.Errorf("secret scopes: %w", err)
@@ -182,19 +186,21 @@ func (r *SecretRepository) UpdateMeta(ctx context.Context, s *SecretRow) error {
 	return nil
 }
 
-// ReplaceValue stores a new protected value as the next version. It
-// fails with ErrSecretNotFound when the version changed in between.
+// ReplaceValue stores a new protected value as the next version and
+// sets the time of the change on the row. It fails with
+// ErrSecretNotFound when the version changed in between.
 func (r *SecretRepository) ReplaceValue(ctx context.Context, s *SecretRow, fromVersion int) error {
-	res, err := r.db.ExecContext(ctx, `
+	err := r.db.QueryRowContext(ctx, `
 		UPDATE secrets SET wrapped_dek = $2, ciphertext = $3, kek_id = $4, external_ref = $5, backend = $6,
 		  version = $7, updated_by = $8, updated_at = now()
-		WHERE id = $1 AND version = $9`,
-		s.ID, s.WrappedDEK, s.Ciphertext, s.KEKID, s.ExternalRef, s.Backend, s.Version, s.UpdatedBy, fromVersion)
+		WHERE id = $1 AND version = $9
+		RETURNING updated_at`,
+		s.ID, s.WrappedDEK, s.Ciphertext, s.KEKID, s.ExternalRef, s.Backend, s.Version, s.UpdatedBy, fromVersion).Scan(&s.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrSecretNotFound
+	}
 	if err != nil {
 		return fmt.Errorf("secret: %w", err)
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrSecretNotFound
 	}
 	return nil
 }
