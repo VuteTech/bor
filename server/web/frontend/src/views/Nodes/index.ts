@@ -3,3 +3,4 @@
 // Copyright (C) 2026 Bor contributors
 
 export { NodesPage } from "./NodesPage";
+export { NodeDetailPage } from "./NodeDetailPage";

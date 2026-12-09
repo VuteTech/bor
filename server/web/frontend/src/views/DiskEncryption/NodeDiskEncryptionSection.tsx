@@ -4,7 +4,7 @@
 
 /**
  * NodeDiskEncryptionSection - the "Disk encryption" block of the node
- * drawer: platform facts, one
+ * page: platform facts, one
  * entry per LUKS volume with its protectors and recovery-key metadata, and
  * the reveal / rotate actions. Self-contained: fetches its own data and
  * renders nothing while the node has never reported an inventory.
@@ -106,7 +106,7 @@ export const NodeDiskEncryptionSection: React.FC<Props> = ({ nodeId }) => {
     }
   };
 
-  // Nothing reported yet (and no error): stay out of the drawer entirely.
+  // Nothing reported yet (and no error): stay out of the node page entirely.
   if (!loading && !error && detail && detail.platform === null && detail.volumes.length === 0) {
     return null;
   }

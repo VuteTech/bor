@@ -2,7 +2,7 @@
 
 A node is a Linux desktop or laptop running `bor-agent` that has enrolled
 with the server. This page explains the **Nodes** page: the node list, what
-the status values mean, the node details panel, filtering, moving nodes
+the status values mean, the summary panel and the node page, filtering, moving nodes
 between node groups, decommissioning a node, and re-enrolling a machine.
 
 Open it from **Fleet -> Nodes** in the sidebar. Viewing nodes requires the
@@ -72,29 +72,60 @@ selected (CSV)**.
 
 ## Node details
 
-![Nodes page with the details panel of dev-lap-01 open, showing status, FQDN, machine ID, IP address, OS, desktop, agent version, node groups and last seen time](../images/screenshots/node-details.webp){ loading=lazy }
+Select a row to open the **summary panel** on the right: **Status**,
+**Last Seen**, **FQDN**, **IP Address**, **OS**, **Node Groups**, the
+update state and the note, with **Open node page** and **Change groups**.
 
-Select a row to open the details panel on the right.
+Select the node's name in the list (or **Open node page** in the summary
+panel) to open the **node page**. Its header shows the name, the status
+and the actions; the rest is split into tabs. The address of the page
+carries the node and the open tab, so it can be bookmarked or shared.
+
+| Tab | What it holds |
+|---|---|
+| **Overview** | Summary, notes, certificate and connection |
+| **Security** | Disk encryption, network unlock, mandatory access control, cryptography inventory |
+| **Software updates** | Update state, pending updates and the update actions |
+| **Services** | Services & timers |
+| **Network** | NetworkManager state, active connections and devices |
+
+### Overview
 
 **Summary**
-:   **Status**, **FQDN**, **Machine ID**, **IP Address**, **OS**,
-    **Desktop**, **Agent Version**, **Node Groups** and **Last Seen** (date
-    and relative time).
+:   **Status**, **Last seen** (date and relative time), **FQDN**,
+    **IP address**, **Machine ID**, **Node groups**, **OS**, **Desktop**,
+    **Mandatory access control**, **Agent version** and **Enrolled**.
 
 **Notes**
 :   A free-text note for the node, for example the owner or location.
     Select **Edit**, type the note and select **Save**. Requires
     `node:edit`.
 
-**Certificate**
-:   The client certificate's **Serial** (last 16 characters) and when it
-    **Expires**. Agent certificates are valid for 90 days and the agent
-    renews its certificate automatically within 30 days of expiry. The
-    expiry turns to a warning color within 30 days and red once expired.
+**Certificate and connection**
+:   The client certificate's serial, when it expires and its key
+    algorithm, then the key exchange of the agent's latest connection and
+    its quantum readiness. Agent certificates are valid for 90 days and
+    the agent renews its certificate automatically within 30 days of
+    expiry. The expiry turns to a warning color within 30 days and red
+    once expired.
+
+### Security
 
 **Disk encryption**
 :   Shown when you hold `disk_encryption:view`: the node's LUKS volumes and
     recovery key status. See [Disk encryption](../policy-types/disk-encryption.md).
+
+**Mandatory access control**
+:   The SELinux or AppArmor state the node reported. See
+    [SELinux](../policy-types/selinux.md#the-node-details) and
+    [AppArmor](../policy-types/apparmor.md#the-node-details).
+
+### Software updates
+
+The update state of the node, its pending updates and the on-demand
+actions. See [Software updates](../policy-types/updates.md#the-node-details).
+
+### Services
 
 **Services & timers**
 :   The systemd units the node reported (services, timers, sockets, paths
@@ -120,14 +151,19 @@ Select a row to open the details panel on the right.
     in the [audit log](audit-log.md) as `systemd.unit_action`. See
     [Services & timers](../policy-types/systemd.md#on-demand-actions-from-the-node-details).
 
-**Actions**
-:   - **Update metadata** - asks the agent to collect fresh system
-      information (OS, desktop, IP address and so on) and report it. Only
-      available while the node is `online`.
-    - **Change groups** - see
-      [Move nodes between groups](#move-nodes-between-groups).
-    - **Decommission** - see [Decommission a node](#decommission-a-node).
-    - **Revoke Certificate** - see [Revoke a certificate](#revoke-a-certificate).
+### Actions
+
+The header of the node page carries the actions:
+
+- **Update metadata** - asks the agent to collect fresh system
+  information (OS, desktop, IP address and so on) and report it. Only
+  available while the node is `online`.
+- **Change groups** - see
+  [Move nodes between groups](#move-nodes-between-groups).
+- **Revoke certificate** (in the actions menu) - see
+  [Revoke a certificate](#revoke-a-certificate).
+- **Decommission** (in the actions menu) - see
+  [Decommission a node](#decommission-a-node).
 
 ## Deploy an agent
 
@@ -146,8 +182,8 @@ policies bound to all of them. See [Node groups](node-groups.md).
 
 One dialog sets the whole membership of a node:
 
-1. Select one node and open its details panel, or tick several nodes and
-   open **Actions**.
+1. Select a node to open its summary panel (or open its node page), or
+   tick several nodes and open **Actions**.
 2. Choose **Change groups**. The dialog lists every node group; the groups
    the node is already in are ticked.
 3. Tick the groups the node should be in, clear the ones it should leave,
@@ -184,8 +220,9 @@ the [Node groups](node-groups.md#manage-the-members-of-a-group) page.
 Decommissioning deletes the node record and revokes its client
 certificate. Use it when a machine is retired, reinstalled or replaced.
 
-1. Select the node and choose **Decommission** (or tick several nodes and
-   choose **Actions -> Decommission**).
+1. Open the node page and choose **Decommission** in its actions menu (or
+   tick one or more nodes in the list and choose **Actions ->
+   Decommission**).
 2. In **Decommission node**, type the node name to confirm. When several
    nodes are selected, type `Yes` instead.
 3. Select **Decommission**.
@@ -206,11 +243,11 @@ Decommissioning requires `node:delete`.
 
 ## Revoke a certificate
 
-**Revoke Certificate** in the node details revokes the node's client
+**Revoke certificate** in the actions menu of the node page revokes the node's client
 certificates (the current one and, shortly after a renewal, the one it
 replaced) without deleting the node record. Use it when you suspect the
-machine's credentials are compromised. The panel confirms with
-**Certificate revoked**: an open policy stream closes within a minute and
+machine's credentials are compromised. After you confirm, a
+**Certificate revoked** notice appears: an open policy stream closes within a minute and
 every further request from the agent is denied. The node record, its notes and its group memberships remain. To
 bring the machine back, [re-enroll](#re-enroll-a-node) it.
 

@@ -3,8 +3,7 @@
 // Copyright (C) 2026 Bor contributors
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { useSearchParams } from "react-router";
-import { LiveAlert } from "../../components/LiveAlert";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useToast } from "../../components/ToastHost";
 import { BorToolbar } from "../../components/BorToolbar";
 import { SearchableSelect } from "../../components/SearchableSelect";
@@ -51,73 +50,32 @@ import {
   ModalBody,
   ModalVariant,
   TextInput,
-  TextArea,
   Form,
   FormGroup,
   ActionGroup,
 } from "@patternfly/react-core";
 import { Table, Thead, Tr, Th, Tbody, Td, ThProps } from "@patternfly/react-table";
-import SearchIcon from "@patternfly/react-icons/dist/esm/icons/search-icon";
 import CubesIcon from "@patternfly/react-icons/dist/esm/icons/cubes-icon";
-import PencilAltIcon from "@patternfly/react-icons/dist/esm/icons/pencil-alt-icon";
 
 import {
   fetchNodesPaged,
   fetchNodeFilterOptions,
-  refreshNodeMetadata,
   deleteNode,
-  revokeNodeCertificate,
-  updateNode,
   Node,
   NodeStatus,
   NodeFilterOptions,
 } from "../../apiClient/nodesApi";
 import { fetchNodeGroups, NodeGroup } from "../../apiClient/nodeGroupsApi";
-import { hasPermission } from "../../apiClient/permissions";
-import { NodeDiskEncryptionSection } from "../DiskEncryption/NodeDiskEncryptionSection";
-import { NodeNetworkUnlockSection } from "../DiskEncryption/NodeNetworkUnlockSection";
-import { NodeSystemdSection } from "./NodeSystemdSection";
 import { ChangeGroupsModal } from "./ChangeGroupsModal";
-import { NodeMacSection } from "./NodeMacSection";
-import { NodeUpdatesSection } from "./NodeUpdatesSection";
-import { NodeNetworkSection } from "./NodeNetworkSection";
-import { NodeCryptoSection } from "./NodeCryptoSection";
+import { NodeStatusLabel, lastSeenDisplay, macDisplay, osDisplay, timeAgo } from "./nodeDisplay";
 import { macLsmLabel } from "../../apiClient/macApi";
-import { NODE_UPDATES_FILTERS, CRYPTO_READINESS_LABELS } from "../../apiClient/nodesApi";
+import { NODE_UPDATES_FILTERS } from "../../apiClient/nodesApi";
 import { downloadUpdatesExport } from "../../apiClient/updatesApi";
 
 /* ── Helpers ── */
 
 const STATUS_OPTIONS: NodeStatus[] = ["online", "offline", "unknown"];
 const MAX_NOTES_DISPLAY_LENGTH = 30;
-
-const statusColor = (status: NodeStatus): "green" | "red" | "grey" => {
-  switch (status) {
-    case "online":  return "green";
-    case "offline": return "red";
-    default:        return "grey";
-  }
-};
-
-const statusTooltip = (status: NodeStatus, reason?: string): string => {
-  if (reason) return reason;
-  switch (status) {
-    case "online":  return "Agent stream connected";
-    case "offline": return "Agent stream disconnected";
-    case "unknown": return "Never connected or enrollment pending";
-    default:        return "";
-  }
-};
-
-const osDisplay = (node: Node): string =>
-  [node.os_name, node.os_version].filter(Boolean).join(" ") || "";
-
-/** "SELinux (enforcing)", "AppArmor (enabled)", "None" or "" when not reported. */
-const macDisplay = (node: Node): string => {
-  const label = macLsmLabel((node.lsm ?? "") as "selinux" | "apparmor" | "none" | "");
-  if (!label) return "";
-  return node.lsm_mode ? `${label} (${node.lsm_mode})` : label;
-};
 
 /** The Updates column: security count, reboot flag, engine state; "" when not reported. */
 const updatesCell = (node: Node): React.ReactNode => {
@@ -142,18 +100,6 @@ const updatesCell = (node: Node): React.ReactNode => {
 
 const updatesFilterLabel = (v: string): string => NODE_UPDATES_FILTERS.find((f) => f.value === v)?.label ?? v;
 
-const timeAgo = (dateStr?: string): string => {
-  if (!dateStr) return "Never";
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-};
-
 type SortField = "last_seen" | "name";
 
 /* ── Component ── */
@@ -161,6 +107,7 @@ type SortField = "last_seen" | "name";
 export const NodesPage: React.FC = () => {
   const { addToast } = useToast();
   const deployAgent = useDeployAgent();
+  const navigate = useNavigate();
   const [nodes, setNodes] = useState<Node[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -205,21 +152,9 @@ export const NodesPage: React.FC = () => {
     lsms: [],
   });
 
-  // Drawer
+  // Summary panel
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
   const [drawerExpanded, setDrawerExpanded] = useState(false);
-
-  // Inline note editing (in the detail drawer)
-  const [editingNotes, setEditingNotes] = useState(false);
-  const [notesDraft, setNotesDraft] = useState("");
-  const [savingNotes, setSavingNotes] = useState(false);
-  const [notesError, setNotesError] = useState<string | null>(null);
-
-  // Reset the note editor whenever the selected node changes (or the drawer closes).
-  useEffect(() => {
-    setEditingNotes(false);
-    setNotesError(null);
-  }, [selectedNode?.id]);
 
   // Selection (for bulk actions)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -232,15 +167,6 @@ export const NodesPage: React.FC = () => {
 
   // Bulk actions dropdown
   const [bulkOpen, setBulkOpen] = useState(false);
-
-  // Metadata refresh (in drawer)
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshError, setRefreshError] = useState<string | null>(null);
-
-  // Certificate revocation (in drawer)
-  const [revoking, setRevoking] = useState(false);
-  const [revokeError, setRevokeError] = useState<string | null>(null);
-  const [revokeSuccess, setRevokeSuccess] = useState(false);
 
   // Action error banner
   const [actionError, setActionError] = useState<string | null>(null);
@@ -418,68 +344,6 @@ export const NodesPage: React.FC = () => {
     }
   };
 
-  /* ── Metadata refresh ── */
-  const handleRefreshMetadata = async () => {
-    if (!selectedNode) return;
-    setRefreshing(true);
-    setRefreshError(null);
-    try {
-      await refreshNodeMetadata(selectedNode.id);
-      addToast({
-        variant: "success",
-        title: "Metadata refresh requested",
-        detail: `${selectedNode.name} will report updated details shortly.`,
-      });
-    } catch (err) {
-      setRefreshError(err instanceof Error ? err.message : "Failed to request metadata refresh");
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  /* ── Note editing ── */
-  const startEditNotes = () => {
-    setNotesDraft(selectedNode?.notes ?? "");
-    setNotesError(null);
-    setEditingNotes(true);
-  };
-
-  const saveNotes = async () => {
-    if (!selectedNode) return;
-    const nodeId = selectedNode.id;
-    const value = notesDraft;
-    setSavingNotes(true);
-    setNotesError(null);
-    try {
-      await updateNode(nodeId, { notes: value });
-      // Patch only the note locally so computed fields (groups, etc.) are kept.
-      setSelectedNode((prev) => (prev && prev.id === nodeId ? { ...prev, notes: value } : prev));
-      setNodes((prev) => prev.map((n) => (n.id === nodeId ? { ...n, notes: value } : n)));
-      setEditingNotes(false);
-      addToast({ variant: "success", title: "Note saved" });
-    } catch (err) {
-      setNotesError(err instanceof Error ? err.message : "Failed to save note");
-    } finally {
-      setSavingNotes(false);
-    }
-  };
-
-  /* ── Certificate revocation ── */
-  const handleRevokeCertificate = async () => {
-    if (!selectedNode) return;
-    setRevoking(true);
-    setRevokeError(null);
-    setRevokeSuccess(false);
-    try {
-      await revokeNodeCertificate(selectedNode.id);
-      setRevokeSuccess(true);
-    } catch (err) {
-      setRevokeError(err instanceof Error ? err.message : "Failed to revoke certificate");
-    } finally {
-      setRevoking(false);
-    }
-  };
-
   /* ── Node groups ── */
   const loadNodeGroups = useCallback(async () => {
     try {
@@ -527,10 +391,7 @@ export const NodesPage: React.FC = () => {
       await Promise.all(decommTargetIds.map((id) => deleteNode(id)));
       await loadNodes();
       // Close drawer if the selected node was deleted
-      if (selectedNode && decommTargetIds.includes(selectedNode.id)) {
-        setSelectedNode(null);
-        setDrawerExpanded(false);
-      }
+      if (selectedNode && decommTargetIds.includes(selectedNode.id)) closeDrawer();
       setSelectedIds(new Set());
       setDecommModalOpen(false);
     } catch (err) {
@@ -540,294 +401,82 @@ export const NodesPage: React.FC = () => {
     }
   };
 
-  /* ── Drawer panel ── */
+  /* ── Summary panel: the essentials; everything else is on the node page ── */
+  const closeDrawer = () => {
+    setDrawerExpanded(false);
+    setSelectedNode(null);
+  };
+
   const drawerPanel = (
     <DrawerPanelContent widths={{ default: "width_33" }}>
       <DrawerHead>
         <Title headingLevel="h2" size="lg">
-          {selectedNode?.name || "Node Details"}
+          {selectedNode?.name || "Node summary"}
         </Title>
         <DrawerActions>
-          <DrawerCloseButton
-            onClick={() => {
-              setDrawerExpanded(false);
-              setSelectedNode(null);
-            }}
-          />
+          <DrawerCloseButton onClick={closeDrawer} />
         </DrawerActions>
       </DrawerHead>
       {selectedNode && (
         <DrawerPanelBody>
-          <Title headingLevel="h3" size="md" style={{ marginBottom: "1rem" }}>
-            Summary
-          </Title>
           <DescriptionList isHorizontal isCompact>
             <DescriptionListGroup>
               <DescriptionListTerm>Status</DescriptionListTerm>
-              <DescriptionListDescription>
-                <Tooltip content={statusTooltip(selectedNode.status, selectedNode.status_reason)}>
-                  <Label color={statusColor(selectedNode.status)}>{selectedNode.status}</Label>
-                </Tooltip>
-              </DescriptionListDescription>
+              <DescriptionListDescription><NodeStatusLabel node={selectedNode} /></DescriptionListDescription>
+            </DescriptionListGroup>
+            <DescriptionListGroup>
+              <DescriptionListTerm>Last Seen</DescriptionListTerm>
+              <DescriptionListDescription>{lastSeenDisplay(selectedNode)}</DescriptionListDescription>
             </DescriptionListGroup>
             <DescriptionListGroup>
               <DescriptionListTerm>FQDN</DescriptionListTerm>
-              <DescriptionListDescription>{selectedNode.fqdn || "—"}</DescriptionListDescription>
-            </DescriptionListGroup>
-            <DescriptionListGroup>
-              <DescriptionListTerm>Machine ID</DescriptionListTerm>
-              <DescriptionListDescription>{selectedNode.machine_id || "—"}</DescriptionListDescription>
+              <DescriptionListDescription>{selectedNode.fqdn || "-"}</DescriptionListDescription>
             </DescriptionListGroup>
             <DescriptionListGroup>
               <DescriptionListTerm>IP Address</DescriptionListTerm>
-              <DescriptionListDescription>{selectedNode.ip_address || "—"}</DescriptionListDescription>
+              <DescriptionListDescription>{selectedNode.ip_address || "-"}</DescriptionListDescription>
             </DescriptionListGroup>
             <DescriptionListGroup>
               <DescriptionListTerm>OS</DescriptionListTerm>
-              <DescriptionListDescription>{osDisplay(selectedNode) || "—"}</DescriptionListDescription>
-            </DescriptionListGroup>
-            <DescriptionListGroup>
-              <DescriptionListTerm>Desktop</DescriptionListTerm>
-              <DescriptionListDescription>{selectedNode.desktop_env || "—"}</DescriptionListDescription>
-            </DescriptionListGroup>
-            <DescriptionListGroup>
-              <DescriptionListTerm>Mandatory access control</DescriptionListTerm>
-              <DescriptionListDescription>{macDisplay(selectedNode) || "—"}</DescriptionListDescription>
-            </DescriptionListGroup>
-            <DescriptionListGroup>
-              <DescriptionListTerm>Agent Version</DescriptionListTerm>
-              <DescriptionListDescription>{selectedNode.agent_version || "—"}</DescriptionListDescription>
+              <DescriptionListDescription>{osDisplay(selectedNode) || "-"}</DescriptionListDescription>
             </DescriptionListGroup>
             <DescriptionListGroup>
               <DescriptionListTerm>Node Groups</DescriptionListTerm>
               <DescriptionListDescription>
-                {selectedNode.node_group_names?.length ? selectedNode.node_group_names.join(", ") : "—"}
+                {selectedNode.node_group_names?.length ? selectedNode.node_group_names.join(", ") : "-"}
               </DescriptionListDescription>
             </DescriptionListGroup>
-            <DescriptionListGroup>
-              <DescriptionListTerm>Last Seen</DescriptionListTerm>
-              <DescriptionListDescription>
-                {selectedNode.last_seen
-                  ? `${new Date(selectedNode.last_seen).toLocaleString()} (${timeAgo(selectedNode.last_seen)})`
-                  : "Never"}
-              </DescriptionListDescription>
-            </DescriptionListGroup>
+            {selectedNode.updates && (
+              <DescriptionListGroup>
+                <DescriptionListTerm>Updates</DescriptionListTerm>
+                <DescriptionListDescription>{updatesCell(selectedNode)}</DescriptionListDescription>
+              </DescriptionListGroup>
+            )}
+            {selectedNode.notes && (
+              <DescriptionListGroup>
+                <DescriptionListTerm>Notes</DescriptionListTerm>
+                <DescriptionListDescription>
+                  <span style={{ whiteSpace: "pre-wrap" }}>{selectedNode.notes}</span>
+                </DescriptionListDescription>
+              </DescriptionListGroup>
+            )}
           </DescriptionList>
 
-          {/* ── Notes (editable) ── */}
-          <Flex
-            justifyContent={{ default: "justifyContentSpaceBetween" }}
-            alignItems={{ default: "alignItemsCenter" }}
-            style={{ marginTop: "1.5rem", marginBottom: "0.5rem" }}
-          >
+          <Flex spaceItems={{ default: "spaceItemsSm" }} style={{ marginTop: "1.5rem" }}>
             <FlexItem>
-              <Title headingLevel="h3" size="md">Notes</Title>
-            </FlexItem>
-            {!editingNotes && (
-              <FlexItem>
-                <Button
-                  variant="link"
-                  isInline
-                  icon={<PencilAltIcon />}
-                  onClick={startEditNotes}
-                  aria-label="Edit note"
-                >
-                  Edit
-                </Button>
-              </FlexItem>
-            )}
-          </Flex>
-          {editingNotes ? (
-            <div>
-              <TextArea
-                aria-label={`Notes for ${selectedNode.name}`}
-                value={notesDraft}
-                onChange={(_ev, v) => setNotesDraft(v)}
-                rows={4}
-                placeholder="Add a note about this node…"
-                aria-invalid={notesError ? true : undefined}
-                aria-describedby={notesError ? "node-notes-error" : undefined}
-              />
-              <LiveAlert
-                id="node-notes-error"
-                message={notesError}
-                variant="danger"
-                isInline
-                style={{ marginTop: "0.5rem" }}
-              />
-              <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem" }}>
-                <Button variant="primary" onClick={saveNotes} isLoading={savingNotes} isDisabled={savingNotes}>
-                  Save
-                </Button>
-                <Button
-                  variant="link"
-                  onClick={() => { setEditingNotes(false); setNotesError(null); }}
-                  isDisabled={savingNotes}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <p style={{ whiteSpace: "pre-wrap", color: selectedNode.notes ? undefined : "var(--pf-t--global--text--color--subtle)" }}>
-              {selectedNode.notes || "No note yet."}
-            </p>
-          )}
-
-          {selectedNode.cert_serial && (() => {
-            const notAfter = selectedNode.cert_not_after ? new Date(selectedNode.cert_not_after) : null;
-            const msPerDay = 86_400_000;
-            const daysLeft = notAfter ? Math.ceil((notAfter.getTime() - Date.now()) / msPerDay) : null;
-            const certColor = daysLeft === null ? "var(--pf-t--global--text--color--subtle)"
-              : daysLeft <= 0 ? "var(--pf-t--global--text--color--status--danger--default)"
-              : daysLeft <= 30 ? "var(--pf-t--global--text--color--status--warning--default)"
-              : "var(--pf-t--global--text--color--status--success--default)";
-            const certLabel = daysLeft === null ? "Unknown"
-              : daysLeft <= 0 ? `Expired ${Math.abs(daysLeft)}d ago`
-              : `Expires in ${daysLeft}d`;
-            return (
-              <>
-                <Title headingLevel="h3" size="md" style={{ marginTop: "1.5rem", marginBottom: "1rem" }}>
-                  Certificate
-                </Title>
-                <DescriptionList isHorizontal isCompact>
-                  <DescriptionListGroup>
-                    <DescriptionListTerm>Serial</DescriptionListTerm>
-                    <DescriptionListDescription>
-                      <span style={{ fontFamily: "monospace", fontSize: "0.8rem" }}>
-                        {selectedNode.cert_serial.length > 16
-                          ? `…${selectedNode.cert_serial.slice(-16)}`
-                          : selectedNode.cert_serial}
-                      </span>
-                    </DescriptionListDescription>
-                  </DescriptionListGroup>
-                  {notAfter && (
-                    <DescriptionListGroup>
-                      <DescriptionListTerm>Expires</DescriptionListTerm>
-                      <DescriptionListDescription>
-                        <span style={{ color: certColor, fontWeight: 600 }}>
-                          {notAfter.toLocaleDateString()}
-                        </span>
-                        {" "}
-                        <span style={{ color: certColor, fontSize: "0.8rem" }}>({certLabel})</span>
-                      </DescriptionListDescription>
-                    </DescriptionListGroup>
-                  )}
-                </DescriptionList>
-              </>
-            );
-          })()}
-
-          {selectedNode.tls_group && (
-            <>
-              <Title headingLevel="h3" size="md" style={{ marginTop: "1.5rem", marginBottom: "1rem" }}>
-                Connection cryptography
-              </Title>
-              <DescriptionList isHorizontal isCompact>
-                <DescriptionListGroup>
-                  <DescriptionListTerm>Quantum readiness</DescriptionListTerm>
-                  <DescriptionListDescription>
-                    {CRYPTO_READINESS_LABELS[selectedNode.crypto_readiness ?? "unknown"]}
-                  </DescriptionListDescription>
-                </DescriptionListGroup>
-                <DescriptionListGroup>
-                  <DescriptionListTerm>Key exchange</DescriptionListTerm>
-                  <DescriptionListDescription>
-                    {selectedNode.tls_group}{selectedNode.tls_version ? ` (${selectedNode.tls_version})` : ""}
-                  </DescriptionListDescription>
-                </DescriptionListGroup>
-                {selectedNode.cert_key_algorithm && (
-                  <DescriptionListGroup>
-                    <DescriptionListTerm>Certificate key</DescriptionListTerm>
-                    <DescriptionListDescription>{selectedNode.cert_key_algorithm}</DescriptionListDescription>
-                  </DescriptionListGroup>
-                )}
-              </DescriptionList>
-            </>
-          )}
-
-          <NodeCryptoSection nodeId={selectedNode.id} />
-
-          {hasPermission("disk_encryption:view") && (
-            <NodeDiskEncryptionSection nodeId={selectedNode.id} />
-          )}
-
-          <NodeNetworkUnlockSection nodeId={selectedNode.id} nodeName={selectedNode.name} />
-
-          <NodeSystemdSection nodeId={selectedNode.id} nodeName={selectedNode.name} online={selectedNode.status === "online"} />
-
-          <NodeMacSection nodeId={selectedNode.id} nodeName={selectedNode.name} online={selectedNode.status === "online"} />
-
-          <NodeUpdatesSection nodeId={selectedNode.id} nodeName={selectedNode.name} />
-
-          <NodeNetworkSection nodeId={selectedNode.id} />
-
-          <Title headingLevel="h3" size="md" style={{ marginTop: "1.5rem", marginBottom: "0.5rem" }}>
-            Actions
-          </Title>
-
-          <Flex direction={{ default: "column" }} spaceItems={{ default: "spaceItemsSm" }}>
-            <FlexItem>
-              <div aria-live="assertive" aria-atomic="true">
-                {refreshError && (
-                  <Alert variant="danger" title="Metadata refresh failed" isInline style={{ marginBottom: "0.5rem" }}>
-                    {refreshError}
-                  </Alert>
-                )}
-              </div>
-              <Button
-                variant="secondary"
-                isLoading={refreshing}
-                isDisabled={refreshing || selectedNode.status !== "online"}
-                onClick={handleRefreshMetadata}
-              >
-                Update metadata
+              <Button variant="primary" onClick={() => navigate(`/nodes/${selectedNode.id}`)}>
+                Open node page
               </Button>
             </FlexItem>
             <FlexItem>
-              <Button
-                variant="secondary"
-                onClick={() => openGroupModal([selectedNode.id])}
-              >
+              <Button variant="secondary" onClick={() => openGroupModal([selectedNode.id])}>
                 Change groups
               </Button>
             </FlexItem>
-            <FlexItem>
-              <Button
-                variant="danger"
-                onClick={() => openDecommModal([selectedNode.id])}
-              >
-                Decommission
-              </Button>
-            </FlexItem>
-            {selectedNode.cert_serial && (
-              <FlexItem>
-                <div aria-live="assertive" aria-atomic="true">
-                  {revokeError && (
-                    <Alert variant="danger" title="Revocation failed" isInline style={{ marginBottom: "0.5rem" }}>
-                      {revokeError}
-                    </Alert>
-                  )}
-                </div>
-                <div aria-live="polite" aria-atomic="true">
-                  {revokeSuccess && (
-                    <Alert variant="success" title="Certificate revoked" isInline style={{ marginBottom: "0.5rem" }}>
-                      The agent will be denied on its next reconnect attempt.
-                    </Alert>
-                  )}
-                </div>
-                <Button
-                  variant="secondary"
-                  isDanger
-                  isLoading={revoking}
-                  isDisabled={revoking || revokeSuccess}
-                  onClick={handleRevokeCertificate}
-                >
-                  Revoke Certificate
-                </Button>
-              </FlexItem>
-            )}
           </Flex>
+          <p className="bor-text-secondary" style={{ marginTop: "0.75rem" }}>
+            Security, software updates, services, network and the other actions are on the node page.
+          </p>
         </DrawerPanelBody>
       )}
     </DrawerPanelContent>
@@ -1154,8 +803,6 @@ export const NodesPage: React.FC = () => {
                         onRowClick={() => {
                           setSelectedNode(node);
                           setDrawerExpanded(true);
-                          setRevokeError(null);
-                          setRevokeSuccess(false);
                         }}
                       >
                         <Td
@@ -1165,11 +812,14 @@ export const NodesPage: React.FC = () => {
                             isSelected: selectedIds.has(node.id),
                           }}
                         />
-                        <Td dataLabel="Node">{node.name}</Td>
+                        <Td dataLabel="Node">
+                          {/* The name opens the node page; the rest of the row opens the summary. */}
+                          <Link to={`/nodes/${node.id}`} onClick={(e) => e.stopPropagation()}>
+                            {node.name}
+                          </Link>
+                        </Td>
                         <Td dataLabel="Status">
-                          <Tooltip content={statusTooltip(node.status, node.status_reason)}>
-                            <Label color={statusColor(node.status)}>{node.status}</Label>
-                          </Tooltip>
+                          <NodeStatusLabel node={node} />
                         </Td>
                         <Td dataLabel="Groups">{node.node_group_names?.join(", ") || "—"}</Td>
                         <Td dataLabel="OS">{osDisplay(node) || "—"}</Td>

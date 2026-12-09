@@ -3,7 +3,7 @@
 // Copyright (C) 2026 Bor contributors
 
 /**
- * NodeNetworkSection - the "Network" block of the node drawer: the
+ * NodeNetworkSection - the "Network" block of the node page: the
  * NetworkManager version and VPN plugins, the devices, the active
  * connections, the device certificates and the WireGuard keys the node
  * last reported. Self-contained: fetches its own data.
@@ -22,9 +22,11 @@ const DAY = 86400000;
 
 interface Props {
   nodeId: string;
+  /** Say that nothing was reported instead of rendering nothing. */
+  showUnreported?: boolean;
 }
 
-export const NodeNetworkSection: React.FC<Props> = ({ nodeId }) => {
+export const NodeNetworkSection: React.FC<Props> = ({ nodeId, showUnreported = false }) => {
   const [report, setReport] = useState<NodeNetworkReport | null>(null);
   const [error, setError] = useState("");
 
@@ -41,8 +43,18 @@ export const NodeNetworkSection: React.FC<Props> = ({ nodeId }) => {
   }, [nodeId]);
 
   const inv = report?.inventory;
-  // A node that never had a network policy reports nothing; the block stays out of the way.
-  if (report && !report.reported) return null;
+  // A node that never had a network policy reports nothing.
+  if (report && !report.reported) {
+    if (!showUnreported) return null;
+    return (
+      <>
+        <Title headingLevel="h3" size="md" style={{ marginTop: "1.5rem", marginBottom: "0.5rem" }}>
+          Network
+        </Title>
+        <p style={subtle}>Not reported: the node reports its network state once a network policy applies to it.</p>
+      </>
+    );
+  }
 
   return (
     <>

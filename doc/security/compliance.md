@@ -107,7 +107,7 @@ verified client certificate (except the two enrollment calls) and rejects the
 call if the serial number is revoked. An open policy stream re-checks its
 certificate every minute and closes when it is revoked or expired, and the
 policy port closes every connection after at most 24 hours.
-**Revoke Certificate** and **Decommission** on the **Nodes** page revoke the
+**Revoke certificate** and **Decommission** on the **Nodes** page revoke the
 node's current and previous certificates; a renewal revokes the certificate
 it replaces once the new one is in use. See
 [TLS and certificates](../configuration/tls.md).
