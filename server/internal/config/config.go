@@ -273,6 +273,9 @@ type SecurityConfig struct {
 	// EnrollRateLimit caps Enroll, KerberosEnroll and CreateEnrollmentToken
 	// calls per client IP per minute. 0 disables the limit.
 	EnrollRateLimit int // BOR_ENROLL_RATE_LIMIT, default 60
+	// PolicyRevisionSecondPerson makes the revision of a released policy
+	// need a second person: whoever saved it last cannot publish it.
+	PolicyRevisionSecondPerson bool // BOR_POLICY_REVISION_SECOND_PERSON - default false
 	// CryptoStrict refuses classical-only key exchange on the server's own
 	// listeners (post-quantum hybrids only, TLS 1.3 on the web UI port) and
 	// refuses agent certificate requests whose key is not ECDSA P-384/P-521
@@ -432,7 +435,9 @@ type fileConfig struct {
 		AdminToken      string `yaml:"admin_token"`
 		AdminPassword   string `yaml:"admin_password"`
 		EnrollRateLimit *int   `yaml:"enroll_rate_limit"`
-		CryptoStrict    bool   `yaml:"crypto_strict"`
+		// PolicyRevisionSecondPerson: see SecurityConfig.
+		PolicyRevisionSecondPerson bool `yaml:"policy_revision_second_person"`
+		CryptoStrict               bool `yaml:"crypto_strict"`
 		// The key-encryption key of the secrets manager and the
 		// recovery-key escrow (same as disk_encryption.escrow_kek_*).
 		MasterKeyFile          string   `yaml:"master_key_file"`
@@ -854,16 +859,17 @@ func Load() (*Config, error) {
 			Hostnames:      hostnames,
 		},
 		Security: SecurityConfig{
-			JWTSecret:       resolveJWTSecret(getEnv("JWT_SECRET", fc.Security.JWTSecret)),
-			JWTLifetime:     jwtLifetime,
-			RefreshLifetime: refreshLifetime,
-			TLSEnabled:      getEnvBool("TLS_ENABLED", false),
-			TLSCertFile:     getEnv("TLS_CERT_FILE", ""),
-			TLSKeyFile:      getEnv("TLS_KEY_FILE", ""),
-			AdminToken:      getEnv("BOR_ADMIN_TOKEN", fc.Security.AdminToken),
-			AdminPassword:   getEnv("BOR_ADMIN_PASSWORD", fc.Security.AdminPassword),
-			EnrollRateLimit: enrollRateLimit,
-			CryptoStrict:    getEnvBool("BOR_CRYPTO_STRICT", fc.Security.CryptoStrict),
+			JWTSecret:                  resolveJWTSecret(getEnv("JWT_SECRET", fc.Security.JWTSecret)),
+			JWTLifetime:                jwtLifetime,
+			RefreshLifetime:            refreshLifetime,
+			TLSEnabled:                 getEnvBool("TLS_ENABLED", false),
+			TLSCertFile:                getEnv("TLS_CERT_FILE", ""),
+			TLSKeyFile:                 getEnv("TLS_KEY_FILE", ""),
+			AdminToken:                 getEnv("BOR_ADMIN_TOKEN", fc.Security.AdminToken),
+			AdminPassword:              getEnv("BOR_ADMIN_PASSWORD", fc.Security.AdminPassword),
+			EnrollRateLimit:            enrollRateLimit,
+			PolicyRevisionSecondPerson: getEnvBool("BOR_POLICY_REVISION_SECOND_PERSON", fc.Security.PolicyRevisionSecondPerson),
+			CryptoStrict:               getEnvBool("BOR_CRYPTO_STRICT", fc.Security.CryptoStrict),
 		},
 		TLS: TLSConfig{
 			CertFile:   tlsCertFile,

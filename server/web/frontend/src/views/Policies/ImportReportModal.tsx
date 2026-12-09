@@ -161,7 +161,7 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
           >
             <FormSelectOption value="error" label="Fail the import (recommended)" />
             <FormSelectOption value="skip" label="Skip that policy" />
-            <FormSelectOption value="new-version" label="Update the existing draft" />
+            <FormSelectOption value="new-version" label="Update the existing policy" />
           </FormSelect>
         </div>
       )}

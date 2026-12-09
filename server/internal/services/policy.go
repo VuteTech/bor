@@ -21,6 +21,8 @@ var timeNow = time.Now
 type PolicyService struct {
 	policyRepo  *database.PolicyRepository
 	bindingRepo *database.PolicyBindingRepository
+	// revisionSecondPerson: whoever saved a revision last cannot publish it.
+	revisionSecondPerson bool
 }
 
 // NewPolicyService creates a new PolicyService
@@ -59,9 +61,9 @@ func (s *PolicyService) ListAllPolicies(ctx context.Context) ([]*models.Policy, 
 		return nil, err
 	}
 	if s.bindingRepo != nil {
-		counts, err := s.bindingRepo.CountsByPolicy(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("failed to count bindings: %w", err)
+		counts, cerr := s.bindingRepo.CountsByPolicy(ctx)
+		if cerr != nil {
+			return nil, fmt.Errorf("failed to count bindings: %w", cerr)
 		}
 		for _, p := range policies {
 			c := counts[p.ID]
@@ -69,12 +71,32 @@ func (s *PolicyService) ListAllPolicies(ctx context.Context) ([]*models.Policy, 
 			p.EnabledBindingsCount = c.Enabled
 		}
 	}
+	revisions, err := s.policyRepo.RevisionTimes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range policies {
+		if at, ok := revisions[p.ID]; ok {
+			p.RevisionUpdatedAt = &at
+		}
+	}
 	return policies, nil
 }
 
 // GetPolicy retrieves a policy by ID
 func (s *PolicyService) GetPolicy(ctx context.Context, id string) (*models.Policy, error) {
-	return s.policyRepo.GetByID(ctx, id)
+	policy, err := s.policyRepo.GetByID(ctx, id)
+	if err != nil || policy == nil {
+		return policy, err
+	}
+	rev, err := s.policyRepo.GetRevision(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if rev != nil {
+		policy.RevisionUpdatedAt = &rev.UpdatedAt
+	}
+	return policy, nil
 }
 
 // isValidState checks if the given state is a valid policy state
@@ -199,6 +221,18 @@ func (s *PolicyService) SetPolicyState(ctx context.Context, id, newState string)
 
 	if err := validateStateTransition(policy.State, newState); err != nil {
 		return nil, err
+	}
+
+	// A pending revision belongs to the released content. Leaving the
+	// released state with one would keep an edit nobody can see or publish.
+	if policy.State == models.PolicyStateReleased {
+		rev, rerr := s.policyRepo.GetRevision(ctx, id)
+		if rerr != nil {
+			return nil, rerr
+		}
+		if rev != nil {
+			return nil, ErrPolicyRevisionExists
+		}
 	}
 
 	switch newState {

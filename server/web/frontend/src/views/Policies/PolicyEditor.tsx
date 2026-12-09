@@ -36,7 +36,17 @@ import {
 import { Table, Thead, Tbody, Tr, Th, Td } from "@patternfly/react-table";
 
 import type { Policy, UpdatePolicyRequest } from "../../apiClient/policiesApi";
-import { updatePolicy, setPolicyState, deletePolicy } from "../../apiClient/policiesApi";
+import {
+  updatePolicy,
+  setPolicyState,
+  deletePolicy,
+  fetchPolicyRevision,
+  savePolicyRevision,
+  discardPolicyRevision,
+  publishPolicyRevision,
+} from "../../apiClient/policiesApi";
+import { ConfirmModal } from "../../components/ConfirmModal";
+import { useToast } from "../../components/ToastHost";
 import { LiveAlert } from "../../components/LiveAlert";
 import { useBindingConflictGuard } from "../../components/BindingConflictGuard";
 import { enabledBindingChecks } from "../../apiClient/bindingsApi";
@@ -52,7 +62,7 @@ import { NetworkPolicyStatus } from "./NetworkPolicyStatus";
 import { KIND_WIREGUARD, parseNetworkContent } from "./networkModel";
 import { hasPermission } from "../../apiClient/permissions";
 import { normalizePolicyContent } from "./editors/policyContentJson";
-import { buildSettingsRows } from "./policySummary";
+import { buildSettingsRows, diffSettingsRows } from "./policySummary";
 
 /* ── Props ── */
 
@@ -114,6 +124,23 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
   // Derived: whether policy fields are editable (DRAFT state only)
   const isEditable = status === "draft";
 
+  // A released policy is changed through a pending revision: an edited copy
+  // of its description and configuration that nodes do not get until it is
+  // published. `released` is what nodes have now; `hasRevision` says a saved
+  // revision exists on the server; `editingRevision` opens the form for one.
+  const { addToast } = useToast();
+  const [released, setReleased] = useState({ description: policy.description, content: policy.content || "{}" });
+  const [hasRevision, setHasRevision] = useState(false);
+  const [editingRevision, setEditingRevision] = useState(false);
+  const [showDiscardRevision, setShowDiscardRevision] = useState(false);
+  // The server asks for a second person and this user saved the revision last.
+  const [needsSecondPerson, setNeedsSecondPerson] = useState(false);
+  const isRevisionMode = status === "released" && editingRevision;
+  // Description and configuration can be changed in a draft and in a revision;
+  // name and type only in a draft.
+  const canEditContent = isEditable || isRevisionMode;
+  const canEditPolicy = hasPermission("policy:edit");
+
   // Derived: does the live form differ from the last-persisted baseline?
   const hasUnsavedChanges =
     name !== baselineRef.current.name ||
@@ -144,6 +171,35 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
       description: policy.description,
       policyType: policy.type,
       content: normalizePolicyContent(policy.content || "{}"),
+    };
+    setReleased({ description: policy.description, content: policy.content || "{}" });
+    setHasRevision(false);
+    setEditingRevision(false);
+    setShowDiscardRevision(false);
+    setNeedsSecondPerson(false);
+
+    // Continue a pending revision where it was left.
+    if (policy.state !== "released" || !policy.revision_updated_at) return;
+    let cancelled = false;
+    fetchPolicyRevision(policy.id)
+      .then((rev) => {
+        if (cancelled) return;
+        setDescription(rev.description);
+        setContentRaw(rev.content || "{}");
+        baselineRef.current = {
+          ...baselineRef.current,
+          description: rev.description,
+          content: normalizePolicyContent(rev.content || "{}"),
+        };
+        setHasRevision(true);
+        setEditingRevision(true);
+        setNeedsSecondPerson(rev.needs_second_person === true);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load the pending revision");
+      });
+    return () => {
+      cancelled = true;
     };
   }, [policy]);
 
@@ -192,6 +248,26 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
     setSaving(true);
 
     try {
+      if (isRevisionMode) {
+        // Stay on the page: the next step is to publish the revision.
+        const rev = await savePolicyRevision(policy.id, { description, content: contentRaw });
+        setDescription(rev.description);
+        setContentRaw(rev.content || "{}");
+        baselineRef.current = {
+          ...baselineRef.current,
+          description: rev.description,
+          content: normalizePolicyContent(rev.content || "{}"),
+        };
+        setHasRevision(true);
+        setNeedsSecondPerson(rev.needs_second_person === true);
+        setDirty(true);
+        addToast({
+          variant: "success",
+          title: "Revision saved",
+          detail: "Nodes keep the released version until you publish the revision",
+        });
+        return;
+      }
       const req: UpdatePolicyRequest = { name, description, type: policyType, content: contentRaw };
       await updatePolicy(policy.id, req);
 
@@ -229,6 +305,68 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
       setDirty(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to change policy state");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /* ── Revision handlers ── */
+  // Put the form back to what nodes have now.
+  const showReleased = (next: { description: string; content: string }) => {
+    setReleased(next);
+    setDescription(next.description);
+    setContentRaw(next.content);
+    baselineRef.current = {
+      ...baselineRef.current,
+      description: next.description,
+      content: normalizePolicyContent(next.content),
+    };
+    setHasRevision(false);
+    setEditingRevision(false);
+    setNeedsSecondPerson(false);
+    setContentValid(true);
+  };
+
+  // Publishing can put the policy's enabled bindings in conflict with another
+  // policy of the same priority, like a release: warn first.
+  const handlePublishRevision = async () => {
+    setSaving(true);
+    await guard(
+      async () => (await enabledBindingChecks([policy.id])).map((c) => ({ ...c, revision: true })),
+      "Publish anyway",
+      applyPublishRevision,
+    );
+    setSaving(false);
+  };
+
+  const applyPublishRevision = async () => {
+    try {
+      setSaving(true);
+      setError(null);
+      const updated = await publishPolicyRevision(policy.id);
+      showReleased({ description: updated.description, content: updated.content || "{}" });
+      setDirty(true);
+      addToast({ variant: "success", title: "Revision published", detail: "Nodes get the new version now" });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to publish the revision");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDiscardRevision = async () => {
+    try {
+      setSaving(true);
+      setError(null);
+      if (hasRevision) {
+        await discardPolicyRevision(policy.id);
+        setDirty(true);
+      }
+      showReleased(released);
+      setShowDiscardRevision(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to discard the revision");
+      setShowDiscardRevision(false);
     } finally {
       setSaving(false);
     }
@@ -274,8 +412,50 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
     const rows = buildSettingsRows(policyType, contentRaw);
     const hasLockedColumn = rows.some((r) => r.locked !== null);
 
+    // In a revision: what publishing would change on the nodes.
+    const changes = isRevisionMode ? diffSettingsRows(policyType, released.content, contentRaw) : [];
+    const descriptionChanged = isRevisionMode && description !== released.description;
+
     return (
       <div style={{ padding: "1rem 0" }}>
+        {isRevisionMode && (
+          <div style={{ marginBottom: "1.5rem" }}>
+            <Title headingLevel="h3" size="lg" style={{ marginBottom: "0.5rem" }}>Changes in this revision</Title>
+            {changes.length === 0 && !descriptionChanged ? (
+              <p className="bor-text-secondary">
+                {normalizePolicyContent(contentRaw) === normalizePolicyContent(released.content)
+                  ? "No changes yet. The revision is the same as the released version."
+                  : "The configuration differs from the released version in details that this summary does not list."}
+              </p>
+            ) : (
+              <Table aria-label="Changes in this revision" variant="compact">
+                <Thead>
+                  <Tr>
+                    <Th>Setting</Th>
+                    <Th>Released</Th>
+                    <Th>This revision</Th>
+                  </Tr>
+                </Thead>
+                <Tbody>
+                  {descriptionChanged && (
+                    <Tr>
+                      <Td dataLabel="Setting">Description</Td>
+                      <Td dataLabel="Released">{released.description || "-"}</Td>
+                      <Td dataLabel="This revision">{description || "-"}</Td>
+                    </Tr>
+                  )}
+                  {changes.map((c) => (
+                    <Tr key={c.setting}>
+                      <Td dataLabel="Setting">{c.setting}</Td>
+                      <Td dataLabel="Released">{c.before}</Td>
+                      <Td dataLabel="This revision">{c.after}</Td>
+                    </Tr>
+                  ))}
+                </Tbody>
+              </Table>
+            )}
+          </div>
+        )}
         <Title headingLevel="h3" size="lg" style={{ marginBottom: "1rem" }}>Policy Settings</Title>
         {rows.length > 0 ? (
           <Table aria-label="Policy settings summary" variant="compact">
@@ -343,7 +523,7 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
             onChange={(_ev, val) => setDescription(val)}
             rows={3}
             placeholder="Describe this policy"
-            isDisabled={!isEditable}
+            isDisabled={!canEditContent}
           />
         </FormGroup>
         <FormGroup label="Type" isRequired fieldId="policy-type">
@@ -414,7 +594,7 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
       type={policyType}
       contentRaw={contentRaw}
       onChange={setContentRaw}
-      isDisabled={!isEditable}
+      isDisabled={!canEditContent}
       onValidityChange={setContentValid}
       policyName={policy.name}
     />
@@ -452,7 +632,39 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
               </Button>
             </FlexItem>
           )}
-          {status === "released" && (
+          {status === "released" && hasRevision && (
+            <FlexItem>
+              <Label color="orange">Revision pending</Label>
+            </FlexItem>
+          )}
+          {status === "released" && !isRevisionMode && canEditPolicy && (
+            <FlexItem>
+              <Button variant="primary" size="sm" onClick={() => setEditingRevision(true)} isDisabled={saving}>
+                Edit
+              </Button>
+            </FlexItem>
+          )}
+          {isRevisionMode && (
+            <>
+              <FlexItem>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={handlePublishRevision}
+                  isLoading={saving}
+                  isDisabled={saving || !hasRevision || hasUnsavedChanges || !canRelease || needsSecondPerson}
+                >
+                  Publish revision
+                </Button>
+              </FlexItem>
+              <FlexItem>
+                <Button variant="secondary" size="sm" onClick={() => setShowDiscardRevision(true)} isDisabled={saving}>
+                  Discard revision
+                </Button>
+              </FlexItem>
+            </>
+          )}
+          {status === "released" && !isRevisionMode && (
             <>
               <FlexItem>
                 <Button
@@ -491,9 +703,20 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
               </Button>
             </FlexItem>
           )}
+          {isRevisionMode && needsSecondPerson && !hasUnsavedChanges && (
+            <FlexItem>
+              <span className="bor-text-secondary">
+                You saved this revision last. Someone else has to publish it.
+              </span>
+            </FlexItem>
+          )}
           {hasUnsavedChanges && (
             <FlexItem>
-              <span className="bor-text-secondary">Unsaved changes — save to enable lifecycle actions.</span>
+              <span className="bor-text-secondary">
+                {isRevisionMode
+                  ? "Unsaved changes - save the revision to publish it."
+                  : "Unsaved changes - save to enable lifecycle actions."}
+              </span>
             </FlexItem>
           )}
         </Flex>
@@ -510,7 +733,17 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
           {renderDetailsTab()}
         </Tab>
         <Tab eventKey={2} title={<TabTitleText>Configuration</TabTitleText>}>
-          {!isEditable ? (
+          {isRevisionMode ? (
+            <>
+              <Alert
+                variant="info"
+                isInline
+                title="You are editing a revision. Nodes keep the released version until you publish it."
+                style={{ margin: "1rem 0" }}
+              />
+              {renderConfigurationTab()}
+            </>
+          ) : !isEditable ? (
             // Released/archived policies are read-only: show the configuration
             // but disable every form control via a disabled fieldset. Tree
             // navigation still works so the configured settings can be browsed;
@@ -519,7 +752,11 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
               <Alert
                 variant="info"
                 isInline
-                title={`This policy is ${status} and its configuration is read-only. Move it back to draft to make changes.`}
+                title={
+                  status === "released"
+                    ? "This policy is released and its configuration is read-only. Select Edit to prepare a revision; nodes keep this version until you publish it."
+                    : `This policy is ${status} and its configuration is read-only. Move it back to draft to make changes.`
+                }
                 style={{ margin: "1rem 0" }}
               />
               <fieldset disabled style={{ border: "none", margin: 0, padding: 0, minWidth: 0, minInlineSize: "auto" }}>
@@ -536,15 +773,15 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
 
   const editorFooter = (
     <>
-      {isEditable && (
+      {canEditContent && (
         <Button
           key="save"
           variant="primary"
           onClick={handleSave}
           isLoading={saving}
-          isDisabled={saving || !name.trim() || !contentValid}
+          isDisabled={saving || !name.trim() || !contentValid || (isRevisionMode && !hasUnsavedChanges)}
         >
-          Save Changes
+          {isRevisionMode ? "Save revision" : "Save Changes"}
         </Button>
       )}
       <Button key="delete" variant="danger" onClick={() => setShowDeleteConfirm(true)} isDisabled={saving}>
@@ -553,6 +790,20 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
       <Button key="cancel" variant="link" onClick={handleClose}>
         Cancel
       </Button>
+      <ConfirmModal
+        isOpen={showDiscardRevision}
+        title="Discard the revision?"
+        confirmLabel="Discard revision"
+        isDanger
+        isBusy={saving}
+        onConfirm={() => void handleDiscardRevision()}
+        onCancel={() => setShowDiscardRevision(false)}
+      >
+        <p>
+          The changes in this revision are lost. The released policy and the nodes that have it are
+          not affected.
+        </p>
+      </ConfirmModal>
     </>
   );
 

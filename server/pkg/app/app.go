@@ -40,6 +40,7 @@ import (
 	"github.com/VuteTech/Bor/server/internal/pki"
 	"github.com/VuteTech/Bor/server/internal/policysecret"
 	"github.com/VuteTech/Bor/server/internal/ratelimit"
+	"github.com/VuteTech/Bor/server/internal/secrets"
 	"github.com/VuteTech/Bor/server/internal/services"
 	"github.com/VuteTech/Bor/server/pkg/cryptoinventory"
 	"github.com/VuteTech/Bor/server/pkg/edition"
@@ -370,7 +371,23 @@ func Run(opts Options) {
 		WithExternalLogins(extLogins.Resolve)
 
 	// Initialize policy service
-	policySvc := services.NewPolicyService(policyRepo, policyBindingRepo)
+	// A secret that only the pending revision of a policy refers to is in
+	// use: deleting it would make that revision impossible to publish.
+	secretStore.AddUsers(func(ctx context.Context) ([]secrets.Use, error) {
+		revs, rerr := policyRepo.RevisionsContaining(ctx, secrets.RefPrefix)
+		if rerr != nil {
+			return nil, rerr
+		}
+		var uses []secrets.Use
+		for _, rev := range revs {
+			for _, id := range secrets.FindRefs(rev.Content) {
+				uses = append(uses, secrets.Use{SecretID: id, Name: rev.PolicyName + " (pending revision)", Type: rev.PolicyType})
+			}
+		}
+		return uses, nil
+	})
+	policySvc := services.NewPolicyService(policyRepo, policyBindingRepo).
+		RequireRevisionSecondPerson(cfg.Security.PolicyRevisionSecondPerson)
 
 	// Initialize node service
 	nodeSvc := services.NewNodeService(nodeRepo).WithUpdatesSummaries(updatesRepo.SummariesByNodeIDs)
@@ -690,7 +707,17 @@ func Run(opts Options) {
 	})
 	mux.Handle("/api/v1/policies", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(policyHandler.List))))
 	mux.Handle("/api/v1/policies/all", authMiddleware(policyPerms(auditMw(http.HandlerFunc(policyHandler.ServeHTTP)))))
-	mux.Handle("/api/v1/policies/all/", authMiddleware(policyPerms(auditMw(http.HandlerFunc(policyHandler.ServeHTTP)))))
+	// Publishing or discarding the pending revision of a released policy is
+	// an edit of that policy, whatever the HTTP method.
+	policyEditPerm := gate.RequireScoped("policy", "edit")
+	mux.Handle("/api/v1/policies/all/", authMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next := auditMw(http.HandlerFunc(policyHandler.ServeHTTP))
+		if r.Method != http.MethodGet && (strings.HasSuffix(r.URL.Path, "/revision") || strings.HasSuffix(r.URL.Path, "/revision/publish")) {
+			policyEditPerm(next).ServeHTTP(w, r)
+			return
+		}
+		policyPerms(next).ServeHTTP(w, r)
+	})))
 
 	// Policy export/import (bor.dev/v1 YAML envelope). Export needs view;
 	// import creates drafts and needs create. Both are audit-logged by the

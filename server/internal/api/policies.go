@@ -485,6 +485,10 @@ func (h *PolicyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.Deprecate(w, r, id)
 		return
 	}
+	if subpath == "revision" || subpath == "revision/publish" {
+		h.Revision(w, r, id, subpath)
+		return
+	}
 
 	switch r.Method {
 	case http.MethodGet:

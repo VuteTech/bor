@@ -150,6 +150,9 @@ func AuditMiddleware(auditSvc *services.AuditService, anonymizeIPs bool) func(ht
 
 			// Determine action from HTTP method
 			action := methodToAction(r.Method)
+			if revAction := policyRevisionAction(r.Method, r.URL.Path); revAction != "" {
+				action = revAction
+			}
 
 			// Determine resource type from path
 			resourceType, resourceID := parseResourceFromPath(r.URL.Path)
@@ -192,6 +195,24 @@ type statusRecorder struct {
 func (r *statusRecorder) WriteHeader(code int) {
 	r.statusCode = code
 	r.ResponseWriter.WriteHeader(code)
+}
+
+// policyRevisionAction names the audit action of a request on the pending
+// revision of a policy; the HTTP method alone would record its discard as
+// the deletion of the policy. Empty for every other request.
+func policyRevisionAction(method, path string) string {
+	if !strings.HasPrefix(path, "/api/v1/policies/all/") {
+		return ""
+	}
+	switch {
+	case strings.HasSuffix(path, "/revision/publish") && method == http.MethodPost:
+		return "revision_publish"
+	case strings.HasSuffix(path, "/revision") && method == http.MethodPut:
+		return "revision_save"
+	case strings.HasSuffix(path, "/revision") && method == http.MethodDelete:
+		return "revision_discard"
+	}
+	return ""
 }
 
 // methodToAction maps HTTP methods to audit action names

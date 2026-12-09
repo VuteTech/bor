@@ -51,6 +51,33 @@ type Policy struct {
 	CreatedByUserID *string   `json:"created_by_user_id,omitempty" db:"created_by_user_id"`
 	CreatedAt       time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at" db:"updated_at"`
+	// RevisionUpdatedAt is set while the policy has a pending revision.
+	// Populated by ListAllPolicies and GetPolicy only.
+	RevisionUpdatedAt *time.Time `json:"revision_updated_at,omitempty" db:"-"`
+}
+
+// PolicyRevision is the pending, unpublished edit of a released policy.
+// Nodes keep the released content until the revision is published.
+type PolicyRevision struct {
+	PolicyID    string    `json:"policy_id"`
+	Description string    `json:"description"`
+	Content     string    `json:"content"`
+	BaseVersion int       `json:"base_version"`
+	CreatedBy   string    `json:"created_by"`
+	UpdatedBy   string    `json:"updated_by"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	// NeedsSecondPerson says that the caller cannot publish this revision:
+	// the server asks for a second person and the caller saved it last.
+	// Set by the API for each caller, not stored.
+	NeedsSecondPerson bool `json:"needs_second_person"`
+}
+
+// SavePolicyRevisionRequest carries the edited fields of a revision. A
+// missing field keeps its value.
+type SavePolicyRevisionRequest struct {
+	Description *string `json:"description,omitempty"`
+	Content     *string `json:"content,omitempty"`
 }
 
 // CreatePolicyRequest represents a request to create a policy

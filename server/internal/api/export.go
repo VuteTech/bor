@@ -345,21 +345,39 @@ func (s scopedPolicyStore) CreatePolicy(ctx context.Context, req *models.CreateP
 }
 
 func (s scopedPolicyStore) UpdatePolicy(ctx context.Context, id string, req *models.UpdatePolicyRequest) (*models.Policy, error) {
-	scope := requestScope(s.r, "policy", "edit")
-	if !scope.IsGlobal() {
-		policy, err := s.h.policySvc.GetPolicy(ctx, id)
-		if err != nil || policy == nil {
-			return nil, fmt.Errorf("policy not found")
-		}
-		groupIDs, err := s.h.bindingSvc.GetGroupIDsForPolicy(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		if !canWritePolicy(scope, policy, groupIDs, callerID(ctx)) {
-			return nil, errOutOfScope
-		}
+	if err := s.canEdit(ctx, id); err != nil {
+		return nil, err
 	}
 	return s.h.policySvc.UpdatePolicy(ctx, id, req)
+}
+
+// SavePolicyRevision stores the pending revision of a released policy the
+// caller may edit.
+func (s scopedPolicyStore) SavePolicyRevision(ctx context.Context, id string, req *models.SavePolicyRevisionRequest, actor string) (*models.PolicyRevision, error) {
+	if err := s.canEdit(ctx, id); err != nil {
+		return nil, err
+	}
+	return s.h.policySvc.SavePolicyRevision(ctx, id, req, actor)
+}
+
+// canEdit checks policy:edit on one policy for a scoped caller.
+func (s scopedPolicyStore) canEdit(ctx context.Context, id string) error {
+	scope := requestScope(s.r, "policy", "edit")
+	if scope.IsGlobal() {
+		return nil
+	}
+	policy, err := s.h.policySvc.GetPolicy(ctx, id)
+	if err != nil || policy == nil {
+		return fmt.Errorf("policy not found")
+	}
+	groupIDs, err := s.h.bindingSvc.GetGroupIDsForPolicy(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !canWritePolicy(scope, policy, groupIDs, callerID(ctx)) {
+		return errOutOfScope
+	}
+	return nil
 }
 
 // scopedBindingStore only creates bindings to in-scope groups, for policies

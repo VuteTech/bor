@@ -99,7 +99,9 @@ Policies move through three states:
 
 Rules enforced by the server:
 
-- Only draft policies can be edited.
+- A draft policy is edited directly. A released policy is changed through
+  a revision that nodes do not get until it is published; see
+  [Change a released policy](../user-guide/policies.md#change-a-released-policy).
 - Only released policies are delivered to agents. A draft or archived
   policy never reaches a node, even when a binding exists.
 - A released policy can be unpublished (back to draft) or archived only when

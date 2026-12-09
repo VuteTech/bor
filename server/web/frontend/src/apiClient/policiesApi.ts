@@ -16,6 +16,7 @@ async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
     }
     throw new Error(detail);
   }
+  if (res.status === 204) return undefined as T;
   return res.json();
 }
 
@@ -38,6 +39,26 @@ export interface Policy {
   created_by: string;
   created_at: string;
   updated_at: string;
+  /** Set while the released policy has a pending, unpublished revision. */
+  revision_updated_at?: string | null;
+}
+
+/**
+ * The pending edit of a released policy. Nodes keep the released content
+ * until the revision is published.
+ */
+export interface PolicyRevision {
+  policy_id: string;
+  description: string;
+  content: string;
+  base_version: number;
+  created_by: string;
+  updated_by: string;
+  created_at: string;
+  updated_at: string;
+  /** The server asks for a second person and you saved this revision last:
+   *  someone else has to publish it. */
+  needs_second_person?: boolean;
 }
 
 export interface CreatePolicyRequest {
@@ -125,4 +146,39 @@ export async function deletePolicy(id: string): Promise<void> {
     }
     throw new Error(detail);
   }
+}
+
+/* ── Revisions of released policies ── */
+
+const revisionPath = (id: string) => `/api/v1/policies/all/${encodeURIComponent(id)}/revision`;
+
+/** The pending revision of a released policy; rejects with 404 when there is none. */
+export async function fetchPolicyRevision(id: string): Promise<PolicyRevision> {
+  return apiRequest<PolicyRevision>(revisionPath(id), { headers: authHeaders() });
+}
+
+/** Creates or updates the pending revision. Nodes are not affected. */
+export async function savePolicyRevision(
+  id: string,
+  req: { description?: string; content?: string },
+): Promise<PolicyRevision> {
+  return apiRequest<PolicyRevision>(revisionPath(id), {
+    method: "PUT",
+    headers: authHeaders(),
+    body: JSON.stringify(req),
+  });
+}
+
+/** Discards the pending revision; the released policy stays as it is. */
+export async function discardPolicyRevision(id: string): Promise<void> {
+  await apiRequest<void>(revisionPath(id), { method: "DELETE", headers: authHeaders() });
+}
+
+/** Makes the pending revision the released content, in one step. */
+export async function publishPolicyRevision(id: string): Promise<Policy> {
+  return apiRequest<Policy>(`${revisionPath(id)}/publish`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: "{}",
+  });
 }

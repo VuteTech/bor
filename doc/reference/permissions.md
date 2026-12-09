@@ -16,7 +16,7 @@ always applies to all objects of its resource type.
 |---|---|
 | `policy:view` | List and open policies, export policies, and load the reference data the policy editors use (dconf schemas, polkit actions, Flatpak catalog, repository look-ups). |
 | `policy:create` | Create policies, including with the create-policy wizard, and import policy bundles. |
-| `policy:edit` | Edit draft policies and change the lifecycle state of a policy: **Release**, **Unpublish**, **Archive**, **Restore to draft**. |
+| `policy:edit` | Edit draft policies, save, publish and discard the revision of a released policy, and change the lifecycle state of a policy: **Release**, **Unpublish**, **Archive**, **Restore to draft**. |
 | `policy:delete` | Delete policies (and their disabled bindings). |
 | `policy:release` | Seeded and assignable, but not currently checked by the server. Lifecycle changes are authorized with `policy:edit`. |
 

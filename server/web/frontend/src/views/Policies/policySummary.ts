@@ -681,3 +681,37 @@ export function buildSettingsRows(policyType: string, content: string): Settings
 
   return rows;
 }
+
+/** One setting whose value differs between two versions of a policy. */
+export interface SettingsChange {
+  setting: string;
+  /** "-" when the setting is not set in that version. */
+  before: string;
+  after: string;
+}
+
+const describeRow = (row: SettingsRow | undefined): string => {
+  if (!row) return "-";
+  return row.locked === null ? row.value : `${row.value} (locked: ${row.locked})`;
+};
+
+/**
+ * The settings that differ between two versions of a policy's content, in the
+ * order of the newer version, with removed settings last.
+ */
+export function diffSettingsRows(policyType: string, before: string, after: string): SettingsChange[] {
+  const oldRows = new Map(buildSettingsRows(policyType, before).map((r) => [r.setting, r]));
+  const newRows = buildSettingsRows(policyType, after);
+  const changes: SettingsChange[] = [];
+  const seen = new Set<string>();
+  for (const row of newRows) {
+    seen.add(row.setting);
+    const a = describeRow(oldRows.get(row.setting));
+    const b = describeRow(row);
+    if (a !== b) changes.push({ setting: row.setting, before: a, after: b });
+  }
+  for (const [setting, row] of oldRows) {
+    if (!seen.has(setting)) changes.push({ setting, before: describeRow(row), after: "-" });
+  }
+  return changes;
+}
