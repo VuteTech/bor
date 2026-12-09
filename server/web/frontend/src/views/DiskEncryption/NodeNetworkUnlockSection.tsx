@@ -4,7 +4,7 @@
 
 // The "Network unlock" block of the node details: the state of the node's
 // key at the server's own Tang responder and the "Mark as lost" action.
-// It stays out of the drawer when the server does not run the responder
+// It stays out of the node page when the server does not run the responder
 // and the node has no key.
 
 import React, { useCallback, useEffect, useState } from "react";

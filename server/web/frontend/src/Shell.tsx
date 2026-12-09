@@ -53,7 +53,7 @@ import { AccountModal } from "./views/Settings/AccountModal";
 import { MFARequiredGate } from "./views/MFARequiredGate";
 import { DashboardPage } from "./views/Dashboard";
 import { PoliciesPage, PolicyEditorPage, PolicyCreateWizard } from "./views/Policies";
-import { NodesPage } from "./views/Nodes";
+import { NodesPage, NodeDetailPage } from "./views/Nodes";
 import { NodeGroupsPage } from "./views/NodeGroups";
 import { PolicyBindingsPage } from "./views/PolicyBindings";
 import { SettingsPage } from "./views/Settings";
@@ -601,6 +601,7 @@ export const Shell: React.FC = () => {
           <Route path="/policies/new" element={<PolicyCreateWizard />} />
           <Route path="/policies/:policyId/edit" element={<PolicyEditorPage />} />
           <Route path="/nodes" element={<NodesPage />} />
+          <Route path="/nodes/:nodeId" element={<NodeDetailPage />} />
           <Route path="/node-groups" element={<NodeGroupsPage />} />
           <Route path="/policy-bindings" element={<PolicyBindingsPage />} />
           <Route path="/compliance" element={<CompliancePage />} />

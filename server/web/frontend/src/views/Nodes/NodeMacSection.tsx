@@ -4,7 +4,7 @@
 
 /**
  * NodeMacSection - the "Mandatory access control" block of the node
- * drawer: which LSM the node runs and its state, the booleans and modules
+ * page: which LSM the node runs and its state, the booleans and modules
  * (SELinux) or profiles (AppArmor) it reported, and the denial summary of
  * the last report window with a proposal action for holders of
  * mac:operate. Self-contained: fetches its own data.
@@ -210,7 +210,7 @@ export const NodeMacSection: React.FC<Props> = ({ nodeId, nodeName, online }) =>
             </p>
           )}
           {!status.reportedAt && status.lsm && status.lsm !== "none" && (
-            <p className="bor-text-secondary" style={{ fontSize: "0.85rem" }}>The node has not reported its inventory yet. Select Update metadata below once the agent is connected.</p>
+            <p className="bor-text-secondary" style={{ fontSize: "0.85rem" }}>The node has not reported its inventory yet. Select Update metadata once the agent is connected.</p>
           )}
           {status.lsm === "none" && <p className="bor-text-secondary" style={{ fontSize: "0.85rem" }}>This node runs neither SELinux nor AppArmor; SELinux and AppArmor policies report inapplicable here.</p>}
           {status.lsm && status.lsm !== "none" && (

@@ -3,7 +3,7 @@
 // Copyright (C) 2026 Bor contributors
 
 /**
- * NodeCryptoSection - the "Cryptography" block of the node drawer: the
+ * NodeCryptoSection - the "Cryptography" block of the node page: the
  * make, model and firmware of the machine and every use of cryptography
  * the agent reported (system crypto policy, TLS libraries, SSH, package
  * signing keys, VPN and Wi-Fi profiles, certificates, Secure Boot keys,

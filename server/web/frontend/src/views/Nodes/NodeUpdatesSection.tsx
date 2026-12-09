@@ -3,7 +3,7 @@
 // Copyright (C) 2026 Bor contributors
 
 /**
- * NodeUpdatesSection - the "Software updates" block of the node drawer:
+ * NodeUpdatesSection - the "Software updates" block of the node page:
  * the engine and its mode, the last check and run, the pending updates
  * with their advisories, and whether a reboot is pending and why.
  * Self-contained: fetches its own data.

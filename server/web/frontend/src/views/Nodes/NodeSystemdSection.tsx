@@ -3,7 +3,7 @@
 // Copyright (C) 2026 Bor contributors
 
 /**
- * NodeSystemdSection - the "Services & timers" block of the node drawer:
+ * NodeSystemdSection - the "Services & timers" block of the node page:
  * the units the node reported (searchable, filtered by type) with their
  * state, the next run of timers, the sandboxing score of services, and
  * start / stop / restart actions for holders of systemd:operate. An
@@ -41,7 +41,7 @@ import {
   type SystemdUnitActionVerb,
 } from "../../apiClient/systemdApi";
 
-/** How many rows the drawer lists before asking for a narrower search. */
+/** How many rows the section lists before asking for a narrower search. */
 const MAX_ROWS = 60;
 
 const TYPE_OPTIONS: { value: string; label: string }[] = [
@@ -217,7 +217,7 @@ export const NodeSystemdSection: React.FC<Props> = ({ nodeId, nodeName, online }
         <p className="bor-text-secondary" style={{ fontSize: "0.85rem" }}>
           {query || type
             ? "No unit matches."
-            : "The node has not reported its units yet. Select Update metadata below once the agent is connected."}
+            : "The node has not reported its units yet. Select Update metadata once the agent is connected."}
         </p>
       )}
       {reportedAt && (

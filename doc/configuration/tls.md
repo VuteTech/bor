@@ -629,7 +629,7 @@ enrollment port, checks it. An open policy stream checks it again every
 minute and closes when its certificate is revoked or has expired. A
 certificate is revoked when:
 
-- you click **Revoke Certificate** on a node in **Nodes**, or
+- you choose **Revoke certificate** on the page of a node in **Nodes**, or
 - you **Decommission** (delete) a node: its certificates are revoked before
   the record is removed, or
 - the agent connects with a renewed certificate: the one it replaced is
