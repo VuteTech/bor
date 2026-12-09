@@ -226,3 +226,42 @@ func (r *TangResponderRepository) CountNodeKeys(ctx context.Context) (total, dis
 	}
 	return total, disabled, nil
 }
+
+// ListKeysForRewrap returns signing and node keys that are not wrapped
+// with currentKEK, at most limit of each kind. NodeID is empty for a
+// signing key.
+func (r *TangResponderRepository) ListKeysForRewrap(ctx context.Context, currentKEK string, limit int) ([]TangKeyRow, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		(SELECT id, '' AS node_id, kek_id, wrapped_dek, ciphertext FROM tang_signing_keys
+		  WHERE kek_id <> $1 ORDER BY created_at LIMIT $2)
+		UNION ALL
+		(SELECT id, node_id::text, kek_id, wrapped_dek, ciphertext FROM tang_node_keys
+		  WHERE kek_id <> $1 ORDER BY created_at LIMIT $2)`, currentKEK, limit)
+	if err != nil {
+		return nil, fmt.Errorf("tang: list keys for rewrap: %w", err)
+	}
+	defer rows.Close() //nolint:errcheck // read-only
+	var out []TangKeyRow
+	for rows.Next() {
+		var k TangKeyRow
+		if err := rows.Scan(&k.ID, &k.NodeID, &k.KEKID, &k.WrappedDEK, &k.Ciphertext); err != nil {
+			return nil, fmt.Errorf("tang: scan key for rewrap: %w", err)
+		}
+		out = append(out, k)
+	}
+	return out, rows.Err()
+}
+
+// UpdateKeyWrapping stores a rewrapped key. The row is changed only while
+// it still has the wrapping that was read, so a concurrent replica cannot
+// overwrite a newer one.
+func (r *TangResponderRepository) UpdateKeyWrapping(ctx context.Context, k *TangKeyRow, oldKEKID string) error {
+	query := `UPDATE tang_node_keys SET kek_id = $2, wrapped_dek = $3, ciphertext = $4 WHERE id = $1 AND kek_id = $5`
+	if k.NodeID == "" {
+		query = `UPDATE tang_signing_keys SET kek_id = $2, wrapped_dek = $3, ciphertext = $4 WHERE id = $1 AND kek_id = $5`
+	}
+	if _, err := r.db.ExecContext(ctx, query, k.ID, k.KEKID, k.WrappedDEK, k.Ciphertext, oldKEKID); err != nil {
+		return fmt.Errorf("tang: store rewrapped key: %w", err)
+	}
+	return nil
+}

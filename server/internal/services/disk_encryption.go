@@ -409,6 +409,9 @@ type DiskEncryptionService struct {
 
 	janitorCancel context.CancelFunc
 	janitorWG     sync.WaitGroup
+	// janitorHooks run at the end of every janitor pass.
+	hookMu       sync.Mutex
+	janitorHooks []func(context.Context)
 	// lastTangCheck coordinates the 6-hourly Tang check inside the hourly
 	// janitor tick.
 	tangSvc       *TangServerService
@@ -1045,6 +1048,14 @@ func (s *DiskEncryptionService) StartJanitor(ctx context.Context) {
 	}()
 }
 
+// AddJanitorHook registers work for the end of every janitor pass, for
+// records of other services that follow the same key-encryption key.
+func (s *DiskEncryptionService) AddJanitorHook(hook func(context.Context)) {
+	s.hookMu.Lock()
+	defer s.hookMu.Unlock()
+	s.janitorHooks = append(s.janitorHooks, hook)
+}
+
 // StopJanitor stops the janitor goroutine and waits for it.
 func (s *DiskEncryptionService) StopJanitor() {
 	if s.janitorCancel != nil {
@@ -1115,6 +1126,12 @@ func (s *DiskEncryptionService) JanitorPass(ctx context.Context) {
 
 	// Rewrap records whose KEK is not current.
 	s.rewrapKeys(ctx)
+	s.hookMu.Lock()
+	hooks := s.janitorHooks
+	s.hookMu.Unlock()
+	for _, hook := range hooks {
+		hook(ctx)
+	}
 
 	// Tang advertisement checks every 6 hours.
 	if s.tangSvc != nil && now.Sub(s.lastTangCheck) >= 6*time.Hour {

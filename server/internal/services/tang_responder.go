@@ -359,6 +359,45 @@ func (s *TangResponderService) RotateSigningKey(ctx context.Context, actor, srcI
 	return thp, err
 }
 
+// RewrapKeys moves the responder's keys to the current key-encryption
+// key, in bounded batches. Without it the keys would become unreadable,
+// and machines would stop unlocking, once a previous key-encryption key is
+// removed from the configuration.
+func (s *TangResponderService) RewrapKeys(ctx context.Context) {
+	if !s.Enabled() {
+		return
+	}
+	current := s.escrowSvc.KEKID()
+	rows, err := s.repo.ListKeysForRewrap(ctx, current, 100)
+	if err != nil {
+		log.Printf("WARNING: tang responder: list keys for rewrap: %v", err)
+		return
+	}
+	done := 0
+	for i := range rows {
+		row := &rows[i]
+		owner := row.NodeID
+		if owner == "" {
+			owner = "signing"
+		}
+		old := row.KEKID
+		wrapped, ct, kekID, rerr := s.escrowSvc.Rewrap(row.WrappedDEK, row.Ciphertext, old, aadTangScope, owner, row.ID)
+		if rerr != nil {
+			log.Printf("WARNING: tang responder: rewrap key %s: %v", row.ID, rerr)
+			continue
+		}
+		row.KEKID, row.WrappedDEK, row.Ciphertext = kekID, wrapped, ct
+		if uerr := s.repo.UpdateKeyWrapping(ctx, row, old); uerr != nil {
+			log.Printf("WARNING: %v", uerr)
+			continue
+		}
+		done++
+	}
+	if done > 0 {
+		log.Printf("tang responder: rewrapped %d key(s) to KEK %q", done, current)
+	}
+}
+
 // TangNodeKeyInfo describes a node's responder key for the UI.
 type TangNodeKeyInfo struct {
 	Status     string     `json:"status"` // active | disabled

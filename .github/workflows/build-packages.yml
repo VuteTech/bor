@@ -33,6 +33,14 @@ jobs:
       - name: Test agent
         run: cd agent && go test ./...
 
+      # The key-encryption key on a PKCS#11 token is built only with the
+      # pkcs11 tag; its tests run against a throwaway SoftHSM token.
+      - name: Install SoftHSM
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq softhsm2
+
+      - name: Test PKCS#11 key storage
+        run: make test-pkcs11
+
   lint:
     name: Lint
     runs-on: ubuntu-latest

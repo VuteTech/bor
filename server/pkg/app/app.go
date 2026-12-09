@@ -585,6 +585,7 @@ func Run(opts Options) {
 		}
 		tangResponderSvc = services.NewTangResponderService(database.NewTangResponderRepository(db), escrowSvc, auditSvc, cfg.DiskEncryption.TangURL).
 			WithMetrics(tangRecoveries)
+		diskEncSvc.AddJanitorHook(tangResponderSvc.RewrapKeys)
 		tangHandler, tangErr := api.NewTangResponderHandler(tangResponderSvc, cfg.DiskEncryption.TangAllowedNetworks, cfg.Audit.AnonymizeIPs)
 		if tangErr != nil {
 			log.Fatalf("Tang responder: %v", tangErr)

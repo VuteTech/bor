@@ -1,4 +1,4 @@
-.PHONY: help server server-pkcs11 agent frontend proto proto-go proto-ts clean test test-frontend e2e lint lint-server lint-agent lint-e2e lint-frontend check-frontend-tokens install-deps dev \
+.PHONY: help server server-pkcs11 agent frontend proto proto-go proto-ts clean test test-pkcs11 test-frontend e2e lint lint-server lint-agent lint-e2e lint-frontend check-frontend-tokens install-deps dev \
         packages packages-agent packages-server
 
 # Versioning — override with: make packages VERSION=1.2.3
@@ -168,6 +168,12 @@ test-server:
 test-agent:
 	@echo "Running agent tests..."
 	cd agent && go test -v ./...
+
+# Run the tests that need a PKCS#11 token against a throwaway SoftHSM token
+# (needs softhsm2-util and a C compiler).
+test-pkcs11:
+	@echo "Running PKCS#11 tests against SoftHSM..."
+	./scripts/test-pkcs11.sh
 
 # Run frontend component tests (needs the npm dependencies installed)
 test-frontend:
