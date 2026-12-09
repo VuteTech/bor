@@ -31,6 +31,7 @@ interface ConfirmModalProps {
   /** Body content: a message string or arbitrary nodes. */
   children?: React.ReactNode;
   confirmLabel?: string;
+  cancelLabel?: string;
   /** danger => red confirm button + warning title icon. */
   isDanger?: boolean;
   /** When set, the confirm button stays disabled until this exact text is typed. */
@@ -47,6 +48,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   title,
   children,
   confirmLabel = "Confirm",
+  cancelLabel = "Cancel",
   isDanger = false,
   confirmPhrase,
   confirmPhraseLabel,
@@ -100,7 +102,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           {confirmLabel}
         </Button>
         <Button variant="link" onClick={onCancel} isDisabled={isBusy}>
-          Cancel
+          {cancelLabel}
         </Button>
       </ModalFooter>
     </Modal>
