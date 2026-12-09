@@ -50,7 +50,13 @@ export const RemoteAccessTab: React.FC = () => {
 
   useEffect(() => {
     fetchRemoteShellSettings()
-      .then((loaded) => setSettings({ ...loaded, group_consent: loaded.group_consent ?? [] }))
+      .then((loaded) =>
+        setSettings({
+          ...loaded,
+          group_consent: loaded.group_consent ?? [],
+          recording_retention_days: loaded.recording_retention_days || 90,
+        }),
+      )
       .catch((e: unknown) => setError(e instanceof Error ? e.message : "Failed to load the settings"));
     // The list of groups only feeds the per-group modes; without it the
     // rest of the page still works.
@@ -92,6 +98,8 @@ export const RemoteAccessTab: React.FC = () => {
   const setIdle = (m: number) =>
     setSettings({ ...settings, idle_timeout_seconds: Math.min(maxMinutes, Math.max(1, m || 1)) * 60 });
   const needsApproval = settings.consent === "approval" || settings.consent === "approval_password";
+  const setRetention = (d: number) =>
+    setSettings({ ...settings, recording_retention_days: Math.min(3650, Math.max(1, d || 1)) });
   const requestHours = Math.max(1, Math.round(settings.request_lifetime_seconds / 3600));
   const grantMinutes = Math.round(settings.grant_window_seconds / 60);
   const setRequestHours = (h: number) =>
@@ -255,6 +263,62 @@ export const RemoteAccessTab: React.FC = () => {
             </HelperText>
           </FormHelperText>
         </FormGroup>
+
+        <FormGroup label="Second administrator" fieldId="ra-four-eyes">
+          <Switch
+            id="ra-four-eyes"
+            label="Another administrator has to approve every access request"
+            isChecked={settings.four_eyes}
+            isDisabled={locked}
+            onChange={(_e, v) => setSettings({ ...settings, four_eyes: v })}
+          />
+          <FormHelperText>
+            <HelperText>
+              <HelperTextItem>
+                The operator files a request, and a holder of the remote_shell:approve permission other than the
+                operator approves it under Remote Access. Where the mode asks the user of the node, the user is asked
+                after that.
+              </HelperTextItem>
+            </HelperText>
+          </FormHelperText>
+        </FormGroup>
+
+        <FormGroup label="Session recording" fieldId="ra-recording">
+          <Switch
+            id="ra-recording"
+            label="Keep what the terminal shows in every session"
+            isChecked={settings.recording}
+            isDisabled={locked || settings.recording_available === false}
+            onChange={(_e, v) => setSettings({ ...settings, recording: v })}
+          />
+          <FormHelperText>
+            <HelperText>
+              <HelperTextItem>
+                {settings.recording_available === false
+                  ? "Not available: recordings are encrypted with the escrow key-encryption key, which this server does not have."
+                  : "Recordings are stored encrypted and can be played by holders of the remote_shell:audit permission; each playback is audit-logged. What the operator types is not kept. The notice on the node tells the user that the session is recorded."}
+              </HelperTextItem>
+            </HelperText>
+          </FormHelperText>
+        </FormGroup>
+
+        {settings.recording && (
+          <FormGroup label="Keep recordings for (days)" fieldId="ra-retention">
+            <NumberInput
+              id="ra-retention"
+              value={settings.recording_retention_days}
+              min={1}
+              max={3650}
+              isDisabled={locked}
+              onMinus={() => setRetention(settings.recording_retention_days - 1)}
+              onPlus={() => setRetention(settings.recording_retention_days + 1)}
+              onChange={(e) => setRetention(Number((e.target as HTMLInputElement).value))}
+              inputAriaLabel="Days a recording is kept"
+              minusBtnAriaLabel="Keep recordings for a shorter time"
+              plusBtnAriaLabel="Keep recordings for a longer time"
+            />
+          </FormGroup>
+        )}
 
         <FormGroup label="Node groups with another mode" fieldId="ra-group-add" role="group">
           {settings.group_consent.length === 0 && (

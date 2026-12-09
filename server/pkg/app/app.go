@@ -519,6 +519,7 @@ func Run(opts Options) {
 			grants, gerr := az.Grants(ctx, userID)
 			return gerr == nil && grants.Scope("remote_shell", "connect").AllowsAll(nodeGroupIDs)
 		})
+	remoteShellSvc.WithRecordingSealer(escrowSvc)
 	remoteShellSvc.CloseStale(context.Background())
 	go remoteShellSvc.RunSweeper(context.Background(), time.Minute)
 	macNodeHandler := api.NewMacNodeHandler(nodeSvc, macRepo, policyHub, macActions, auditSvc, cfg.Audit.AnonymizeIPs)
@@ -782,6 +783,10 @@ func Run(opts Options) {
 	mux.Handle("POST /api/v1/nodes/{id}/remote-shell/requests", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.Request))))
 	mux.Handle("GET /api/v1/remote-shell/requests", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.MyRequests))))
 	mux.Handle("DELETE /api/v1/remote-shell/requests/{rid}", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.CancelRequest))))
+	mux.Handle("GET /api/v1/remote-shell/overview", authMiddleware(gate.Authenticated()(http.HandlerFunc(remoteShellHandler.Overview))))
+	mux.Handle("POST /api/v1/remote-shell/requests/{rid}/decision", authMiddleware(gate.RequireScoped("remote_shell", "approve")(http.HandlerFunc(remoteShellHandler.AdminDecision))))
+	mux.Handle("POST /api/v1/remote-shell/sessions/{sid}/terminate", authMiddleware(gate.RequireScoped("remote_shell", "audit")(http.HandlerFunc(remoteShellHandler.Terminate))))
+	mux.Handle("GET /api/v1/remote-shell/sessions/{sid}/recording", authMiddleware(gate.RequireScoped("remote_shell", "audit")(http.HandlerFunc(remoteShellHandler.Recording))))
 	mux.Handle("GET /api/v1/remote-shell/sessions/{sid}/attach", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.Attach))))
 	// Software updates state of a node.
 	mux.Handle("GET /api/v1/nodes/{id}/updates", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(updatesNodeHandler.Get))))

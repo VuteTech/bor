@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 )
@@ -23,6 +24,81 @@ type shellStore struct {
 	ended    chan string
 	requests []*models.RemoteShellRequest
 	groups   []models.RemoteShellGroupConsent
+	records  map[string]*database.RemoteShellRecording
+}
+
+func (s *shellStore) DecideAdmin(_ context.Context, id, adminState, approver, note string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.requests {
+		if r.ID == id && r.State == models.RemoteShellRequestPending && r.AdminState == models.RemoteShellAdminPending {
+			r.AdminState, r.AdminApprover, r.AdminNote = adminState, approver, note
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (s *shellStore) RecentSessions(context.Context, time.Time, int) ([]*models.RemoteShellSession, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []*models.RemoteShellSession
+	for _, v := range s.sessions {
+		cp := *v
+		out = append(out, &cp)
+	}
+	return out, nil
+}
+
+func (s *shellStore) RecentRequests(context.Context, time.Time, int) ([]*models.RemoteShellRequest, error) {
+	return s.filterRequests(func(*models.RemoteShellRequest) bool { return true }), nil
+}
+
+func (s *shellStore) SaveRecording(_ context.Context, sessionID string, rec *database.RemoteShellRecording) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.records == nil {
+		s.records = map[string]*database.RemoteShellRecording{}
+	}
+	s.records[sessionID] = rec
+	return nil
+}
+
+func (s *shellStore) GetRecording(_ context.Context, sessionID string) (*database.RemoteShellRecording, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.records[sessionID], nil
+}
+
+func (s *shellStore) PurgeRecordings(context.Context, time.Time) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := int64(len(s.records))
+	s.records = nil
+	return n, nil
+}
+
+// shellSealer stands in for the key-encryption key: it flips every byte
+// and remembers the binding it was given.
+type shellSealer struct{ off bool }
+
+func (k shellSealer) Configured() bool { return !k.off }
+func (k shellSealer) Seal(plaintext []byte, a, b, c string) (wrapped, ciphertext []byte, kekID string, err error) {
+	out := make([]byte, len(plaintext))
+	for i, v := range plaintext {
+		out[i] = ^v
+	}
+	return []byte(a + "/" + b + "/" + c), out, "kek-1", nil
+}
+func (k shellSealer) Open(wrapped, ciphertext []byte, kekID, a, b, c string) ([]byte, error) {
+	if string(wrapped) != a+"/"+b+"/"+c || kekID != "kek-1" {
+		return nil, errors.New("wrong binding")
+	}
+	out := make([]byte, len(ciphertext))
+	for i, v := range ciphertext {
+		out[i] = ^v
+	}
+	return out, nil
 }
 
 func (s *shellStore) CreateRequest(_ context.Context, req *models.RemoteShellRequest) error {
@@ -870,5 +946,192 @@ func TestRemoteShellGroupConsent(t *testing.T) {
 	in.GroupConsent = append(in.GroupConsent, models.RemoteShellGroupConsent{NodeGroupID: "g2", Consent: "bogus"})
 	if err := f.svc.UpdateSettings(ctx, in); shellCode(err) != "invalid" {
 		t.Fatalf("UpdateSettings with a bad mode = %v, want invalid", err)
+	}
+}
+
+func TestRemoteShellFourEyes(t *testing.T) {
+	ctx := context.Background()
+	second := RemoteShellActor{UserID: "user-2", Username: "second"}
+
+	// With a mode that asks the user of the node: the administrator
+	// first, the user after.
+	f := newShellFixture(t, "approval", &models.RemoteShellCapability{Enabled: true})
+	f.settings.kv[remoteShellKeyFourEyes] = "true"
+	req, err := f.svc.Request(ctx, f.node, f.actor, "a valid reason")
+	if err != nil || req.AdminState != models.RemoteShellAdminPending {
+		t.Fatalf("Request = %+v, %v", req, err)
+	}
+	if sent := f.sender.accessSent(); len(sent) != 0 {
+		t.Fatalf("the node was asked before the administrator approved: %v", sent)
+	}
+	f.svc.NodeConnected(ctx, f.node)
+	if sent := f.sender.accessSent(); len(sent) != 0 {
+		t.Fatalf("a reconnect sent the unapproved request: %v", sent)
+	}
+	// The node cannot answer what it was never asked.
+	if _, err = f.svc.Decision(ctx, f.node.ID, req.ID, shellAllowed, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := f.store.GetRequest(ctx, req.ID); got.State != models.RemoteShellRequestPending {
+		t.Fatalf("state = %q, want pending", got.State)
+	}
+	if _, err = f.svc.AdminDecision(ctx, req.ID, f.actor, true, ""); shellCode(err) != "own_request" {
+		t.Fatalf("own approval = %v, want own_request", err)
+	}
+	decided, err := f.svc.AdminDecision(ctx, req.ID, second, true, "ok for the ticket")
+	if err != nil || decided.AdminState != models.RemoteShellAdminApproved || decided.AdminApprover != "second" || decided.State != models.RemoteShellRequestPending {
+		t.Fatalf("AdminDecision = %+v, %v", decided, err)
+	}
+	if sent := f.sender.accessSent(); len(sent) != 1 || sent[0].GetRequestId() != req.ID {
+		t.Fatalf("access after the approval = %v", sent)
+	}
+	if _, err = f.svc.AdminDecision(ctx, req.ID, second, true, ""); shellCode(err) != "not_pending" {
+		t.Fatalf("second decision = %v, want not_pending", err)
+	}
+	if _, err = f.svc.Decision(ctx, f.node.ID, req.ID, shellAllowed, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := f.svc.Status(ctx, f.node, f.actor.UserID); !st.Available {
+		t.Fatalf("status after both approvals = %+v", st)
+	}
+
+	// With a mode that starts at once: the administrator's approval
+	// alone makes the request usable, and the node is not asked.
+	f = newShellFixture(t, "notify", &models.RemoteShellCapability{Enabled: true})
+	f.settings.kv[remoteShellKeyFourEyes] = "true"
+	st, _ := f.svc.Status(ctx, f.node, f.actor.UserID)
+	if st.Available || !st.NeedsApproval || !st.FourEyes || st.Code != "approval_required" {
+		t.Fatalf("status = %+v, want approval_required", st)
+	}
+	if _, err = f.svc.Start(ctx, f.node, f.actor, "a valid reason", 80, 24); shellCode(err) != "approval_required" {
+		t.Fatalf("Start = %v, want approval_required", err)
+	}
+	req, err = f.svc.Request(ctx, f.node, f.actor, "a valid reason")
+	if err != nil {
+		t.Fatalf("Request: %v", err)
+	}
+	if _, err = f.svc.AdminDecision(ctx, req.ID, second, true, ""); err != nil {
+		t.Fatalf("AdminDecision: %v", err)
+	}
+	if sent := f.sender.accessSent(); len(sent) != 0 {
+		t.Fatalf("the node was asked in a mode that starts at once: %v", sent)
+	}
+	session, err := f.svc.Start(ctx, f.node, f.actor, "", 80, 24)
+	if err != nil || session.RequestID != req.ID {
+		t.Fatalf("Start = %+v, %v", session, err)
+	}
+
+	// A denial closes the request.
+	f = newShellFixture(t, "silent", &models.RemoteShellCapability{Enabled: true})
+	f.settings.kv[remoteShellKeyFourEyes] = "true"
+	req, _ = f.svc.Request(ctx, f.node, f.actor, "a valid reason")
+	decided, err = f.svc.AdminDecision(ctx, req.ID, second, false, "not now")
+	if err != nil || decided.State != models.RemoteShellRequestDenied || decided.AdminNote != "not now" {
+		t.Fatalf("denial = %+v, %v", decided, err)
+	}
+}
+
+func TestRemoteShellRecordingAndTerminate(t *testing.T) {
+	ctx := context.Background()
+	f := newShellFixture(t, "silent", &models.RemoteShellCapability{Enabled: true})
+	f.svc.WithRecordingSealer(shellSealer{})
+	f.settings.kv[remoteShellKeyRecording] = "true"
+
+	session, err := f.svc.Start(ctx, f.node, f.actor, "a valid reason", 100, 30)
+	if err != nil || !session.Recorded {
+		t.Fatalf("Start = %+v, %v", session, err)
+	}
+	if !f.sender.sent[0].GetRecorded() {
+		t.Fatal("the node was not told that the session is recorded")
+	}
+	agent, err := f.svc.AttachAgent(session.ID, f.node.Name)
+	if err != nil {
+		t.Fatalf("AttachAgent: %v", err)
+	}
+	browser, err := f.svc.AttachBrowser(session.ID, f.actor.UserID)
+	if err != nil {
+		t.Fatalf("AttachBrowser: %v", err)
+	}
+	go func() {
+		for range browser.ToBrowser() { //nolint:revive // drain
+		}
+	}()
+	agent.Started(ctx, "/bin/bash", "silent")
+	// A character split between two chunks stays whole.
+	euro := []byte("price: \xe2\x82\xac\r\n")
+	agent.Output(ctx, euro[:8])
+	agent.Output(ctx, euro[8:])
+	browser.Input(ctx, []byte("secret-typed\n"))
+	browser.Resize(ctx, 120, 40)
+
+	admin := RemoteShellActor{UserID: "user-9", Username: "auditor"}
+	if err = f.svc.Terminate(ctx, session.ID, admin); err != nil {
+		t.Fatalf("Terminate: %v", err)
+	}
+	if reason := f.store.waitEnd(t); reason != "terminated" {
+		t.Fatalf("end reason = %q, want terminated", reason)
+	}
+	<-agent.Finished()
+	if err = f.svc.Terminate(ctx, session.ID, admin); shellCode(err) != "not_found" {
+		t.Fatalf("second Terminate = %v, want not_found", err)
+	}
+
+	stored, _ := f.store.GetRecording(ctx, session.ID)
+	if stored == nil {
+		t.Fatal("no recording was stored")
+	}
+	if strings.Contains(string(stored.Ciphertext), "price") {
+		t.Fatal("the recording is stored in the clear")
+	}
+	got, _ := f.store.Get(ctx, session.ID)
+	plain, err := f.svc.Recording(ctx, got, admin)
+	if err != nil {
+		t.Fatalf("Recording: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(plain)), "\n")
+	if len(lines) != 4 {
+		t.Fatalf("recording has %d lines, want header, two outputs and a resize:\n%s", len(lines), plain)
+	}
+	var header struct {
+		Version, Width, Height int
+	}
+	if jerr := json.Unmarshal([]byte(lines[0]), &header); jerr != nil || header.Version != 2 || header.Width != 100 || header.Height != 30 {
+		t.Fatalf("header = %q (%v)", lines[0], jerr)
+	}
+	var event []any
+	if jerr := json.Unmarshal([]byte(lines[2]), &event); jerr != nil || event[1] != "o" || event[2] != "\u20ac\r\n" {
+		t.Fatalf("second output event = %q (%v)", lines[2], jerr)
+	}
+	if !strings.Contains(lines[3], `"r", "120x40"`) {
+		t.Fatalf("resize event = %q", lines[3])
+	}
+	if strings.Contains(string(plain), "secret-typed") {
+		t.Fatal("what the operator typed is in the recording")
+	}
+
+	// Recording cannot be switched on without a key.
+	f.svc.WithRecordingSealer(shellSealer{off: true})
+	err = f.svc.UpdateSettings(ctx, &models.RemoteShellSettings{Enabled: true, Consent: "silent", MaxSessionSeconds: 600, IdleTimeoutSeconds: 60, Recording: true})
+	if shellCode(err) != "recording_unavailable" {
+		t.Fatalf("UpdateSettings = %v, want recording_unavailable", err)
+	}
+	if st, _ := f.svc.Status(ctx, f.node, f.actor.UserID); st.Recorded {
+		t.Fatal("status promises a recording without a key")
+	}
+}
+
+func TestShellRecorderLimit(t *testing.T) {
+	now := time.Now()
+	r := newShellRecorder("t", 80, 24, now)
+	r.limit = 400
+	for i := 0; i < 20; i++ {
+		r.output(now.Add(time.Duration(i)*time.Second), []byte(strings.Repeat("x", 50)))
+	}
+	data, truncated, some := r.result()
+	if !truncated || !some || !strings.Contains(string(data), "the recording ends here") {
+		t.Fatalf("truncated = %v some = %v\n%s", truncated, some, data)
+	}
+	if len(data) > 600 {
+		t.Fatalf("the recording grew to %d bytes past its limit", len(data))
 	}
 }

@@ -28,6 +28,16 @@ export interface RemoteShellRequest {
   decided_at?: string;
   /** Until when an approved request can be used to connect. */
   grant_until?: string;
+  /** The approval of a second administrator: absent when none is required. */
+  admin_state?: "pending" | "approved" | "denied" | "";
+  admin_approver?: string;
+  admin_note?: string;
+  admin_decided_at?: string;
+}
+
+/** Whether a request still waits for a second administrator. */
+export function awaitsAdministrator(r?: RemoteShellRequest | null): boolean {
+  return !!r && r.state === "pending" && r.admin_state === "pending";
 }
 
 /** Whether a request allows a connection now. */
@@ -50,6 +60,9 @@ export interface RemoteShellSession {
   shell?: string;
   bytes_in: number;
   bytes_out: number;
+  /** The terminal output was being kept, and a recording can be played. */
+  recorded?: boolean;
+  has_recording?: boolean;
   created_at: string;
   started_at?: string;
   ended_at?: string;
@@ -63,8 +76,12 @@ export interface RemoteShellStatus {
   consent: RemoteShellConsent;
   max_session_seconds: number;
   idle_timeout_seconds: number;
-  /** The mode asks a user of the node; a request has to be approved first. */
+  /** A request has to be approved first: by a user of the node, a second administrator, or both. */
   needs_approval?: boolean;
+  /** A second administrator has to approve every request. */
+  four_eyes?: boolean;
+  /** The terminal output of a session is recorded. */
+  recorded?: boolean;
   /** The caller's latest request for the node. */
   request?: RemoteShellRequest;
   /** When the caller may ask again after a denial. */
@@ -89,6 +106,13 @@ export interface RemoteShellSettings {
   grant_window_seconds: number;
   /** Node groups with a mode of their own; the most restrictive applies. */
   group_consent: RemoteShellGroupConsent[];
+  /** A second administrator has to approve every access request. */
+  four_eyes: boolean;
+  /** Keep the terminal output of every session, encrypted. */
+  recording: boolean;
+  recording_retention_days: number;
+  /** The server has a key to encrypt recordings with. Read-only. */
+  recording_available?: boolean;
   /** The server configuration switches the feature off. Read-only. */
   disabled_by_config?: boolean;
 }
@@ -164,6 +188,81 @@ export function fetchMyRemoteShellRequests(): Promise<{ requests: RemoteShellReq
   return request("/api/v1/remote-shell/requests", { headers: authHeaders() });
 }
 
+/** The fleet view: open and recent sessions and requests. */
+export interface RemoteShellOverview {
+  sessions: RemoteShellSession[];
+  requests: RemoteShellRequest[];
+  can_approve: boolean;
+  can_terminate: boolean;
+}
+
+export function fetchRemoteShellOverview(): Promise<RemoteShellOverview> {
+  return request("/api/v1/remote-shell/overview", { headers: authHeaders() });
+}
+
+/** A second administrator approves or denies another operator's request. */
+export function decideRemoteShellRequest(requestId: string, approve: boolean, note: string): Promise<RemoteShellRequest> {
+  return request(`/api/v1/remote-shell/requests/${encodeURIComponent(requestId)}/decision`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ approve, note }),
+  });
+}
+
+/** Ends another operator's running session. */
+export function terminateRemoteShell(sessionId: string): Promise<{ terminated: boolean }> {
+  return request(`/api/v1/remote-shell/sessions/${encodeURIComponent(sessionId)}/terminate`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+}
+
+/** One event of a recording: seconds since the start, kind, data. */
+export type RecordingEvent = [number, "o" | "r", string];
+
+export interface RemoteShellRecording {
+  width: number;
+  height: number;
+  events: RecordingEvent[];
+}
+
+/** Parses a recording in the asciicast v2 format. */
+export function parseRecording(text: string): RemoteShellRecording {
+  const lines = text.split("\n").filter((l) => l.trim() !== "");
+  const header = JSON.parse(lines[0] ?? "{}") as { width?: number; height?: number };
+  const events: RecordingEvent[] = [];
+  for (const line of lines.slice(1)) {
+    try {
+      const ev = JSON.parse(line) as unknown;
+      if (Array.isArray(ev) && typeof ev[0] === "number" && (ev[1] === "o" || ev[1] === "r") && typeof ev[2] === "string") {
+        events.push([ev[0], ev[1], ev[2]]);
+      }
+    } catch {
+      /* a damaged line is skipped */
+    }
+  }
+  return { width: header.width || 80, height: header.height || 24, events };
+}
+
+/** Fetches the recorded terminal output of a session. Every read is audit-logged. */
+export async function fetchRemoteShellRecording(sessionId: string): Promise<RemoteShellRecording> {
+  const res = await fetch(`/api/v1/remote-shell/sessions/${encodeURIComponent(sessionId)}/recording`, {
+    credentials: "same-origin",
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const b = await res.json();
+      if (b.error) detail = b.error;
+    } catch {
+      /* not JSON */
+    }
+    throw new RemoteShellApiError(detail, "");
+  }
+  return parseRecording(await res.text());
+}
+
 /** The WebSocket address of a session's terminal. */
 export function remoteShellAttachUrl(sessionId: string): string {
   const scheme = window.location.protocol === "http:" ? "ws" : "wss";
@@ -195,6 +294,7 @@ const END_REASONS: Record<string, string> = {
   idle_timeout: "Closed after no input",
   max_duration: "The maximum session length was reached",
   revoked: "Ended: no longer allowed",
+  terminated: "Ended by an administrator",
   agent_disconnected: "The connection to the node was lost",
   server_disconnected: "The connection to the node was lost",
   agent_timeout: "The node did not answer",

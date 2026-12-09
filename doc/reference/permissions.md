@@ -111,7 +111,8 @@ hold yourself.
 | Permission | Allows |
 |---|---|
 | `remote_shell:connect` | Open a terminal as root on a node from the **Shell** tab of the node page, and see your own sessions. Opening one also requires re-authentication and a stated reason, and is audit-logged (`remote_shell.requested`, `remote_shell.started`, `remote_shell.ended`). The feature is off until it is switched on under **Settings -> Remote Access**. Can be delegated per node group; the grant has to cover every group of the node. |
-| `remote_shell:audit` | See the remote shell sessions of every operator in the **Recent sessions** list of a node. Can be delegated per node group. |
+| `remote_shell:audit` | See the remote shell sessions of every operator in the **Recent sessions** list of a node and on the **Remote Access** page, end a running session (`remote_shell.terminated`) and play session recordings (`remote_shell.recording_viewed`). Can be delegated per node group. |
+| `remote_shell:approve` | Approve or deny the remote shell access requests of other operators when **Settings -> Remote Access** requires a second administrator. Nobody can decide on their own request. Can be delegated per node group; the grant has to cover every group of the node. |
 
 ### Mandatory access control
 
@@ -205,6 +206,7 @@ together with the report tables; a community server has neither.
 | `updates:operate` | Y | | | | | |
 | `remote_shell:connect` | Y | | | | | |
 | `remote_shell:audit` | Y | | | | | |
+| `remote_shell:approve` | Y | | | | | |
 
 Built-in roles cannot be modified or deleted. To grant a different
 combination, create a custom role. Because `policy:release` is not

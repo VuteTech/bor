@@ -146,6 +146,69 @@ Other details:
     closes that gap, because the authentication dialog cannot be answered
     by another program.
 
+## Approval by a second administrator
+
+With **Another administrator has to approve every access request**
+switched on under **Settings -> Remote Access**, no operator opens a
+terminal alone, whatever the mode:
+
+1. The operator files a request with a reason on the Shell tab.
+2. A holder of `remote_shell:approve` approves or denies it under
+   **Remote Access** in the sidebar, optionally with a note. The number
+   beside that entry counts the requests that wait. Nobody can decide on
+   their own request, and the permission has to cover every group of the
+   node.
+3. In the modes that ask the user of the node, the request is shown on
+   the node only now, and the user answers it as described above. In the
+   other modes the operator can connect from the moment of the approval,
+   for as long as **An approval can be used for** says.
+
+A request nobody decided on expires like any other.
+
+## The Remote Access page
+
+**Remote Access** in the sidebar is the view across the fleet, for
+holders of `remote_shell:audit` or `remote_shell:approve`:
+
+- **Requests waiting for an administrator**, with **Approve** and
+  **Deny**.
+- **Open sessions**: who is connected to which node, why, and whether
+  the session is recorded. **End session** closes the terminal of
+  another operator at once; the operator sees "Ended by an
+  administrator".
+- **Requests** and **Sessions of the last week**, with
+  **Play recording** where a recording exists.
+
+You see the nodes your permission covers.
+
+## Session recording
+
+Recording is off by default. With **Keep what the terminal shows in
+every session** switched on:
+
+- The server keeps the **output** of the terminal with its timing. What
+  the operator types is not kept, so a password typed at a prompt that
+  does not echo is not in the recording. Text the operator typed that
+  the terminal echoed is.
+- The user of the node is told: the request and the notice on the node
+  say "What the terminal shows is recorded."
+- Recordings are encrypted with the server's escrow key-encryption key
+  (see [Server configuration](../configuration/server.md)); without that
+  key recording cannot be switched on. A recording is limited to 16 MiB;
+  a session that prints more keeps running and its recording ends with a
+  note.
+- Holders of `remote_shell:audit` play a recording from the Remote
+  Access page or the **Recent sessions** list of the node. Each playback
+  is audit-logged.
+- Recordings are deleted after **Keep recordings for** (90 days by
+  default). The session's entry in the audit log stays.
+
+!!! warning "Check before you switch it on"
+    A recording of a terminal on somebody's workstation can hold personal
+    data. Whether you may record, for how long and who may watch is a
+    matter of data protection law and, in many countries, of an agreement
+    with employee representatives.
+
 ## What is recorded
 
 Every session is written to the [audit log](audit-log.md) with the
@@ -161,7 +224,11 @@ operator, the node, the reason and the mode:
 | `remote_shell.access_expired` | Nobody answered within the request lifetime. |
 | `remote_shell.requested` | An operator asked for a session. |
 | `remote_shell.started` | The node started the shell. |
-| `remote_shell.ended` | The session ended, with the cause, its length and the number of bytes in each direction. |
+| `remote_shell.ended` | The session ended, with the cause, its length, the number of bytes in each direction and whether a recording was stored. |
+| `remote_shell.access_admin_approved` | A second administrator approved a request. |
+| `remote_shell.access_admin_denied` | A second administrator denied a request. |
+| `remote_shell.terminated` | An administrator ended another operator's session. |
+| `remote_shell.recording_viewed` | Somebody played the recording of a session. |
 
 A session that never started is recorded as `requested` followed by
 `ended` with the cause (for example, the node refused it).
@@ -175,7 +242,8 @@ operator's name and the reason, to its own log on the node
 (`journalctl -u bor-agent`), where the owner of the machine can read it.
 
 **What is typed and shown in the terminal is not recorded**, neither by
-the server nor by the agent.
+the server nor by the agent, unless [session recording](#session-recording)
+is switched on; then the server keeps what the terminal showed.
 
 ## Switches
 
@@ -193,9 +261,10 @@ on its own:
 | Permission | Allows |
 |---|---|
 | `remote_shell:connect` | Open a terminal on a node and see your own sessions. |
-| `remote_shell:audit` | See the sessions of every operator in the **Recent sessions** list. |
+| `remote_shell:audit` | See the sessions of every operator in the **Recent sessions** list and on the Remote Access page, end a running session, and play recordings. |
+| `remote_shell:approve` | Approve or deny the access requests of other operators when a second administrator is required. |
 
-Both can be granted for chosen node groups. To open a terminal on a node,
+All three can be granted for chosen node groups. To open a terminal on a node,
 the permission has to cover **every** group the node is in.
 
 ## How the shell runs on the node

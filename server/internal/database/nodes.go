@@ -304,6 +304,9 @@ func buildNodeFilter(req *models.NodeListRequest) (where string, args []interfac
 	if cond := nodeUpdatesCondition(req.Updates); cond != "" {
 		conds = append(conds, cond)
 	}
+	if cond := nodeRemoteShellCondition(req.RemoteShell); cond != "" {
+		conds = append(conds, cond)
+	}
 	if req.Group == "none" {
 		// Nodes not a member of any group (unassigned).
 		conds = append(conds, "NOT EXISTS (SELECT 1 FROM node_group_members ngm WHERE ngm.node_id = n.id)")
@@ -339,6 +342,22 @@ func buildNodeFilter(req *models.NodeListRequest) (where string, args []interfac
 // nodeUpdatesCondition returns the condition of a Software updates filter
 // value, or "" for a value it does not know. The values are fixed, never
 // request input.
+// nodeRemoteShellCondition maps the remote shell filter to SQL over what
+// the agents reported about their own configuration. An unknown value
+// filters nothing.
+func nodeRemoteShellCondition(value string) string {
+	const fact = "SELECT 1 FROM node_facts rs WHERE rs.node_id = n.id AND rs.kind = 'remote_shell'"
+	switch value {
+	case "disabled":
+		return "EXISTS (" + fact + " AND COALESCE((rs.data->>'enabled')::boolean, FALSE) = FALSE)"
+	case "enabled":
+		return "EXISTS (" + fact + " AND COALESCE((rs.data->>'enabled')::boolean, FALSE))"
+	case "not-reported":
+		return "NOT EXISTS (" + fact + ")"
+	}
+	return ""
+}
+
 func nodeUpdatesCondition(value string) string {
 	switch value {
 	case "security":

@@ -22,12 +22,15 @@ const until = (iso?: string): string =>
 
 /** One line about a request for the menu. */
 export const requestSummary = (r: RemoteShellRequest): string => {
-  if (requestUsable(r)) return `Approved by ${r.approver || "the user"}, usable until ${until(r.grant_until)}`;
+  if (requestUsable(r)) {
+    return `Approved by ${r.approver || r.admin_approver || "the user"}, usable until ${until(r.grant_until)}`;
+  }
   switch (r.state) {
     case "pending":
+      if (r.admin_state === "pending") return "Waiting for another administrator";
       return r.waiting === "shown" ? `Shown to ${r.waiting_user || "a user"}, no answer yet` : "Waiting for a user of the node";
     case "denied":
-      return `Denied by ${r.approver || "a user of the node"}`;
+      return r.admin_state === "denied" ? `Denied by administrator ${r.admin_approver}` : `Denied by ${r.approver || "a user of the node"}`;
     case "withdrawn":
       return `Approval withdrawn by ${r.approver || "the user"}`;
     case "expired":

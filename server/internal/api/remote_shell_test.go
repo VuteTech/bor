@@ -18,6 +18,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/VuteTech/Bor/server/internal/authz"
+	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/services"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
@@ -98,6 +99,23 @@ func (s *shellTestStore) GroupConsent(context.Context) ([]models.RemoteShellGrou
 func (s *shellTestStore) SetGroupConsent(context.Context, []models.RemoteShellGroupConsent) error {
 	return nil
 }
+
+func (s *shellTestStore) DecideAdmin(context.Context, string, string, string, string) (bool, error) {
+	return false, nil
+}
+func (s *shellTestStore) RecentSessions(context.Context, time.Time, int) ([]*models.RemoteShellSession, error) {
+	return nil, nil
+}
+func (s *shellTestStore) RecentRequests(context.Context, time.Time, int) ([]*models.RemoteShellRequest, error) {
+	return nil, nil
+}
+func (s *shellTestStore) SaveRecording(context.Context, string, *database.RemoteShellRecording) error {
+	return nil
+}
+func (s *shellTestStore) GetRecording(context.Context, string) (*database.RemoteShellRecording, error) {
+	return nil, nil
+}
+func (s *shellTestStore) PurgeRecordings(context.Context, time.Time) (int64, error) { return 0, nil }
 
 type shellTestSettings map[string]string
 

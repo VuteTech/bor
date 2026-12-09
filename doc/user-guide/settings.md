@@ -84,6 +84,9 @@ terminal on the **Shell** tab of a node page.
 | **End a session without input after** | 15 minutes | A session in which nothing is typed for this long is ended. |
 | **An unanswered request waits for** | 24 hours | In the modes that ask the user: how long a request waits for a user of the node to answer. 1 hour to 7 days. |
 | **An approval can be used for** | 240 minutes | How long the operator may connect after the user allowed a request. 5 minutes to 24 hours. The user can withdraw the approval earlier. |
+| **Second administrator** | off | Another administrator, a holder of `remote_shell:approve`, has to approve every access request. See [Approval by a second administrator](remote-shell.md#approval-by-a-second-administrator). |
+| **Session recording** | off | Keep what the terminal shows in every session, encrypted. Needs the escrow key-encryption key. See [Session recording](remote-shell.md#session-recording). |
+| **Keep recordings for** | 90 days | After this time a recording is deleted. 1 day to 10 years. |
 | **Node groups with another mode** | none | Node groups that use another mode than the one above, for example nothing shown on kiosks. A node in several of these groups gets the most restrictive of their modes. |
 
 A node can refuse sessions, demand a stricter mode or set a shorter

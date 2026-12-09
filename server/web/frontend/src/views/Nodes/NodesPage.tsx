@@ -69,7 +69,7 @@ import { fetchNodeGroups, NodeGroup } from "../../apiClient/nodeGroupsApi";
 import { ChangeGroupsModal } from "./ChangeGroupsModal";
 import { NodeStatusLabel, lastSeenDisplay, macDisplay, osDisplay, timeAgo } from "./nodeDisplay";
 import { macLsmLabel } from "../../apiClient/macApi";
-import { NODE_UPDATES_FILTERS } from "../../apiClient/nodesApi";
+import { NODE_REMOTE_SHELL_FILTERS, NODE_UPDATES_FILTERS } from "../../apiClient/nodesApi";
 import { downloadUpdatesExport } from "../../apiClient/updatesApi";
 import { fetchMyRemoteShellRequests, requestUsable } from "../../apiClient/remoteShellApi";
 import { hasPermission } from "../../apiClient/permissions";
@@ -100,6 +100,7 @@ const updatesCell = (node: Node): React.ReactNode => {
   return <span style={{ display: "inline-flex", gap: "0.25rem", flexWrap: "wrap" }}>{parts}</span>;
 };
 
+const remoteShellFilterLabel = (v: string): string => NODE_REMOTE_SHELL_FILTERS.find((f) => f.value === v)?.label ?? v;
 const updatesFilterLabel = (v: string): string => NODE_UPDATES_FILTERS.find((f) => f.value === v)?.label ?? v;
 
 type SortField = "last_seen" | "name";
@@ -138,6 +139,10 @@ export const NodesPage: React.FC = () => {
     return u && NODE_UPDATES_FILTERS.some((f) => f.value === u) ? u : "All";
   });
   const [agentVersionFilter, setAgentVersionFilter] = useState<string>("All");
+  const [remoteShellFilter, setRemoteShellFilter] = useState<string>(() => {
+    const v = searchParams.get("remote_shell");
+    return v && NODE_REMOTE_SHELL_FILTERS.some((f) => f.value === v) ? v : "All";
+  });
 
   // Sort
   const [sortField, setSortField] = useState<SortField>("last_seen");
@@ -203,12 +208,13 @@ export const NodesPage: React.FC = () => {
       desktop: desktopFilter !== "All" ? desktopFilter : undefined,
       lsm: lsmFilter !== "All" ? lsmFilter : undefined,
       updates: updatesFilter !== "All" ? updatesFilter : undefined,
+      remote_shell: remoteShellFilter !== "All" ? remoteShellFilter : undefined,
       agent_version: agentVersionFilter !== "All" ? agentVersionFilter : undefined,
       group: groupFilter !== "All" ? groupFilter : undefined,
       sort_field: sortField,
       sort_order: sortDirection,
     }),
-    [appliedSearch, statusFilter, osFilter, desktopFilter, lsmFilter, updatesFilter, agentVersionFilter, groupFilter, sortField, sortDirection],
+    [appliedSearch, statusFilter, osFilter, desktopFilter, lsmFilter, updatesFilter, remoteShellFilter, agentVersionFilter, groupFilter, sortField, sortDirection],
   );
 
   /* ── Load a page of data (all filtering/sorting is server-side) ── */
@@ -238,7 +244,7 @@ export const NodesPage: React.FC = () => {
   useEffect(() => {
     setPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appliedSearch, statusFilter, osFilter, desktopFilter, lsmFilter, updatesFilter, agentVersionFilter, groupFilter, sortField, sortDirection]);
+  }, [appliedSearch, statusFilter, osFilter, desktopFilter, lsmFilter, updatesFilter, remoteShellFilter, agentVersionFilter, groupFilter, sortField, sortDirection]);
 
   /* ── Filter dropdown options (distinct values, fetched once) ── */
   useEffect(() => {
@@ -523,6 +529,7 @@ export const NodesPage: React.FC = () => {
   if (desktopFilter !== "All") activeFilters.push(`Desktop: ${desktopFilter}`);
   if (lsmFilter !== "All") activeFilters.push(`MAC: ${macLsmLabel(lsmFilter as "selinux" | "apparmor" | "none") || lsmFilter}`);
   if (updatesFilter !== "All") activeFilters.push(`Updates: ${updatesFilterLabel(updatesFilter)}`);
+  if (remoteShellFilter !== "All") activeFilters.push(`Remote shell: ${remoteShellFilterLabel(remoteShellFilter)}`);
   if (agentVersionFilter !== "All") activeFilters.push(`Agent: ${agentVersionFilter}`);
   if (groupFilter !== "All") activeFilters.push(`Group: ${groupLabel(groupFilter)}`);
 
@@ -561,6 +568,8 @@ export const NodesPage: React.FC = () => {
                   setOsFilter("All");
                   setDesktopFilter("All");
                   setLsmFilter("All");
+                  setUpdatesFilter("All");
+                  setRemoteShellFilter("All");
                   setAgentVersionFilter("All");
                   setGroupFilter("All");
                 }}
@@ -666,6 +675,21 @@ export const NodesPage: React.FC = () => {
                       selected={updatesFilter}
                       onSelect={setUpdatesFilter}
                       options={[{ value: "All", label: "All" }, ...NODE_UPDATES_FILTERS]}
+                    />
+                  </ToolbarFilter>
+
+                  <ToolbarFilter
+                    labels={remoteShellFilter !== "All" ? [remoteShellFilterLabel(remoteShellFilter)] : []}
+                    deleteLabel={() => setRemoteShellFilter("All")}
+                    categoryName="Remote shell"
+                  >
+                    <SearchableSelect
+                      ariaLabel="Filter by remote shell state"
+                      placeholder="Filter by remote shell"
+                      emptyValue="All"
+                      selected={remoteShellFilter}
+                      onSelect={setRemoteShellFilter}
+                      options={[{ value: "All", label: "All" }, ...NODE_REMOTE_SHELL_FILTERS]}
                     />
                   </ToolbarFilter>
 

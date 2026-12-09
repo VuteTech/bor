@@ -83,6 +83,11 @@ export interface RemoteShellStart {
    * user allow this request.
    */
   request_id: string;
+  /**
+   * The terminal output of the session is recorded on the server; the
+   * notice on the node says so.
+   */
+  recorded: boolean;
 }
 
 /**
@@ -112,6 +117,11 @@ export interface RemoteShellAccess {
     | undefined;
   /** How long the operator may connect once the user allowed it. */
   grant_window_seconds: number;
+  /**
+   * Sessions under this request are recorded on the server; the request
+   * shown to the user says so.
+   */
+  recorded: boolean;
 }
 
 export interface ReportRemoteShellDecisionRequest {

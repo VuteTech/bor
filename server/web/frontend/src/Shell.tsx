@@ -59,13 +59,14 @@ import { NodeGroupsPage } from "./views/NodeGroups";
 import { PolicyBindingsPage } from "./views/PolicyBindings";
 import { SettingsPage } from "./views/Settings";
 import { AuditLogsPage } from "./views/AuditLogs";
+import { RemoteAccessPage, PendingApprovalBadge } from "./views/RemoteAccess";
 import { CompliancePage } from "./views/Compliance";
 import { ReportsPage, ReportDetailPage, EditionNotice } from "./views/Reports";
 import { DiskEncryptionPage, PendingRevealBadge } from "./views/DiskEncryption";
 import { CryptographyPage } from "./views/Cryptography";
 import logoWhite from "./assets/logo-white.svg";
 
-type ScreenKey = "dashboard" | "policies" | "nodes" | "node-groups" | "policy-bindings" | "compliance" | "reports" | "disk-encryption" | "cryptography" | "audit-logs" | "settings";
+type ScreenKey = "dashboard" | "policies" | "nodes" | "node-groups" | "policy-bindings" | "compliance" | "reports" | "disk-encryption" | "cryptography" | "remote-access" | "audit-logs" | "settings";
 type ThemeMode = "light" | "dark" | "system";
 
 const PAGE_NAMES: Record<ScreenKey, string> = {
@@ -78,6 +79,7 @@ const PAGE_NAMES: Record<ScreenKey, string> = {
   reports:           "Reports",
   "disk-encryption": "Disk Encryption",
   cryptography:      "Quantum Readiness",
+  "remote-access":   "Remote Access",
   "audit-logs":      "Audit Logs",
   settings:          "Settings",
 };
@@ -92,6 +94,7 @@ const PAGE_SUBTITLES: Record<ScreenKey, string> = {
   reports:            "Point-in-time compliance reports: immutable evidence of what the fleet looked like when they were generated.",
   "disk-encryption":  "The fleet's LUKS volumes and escrowed recovery keys - reveal or rotate a key when a device needs recovery.",
   cryptography:       "The cryptography in use across the fleet, classified against CNSA 2.0: what is post-quantum, what is not, and where.",
+  "remote-access":    "Remote shell sessions and access requests across the fleet: approve, end, and replay.",
   "audit-logs":       "Track system changes and security events.",
   settings:           "Manage users, roles, and system configuration.",
 };
@@ -107,6 +110,7 @@ const SCREEN_PATH: Record<ScreenKey, string> = {
   reports:           "/reports",
   "disk-encryption": "/disk-encryption",
   cryptography:      "/cryptography",
+  "remote-access":   "/remote-access",
   "audit-logs":      "/audit-logs",
   settings:          "/settings",
 };
@@ -493,6 +497,8 @@ export const Shell: React.FC = () => {
             {navItem("policy-bindings", "Policy Bindings")}
           </NavGroup>
           {(hasPermission("audit_log:view") ||
+            hasPermission("remote_shell:audit") ||
+            hasPermission("remote_shell:approve") ||
             hasPermission("user:view") ||
             hasPermission("role:view") ||
             hasPermission("user_group:view") ||
@@ -500,6 +506,8 @@ export const Shell: React.FC = () => {
             hasPermission("secret:view") ||
             hasPermission("flatpak_repo:view")) && (
             <NavGroup title="System">
+              {(hasPermission("remote_shell:audit") || hasPermission("remote_shell:approve")) &&
+                navItem("remote-access", "Remote Access", <PendingApprovalBadge />)}
               {hasPermission("audit_log:view") && navItem("audit-logs", "Audit Logs")}
               {(hasPermission("user:view") || hasPermission("role:view") || hasPermission("user_group:view") ||
                 hasPermission("settings:manage") || hasPermission("flatpak_repo:view") || hasPermission("secret:view")) &&
@@ -611,6 +619,7 @@ export const Shell: React.FC = () => {
           <Route path="/reports/:id" element={hasFeature(FEATURE_COMPLIANCE_REPORTS) ? <ReportDetailPage /> : <EditionNotice />} />
           <Route path="/disk-encryption" element={<DiskEncryptionPage />} />
           <Route path="/cryptography" element={hasFeature(FEATURE_COMPLIANCE_REPORTS) ? <CryptographyPage /> : <EditionNotice />} />
+          <Route path="/remote-access" element={<RemoteAccessPage />} />
           <Route path="/audit-logs" element={<AuditLogsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           {/* Unknown paths fall back to the dashboard. */}

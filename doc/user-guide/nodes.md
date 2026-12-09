@@ -160,7 +160,10 @@ and a fresh confirmation of who you are. The tab is shown to holders of
 under **Settings -> Remote Access**. Where the mode asks the user of the
 node, you file a request on this tab and connect once that user allowed
 it; such nodes carry the label **Remote access approved** in the nodes
-list while your approval can be used. See [Remote shell](remote-shell.md).
+list while your approval can be used. The **Remote shell** filter of the
+nodes list finds the nodes that refuse the remote shell in their agent
+configuration, those that allow it, and those whose agent is too old to
+report it. See [Remote shell](remote-shell.md).
 
 ### Actions
 

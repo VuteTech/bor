@@ -159,6 +159,8 @@ type accessRequest struct {
 	window   time.Duration
 	approved bool
 	until    time.Time
+	// recorded: the server keeps the terminal output of the sessions.
+	recorded bool
 	// sessionOnly marks the stand-in of a notify-mode session.
 	sessionOnly bool
 	// endSession ends the terminal session that runs under the request;
@@ -257,6 +259,7 @@ func (c *Consent) Handle(access *pb.RemoteShellAccess) {
 	req := newAccessRequest(id, access.GetRequestedBy(), access.GetReason())
 	req.password = consent >= pb.RemoteShellConsent_REMOTE_SHELL_CONSENT_APPROVAL_PASSWORD
 	req.window = window
+	req.recorded = access.GetRecorded()
 	if ts := access.GetExpiresAt(); ts != nil {
 		req.expires = ts.AsTime()
 	}
@@ -299,6 +302,7 @@ func (c *Consent) SessionStarted(start *pb.RemoteShellStart, consent pb.RemoteSh
 		req.sessionOnly = true
 		c.requests[id] = req
 	}
+	req.recorded = start.GetRecorded()
 	req.endSession = end
 	c.mu.Unlock()
 	// Screens that show the request already switch to the session
@@ -347,11 +351,15 @@ func (c *Consent) notice(req *accessRequest) *Notice {
 	if req.reason != "" {
 		reason = " Reason: " + html.EscapeString(sentence(req.reason))
 	}
+	recorded := ""
+	if req.recorded {
+		recorded = " What the terminal shows is recorded."
+	}
 	switch {
 	case req.endSession != nil:
 		n := &Notice{
 			Summary:  "Remote support session in progress",
-			Body:     fmt.Sprintf("Administrator %s has a remote terminal open on this computer.%s", who, reason),
+			Body:     fmt.Sprintf("Administrator %s has a remote terminal open on this computer.%s%s", who, reason, recorded),
 			Actions:  []string{actionEnd, "End session"},
 			Critical: true,
 		}
@@ -368,8 +376,8 @@ func (c *Consent) notice(req *accessRequest) *Notice {
 	}
 	n := &Notice{
 		Summary: "Remote support request",
-		Body: fmt.Sprintf("Administrator %s asks to open a terminal on this computer.%s If you allow it, they may connect for the next %s.",
-			who, reason, spell(req.window)),
+		Body: fmt.Sprintf("Administrator %s asks to open a terminal on this computer.%s If you allow it, they may connect for the next %s.%s",
+			who, reason, spell(req.window), recorded),
 		Actions:  []string{actionAllow, "Allow", actionDeny, "Deny"},
 		Critical: true,
 	}
@@ -585,6 +593,9 @@ func (c *Consent) authenticate(ctx context.Context, req *accessRequest, s *Deskt
 	message := fmt.Sprintf("Administrator %s asks to open a terminal on this computer.", req.who)
 	if req.reason != "" {
 		message += " Reason: " + sentence(req.reason)
+	}
+	if req.recorded {
+		message += " What the terminal shows is recorded."
 	}
 	message += " Authenticate to allow it."
 	// The notice would sit on top of the dialog's buttons.

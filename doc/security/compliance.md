@@ -395,7 +395,13 @@ so that the customer decides this deliberately:
 - Every request, answer and session is in the audit log with the
   operator, the stated reason and the user who answered, and in the
   agent's log on the node, where the owner of the machine can read it.
-- What is typed and shown in a terminal is not recorded.
+- A second administrator can be required for every access request
+  (four-eyes principle), and an administrator can end any running
+  session.
+- What is typed and shown in a terminal is not recorded by default.
+  Session recording is a separate switch; it keeps the output only,
+  encrypted, for a set retention time, tells the user of the node, and
+  logs every playback.
 
 ## Audit logging for compliance
 

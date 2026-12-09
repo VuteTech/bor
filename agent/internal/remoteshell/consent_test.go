@@ -503,3 +503,19 @@ func TestRunWithApproval(t *testing.T) {
 	term.exit <- 0
 	waitDone(t, done)
 }
+
+func TestConsentDisclosesRecording(t *testing.T) {
+	f := newConsentFixture(t, alice)
+	f.c.Handle(&pb.RemoteShellAccess{RequestId: testRequestID, RequestedBy: "operator", Consent: approval, Recorded: true})
+	f.c.Sync()
+	p := f.desktop.prompt(t, alice.ID)
+	if !strings.Contains(p.last().Body, "What the terminal shows is recorded.") {
+		t.Fatalf("the request does not disclose the recording: %q", p.last().Body)
+	}
+	p.actions <- actionAllow
+	eventually(t, "the approval", func() bool { return f.c.Approved(testRequestID) })
+	f.c.SessionStarted(&pb.RemoteShellStart{SessionId: testID, RequestId: testRequestID, Recorded: true}, approval, func(string) {})
+	if !strings.Contains(p.last().Body, "What the terminal shows is recorded.") {
+		t.Fatalf("the session notice does not disclose the recording: %q", p.last().Body)
+	}
+}

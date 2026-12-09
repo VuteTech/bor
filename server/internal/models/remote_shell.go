@@ -36,6 +36,14 @@ const (
 	RemoteShellRequestWithdrawn = "withdrawn"
 )
 
+// States of the second-administrator approval of a request; empty where
+// none is required.
+const (
+	RemoteShellAdminPending  = "pending"
+	RemoteShellAdminApproved = "approved"
+	RemoteShellAdminDenied   = "denied"
+)
+
 // Why a pending request has no answer yet.
 const (
 	RemoteShellWaitingForUser = "waiting_for_user"
@@ -87,6 +95,16 @@ type RemoteShellSettings struct {
 	// GroupConsent are the node groups that use another mode than
 	// Consent. A node in several of them gets the most restrictive.
 	GroupConsent []RemoteShellGroupConsent `json:"group_consent"`
+	// FourEyes demands that a second administrator approves every
+	// access request before it goes any further.
+	FourEyes bool `json:"four_eyes"`
+	// Recording keeps the terminal output of every session, encrypted.
+	Recording bool `json:"recording"`
+	// RecordingRetentionDays is how long a recording is kept.
+	RecordingRetentionDays int `json:"recording_retention_days"`
+	// RecordingAvailable is false when the server has no key to encrypt
+	// recordings with. Read-only.
+	RecordingAvailable bool `json:"recording_available"`
 	// DisabledByConfig is true when the server configuration switches the
 	// feature off; the other fields then have no effect. Read-only.
 	DisabledByConfig bool `json:"disabled_by_config"`
@@ -117,6 +135,22 @@ type RemoteShellRequest struct {
 	ExpiresAt   time.Time  `json:"expires_at"`
 	DecidedAt   *time.Time `json:"decided_at,omitempty"`
 	GrantUntil  *time.Time `json:"grant_until,omitempty"`
+	// AdminState is the second-administrator approval: "" (not
+	// required), "pending", "approved" or "denied".
+	AdminState     string     `json:"admin_state,omitempty"`
+	AdminApprover  string     `json:"admin_approver,omitempty"`
+	AdminNote      string     `json:"admin_note,omitempty"`
+	AdminDecidedAt *time.Time `json:"admin_decided_at,omitempty"`
+}
+
+// RemoteShellOverview is the fleet view: what is open now and what
+// happened lately, across the nodes the caller may see.
+type RemoteShellOverview struct {
+	Sessions []*RemoteShellSession `json:"sessions"`
+	Requests []*RemoteShellRequest `json:"requests"`
+	// CanApprove and CanTerminate tell the console which buttons to show.
+	CanApprove   bool `json:"can_approve"`
+	CanTerminate bool `json:"can_terminate"`
 }
 
 // Usable reports whether the request allows a connection at now.
@@ -134,24 +168,28 @@ type RemoteShellCapability struct {
 
 // RemoteShellSession is one terminal session, from the request to its end.
 type RemoteShellSession struct {
-	ID             string     `json:"id"`
-	RequestID      string     `json:"request_id,omitempty"`
-	NodeID         string     `json:"node_id,omitempty"`
-	NodeName       string     `json:"node_name"`
-	UserID         string     `json:"user_id,omitempty"`
-	Username       string     `json:"username"`
-	Reason         string     `json:"reason"`
-	Consent        string     `json:"consent"`
-	AppliedConsent string     `json:"applied_consent,omitempty"`
-	State          string     `json:"state"`
-	EndReason      string     `json:"end_reason,omitempty"`
-	EndMessage     string     `json:"end_message,omitempty"`
-	Shell          string     `json:"shell,omitempty"`
-	BytesIn        int64      `json:"bytes_in"`
-	BytesOut       int64      `json:"bytes_out"`
-	CreatedAt      time.Time  `json:"created_at"`
-	StartedAt      *time.Time `json:"started_at,omitempty"`
-	EndedAt        *time.Time `json:"ended_at,omitempty"`
+	ID             string `json:"id"`
+	RequestID      string `json:"request_id,omitempty"`
+	NodeID         string `json:"node_id,omitempty"`
+	NodeName       string `json:"node_name"`
+	UserID         string `json:"user_id,omitempty"`
+	Username       string `json:"username"`
+	Reason         string `json:"reason"`
+	Consent        string `json:"consent"`
+	AppliedConsent string `json:"applied_consent,omitempty"`
+	State          string `json:"state"`
+	// Recorded tells that the terminal output was being kept, and
+	// HasRecording that a recording can be played.
+	Recorded     bool       `json:"recorded,omitempty"`
+	HasRecording bool       `json:"has_recording,omitempty"`
+	EndReason    string     `json:"end_reason,omitempty"`
+	EndMessage   string     `json:"end_message,omitempty"`
+	Shell        string     `json:"shell,omitempty"`
+	BytesIn      int64      `json:"bytes_in"`
+	BytesOut     int64      `json:"bytes_out"`
+	CreatedAt    time.Time  `json:"created_at"`
+	StartedAt    *time.Time `json:"started_at,omitempty"`
+	EndedAt      *time.Time `json:"ended_at,omitempty"`
 }
 
 // RemoteShellStatus tells the node page whether a terminal can be opened
@@ -168,8 +206,14 @@ type RemoteShellStatus struct {
 	Consent            string `json:"consent"`
 	MaxSessionSeconds  int    `json:"max_session_seconds"`
 	IdleTimeoutSeconds int    `json:"idle_timeout_seconds"`
-	// NeedsApproval is true when Consent asks the user of the node.
+	// NeedsApproval is true when a request has to be approved before a
+	// terminal can be opened: by the user of the node (Consent), by a
+	// second administrator (FourEyes), or both.
 	NeedsApproval bool `json:"needs_approval"`
+	// FourEyes is true when a second administrator has to approve.
+	FourEyes bool `json:"four_eyes,omitempty"`
+	// Recorded is true when the terminal output of a session is kept.
+	Recorded bool `json:"recorded,omitempty"`
 	// Request is the caller's latest access request for the node, when
 	// NeedsApproval; it tells the tab what to show.
 	Request *RemoteShellRequest `json:"request,omitempty"`

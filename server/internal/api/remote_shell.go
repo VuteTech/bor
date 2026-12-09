@@ -74,6 +74,8 @@ func remoteShellError(w http.ResponseWriter, err error, op string) {
 		status = http.StatusServiceUnavailable
 	case "not_found":
 		status = http.StatusNotFound
+	case "own_request":
+		status = http.StatusForbidden
 	}
 	remoteShellJSON(w, status, map[string]string{"error": refusal.Message, "code": refusal.Code})
 }
@@ -227,6 +229,171 @@ func (h *RemoteShellHandler) MyRequests(w http.ResponseWriter, r *http.Request) 
 	remoteShellJSON(w, http.StatusOK, map[string]any{"requests": list})
 }
 
+// covers reports whether the caller holds remote_shell:<action> for
+// every group of a node. A node that no longer exists is covered only by
+// a grant for the whole fleet.
+func (h *RemoteShellHandler) covers(r *http.Request, action, nodeID string, cache map[string][]string) bool {
+	scope := requestGrants(r).Scope("remote_shell", action)
+	if scope.IsEmpty() {
+		return false
+	}
+	if scope.IsGlobal() {
+		return true
+	}
+	if nodeID == "" {
+		return false
+	}
+	groups, known := cache[nodeID]
+	if !known {
+		if node, err := h.nodes.GetNode(r.Context(), nodeID); err == nil && node != nil {
+			groups = node.NodeGroupIDs
+		} else {
+			groups = nil
+		}
+		cache[nodeID] = groups
+	}
+	return groups != nil && scope.AllowsAll(groups)
+}
+
+// Overview handles GET /api/v1/remote-shell/overview: the sessions and
+// requests of the fleet, for holders of remote_shell:audit (everything on
+// the nodes they cover) and of remote_shell:approve (the requests that
+// wait for a second administrator).
+func (h *RemoteShellHandler) Overview(w http.ResponseWriter, r *http.Request) {
+	grants := requestGrants(r)
+	audit, approve := grants.Scope("remote_shell", "audit"), grants.Scope("remote_shell", "approve")
+	if audit.IsEmpty() && approve.IsEmpty() {
+		writeJSONError(w, http.StatusForbidden, "insufficient permissions")
+		return
+	}
+	all, err := h.svc.Overview(r.Context())
+	if err != nil {
+		remoteShellError(w, err, "overview")
+		return
+	}
+	cache := map[string][]string{}
+	out := &models.RemoteShellOverview{
+		Sessions: []*models.RemoteShellSession{}, Requests: []*models.RemoteShellRequest{},
+		CanApprove: !approve.IsEmpty(), CanTerminate: !audit.IsEmpty(),
+	}
+	for _, session := range all.Sessions {
+		if h.covers(r, "audit", session.NodeID, cache) {
+			out.Sessions = append(out.Sessions, session)
+		}
+	}
+	for _, req := range all.Requests {
+		waits := req.State == models.RemoteShellRequestPending && req.AdminState == models.RemoteShellAdminPending
+		if h.covers(r, "audit", req.NodeID, cache) || (waits && h.covers(r, "approve", req.NodeID, cache)) {
+			out.Requests = append(out.Requests, req)
+		}
+	}
+	remoteShellJSON(w, http.StatusOK, out)
+}
+
+type remoteShellDecisionBody struct {
+	Approve bool   `json:"approve"`
+	Note    string `json:"note"`
+}
+
+// AdminDecision handles POST /api/v1/remote-shell/requests/{rid}/decision:
+// a second administrator approves or denies another operator's request.
+func (h *RemoteShellHandler) AdminDecision(w http.ResponseWriter, r *http.Request) {
+	claims := GetUserFromContext(r.Context())
+	if claims == nil {
+		writeJSONError(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	req, err := h.svc.GetRequest(r.Context(), r.PathValue("rid"))
+	if err != nil {
+		remoteShellError(w, err, "decision")
+		return
+	}
+	if req == nil {
+		writeJSONError(w, http.StatusNotFound, "request not found")
+		return
+	}
+	if !h.covers(r, "approve", req.NodeID, map[string][]string{}) {
+		denyOutOfScope(w, r, "remote_shell", "approve", req.NodeID)
+		return
+	}
+	var body remoteShellDecisionBody
+	if derr := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); derr != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	decided, err := h.svc.AdminDecision(r.Context(), req.ID, h.actor(r, claims), body.Approve, body.Note)
+	if err != nil {
+		remoteShellError(w, err, "decision")
+		return
+	}
+	remoteShellJSON(w, http.StatusOK, decided)
+}
+
+// auditedSession loads a session the caller may audit.
+func (h *RemoteShellHandler) auditedSession(w http.ResponseWriter, r *http.Request) (*models.RemoteShellSession, bool) {
+	session, err := h.svc.Session(r.Context(), r.PathValue("sid"))
+	if err != nil {
+		remoteShellError(w, err, "session")
+		return nil, false
+	}
+	if session == nil {
+		writeJSONError(w, http.StatusNotFound, "session not found")
+		return nil, false
+	}
+	if !h.covers(r, "audit", session.NodeID, map[string][]string{}) {
+		denyOutOfScope(w, r, "remote_shell", "audit", session.NodeID)
+		return nil, false
+	}
+	return session, true
+}
+
+// Terminate handles POST /api/v1/remote-shell/sessions/{sid}/terminate:
+// an administrator ends another operator's running session.
+func (h *RemoteShellHandler) Terminate(w http.ResponseWriter, r *http.Request) {
+	claims := GetUserFromContext(r.Context())
+	if claims == nil {
+		writeJSONError(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	session, ok := h.auditedSession(w, r)
+	if !ok {
+		return
+	}
+	if err := h.svc.Terminate(r.Context(), session.ID, h.actor(r, claims)); err != nil {
+		remoteShellError(w, err, "terminate")
+		return
+	}
+	remoteShellJSON(w, http.StatusOK, map[string]bool{"terminated": true})
+}
+
+// Recording handles GET /api/v1/remote-shell/sessions/{sid}/recording:
+// the recorded terminal output of a session in the asciicast v2 format.
+// Every read is written to the audit log.
+func (h *RemoteShellHandler) Recording(w http.ResponseWriter, r *http.Request) {
+	claims := GetUserFromContext(r.Context())
+	if claims == nil {
+		writeJSONError(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	session, ok := h.auditedSession(w, r)
+	if !ok {
+		return
+	}
+	data, err := h.svc.Recording(r.Context(), session, h.actor(r, claims))
+	if err != nil {
+		remoteShellError(w, err, "recording")
+		return
+	}
+	w.Header().Set("Content-Type", "application/x-asciicast")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Disposition", `attachment; filename="session.cast"`)
+	w.WriteHeader(http.StatusOK)
+	// Terminal output is not markup here: it is served as a download of a
+	// non-HTML type that browsers may not sniff.
+	_, _ = w.Write(data) //nolint:gosec // G705: see above
+}
+
 // History handles GET /api/v1/nodes/{id}/remote-shell/sessions: the
 // node's latest sessions. Callers without remote_shell:audit for the
 // node see their own sessions only.
@@ -264,7 +431,7 @@ func (h *RemoteShellHandler) Settings(w http.ResponseWriter, r *http.Request) {
 		remoteShellJSON(w, http.StatusOK, settings)
 	case http.MethodPut:
 		var in models.RemoteShellSettings
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&in); err != nil {
 			writeJSONError(w, http.StatusBadRequest, "invalid request body")
 			return
 		}

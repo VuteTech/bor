@@ -46,6 +46,9 @@ message RemoteShellStart {
   // the user's approval. The agent starts the session only if it saw the
   // user allow this request.
   string request_id = 9;
+  // The terminal output of the session is recorded on the server; the
+  // notice on the node says so.
+  bool recorded = 10;
 }
 
 // RemoteShellAccess is the server-to-agent command carried by a
@@ -69,6 +72,9 @@ message RemoteShellAccess {
   google.protobuf.Timestamp expires_at = 6;
   // How long the operator may connect once the user allowed it.
   int32 grant_window_seconds = 7;
+  // Sessions under this request are recorded on the server; the request
+  // shown to the user says so.
+  bool recorded = 8;
 }
 
 // RemoteShellDecision is what an agent reports about an access request.

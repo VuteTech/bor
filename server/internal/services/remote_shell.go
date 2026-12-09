@@ -18,6 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -56,12 +57,15 @@ const (
 
 // Setting keys in agent_settings.
 const (
-	remoteShellKeyEnabled = "remote_shell.enabled"
-	remoteShellKeyConsent = "remote_shell.consent"
-	remoteShellKeyMax     = "remote_shell.max_session_seconds"
-	remoteShellKeyIdle    = "remote_shell.idle_timeout_seconds"
-	remoteShellKeyRequest = "remote_shell.request_lifetime_seconds"
-	remoteShellKeyGrant   = "remote_shell.grant_window_seconds"
+	remoteShellKeyEnabled   = "remote_shell.enabled"
+	remoteShellKeyConsent   = "remote_shell.consent"
+	remoteShellKeyMax       = "remote_shell.max_session_seconds"
+	remoteShellKeyIdle      = "remote_shell.idle_timeout_seconds"
+	remoteShellKeyRequest   = "remote_shell.request_lifetime_seconds"
+	remoteShellKeyGrant     = "remote_shell.grant_window_seconds"
+	remoteShellKeyFourEyes  = "remote_shell.four_eyes"
+	remoteShellKeyRecording = "remote_shell.recording"
+	remoteShellKeyRetention = "remote_shell.recording_retention_days"
 )
 
 // RemoteShellError is a refusal with a machine-readable code the console
@@ -96,6 +100,13 @@ type RemoteShellStore interface {
 	LatestRequest(ctx context.Context, nodeID, userID string) (*models.RemoteShellRequest, error)
 	RequestsOfUser(ctx context.Context, userID string, since time.Time) ([]*models.RemoteShellRequest, error)
 	LapsedRequests(ctx context.Context, now time.Time) ([]*models.RemoteShellRequest, error)
+
+	DecideAdmin(ctx context.Context, id, adminState, approver, note string) (bool, error)
+	RecentSessions(ctx context.Context, since time.Time, limit int) ([]*models.RemoteShellSession, error)
+	RecentRequests(ctx context.Context, since time.Time, limit int) ([]*models.RemoteShellRequest, error)
+	SaveRecording(ctx context.Context, sessionID string, rec *database.RemoteShellRecording) error
+	GetRecording(ctx context.Context, sessionID string) (*database.RemoteShellRecording, error)
+	PurgeRecordings(ctx context.Context, before time.Time) (int64, error)
 
 	GroupConsent(ctx context.Context) ([]models.RemoteShellGroupConsent, error)
 	SetGroupConsent(ctx context.Context, list []models.RemoteShellGroupConsent) error
@@ -144,6 +155,9 @@ type RemoteShellService struct {
 	disabledByConfig bool
 	// access re-checks an operator's permission while a session runs.
 	access func(ctx context.Context, userID string, nodeGroupIDs []string) bool
+	// sealer encrypts recordings; nil or unconfigured switches recording
+	// off.
+	sealer RecordingSealer
 
 	startTimeout  time.Duration
 	attachTimeout time.Duration
@@ -182,6 +196,17 @@ func (s *RemoteShellService) WithAccessCheck(check func(ctx context.Context, use
 	return s
 }
 
+// WithRecordingSealer sets the key recordings are encrypted with.
+// Without one, recording cannot be switched on.
+func (s *RemoteShellService) WithRecordingSealer(sealer RecordingSealer) *RemoteShellService {
+	s.sealer = sealer
+	return s
+}
+
+func (s *RemoteShellService) canRecord() bool {
+	return s.sealer != nil && s.sealer.Configured()
+}
+
 // DisabledByConfig reports whether the server configuration switches the
 // feature off.
 func (s *RemoteShellService) DisabledByConfig() bool { return s.disabledByConfig }
@@ -196,6 +221,8 @@ func (s *RemoteShellService) Settings(ctx context.Context) (*models.RemoteShellS
 		IdleTimeoutSeconds:     900,
 		RequestLifetimeSeconds: 86400,
 		GrantWindowSeconds:     14400,
+		RecordingRetentionDays: 90,
+		RecordingAvailable:     s.canRecord(),
 		DisabledByConfig:       s.disabledByConfig,
 	}
 	enabled, err := s.settings.Get(ctx, remoteShellKeyEnabled)
@@ -213,6 +240,7 @@ func (s *RemoteShellService) Settings(ctx context.Context) (*models.RemoteShellS
 	for key, dest := range map[string]*int{
 		remoteShellKeyMax: &out.MaxSessionSeconds, remoteShellKeyIdle: &out.IdleTimeoutSeconds,
 		remoteShellKeyRequest: &out.RequestLifetimeSeconds, remoteShellKeyGrant: &out.GrantWindowSeconds,
+		remoteShellKeyRetention: &out.RecordingRetentionDays,
 	} {
 		raw, gerr := s.settings.Get(ctx, key)
 		if gerr != nil {
@@ -222,6 +250,15 @@ func (s *RemoteShellService) Settings(ctx context.Context) (*models.RemoteShellS
 			*dest = n
 		}
 	}
+	for key, dest := range map[string]*bool{remoteShellKeyFourEyes: &out.FourEyes, remoteShellKeyRecording: &out.Recording} {
+		raw, gerr := s.settings.Get(ctx, key)
+		if gerr != nil {
+			return nil, gerr
+		}
+		*dest = raw == "true"
+	}
+	// A recording that cannot be encrypted is not made.
+	out.Recording = out.Recording && out.RecordingAvailable
 	if out.GroupConsent, err = s.store.GroupConsent(ctx); err != nil {
 		return nil, err
 	}
@@ -261,6 +298,15 @@ func (s *RemoteShellService) UpdateSettings(ctx context.Context, in *models.Remo
 	if in.GrantWindowSeconds < 300 || in.GrantWindowSeconds > 86400 {
 		return shellError("invalid", "an approval must be usable for between 5 minutes and 24 hours")
 	}
+	if in.RecordingRetentionDays == 0 {
+		in.RecordingRetentionDays = current.RecordingRetentionDays
+	}
+	if in.RecordingRetentionDays < 1 || in.RecordingRetentionDays > 3650 {
+		return shellError("invalid", "recordings must be kept between 1 day and 10 years")
+	}
+	if in.Recording && !s.canRecord() {
+		return shellError("recording_unavailable", "session recording needs the escrow key-encryption key (escrow_kek_file), which this server does not have")
+	}
 	seen := map[string]bool{}
 	for _, gc := range in.GroupConsent {
 		if gc.NodeGroupID == "" || seen[gc.NodeGroupID] || models.RemoteShellConsentRank(gc.Consent) == 0 {
@@ -269,12 +315,15 @@ func (s *RemoteShellService) UpdateSettings(ctx context.Context, in *models.Remo
 		seen[gc.NodeGroupID] = true
 	}
 	values := map[string]string{
-		remoteShellKeyEnabled: strconv.FormatBool(in.Enabled),
-		remoteShellKeyConsent: in.Consent,
-		remoteShellKeyMax:     strconv.Itoa(in.MaxSessionSeconds),
-		remoteShellKeyIdle:    strconv.Itoa(in.IdleTimeoutSeconds),
-		remoteShellKeyRequest: strconv.Itoa(in.RequestLifetimeSeconds),
-		remoteShellKeyGrant:   strconv.Itoa(in.GrantWindowSeconds),
+		remoteShellKeyEnabled:   strconv.FormatBool(in.Enabled),
+		remoteShellKeyConsent:   in.Consent,
+		remoteShellKeyMax:       strconv.Itoa(in.MaxSessionSeconds),
+		remoteShellKeyIdle:      strconv.Itoa(in.IdleTimeoutSeconds),
+		remoteShellKeyRequest:   strconv.Itoa(in.RequestLifetimeSeconds),
+		remoteShellKeyGrant:     strconv.Itoa(in.GrantWindowSeconds),
+		remoteShellKeyFourEyes:  strconv.FormatBool(in.FourEyes),
+		remoteShellKeyRecording: strconv.FormatBool(in.Recording),
+		remoteShellKeyRetention: strconv.Itoa(in.RecordingRetentionDays),
 	}
 	for key, value := range values {
 		if err := s.settings.Set(ctx, key, value); err != nil {
@@ -324,6 +373,8 @@ func (s *RemoteShellService) Status(ctx context.Context, node *models.Node, user
 		Consent:            consentFor(settings, node),
 		MaxSessionSeconds:  settings.MaxSessionSeconds,
 		IdleTimeoutSeconds: settings.IdleTimeoutSeconds,
+		FourEyes:           settings.FourEyes,
+		Recorded:           settings.Recording,
 	}
 	refuse := func(code, message string) (*models.RemoteShellStatus, error) {
 		st.Code, st.Message = code, message
@@ -347,7 +398,7 @@ func (s *RemoteShellService) Status(ctx context.Context, node *models.Node, user
 		return refuse("disabled_on_node", "The remote shell is disabled in the agent's configuration on this node.")
 	}
 	st.Consent = models.StricterRemoteShellConsent(st.Consent, capability.MinConsent)
-	st.NeedsApproval = models.RemoteShellNeedsApproval(st.Consent)
+	st.NeedsApproval = models.RemoteShellNeedsApproval(st.Consent) || st.FourEyes
 	if capability.MaxDurationSeconds > 0 && capability.MaxDurationSeconds < st.MaxSessionSeconds {
 		st.MaxSessionSeconds = capability.MaxDurationSeconds
 	}
@@ -381,6 +432,9 @@ func (s *RemoteShellService) Status(ctx context.Context, node *models.Node, user
 		return refuse("busy", "Another remote shell session is open on this node.")
 	}
 	if !usable {
+		if !models.RemoteShellNeedsApproval(st.Consent) {
+			return refuse("approval_required", "Another administrator has to approve your request.")
+		}
 		return refuse("approval_required", "A user of this node has to allow the session.")
 	}
 	if node.StatusCached == models.NodeStatusOffline {
@@ -454,12 +508,18 @@ func (s *RemoteShellService) Request(ctx context.Context, node *models.Node, act
 		Reason: reason, Consent: st.Consent,
 		ExpiresAt: now.Add(time.Duration(settings.RequestLifetimeSeconds) * time.Second),
 	}
+	if st.FourEyes {
+		req.AdminState = models.RemoteShellAdminPending
+	}
 	if err := s.store.CreateRequest(ctx, req); err != nil {
 		return nil, err
 	}
-	s.auditRequest(ctx, req, actor.IP, "remote_shell.access_requested", map[string]string{"consent": req.Consent})
-	// A node that is not connected gets the request when it connects.
-	s.sendAccess(req, settings, false)
+	s.auditRequest(ctx, req, actor.IP, "remote_shell.access_requested",
+		map[string]string{"consent": req.Consent, "four_eyes": strconv.FormatBool(st.FourEyes)})
+	if req.AdminState == "" {
+		// A node that is not connected gets the request when it connects.
+		s.sendAccess(req, settings, false)
+	}
 	return req, nil
 }
 
@@ -487,6 +547,139 @@ func (s *RemoteShellService) CancelRequest(ctx context.Context, id string, actor
 	return nil
 }
 
+// AdminDecision records the decision of a second administrator on a
+// request that waits for one. The administrator cannot be the operator
+// who asked. An approved request goes on to the user of the node where
+// the mode asks them, and can be used at once otherwise.
+func (s *RemoteShellService) AdminDecision(ctx context.Context, id string, actor RemoteShellActor, approve bool, note string) (*models.RemoteShellRequest, error) {
+	req, err := s.store.GetRequest(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if req == nil {
+		return nil, shellError("not_found", "no such request")
+	}
+	if req.State != models.RemoteShellRequestPending || req.AdminState != models.RemoteShellAdminPending {
+		return nil, shellError("not_pending", "the request does not wait for an administrator's approval")
+	}
+	if req.UserID == actor.UserID {
+		return nil, shellError("own_request", "another administrator has to decide on your request")
+	}
+	note = truncateRunes(strings.TrimSpace(note), 300)
+	adminState := models.RemoteShellAdminDenied
+	if approve {
+		adminState = models.RemoteShellAdminApproved
+	}
+	changed, err := s.store.DecideAdmin(ctx, id, adminState, actor.Username, note)
+	if err != nil {
+		return nil, err
+	}
+	if !changed {
+		return nil, shellError("not_pending", "the request was decided or withdrawn in the meantime")
+	}
+	details := map[string]string{"administrator": actor.Username, "requested_by": req.Username}
+	if note != "" {
+		details["note"] = note
+	}
+	// The event belongs to the administrator who decided.
+	decided := *req
+	decided.UserID, decided.Username = actor.UserID, actor.Username
+	switch {
+	case !approve:
+		if _, err = s.store.DecideRequest(ctx, id, []string{models.RemoteShellRequestPending}, models.RemoteShellRequestDenied, "", nil); err != nil {
+			return nil, err
+		}
+		s.auditRequest(ctx, &decided, actor.IP, "remote_shell.access_admin_denied", details)
+	case models.RemoteShellNeedsApproval(req.Consent):
+		s.auditRequest(ctx, &decided, actor.IP, "remote_shell.access_admin_approved", details)
+		settings, serr := s.Settings(ctx)
+		if serr != nil {
+			return nil, serr
+		}
+		req.AdminState = adminState
+		s.sendAccess(req, settings, false)
+	default:
+		// Nobody on the node is asked in this mode: the request can be
+		// used from now on.
+		settings, serr := s.Settings(ctx)
+		if serr != nil {
+			return nil, serr
+		}
+		until := s.now().Add(time.Duration(settings.GrantWindowSeconds) * time.Second)
+		if _, err = s.store.DecideRequest(ctx, id, []string{models.RemoteShellRequestPending}, models.RemoteShellRequestApproved, "", &until); err != nil {
+			return nil, err
+		}
+		details["usable_until"] = until.UTC().Format(time.RFC3339)
+		s.auditRequest(ctx, &decided, actor.IP, "remote_shell.access_admin_approved", details)
+	}
+	return s.store.GetRequest(ctx, id)
+}
+
+// Overview returns the sessions and requests of the last week, and
+// everything that is still open, for the fleet view. The caller filters
+// them to the nodes it may see.
+func (s *RemoteShellService) Overview(ctx context.Context) (*models.RemoteShellOverview, error) {
+	since := s.now().Add(-7 * 24 * time.Hour)
+	sessions, err := s.store.RecentSessions(ctx, since, 200)
+	if err != nil {
+		return nil, err
+	}
+	requests, err := s.store.RecentRequests(ctx, since, 200)
+	if err != nil {
+		return nil, err
+	}
+	return &models.RemoteShellOverview{Sessions: sessions, Requests: requests}, nil
+}
+
+// Session returns a session, or nil.
+func (s *RemoteShellService) Session(ctx context.Context, id string) (*models.RemoteShellSession, error) {
+	return s.store.Get(ctx, id)
+}
+
+// GetRequest returns a request, or nil.
+func (s *RemoteShellService) GetRequest(ctx context.Context, id string) (*models.RemoteShellRequest, error) {
+	return s.store.GetRequest(ctx, id)
+}
+
+// Terminate ends a running session on behalf of an administrator.
+func (s *RemoteShellService) Terminate(ctx context.Context, sessionID string, actor RemoteShellActor) error {
+	s.mu.Lock()
+	relay := s.relays[sessionID]
+	s.mu.Unlock()
+	if relay == nil {
+		return shellError("not_found", "the session is not running")
+	}
+	terminated := relay.session
+	terminated.UserID, terminated.Username = actor.UserID, actor.Username
+	s.logAudit(ctx, &terminated, actor.IP, "remote_shell.terminated",
+		map[string]string{"operator": relay.session.Username, "administrator": actor.Username})
+	relay.End("terminated", "ended by administrator "+actor.Username)
+	return nil
+}
+
+// Recording returns the recorded terminal output of a session in the
+// asciicast v2 format, and records that actor looked at it.
+func (s *RemoteShellService) Recording(ctx context.Context, session *models.RemoteShellSession, actor RemoteShellActor) ([]byte, error) {
+	rec, err := s.store.GetRecording(ctx, session.ID)
+	if err != nil {
+		return nil, err
+	}
+	if rec == nil {
+		return nil, shellError("not_found", "the session has no recording")
+	}
+	if s.sealer == nil {
+		return nil, shellError("recording_unavailable", "this server has no key to read recordings with")
+	}
+	plain, err := s.sealer.Open(rec.WrappedDEK, rec.Ciphertext, rec.KEKID, recordingScope, session.ID, session.ID)
+	if err != nil {
+		return nil, fmt.Errorf("remote shell: open recording: %w", err)
+	}
+	viewed := *session
+	viewed.UserID, viewed.Username = actor.UserID, actor.Username
+	s.logAudit(ctx, &viewed, actor.IP, "remote_shell.recording_viewed", map[string]string{"operator": session.Username})
+	return plain, nil
+}
+
 // Decision records what the agent of nodeID reported about a request and
 // tells whether the request is still open.
 func (s *RemoteShellService) Decision(ctx context.Context, nodeID, requestID string, decision pb.RemoteShellDecision, user string) (bool, error) {
@@ -498,6 +691,10 @@ func (s *RemoteShellService) Decision(ctx context.Context, nodeID, requestID str
 		return false, nil
 	}
 	isOpen := req.State == models.RemoteShellRequestPending || req.State == models.RemoteShellRequestApproved
+	if req.AdminState == models.RemoteShellAdminPending {
+		// The node was never asked about this request.
+		return isOpen, nil
+	}
 	details := map[string]string{"node_user": user}
 	switch decision {
 	case pb.RemoteShellDecision_REMOTE_SHELL_DECISION_ALLOWED:
@@ -562,7 +759,9 @@ func (s *RemoteShellService) NodeConnected(ctx context.Context, node *models.Nod
 		return
 	}
 	for _, req := range open {
-		s.sendAccess(req, settings, false)
+		if req.AdminState != models.RemoteShellAdminPending {
+			s.sendAccess(req, settings, false)
+		}
 	}
 }
 
@@ -602,6 +801,14 @@ func (s *RemoteShellService) Sweep(ctx context.Context) {
 		}
 		s.sendAccess(req, nil, true)
 	}
+	if settings, serr := s.Settings(ctx); serr == nil {
+		before := s.now().Add(-time.Duration(settings.RecordingRetentionDays) * 24 * time.Hour)
+		if n, perr := s.store.PurgeRecordings(ctx, before); perr != nil {
+			log.Printf("remote shell: %v", perr)
+		} else if n > 0 {
+			log.Printf("remote shell: removed %d recordings older than %d days", n, settings.RecordingRetentionDays)
+		}
+	}
 }
 
 // RunSweeper calls Sweep every interval until ctx is done.
@@ -620,7 +827,8 @@ func (s *RemoteShellService) RunSweeper(ctx context.Context, interval time.Durat
 
 // sendAccess pushes a request, or its cancellation, to the node's agent.
 func (s *RemoteShellService) sendAccess(req *models.RemoteShellRequest, settings *models.RemoteShellSettings, cancelled bool) {
-	if s.sender == nil {
+	// Only the modes that ask the user of the node involve the agent.
+	if s.sender == nil || !models.RemoteShellNeedsApproval(req.Consent) {
 		return
 	}
 	access := &pb.RemoteShellAccess{RequestId: req.ID, Cancelled: cancelled}
@@ -630,6 +838,7 @@ func (s *RemoteShellService) sendAccess(req *models.RemoteShellRequest, settings
 		access.ExpiresAt = timestamppb.New(req.ExpiresAt)
 		if settings != nil {
 			access.GrantWindowSeconds = int32(settings.GrantWindowSeconds) //nolint:gosec // bounded by UpdateSettings
+			access.Recorded = settings.Recording
 		}
 	}
 	s.sender.SendRemoteShellAccess(req.NodeName, access)
@@ -687,7 +896,7 @@ func (s *RemoteShellService) Start(ctx context.Context, node *models.Node, actor
 	}
 	session := &models.RemoteShellSession{
 		ID: id, NodeID: node.ID, NodeName: node.Name, UserID: actor.UserID, Username: actor.Username,
-		Reason: reason, Consent: st.Consent, RequestID: requestID,
+		Reason: reason, Consent: st.Consent, RequestID: requestID, Recorded: st.Recorded,
 	}
 	relay := &ShellRelay{
 		svc:          s,
@@ -734,6 +943,9 @@ func (s *RemoteShellService) Start(ctx context.Context, node *models.Node, actor
 	if rows == 0 || rows > 200 {
 		rows = 24
 	}
+	if st.Recorded {
+		relay.recorder = newShellRecorder(node.Name+" - "+actor.Username, cols, rows, s.now())
+	}
 	sent := s.sender != nil && s.sender.SendRemoteShellStart(node.Name, &pb.RemoteShellStart{
 		SessionId:          id,
 		RequestedBy:        actor.Username,
@@ -744,6 +956,7 @@ func (s *RemoteShellService) Start(ctx context.Context, node *models.Node, actor
 		Cols:               cols,
 		Rows:               rows,
 		RequestId:          requestID,
+		Recorded:           st.Recorded,
 	})
 	if !sent {
 		relay.End("not_connected", "the agent is not connected")
@@ -869,6 +1082,7 @@ func (s *RemoteShellService) finish(r *ShellRelay) {
 		log.Printf("remote shell: %v", err)
 	}
 	s.forget(r.session.ID)
+	recorded := s.saveRecording(ctx, r)
 	if r.session.RequestID != "" && reason == "refused:not_approved" {
 		// The agent no longer remembers the approval (it restarted); its
 		// user is asked again.
@@ -876,6 +1090,7 @@ func (s *RemoteShellService) finish(r *ShellRelay) {
 	}
 	details := map[string]string{
 		"end_reason": reason,
+		"recorded":   strconv.FormatBool(recorded),
 		"bytes_in":   strconv.FormatInt(in, 10),
 		"bytes_out":  strconv.FormatInt(out, 10),
 	}
@@ -887,6 +1102,29 @@ func (s *RemoteShellService) finish(r *ShellRelay) {
 	}
 	s.auditEvent(ctx, r, "remote_shell.ended", details)
 	log.Printf("remote shell: session %s on %s by %s ended: %s", r.session.ID, r.session.NodeName, r.session.Username, reason)
+}
+
+// saveRecording encrypts and stores what the session printed, and
+// reports whether there is a recording now.
+func (s *RemoteShellService) saveRecording(ctx context.Context, r *ShellRelay) bool {
+	if r.recorder == nil || s.sealer == nil {
+		return false
+	}
+	data, truncated, some := r.recorder.result()
+	if !some {
+		return false
+	}
+	wrapped, ciphertext, kekID, err := s.sealer.Seal(data, recordingScope, r.session.ID, r.session.ID)
+	if err == nil {
+		err = s.store.SaveRecording(ctx, r.session.ID, &database.RemoteShellRecording{
+			WrappedDEK: wrapped, Ciphertext: ciphertext, KEKID: kekID, Bytes: int64(len(data)), Truncated: truncated,
+		})
+	}
+	if err != nil {
+		log.Printf("remote shell: recording of session %s: %v", r.session.ID, err)
+		return false
+	}
+	return true
 }
 
 func (s *RemoteShellService) reopenRequest(ctx context.Context, id string) {
@@ -1025,6 +1263,10 @@ type ShellRelay struct {
 	bytesOut  atomic.Int64
 	lastInput atomic.Int64 // unix nanoseconds
 
+	// recorder keeps the terminal output; nil when the session is not
+	// recorded.
+	recorder *shellRecorder
+
 	mu              sync.Mutex
 	agentAttached   bool
 	browserAttached bool
@@ -1107,6 +1349,9 @@ func (r *ShellRelay) Resize(ctx context.Context, cols, rows uint32) bool {
 	if cols == 0 || rows == 0 || cols > 500 || rows > 200 {
 		return true
 	}
+	if r.recorder != nil {
+		r.recorder.resize(r.svc.now(), cols, rows)
+	}
 	return r.queueAgent(ctx, &pb.RemoteShellServerFrame{Frame: &pb.RemoteShellServerFrame_Resize{
 		Resize: &pb.RemoteShellResize{Cols: cols, Rows: rows},
 	}})
@@ -1133,6 +1378,9 @@ func (r *ShellRelay) Output(ctx context.Context, data []byte) bool {
 		return false
 	}
 	r.bytesOut.Add(int64(len(data)))
+	if r.recorder != nil {
+		r.recorder.output(r.svc.now(), data)
+	}
 	return r.queueBrowser(ctx, ShellEvent{Output: data})
 }
 
@@ -1162,6 +1410,9 @@ func (r *ShellRelay) Started(ctx context.Context, shell, appliedConsent string) 
 	r.started = r.svc.now()
 	r.session.AppliedConsent, r.session.Shell = appliedConsent, shell
 	r.mu.Unlock()
+	if r.recorder != nil {
+		r.recorder.start(r.started)
+	}
 	r.lastInput.Store(r.svc.now().UnixNano())
 
 	if err := r.svc.store.MarkActive(ctx, r.session.ID, appliedConsent, shell); err != nil {

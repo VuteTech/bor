@@ -33,6 +33,7 @@ import TerminalIcon from "@patternfly/react-icons/dist/esm/icons/terminal-icon";
 
 import { LiveAlert } from "../../components/LiveAlert";
 import { StepUpModal } from "../../components/StepUpModal";
+import { RecordingPlayer } from "../RemoteAccess/RecordingPlayer";
 import {
   cancelRemoteShellRequest,
   CONSENT_LABELS,
@@ -61,6 +62,8 @@ const UNAVAILABLE_TITLES: Record<string, string> = {
   busy: "A session is already open on this node",
 };
 
+const RECORDED_NOTE = "What the terminal shows in the session is recorded, and the user of the node is told so.";
+
 /** How often the tab asks for the answer to a waiting request. */
 const REQUEST_POLL_MS = 10000;
 
@@ -68,6 +71,9 @@ const time = (iso?: string): string => (iso ? new Date(iso).toLocaleString() : "
 
 /** Why a pending request has no answer yet, in words. */
 export const waitingText = (r: RemoteShellRequest, nodeOffline: boolean): string => {
+  if (r.admin_state === "pending") {
+    return "Another administrator has to approve the request under Remote Access. Nothing is shown on the node before that.";
+  }
   if (nodeOffline) return "The node is not connected. The request reaches it when it connects.";
   switch (r.waiting) {
     case "shown":
@@ -85,6 +91,9 @@ export const waitingText = (r: RemoteShellRequest, nodeOffline: boolean): string
 const outcomeText = (r: RemoteShellRequest): string | null => {
   switch (r.state) {
     case "denied":
+      if (r.admin_state === "denied") {
+        return `Administrator ${r.admin_approver} denied your request of ${time(r.created_at)}.${r.admin_note ? ` Note: ${r.admin_note}` : ""}`;
+      }
       return `${r.approver || "A user of the node"} denied your request of ${time(r.created_at)}.`;
     case "withdrawn":
       return `${r.approver || "The user of the node"} withdrew the approval at ${time(r.decided_at)}.`;
@@ -123,6 +132,7 @@ export const NodeShellSection: React.FC<Props> = ({ nodeId, nodeName }) => {
   const [reason, setReason] = useState("");
   const [reasonTouched, setReasonTouched] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [playing, setPlaying] = useState<RemoteShellSession | null>(null);
 
   const [session, setSession] = useState<RemoteShellSession | null>(null);
   const [shell, setShell] = useState<ShellState>({ state: "connecting" });
@@ -224,6 +234,7 @@ export const NodeShellSection: React.FC<Props> = ({ nodeId, nodeName }) => {
 
   const ended = shell.state === "ended";
   const needsApproval = status?.needs_approval === true;
+  const asksUser = status?.consent === "approval" || status?.consent === "approval_password";
   const usable = requestUsable(request);
   const pending = request?.state === "pending";
   // Causes that no request can change.
@@ -307,20 +318,22 @@ export const NodeShellSection: React.FC<Props> = ({ nodeId, nodeName }) => {
             <Flex alignItems={{ default: "alignItemsCenter" }}>
               <FlexItem>Open a terminal on {nodeName}</FlexItem>
               <FlexItem>
-                <Label color="green">Approved by {request.approver || "the user"}</Label>
+                <Label color="green">Approved by {request.approver || request.admin_approver || "the user"}</Label>
               </FlexItem>
             </Flex>
           </CardTitle>
           <CardBody>
             <Content component="p">
-              {request.approver || "The user of the node"} allowed your request. You can connect until{" "}
-              <strong>{time(request.grant_until)}</strong>, more than once; the user can withdraw the approval at any
-              time. Reason: {request.reason}
+              {request.approver
+                ? `${request.approver} allowed your request.`
+                : `Administrator ${request.admin_approver || ""} approved your request.`}{" "}
+              You can connect until <strong>{time(request.grant_until)}</strong>, more than once
+              {request.approver ? "; the user can withdraw the approval at any time" : ""}. Reason: {request.reason}
             </Content>
             <Content component="p">
               The terminal runs as <strong>root</strong> on the node. A session lasts at most{" "}
               {minutes(status.max_session_seconds)} and ends after {minutes(status.idle_timeout_seconds)} without input;
-              the user sees a notice while it runs and can end it.
+              the user sees a notice while it runs and can end it.{status.recorded ? ` ${RECORDED_NOTE}` : ""}
             </Content>
             <LiveAlert
               message={
@@ -353,13 +366,26 @@ export const NodeShellSection: React.FC<Props> = ({ nodeId, nodeName }) => {
           <CardTitle>Ask for a terminal on {nodeName}</CardTitle>
           <CardBody>
             <LiveAlert message={outcome} variant="warning" isInline style={{ marginBottom: "1rem" }} />
-            <Content component="p">
-              This node asks its user before an administrator connects
-              {status.consent === "approval_password" ? ", and the user confirms with their password" : ""}. Your request
-              appears on the desktop of the logged-in user with your name and reason. If nobody is logged in it waits,
-              for example until the next morning, and you are told here when it was answered. After the approval you
-              open the terminal, which runs as <strong>root</strong>.
-            </Content>
+            {status.four_eyes && (
+              <Content component="p">
+                Another administrator has to approve your request before it goes any further.
+                {asksUser ? " The user of the node is asked after that." : ""}
+              </Content>
+            )}
+            {asksUser ? (
+              <Content component="p">
+                This node asks its user before an administrator connects
+                {status.consent === "approval_password" ? ", and the user confirms with their password" : ""}. Your
+                request appears on the desktop of the logged-in user with your name and reason. If nobody is logged in it
+                waits, for example until the next morning, and you are told here when it was answered. After the approval
+                you open the terminal, which runs as <strong>root</strong>.
+              </Content>
+            ) : (
+              <Content component="p">
+                After the approval you open the terminal, which runs as <strong>root</strong>.
+              </Content>
+            )}
+            {status.recorded && <Content component="p">{RECORDED_NOTE}</Content>}
             <Form
               style={{ maxWidth: 640 }}
               onSubmit={(e) => {
@@ -390,7 +416,7 @@ export const NodeShellSection: React.FC<Props> = ({ nodeId, nodeName }) => {
               </FormGroup>
               <div>
                 <Button type="submit" variant="primary" isDisabled={busy || !!status.retry_after} isLoading={busy}>
-                  Ask the user
+                  {status.four_eyes ? "Request access" : "Ask the user"}
                 </Button>
               </div>
               {status.retry_after && (
@@ -418,7 +444,7 @@ export const NodeShellSection: React.FC<Props> = ({ nodeId, nodeName }) => {
           <CardBody>
             <Content component="p">
               The terminal runs as <strong>root</strong> on the node. The session, its reason and its length are written
-              to the audit log; what is typed is not recorded.{" "}
+              to the audit log; what is typed is not recorded.{status.recorded ? ` ${RECORDED_NOTE}` : ""}{" "}
               {status.consent === "notify"
                 ? "Users logged in to the node see a notice for as long as the session runs."
                 : "Nothing is shown to users logged in to the node."}{" "}
@@ -478,6 +504,7 @@ export const NodeShellSection: React.FC<Props> = ({ nodeId, nodeName }) => {
                   <Th>Mode</Th>
                   <Th>Length</Th>
                   <Th>Outcome</Th>
+                  {allOperators && <Th screenReaderText="Recording" />}
                 </Tr>
               </Thead>
               <Tbody>
@@ -491,6 +518,15 @@ export const NodeShellSection: React.FC<Props> = ({ nodeId, nodeName }) => {
                     <Td dataLabel="Outcome">
                       {s.state === "ended" ? endReasonText(s.end_reason) : s.state === "active" ? "In progress" : "Starting"}
                     </Td>
+                    {allOperators && (
+                      <Td dataLabel="Recording" isActionCell>
+                        {s.has_recording && (
+                          <Button variant="link" size="sm" onClick={() => setPlaying(s)}>
+                            Play recording
+                          </Button>
+                        )}
+                      </Td>
+                    )}
                   </Tr>
                 ))}
               </Tbody>
@@ -498,6 +534,8 @@ export const NodeShellSection: React.FC<Props> = ({ nodeId, nodeName }) => {
           )}
         </CardBody>
       </Card>
+
+      <RecordingPlayer session={playing} onClose={() => setPlaying(null)} />
 
       <StepUpModal
         isOpen={confirmOpen}
