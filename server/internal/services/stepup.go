@@ -104,6 +104,21 @@ func (s *StepUpService) HasWebAuthn(ctx context.Context, userID string) bool {
 	return err == nil && has
 }
 
+// HasTOTP reports whether the user has an authenticator app enrolled; a
+// code is then asked for at every re-authentication with the password.
+func (s *StepUpService) HasTOTP(ctx context.Context, userID string) bool {
+	if s.mfaSvc == nil {
+		return false
+	}
+	enrolled, err := s.mfaSvc.IsMFAEnabled(ctx, userID)
+	return err == nil && enrolled
+}
+
+// RequiresMFA reports whether re-authentication demands a second factor.
+func (s *StepUpService) RequiresMFA() bool {
+	return s.requireMFA
+}
+
 // BeginWebAuthn starts a security key re-authentication for purpose and
 // returns the request options for the browser. When the deployment
 // requires a second factor, the key has to verify the user (PIN or

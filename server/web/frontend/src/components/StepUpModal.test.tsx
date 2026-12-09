@@ -48,6 +48,28 @@ describe("StepUpModal", () => {
     expect(issueStepUp).toHaveBeenCalledWith("approve_reveal_request", "secret", "123456");
   });
 
+  it("tells a user without a second factor to enroll one instead of asking for a code", async () => {
+    vi.mocked(getStepUpMethod).mockResolvedValue({ method: "password", totp: false, mfa_required: true } as never);
+    open(vi.fn());
+    expect(await screen.findByText(/needs a second factor, and your account has none/)).toBeTruthy();
+    expect(document.getElementById("step-up-totp")).toBeNull();
+    expect(document.getElementById("step-up-password")).toBeNull();
+    expect((screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("asks for the password alone when no second factor is enrolled or required", async () => {
+    vi.mocked(getStepUpMethod).mockResolvedValue({ method: "password", totp: false, mfa_required: false } as never);
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    open(onConfirm);
+    await waitFor(() => expect(document.getElementById("step-up-password")).toBeTruthy());
+    expect(document.getElementById("step-up-totp")).toBeNull();
+    await user.type(document.getElementById("step-up-password") as HTMLInputElement, "secret");
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith("tok"));
+    expect(issueStepUp).toHaveBeenCalledWith("approve_reveal_request", "secret", undefined);
+  });
+
   it("shows a failed action in the dialog", async () => {
     const user = userEvent.setup();
     open(() => Promise.reject(new Error("you cannot approve your own request")));

@@ -143,6 +143,8 @@ func (h *StepUpHandler) Method(w http.ResponseWriter, r *http.Request) {
 	}
 	if resp.Method == "password" {
 		resp.WebAuthn = h.svc.HasWebAuthn(r.Context(), claims.UserID)
+		resp.TOTP = h.svc.HasTOTP(r.Context(), claims.UserID)
+		resp.MFARequired = h.svc.RequiresMFA()
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	diskEncJSON(w, http.StatusOK, &resp)

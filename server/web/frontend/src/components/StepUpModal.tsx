@@ -58,7 +58,12 @@ export const StepUpModal: React.FC<Props> = ({ isOpen, purpose, title, confirmLa
 
   const isRedirect = method?.method === "redirect";
   const keyAvailable = !isRedirect && method?.webauthn === true;
-  const useKey = keyAvailable && !usePassword;
+  // With a second factor required, the password alone is not enough: the
+  // user needs an authenticator app with it, or a security key instead.
+  const passwordUsable = isRedirect || method?.totp !== false || method?.mfa_required !== true;
+  const useKey = keyAvailable && (!usePassword || !passwordUsable);
+  const mfaMissing = method !== null && !passwordUsable && !keyAvailable;
+  const askTotp = method?.totp !== false;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -121,7 +126,9 @@ export const StepUpModal: React.FC<Props> = ({ isOpen, purpose, title, confirmLa
   };
 
   const canSubmit =
-    !busy && (isRedirect ? !totpNeeded || totpCode !== "" : method !== null && (useKey || password !== ""));
+    !busy &&
+    !mfaMissing &&
+    (isRedirect ? !totpNeeded || totpCode !== "" : method !== null && (useKey || password !== ""));
 
   return (
     <Modal variant={ModalVariant.small} isOpen={isOpen} onClose={onCancel} aria-label={title}>
@@ -134,7 +141,13 @@ export const StepUpModal: React.FC<Props> = ({ isOpen, purpose, title, confirmLa
           }}
         >
           {children}
-          {isRedirect ? (
+          {mfaMissing ? (
+            <LiveAlert
+              variant="warning"
+              isInline
+              message="This action needs a second factor, and your account has none. Open Account security in the user menu, set up an authenticator app or a security key, then try again."
+            />
+          ) : isRedirect ? (
             <Content component="p">
               {totpNeeded
                 ? "Signed in again. Enter your authenticator code to finish."
@@ -158,7 +171,7 @@ export const StepUpModal: React.FC<Props> = ({ isOpen, purpose, title, confirmLa
               />
             </FormGroup>
           )}
-          {(isRedirect ? totpNeeded : !useKey) && (
+          {!mfaMissing && (isRedirect ? totpNeeded : !useKey && askTotp) && (
             <FormGroup
               label={
                 <>
@@ -175,7 +188,7 @@ export const StepUpModal: React.FC<Props> = ({ isOpen, purpose, title, confirmLa
               />
             </FormGroup>
           )}
-          {keyAvailable && (
+          {keyAvailable && passwordUsable && (
             <div>
               <Button
                 variant="link"

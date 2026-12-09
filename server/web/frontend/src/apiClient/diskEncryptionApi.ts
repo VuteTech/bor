@@ -416,6 +416,10 @@ export interface StepUpMethod {
   url?: string;
   /** A registered security key or passkey may replace the password. */
   webauthn?: boolean;
+  /** The user has an authenticator app enrolled; a code goes with the password. */
+  totp?: boolean;
+  /** The server demands a second factor for re-authentication. */
+  mfa_required?: boolean;
 }
 
 /** Tells how the signed-in user re-authenticates for purpose. */
