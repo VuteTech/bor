@@ -6,7 +6,7 @@ import "@patternfly/patternfly/patternfly.css";
 import "./bor-theme.css";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router";
+import { createBrowserRouter, RouterProvider } from "react-router";
 import { Shell } from "./Shell";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ToastProvider } from "./components/ToastHost";
@@ -18,16 +18,25 @@ if (!mountPoint) {
 }
 // A step-up popup reports to its opener and closes instead of rendering.
 if (!finishStepUpPopup()) {
-  const reactRoot = createRoot(mountPoint);
-  reactRoot.render(
-    <React.StrictMode>
-      <BrowserRouter>
+  // A data router with one catch-all route: the Shell still declares the
+  // pages with <Routes>, and the data router adds navigation blocking (the
+  // unsaved-changes guard) on top.
+  const router = createBrowserRouter([
+    {
+      path: "*",
+      element: (
         <ErrorBoundary>
           <ToastProvider>
             <Shell />
           </ToastProvider>
         </ErrorBoundary>
-      </BrowserRouter>
+      ),
+    },
+  ]);
+  const reactRoot = createRoot(mountPoint);
+  reactRoot.render(
+    <React.StrictMode>
+      <RouterProvider router={router} />
     </React.StrictMode>
   );
 }

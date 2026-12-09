@@ -46,6 +46,7 @@ import {
   publishPolicyRevision,
 } from "../../apiClient/policiesApi";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { useUnsavedChangesGuard } from "../../components/UnsavedChangesGuard";
 import { useToast } from "../../components/ToastHost";
 import { LiveAlert } from "../../components/LiveAlert";
 import { useBindingConflictGuard } from "../../components/BindingConflictGuard";
@@ -105,15 +106,14 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
 
   // Baseline of the last-persisted form values, captured on open, on type change,
   // and after a save. Comparing the live form against it detects unsaved edits so
-  // we can warn before discarding them (close/Escape) and block lifecycle
-  // transitions that would otherwise silently drop them.
+  // we can warn before discarding them (leaving the page by any route) and
+  // block lifecycle transitions that would otherwise silently drop them.
   const baselineRef = useRef({
     name: policy.name,
     description: policy.description,
     policyType: policy.type,
     content: normalizePolicyContent(policy.content || "{}"),
   });
-  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   // Pending policy-type switch awaiting confirmation (it would clear configured content).
   const [pendingTypeChange, setPendingTypeChange] = useState<string | null>(null);
   // Whether the content editor currently holds something that cannot be saved
@@ -148,6 +148,12 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
     policyType !== baselineRef.current.policyType ||
     normalizePolicyContent(contentRaw) !== baselineRef.current.content;
 
+  // Any way of leaving the page with unsaved edits asks first: the Cancel
+  // button, the sidebar, a link, browser back, closing the tab.
+  const { guardModal, allowLeave } = useUnsavedChangesGuard(hasUnsavedChanges, {
+    body: "You have unsaved changes to this policy. If you leave now, those changes will be lost.",
+  });
+
   // Initialize the form from the target policy. The editor is mounted fresh by
   // its route for each edit, so this runs on mount (and if `policy` changes
   // underneath it).
@@ -161,7 +167,6 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
     setError(null);
     setShowDeleteConfirm(false);
     setDirty(false);
-    setShowDiscardConfirm(false);
     setPendingTypeChange(null);
     setContentValid(true);
     // Capture the persisted baseline these setters just established so
@@ -275,6 +280,7 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
       // The just-saved values are now the persisted baseline.
       baselineRef.current = { name, description, policyType, content: normalizePolicyContent(contentRaw) };
       onSaved();
+      allowLeave();
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save policy");
@@ -379,6 +385,7 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
       setError(null);
       await deletePolicy(policy.id);
       setShowDeleteConfirm(false);
+      allowLeave();
       if (onDeleted) onDeleted();
       onClose();
     } catch (err) {
@@ -389,22 +396,12 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
     }
   };
 
-  /* ── Close handlers ── */
-  // Actually close: refresh the parent list if a state transition happened.
-  const finalizeClose = () => {
-    setShowDiscardConfirm(false);
+  /* ── Close handler ── */
+  // Cancel: refresh the parent list if a state transition happened, then
+  // leave. With unsaved edits the navigation is held by the guard above.
+  const handleClose = () => {
     if (dirty) onSaved();
     onClose();
-  };
-
-  // Close entry point (X button, Escape, Cancel): warn first if there are
-  // unsaved edits so they aren't silently discarded.
-  const handleClose = () => {
-    if (hasUnsavedChanges) {
-      setShowDiscardConfirm(true);
-      return;
-    }
-    finalizeClose();
   };
 
   /* ── Overview summary tab (read-only, edit mode only) ── */
@@ -828,21 +825,8 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
         </div>
       </PageSection>
 
-      {/* Discard unsaved changes confirmation */}
-      <Modal variant={ModalVariant.small} isOpen={showDiscardConfirm} onClose={() => setShowDiscardConfirm(false)}>
-        <ModalHeader title="Discard unsaved changes?" titleIconVariant="warning" />
-        <ModalBody>
-          You have unsaved changes to this policy. If you close now, those changes will be lost.
-        </ModalBody>
-        <ModalFooter>
-          <Button key="discard" variant="danger" onClick={finalizeClose}>
-            Discard changes
-          </Button>
-          <Button key="keep" variant="link" onClick={() => setShowDiscardConfirm(false)}>
-            Keep editing
-          </Button>
-        </ModalFooter>
-      </Modal>
+      {/* Leaving (Cancel, sidebar, browser back) with unsaved edits */}
+      {guardModal}
 
       {/* Confirm a policy-type switch that would clear configured content */}
       <Modal variant={ModalVariant.small} isOpen={pendingTypeChange !== null} onClose={() => setPendingTypeChange(null)}>

@@ -2,12 +2,13 @@
 // Copyright (C) 2026 Vute Tech LTD
 // Copyright (C) 2026 Bor contributors
 
-import React, { useEffect, useReducer, useState } from "react";
+import React, { useReducer, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { PageSection, Wizard, WizardStep } from "@patternfly/react-core";
 
 import { createPolicy, setPolicyState, type Policy } from "../../../apiClient/policiesApi";
 import { ConfirmModal } from "../../../components/ConfirmModal";
+import { useUnsavedChangesGuard } from "../../../components/UnsavedChangesGuard";
 import { LiveAlert } from "../../../components/LiveAlert";
 import {
   defaultContentForType,
@@ -99,7 +100,6 @@ export const PolicyCreateWizard: React.FC = () => {
   const [state, dispatch] = useReducer(reducer, initialType, initialState);
 
   const [pendingType, setPendingType] = useState<PolicyTypeId | null>(null);
-  const [showDiscard, setShowDiscard] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The policy once it exists; the wizard gives way to the success screen.
@@ -121,15 +121,12 @@ export const PolicyCreateWizard: React.FC = () => {
     state.type !== null &&
     (state.name.trim() !== "" || state.description.trim() !== "" || contentHasEdits);
 
-  // Tab close / reload while there is work in progress.
-  useEffect(() => {
-    if (!hasWork) return;
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [hasWork]);
+  // Leaving with work in progress (Cancel, sidebar, browser back, tab close).
+  const { guardModal } = useUnsavedChangesGuard(hasWork, {
+    title: "Discard this policy?",
+    body: "Nothing has been saved yet. If you leave now, the type, name and settings you entered are lost.",
+    confirmLabel: "Discard",
+  });
 
   const contentError = state.type ? validatePolicyContent(state.type, state.content) : null;
 
@@ -144,13 +141,8 @@ export const PolicyCreateWizard: React.FC = () => {
 
   const leave = () => navigate(from);
 
-  const handleCancel = () => {
-    if (hasWork) {
-      setShowDiscard(true);
-      return;
-    }
-    leave();
-  };
+  // With work in progress the navigation is held by the guard above.
+  const handleCancel = leave;
 
   const handleCreate = async () => {
     if (!state.type) return;
@@ -359,20 +351,7 @@ export const PolicyCreateWizard: React.FC = () => {
         </p>
       </ConfirmModal>
 
-      {/* Cancel with work in progress. */}
-      <ConfirmModal
-        isOpen={showDiscard}
-        title="Discard this policy?"
-        isDanger
-        confirmLabel="Discard"
-        onConfirm={() => {
-          setShowDiscard(false);
-          leave();
-        }}
-        onCancel={() => setShowDiscard(false)}
-      >
-        Nothing has been saved yet. If you leave now, the type, name and settings you entered are lost.
-      </ConfirmModal>
+      {guardModal}
     </>
   );
 };
