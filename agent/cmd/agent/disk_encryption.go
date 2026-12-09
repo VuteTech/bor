@@ -145,6 +145,10 @@ func syncAllDiskEncryption(ctx context.Context, client *policyclient.Client, cfg
 
 	// ── Phase B: mutations ──────────────────────────────────────────────
 	enforceItems := luks.Enforce(ctx, lcfg, client, merged, tasks, inv, cfg.Server.Address)
+	// The keyslot work above can take much longer than the suppression
+	// window opened at the start, so it is opened again for the drop-in
+	// and crypttab writes that follow.
+	suppressManagedWrites(cfg, luks.DracutDropInPath, luks.CrypttabPath)
 	initramfsItems, _ := luks.EnforceInitramfs(ctx, merged, inv)
 
 	// Final state: re-read headers and report both inventory and compliance.

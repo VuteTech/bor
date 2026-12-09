@@ -5,6 +5,7 @@
 package luks
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -94,5 +95,40 @@ func TestDracutDropInContent(t *testing.T) {
 	}
 	if c2 := DracutDropInContent(true, false); strings.Contains(c2, "hostonly_cmdline") {
 		t.Error("hostonly_cmdline must only appear when Tang protects root")
+	}
+}
+
+func TestVerifyInitramfsNeednet(t *testing.T) {
+	const base = "dracut modules:\nclevis\nusr/bin/clevis-decrypt-tang\n"
+	tests := []struct {
+		name    string
+		listing string
+		cmdline string
+		ok      bool
+	}{
+		{"on the kernel cmdline", base, "root=/dev/mapper/x rd.neednet=1 quiet", true},
+		{"embedded in the image", base + "-rw-r--r-- 1 root root 13 etc/cmdline.d/99clevis-pin-tang.conf\n", "root=/dev/mapper/x quiet", true},
+		{"nowhere", base, "root=/dev/mapper/x quiet", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			origRun, origLook, origRoot := runCommand, lookPath, fsRoot
+			t.Cleanup(func() { runCommand, lookPath, fsRoot = origRun, origLook, origRoot })
+			fsRoot = t.TempDir()
+			if err := os.MkdirAll(filepath.Join(fsRoot, "proc"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(fsRoot, "proc", "cmdline"), []byte(tt.cmdline+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			lookPath = func(string) error { return nil }
+			runCommand = func(context.Context, *runRequest) (*runResult, error) {
+				return &runResult{Stdout: tt.listing}, nil
+			}
+			check := VerifyInitramfs(context.Background(), false, false, true, true, []string{"luks-x"})
+			if (check.Status == "ok") != tt.ok {
+				t.Errorf("status = %q %v, want ok=%v", check.Status, check.Missing, tt.ok)
+			}
+		})
 	}
 }

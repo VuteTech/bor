@@ -6,6 +6,7 @@ package luks
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -32,7 +33,13 @@ var (
 	rebuildMu       sync.Mutex
 	lastRebuild     time.Time
 	rebuildMinDelay = 10 * time.Minute
+	// rebuildPending remembers a configuration change whose rebuild has not
+	// run yet, so a rate-limited rebuild is made up for on a later sync.
+	rebuildPending bool
 )
+
+// errRebuildRateLimited is returned when a rebuild ran too recently.
+var errRebuildRateLimited = errors.New("luks: initramfs rebuild rate-limited")
 
 // VerifyInitramfs checks whether the current initramfs can unlock with the
 // desired protectors at boot (dracut systems: lsinitrd contents, crypttab
@@ -90,9 +97,13 @@ func VerifyInitramfs(ctx context.Context, wantTPM2, wantClevisTPM2, wantTang, ta
 			}
 		}
 	}
-	if wantTang && tangOnRoot && !cmdlineHasNeednet() {
+	// The network comes up in the initramfs either through the kernel
+	// command line or through the command line dracut embeds in the image:
+	// with hostonly_cmdline the Clevis Tang module writes rd.neednet=1 to
+	// its own file under etc/cmdline.d.
+	if wantTang && tangOnRoot && !cmdlineHasNeednet() && !strings.Contains(res.Stdout, clevisTangCmdline) {
 		check.Missing = append(check.Missing,
-			"Tang protects the root volume but the kernel cmdline lacks rd.neednet=1 (dracut --hostonly-cmdline adds it on rebuild)")
+			"Tang protects the root volume but neither the kernel cmdline nor the initramfs sets rd.neednet=1 (dracut adds it on rebuild with hostonly_cmdline=\"yes\")")
 		if check.Status == "ok" {
 			check.Status = "missing:clevis"
 		}
@@ -103,6 +114,10 @@ func VerifyInitramfs(ctx context.Context, wantTPM2, wantClevisTPM2, wantTang, ta
 // Programs the Clevis initramfs integration copies in. Their presence in
 // the image is what makes a binding usable at boot.
 const (
+	// clevisTangCmdline is the file the dracut clevis-pin-tang module
+	// embeds when the image is built for a volume with a Tang binding; its
+	// only content is rd.neednet=1.
+	clevisTangCmdline = "etc/cmdline.d/99clevis-pin-tang.conf"
 	clevisTPM2Decrypt = "clevis-decrypt-tpm2"
 	clevisTangDecrypt = "clevis-decrypt-tang"
 )
@@ -302,7 +317,7 @@ func RebuildInitramfs(ctx context.Context) error {
 	rebuildMu.Lock()
 	if time.Since(lastRebuild) < rebuildMinDelay {
 		rebuildMu.Unlock()
-		return fmt.Errorf("luks: initramfs rebuild rate-limited (last run %s ago)", time.Since(lastRebuild).Round(time.Second))
+		return fmt.Errorf("%w (last run %s ago)", errRebuildRateLimited, time.Since(lastRebuild).Round(time.Second))
 	}
 	lastRebuild = time.Now()
 	rebuildMu.Unlock()

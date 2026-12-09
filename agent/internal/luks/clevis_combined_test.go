@@ -142,11 +142,12 @@ type fakeCombined struct {
 	// tpmBroken lists the slots whose TPM share no longer unseals.
 	tpmBroken map[int]bool
 	// tangDown makes every `clevis luks pass` fail.
-	tangDown    bool
-	bindFails   bool
-	unbindFails bool
-	calls       []string
-	bindStdin   string
+	tangDown     bool
+	orphanTokens map[int]bool
+	bindFails    bool
+	unbindFails  bool
+	calls        []string
+	bindStdin    string
 }
 
 func (f *fakeCombined) header() string {
@@ -159,6 +160,10 @@ func (f *fakeCombined) header() string {
 	for idx := range f.systemd {
 		ks = append(ks, slot(idx, "pbkdf2", "sha512", "c2FsdDI="))
 		tokens = append(tokens, fmt.Sprintf(`"%d": {"type": "systemd-tpm2", "keyslots": ["%d"], "tpm2-pcrs": [7]}`, idx, idx))
+	}
+	// A wiped slot leaves its token behind without a keyslot, as cryptsetup does.
+	for idx := range f.orphanTokens {
+		tokens = append(tokens, fmt.Sprintf(`"%d": {"type": "systemd-tpm2", "keyslots": [], "tpm2-pcrs": [7]}`, idx))
 	}
 	return string(headerFixture(strings.Join(ks, ","), strings.Join(tokens, ",")))
 }
@@ -232,6 +237,17 @@ func (f *fakeCombined) run(_ context.Context, req *runRequest) (*runResult, erro
 			f.t.Fatalf("luksKillSlot on %v", req.Args)
 		}
 		delete(f.systemd, n)
+		if f.orphanTokens == nil {
+			f.orphanTokens = map[int]bool{}
+		}
+		f.orphanTokens[n] = true
+		return &runResult{}, nil
+	case req.Name == "cryptsetup" && req.Args[0] == "token" && req.Args[1] == "remove":
+		var n int
+		if _, err := fmt.Sscanf(req.Args[3], "%d", &n); err != nil || !f.orphanTokens[n] {
+			f.t.Fatalf("token remove on %v", req.Args)
+		}
+		delete(f.orphanTokens, n)
 		return &runResult{}, nil
 	case req.Name == "clevis" && req.Args[0] == "decrypt":
 		parts := strings.Split(string(req.Stdin), ".")
@@ -435,6 +451,9 @@ func TestEnforceCombined(t *testing.T) {
 			slices.Sort(gotSystemd)
 			if !slices.Equal(gotClevis, tt.wantClevis) {
 				t.Errorf("clevis bindings afterwards = %v, want %v", gotClevis, tt.wantClevis)
+			}
+			if len(fake.orphanTokens) != 0 {
+				t.Errorf("tokens of wiped TPM2 slots were left behind: %v", fake.orphanTokens)
 			}
 			if !slices.Equal(gotSystemd, tt.wantSystemd) {
 				t.Errorf("systemd TPM2 slots afterwards = %v, want %v", gotSystemd, tt.wantSystemd)

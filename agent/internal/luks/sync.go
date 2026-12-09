@@ -6,6 +6,7 @@ package luks
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -137,7 +138,8 @@ func (inv *Inventory) ToProtoReport(clientID string, pol *pb.DiskEncryptionPolic
 	// Unencrypted in-scope mounts (only meaningful with a policy).
 	if pol != nil && pol.GetRequireEncryption() {
 		for _, m := range ScopeMounts(inv.Mounts, pol.GetVolumeScope(), pol.GetMountpoints()) {
-			if m.Volume == nil {
+			// RAM-backed swap writes nothing to disk and is not a finding.
+			if m.Volume == nil && !m.InMemory {
 				req.UnencryptedSystemMounts = append(req.UnencryptedSystemMounts, &pb.UnencryptedMount{
 					Mountpoint: m.Mountpoint,
 					Source:     m.Source,
@@ -219,24 +221,32 @@ func enforceVolume(ctx context.Context, cfg *Config, client EscrowClient, pol *p
 					return items
 				}
 			}
-			items = append(items, Item{
-				SchemaID: "luks:adoption", Key: vi.LuksUUID,
-				Status:  pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT,
-				Message: "adoption required - no unlock credential (run `bor-agent luks adopt`, see doc/policy-types/disk-encryption.md#adopt-existing-machines)",
-			})
-			return items
-		}
-		defer func() {
-			if cred.Key != nil {
-				Zero(cred.Key)
+			if credentialNeeded(ctx, cfg, pol, vi, header, inv, state, rotations) {
+				items = append(items, Item{
+					SchemaID: "luks:adoption", Key: vi.LuksUUID,
+					Status:  pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT,
+					Message: "adoption required - no unlock credential (run `bor-agent luks adopt`, see doc/policy-types/disk-encryption.md#adopt-existing-machines)",
+				})
+				return items
 			}
-		}()
-		items = append(items, Item{SchemaID: "luks:adoption", Key: vi.LuksUUID,
-			Status: pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT, Message: "credential: " + cred.Source})
+			// Everything is in place, so the run changes no keyslot. A
+			// machine away from its Tang servers is in this state on every
+			// sync and is not a finding.
+			items = append(items, Item{SchemaID: "luks:adoption", Key: vi.LuksUUID,
+				Status:  pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT,
+				Message: "no unlock credential available right now; none is needed"})
+		} else {
+			defer func() {
+				if cred.Key != nil {
+					Zero(cred.Key)
+				}
+			}()
+			items = append(items, Item{SchemaID: "luks:adoption", Key: vi.LuksUUID,
+				Status: pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT, Message: "credential: " + cred.Source})
+		}
 	}
 
 	// ── Recovery key ─────────────────────────────────────────────
-	bootstrapUsed := cred != nil && cred.Source == "bootstrap"
 	if wantRecovery {
 		borSlots := header.SlotsOfKind(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_BOR_RECOVERY)
 		reason, taskPending := rotations[strings.ToLower(vi.LuksUUID)]
@@ -310,8 +320,19 @@ func enforceVolume(ctx context.Context, cfg *Config, client EscrowClient, pol *p
 	}
 
 	// ── Bootstrap retirement ─────────────────────
-	if bootstrapUsed {
-		items = append(items, retireBootstrap(ctx, cfg, pol, vi, header, cred)...)
+	// The provisioning key is read again here: the credential above may
+	// have come from another source, or have been replaced by the recovery
+	// key enrolled in this run. The file stays until its slot is wiped, so
+	// a later run retires what an earlier one could not.
+	if needsMutation {
+		bootstrapKey, err := readBootstrapKey(cfg, vi.LuksUUID)
+		if err != nil {
+			log.Printf("luks: bootstrap key for %s: %v", vi.LuksUUID, err)
+		}
+		if bootstrapKey != nil {
+			items = append(items, retireBootstrap(ctx, cfg, pol, vi, header, &Credential{Key: bootstrapKey, Source: "bootstrap"})...)
+			Zero(bootstrapKey)
+		}
 	}
 
 	_ = state.Save(cfg)
@@ -400,6 +421,13 @@ func enforceTPM2(ctx context.Context, cfg *Config, pol *pb.DiskEncryptionPolicy,
 	wipe := stale
 	if current != nil && !healthy {
 		wipe = append(wipe, current.Index)
+	}
+	if cred == nil {
+		return []Item{{
+			SchemaID: "luks:tpm2", Key: vi.LuksUUID,
+			Status:  pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR,
+			Message: "TPM2 enrollment needs an unlock credential; none was available",
+		}}
 	}
 	credCopy := &Credential{TokenType: cred.TokenType, Source: cred.Source}
 	if cred.Key != nil {
@@ -538,6 +566,41 @@ func enforceClevisTPM2(ctx context.Context, cfg *Config, pol *pb.DiskEncryptionP
 		}
 	}
 	return item(pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT, ok)
+}
+
+// credentialNeeded reports whether this run has to change a keyslot, which
+// takes an unlock credential. It is asked only when none could be found:
+// a TPM protector that is wanted and usable then counts as needing work,
+// because a healthy one would have served as the credential.
+func credentialNeeded(ctx context.Context, cfg *Config, pol *pb.DiskEncryptionPolicy, vi *VolumeInfo,
+	header *Header, inv *Inventory, state *State, rotations map[string]pb.RecoveryKeyReason) bool {
+	if pol.GetRecovery().GetEscrow() {
+		_, taskPending := rotations[strings.ToLower(vi.LuksUUID)]
+		if taskPending || !hasBorRecoverySlot(header) || state.Volume(vi.LuksUUID).Step == RotationStepSlotAdded {
+			return true
+		}
+	}
+	if needsClevisBind(pol, header, inv) {
+		return true
+	}
+	tpmUsable := inv.Platform.TPM2Present && inv.ExternallyManaged == ""
+	if CombinedWanted(pol) {
+		if !tpmUsable {
+			return false // reported by the protector itself
+		}
+		tang, pcrs := pol.GetTang(), PCRList(pol.GetTpm2())
+		for _, s := range header.SlotsOfKind(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_CLEVIS) {
+			if CombinedBindingCurrent(s, tang.GetServers(), tang.GetThreshold(), pcrs) {
+				return !ClevisTPM2ShareUnseals(ctx, cfg, s)
+			}
+		}
+		return true
+	}
+	if pol.GetTpm2().GetEnabled() && tpmUsable {
+		backend, _ := EffectiveTPMBackend(pol.GetTpm2(), inv.Platform)
+		return backend != pb.TpmBackend_TPM_BACKEND_UNSPECIFIED
+	}
+	return false
 }
 
 // needsClevisBind reports whether this run has to create a Clevis binding,
@@ -768,8 +831,11 @@ func enforceTang(ctx context.Context, cfg *Config, pol *pb.DiskEncryptionPolicy,
 				Message: fmt.Sprintf("only %d bytes left in the LUKS2 metadata area; re-format with --luks2-metadata-size to bind Tang", header.JSONAreaFree),
 			}}
 		}
-		credCopy := cred.Key
-		if credCopy == nil && cred.TokenType == "systemd-tpm2" {
+		var credCopy []byte
+		if cred != nil {
+			credCopy = cred.Key
+		}
+		if credCopy == nil {
 			return []Item{{
 				SchemaID: "luks:tang", Key: vi.LuksUUID,
 				Status:  pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR,
@@ -919,6 +985,7 @@ func EnforceInitramfs(ctx context.Context, pol *pb.DiskEncryptionPolicy, inv *In
 	}
 
 	manage := pol.GetInitramfsMode() == pb.InitramfsMode_INITRAMFS_MODE_MANAGE
+	deferred := false
 	if manage {
 		changed := false
 		if c, err := WriteDracutDropIn(DracutDropInContent(wantTPM2 || wantClevisTPM2, tangOnRoot)); err != nil {
@@ -941,8 +1008,23 @@ func EnforceInitramfs(ctx context.Context, pol *pb.DiskEncryptionPolicy, inv *In
 				changed = changed || c
 			}
 		}
-		if changed {
-			if err := RebuildInitramfs(ctx); err != nil {
+		rebuildMu.Lock()
+		rebuildPending = rebuildPending || changed
+		pending := rebuildPending
+		rebuildMu.Unlock()
+		if pending {
+			err := RebuildInitramfs(ctx)
+			switch {
+			case err == nil:
+				rebuildMu.Lock()
+				rebuildPending = false
+				rebuildMu.Unlock()
+			case errors.Is(err, errRebuildRateLimited):
+				// The image is still verified below; the rebuild runs on a
+				// later sync.
+				log.Printf("%v; the rebuild is retried on a later sync", err)
+				deferred = true
+			default:
 				return append(items, Item{
 					SchemaID: "luks:initramfs", Key: "initramfs",
 					Status:  pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR,
@@ -952,8 +1034,11 @@ func EnforceInitramfs(ctx context.Context, pol *pb.DiskEncryptionPolicy, inv *In
 		}
 	}
 
-	check := VerifyInitramfs(ctx, wantTPM2, wantClevisTPM2, wantTang, tangOnRoot, mappingNames)
-	return append(items, initramfsCheckItem(check)), managedPaths
+	item := initramfsCheckItem(VerifyInitramfs(ctx, wantTPM2, wantClevisTPM2, wantTang, tangOnRoot, mappingNames))
+	if deferred && item.Status != pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT {
+		item.Message += "; an initramfs rebuild is pending (rate-limited)"
+	}
+	return append(items, item), managedPaths
 }
 
 // initramfsCheckItem turns a verification result into the luks:initramfs

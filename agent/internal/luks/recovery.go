@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"slices"
 	"strconv"
 )
 
@@ -185,27 +186,37 @@ func TestKeyAnySlot(ctx context.Context, cfg *Config, device string, header *Hea
 // luksKillSlot leaves them behind. Guard rails are the caller's
 // responsibility (see CanWipeSlot).
 func KillSlot(ctx context.Context, cfg *Config, device string, slot int) error {
+	// The tokens bound only to this slot are noted before the wipe:
+	// luksKillSlot unassigns the slot from them, so afterwards an orphan
+	// can no longer be told from a token that never had a keyslot (the
+	// bor-escrow marker).
+	orphans := tokensOnlyOnSlot(ctx, cfg, device, slot)
 	if _, err := runCommand(ctx, &runRequest{
 		Name: cfg.CryptsetupBinary(),
 		Args: []string{"-q", "luksKillSlot", device, strconv.Itoa(slot)},
 	}); err != nil {
 		return fmt.Errorf("luks: kill slot %d on %s: %w", slot, device, err)
 	}
-	// Remove tokens that were bound to the wiped slot.
-	header, err := DumpHeader(ctx, cfg.CryptsetupBinary(), device, "")
-	if err != nil {
-		return err
+	for _, tokenID := range orphans {
+		if _, err := runCommand(ctx, &runRequest{
+			Name: cfg.CryptsetupBinary(),
+			Args: []string{"token", "remove", "--token-id", tokenID, device},
+		}); err != nil {
+			log.Printf("luks: remove orphaned token %s on %s: %v", tokenID, device, err)
+		}
 	}
-	for _, ks := range header.Keyslots {
-		_ = ks // tokens of live slots stay
-	}
-	// Re-read raw tokens: orphaned tokens reference the killed slot only.
+	return nil
+}
+
+// tokensOnlyOnSlot lists the ids of the tokens whose only keyslot is slot.
+// Best effort: a header that cannot be read yields none.
+func tokensOnlyOnSlot(ctx context.Context, cfg *Config, device string, slot int) []string {
 	res, err := runCommand(ctx, &runRequest{
 		Name: cfg.CryptsetupBinary(),
 		Args: []string{"luksDump", "--dump-json-metadata", device},
 	})
 	if err != nil {
-		return err
+		return nil
 	}
 	var meta struct {
 		Tokens map[string]struct {
@@ -213,20 +224,17 @@ func KillSlot(ctx context.Context, cfg *Config, device string, slot int) error {
 		} `json:"tokens"`
 	}
 	if err := json.Unmarshal([]byte(res.Stdout), &meta); err != nil {
-		return nil //nolint:nilerr // best-effort cleanup; the slot itself is gone
+		return nil
 	}
 	slotStr := strconv.Itoa(slot)
+	var ids []string
 	for tokenID, t := range meta.Tokens {
 		if len(t.Keyslots) == 1 && t.Keyslots[0] == slotStr {
-			if _, err := runCommand(ctx, &runRequest{
-				Name: cfg.CryptsetupBinary(),
-				Args: []string{"token", "remove", "--token-id", tokenID, device},
-			}); err != nil {
-				log.Printf("luks: remove orphaned token %s on %s: %v", tokenID, device, err)
-			}
+			ids = append(ids, tokenID)
 		}
 	}
-	return nil
+	slices.Sort(ids)
+	return ids
 }
 
 // CanWipeSlot enforces the wipe invariants before any destructive step:
