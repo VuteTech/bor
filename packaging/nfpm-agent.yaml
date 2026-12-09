@@ -71,6 +71,8 @@ overrides:
       - cryptsetup
     suggests:
       - clevis-luks
+      - clevis-initramfs
+      - clevis-tpm2
       - clevis-dracut
       - tpm2-tools
   rpm:

@@ -64,6 +64,47 @@ func ClevisBind(ctx context.Context, cfg *Config, device string, credential []by
 		Zero(credential)
 		return -1, err
 	}
+	return clevisBindPin(ctx, cfg, device, credential, pin, pinCfg)
+}
+
+// clevisTPM2PCRBank is the PCR bank of every tpm2 pin Bor binds.
+const clevisTPM2PCRBank = "sha256"
+
+// tpm2PinConfig builds the Clevis tpm2 pin config for a PCR list. The list
+// is never empty: a tpm2 pin without PCRs unseals in any machine state.
+func tpm2PinConfig(pcrs []uint32) (string, error) {
+	if len(pcrs) == 0 {
+		return "", fmt.Errorf("luks: refusing a TPM2 binding with an empty PCR list")
+	}
+	ids := make([]string, 0, len(pcrs))
+	for _, p := range pcrs {
+		ids = append(ids, strconv.FormatUint(uint64(p), 10))
+	}
+	b, err := json.Marshal(struct {
+		PCRBank string `json:"pcr_bank"`
+		PCRIDs  string `json:"pcr_ids"`
+	}{clevisTPM2PCRBank, strings.Join(ids, ",")})
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+// ClevisBindTPM2 binds a new Clevis slot sealed to the TPM against pcrs.
+// It is the TPM2 protector of systems whose initramfs cannot open systemd
+// TPM2 enrollments. Returns the new slot index.
+func ClevisBindTPM2(ctx context.Context, cfg *Config, device string, credential []byte, pcrs []uint32) (int, error) {
+	pinCfg, err := tpm2PinConfig(pcrs)
+	if err != nil {
+		Zero(credential)
+		return -1, err
+	}
+	return clevisBindPin(ctx, cfg, device, credential, "tpm2", pinCfg)
+}
+
+// clevisBindPin runs `clevis luks bind` for one pin and finds the slot it
+// created.
+func clevisBindPin(ctx context.Context, cfg *Config, device string, credential []byte, pin, pinCfg string) (int, error) {
 	if dirErr := ensureRunDir(cfg); dirErr != nil {
 		Zero(credential)
 		return -1, dirErr
@@ -147,7 +188,7 @@ func ClevisAvailable(cfg *Config) bool {
 // a Tang key rotation is stale and gets re-bound (bind new -> verify ->
 // unbind stale; never `clevis luks regen`, which trusts blindly).
 func TangBindingCurrent(slot *Keyslot, servers []*pb.TangServer, threshold uint32) bool {
-	if slot.Kind != pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_CLEVIS {
+	if slot.Kind != pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_CLEVIS || slot.ClevisTPM2 {
 		return false
 	}
 	wantPin := "tang"
@@ -179,6 +220,18 @@ func TangBindingCurrent(slot *Keyslot, servers []*pb.TangServer, threshold uint3
 		}
 	}
 	return true
+}
+
+// ClevisTPM2BindingCurrent reports whether a Clevis binding is a plain tpm2
+// pin sealed against exactly the desired PCRs in the SHA-256 bank.
+func ClevisTPM2BindingCurrent(slot *Keyslot, pcrs []uint32) bool {
+	return IsClevisTPM2Slot(slot) && slot.ClevisPCRBank == clevisTPM2PCRBank && PCRsMatch(slot, pcrs)
+}
+
+// IsClevisTPM2Slot reports whether a keyslot is a Clevis binding whose pin
+// is tpm2 itself (not a threshold of several pins).
+func IsClevisTPM2Slot(slot *Keyslot) bool {
+	return slot.Kind == pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_CLEVIS && slot.ClevisPin == "tpm2"
 }
 
 // ensureRunDir creates the root-only tmpfs work directory.

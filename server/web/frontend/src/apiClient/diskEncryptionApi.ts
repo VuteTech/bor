@@ -68,6 +68,23 @@ export interface LuksKeyslotState {
   borEscrowId?: string;
 }
 
+/**
+ * Which automatic protectors a volume's reported keyslots carry. A Clevis
+ * binding counts as TPM2 when its pin is tpm2 and as Tang otherwise.
+ */
+export function volumeProtectors(v: { state?: LuksVolumeState }): { tpm2: boolean; tang: boolean } {
+  let tpm2 = false;
+  let tang = false;
+  for (const k of v.state?.keyslots ?? []) {
+    if (k.kind === "LUKS_KEYSLOT_KIND_TPM2") tpm2 = true;
+    if (k.kind === "LUKS_KEYSLOT_KIND_CLEVIS") {
+      if (k.clevisPin === "tpm2") tpm2 = true;
+      else tang = true;
+    }
+  }
+  return { tpm2, tang };
+}
+
 export interface LuksVolumeState {
   luksUuid?: string;
   mappingName?: string;

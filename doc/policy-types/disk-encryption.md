@@ -63,16 +63,24 @@ Three design rules matter for operators:
 | Component | Needed for | Notes |
 |---|---|---|
 | `cryptsetup` (2.4 or later) | Everything | Without it the policy reports **Error**: `cryptsetup is not installed on this node`. The `bor-agent` package recommends it. |
-| `systemd-cryptenroll` | TPM2 protector | Only on dracut-based systems (initramfs generator detected as `dracut`). Elsewhere the TPM2 item is inapplicable. |
-| `tpm2-tools` and the dracut `tpm2-tss` module | TPM2 unlocking at boot | Checked by the initramfs verification. |
-| `clevis` with `clevis-luks` and `clevis-dracut` | Tang protector | Missing Clevis under a Tang policy is **non-compliant** (a required control is absent), not inapplicable. |
-| `lsinitrd` (dracut) | Initramfs verification | Used to inspect the current initramfs. |
+| `systemd-cryptenroll` | TPM2 protector on dracut systems | Used when the initramfs generator is detected as `dracut` (Fedora, RHEL, openSUSE). |
+| `tpm2-tools` and the dracut `tpm2-tss` module | TPM2 unlocking at boot on dracut systems | Checked by the initramfs verification. |
+| `clevis` with `clevis-luks`, `clevis-tpm2` and `clevis-initramfs` | TPM2 protector on initramfs-tools systems | Debian and Ubuntu: their initramfs does not open `systemd-cryptenroll` enrollments, so the TPM2 keyslot is a Clevis binding with the `tpm2` pin. Missing Clevis is **non-compliant**. |
+| `clevis` with `clevis-luks` and `clevis-dracut` (or `clevis-initramfs` on Debian and Ubuntu) | Tang protector | Missing Clevis under a Tang policy is **non-compliant** (a required control is absent), not inapplicable. |
+| `lsinitrd` (dracut) or `lsinitramfs` (initramfs-tools) | Initramfs verification | Used to inspect the current initramfs. |
 | `systemd-ask-password` | `bor-agent luks adopt` | Used to read the passphrase. |
 
 The `bor-agent` package suggests `clevis-luks`, `clevis-dracut` and
-`tpm2-tools`. On systems that do not use dracut (for example Debian or
-Ubuntu with initramfs-tools), recovery-key escrow works, while TPM2 and the
-initramfs checks report inapplicable.
+`tpm2-tools`, and on Debian and Ubuntu also `clevis-initramfs` and
+`clevis-tpm2`.
+
+What works where:
+
+| Initramfs generator | Recovery-key escrow | TPM2 | Tang | Initramfs |
+|---|---|---|---|---|
+| dracut (Fedora, RHEL, openSUSE) | Yes | `systemd-cryptenroll` | Clevis | Verified; managed with **Manage (dracut)** |
+| initramfs-tools (Debian, Ubuntu) | Yes | Clevis `tpm2` pin | Clevis | Verified only: Bor never rebuilds it. After installing `clevis-initramfs`, run `update-initramfs -u -k all`. |
+| rpm-ostree, mkinitcpio, other | Yes | Inapplicable | Clevis binding only | Not verified |
 
 ## Agent configuration
 
@@ -246,6 +254,12 @@ machine falls back to Tang or the recovery key at the next boot, and once it
 is up the agent re-enrolls the TPM, at most once per boot (audited as
 `luks.tpm_reseal`).
 
+On Debian and Ubuntu the TPM2 keyslot is a Clevis binding with the `tpm2`
+pin, sealed against the same PCRs in the SHA-256 bank. It behaves the same
+way: a binding with other PCRs is replaced, and a binding that no longer
+unseals is re-bound once the machine is up. The new binding is created and
+verified before the old one is removed.
+
 TPM enrollments owned by another full-disk-encryption stack (snapd,
 `sdbootutil`, systemd-pcrlock or signed-PCR setups) are detected and reported
 inapplicable as `TPM enrollment managed by ...`; Bor never competes with them.
@@ -320,8 +334,13 @@ Policy content is the `DiskEncryptionPolicy` message as JSON.
 | `initramfsMode` | `INITRAMFS_MODE_VERIFY_ONLY` (default) or `INITRAMFS_MODE_MANAGE`. |
 | `adoptExisting` | Default true. |
 
-The schema also contains fields reserved for later releases (`tpm2.backend`
-Clevis, `tpm2.withPin`, `tang.borResponder`, `tang.requireTpm2Too`,
+`tpm2.backend` selects the tool for the TPM2 keyslot: `TPM_BACKEND_AUTO`
+(default: `systemd-cryptenroll` on dracut systems, Clevis on
+initramfs-tools systems), `TPM_BACKEND_SYSTEMD` or `TPM_BACKEND_CLEVIS`. A
+backend the node's initramfs cannot use at boot reports `luks:tpm2`
+inapplicable with the reason.
+
+The schema also contains fields reserved for later releases (`tpm2.withPin`, `tang.borResponder`, `tang.requireTpm2Too`,
 `passphraseMode` remove). The server rejects or the agent reports them as not
 available; do not rely on them.
 
@@ -571,9 +590,9 @@ appear on the [Compliance](../user-guide/compliance.md) page:
 | `luks:encryption` | A mount in scope is not encrypted, or is LUKS1 | Encryption not required |
 | `luks:cipher` | Cipher not allowed, or volume key below the minimum | - |
 | `luks:recovery` | - (Compliant once a key is escrowed; **Error** when escrow fails, for example when escrow is not configured on the server) | - (not reported when escrow is off) |
-| `luks:tpm2` | Enrollment missing, wrong PCRs, or stale and not re-sealed | No TPM (unless required); externally managed; non-dracut system |
+| `luks:tpm2` | Enrollment missing, wrong PCRs, or stale and not re-sealed | No TPM (unless required); externally managed; an initramfs generator other than dracut or initramfs-tools |
 | `luks:tang` | Binding missing or stale, or Clevis not installed | Tang off |
-| `luks:initramfs` | Boot-time unlock support missing | No automatic protector; non-dracut system |
+| `luks:initramfs` | Boot-time unlock support missing | No automatic protector; an initramfs generator other than dracut or initramfs-tools |
 | `luks:bootstrap` | The provisioning slot still exists | No bootstrap key used |
 | `luks:adoption` | No unlock credential available | - |
 | `platform:tpm2`, `platform:secureboot` | Requirement not met | Not required |
@@ -638,6 +657,8 @@ never prints secrets.
 | `luks:tpm2` non-compliant after a firmware update | The PCRs changed and auto-reseal is off or already ran this boot. Enable **Re-enroll automatically after PCR changes**, or reboot. |
 | `luks:tang`: `clevis is not installed; install clevis-luks and clevis-dracut` | Install them on the node. |
 | `luks:tang`: `only N bytes left in the LUKS2 metadata area` | The header has no room for another token; it must be re-formatted with a larger metadata area. |
+| `luks:tpm2`: `clevis is not installed; ...` on Debian or Ubuntu | Install `clevis-luks`, `clevis-tpm2` and `clevis-initramfs`. |
+| `luks:initramfs`: `the initramfs cannot unlock with the TPM` (or `with Tang`) on Debian or Ubuntu | Install the packages the message names and run `update-initramfs -u -k all`. Bor does not rebuild the initramfs on these systems, also not in **Manage** mode. |
 | `luks:initramfs` non-compliant in verify mode | The message names the missing piece (`tpm2-tss` dracut module, Clevis module, `tpm2-device=auto` crypttab option, `rd.neednet=1`). Fix it manually or switch to **Manage (dracut)**. |
 | `initramfs rebuild rate-limited` | A rebuild ran less than 10 minutes ago; the next sync retries. |
 | Reveal is denied | Missing `disk_encryption:reveal`, wrong password or code, or MFA required but not enrolled. |

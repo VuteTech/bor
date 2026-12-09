@@ -341,17 +341,16 @@ func enforceTPM2(ctx context.Context, cfg *Config, pol *pb.DiskEncryptionPolicy,
 			SchemaID: "luks:tpm2", Key: vi.LuksUUID,
 			Status: status, Message: "no TPM 2.0 present",
 		}}
-	case t.GetBackend() == pb.TpmBackend_TPM_BACKEND_CLEVIS:
+	}
+	switch backend, reason := EffectiveTPMBackend(t, inv.Platform); backend {
+	case pb.TpmBackend_TPM_BACKEND_CLEVIS:
+		return enforceClevisTPM2(ctx, cfg, pol, vi, header, cred, state)
+	case pb.TpmBackend_TPM_BACKEND_SYSTEMD:
+	default:
 		return []Item{{
 			SchemaID: "luks:tpm2", Key: vi.LuksUUID,
 			Status:  pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
-			Message: "the Clevis tpm2 backend is not implemented yet (Phase 2)",
-		}}
-	case inv.Platform.InitramfsGenerator != "dracut":
-		return []Item{{
-			SchemaID: "luks:tpm2", Key: vi.LuksUUID,
-			Status:  pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
-			Message: inv.Platform.InitramfsGenerator + " systems cannot unlock systemd TPM2 enrollments at boot (Phase 2)",
+			Message: reason,
 		}}
 	}
 
@@ -426,6 +425,115 @@ func enforceTPM2(ctx context.Context, cfg *Config, pol *pb.DiskEncryptionPolicy,
 	}}
 }
 
+// EffectiveTPMBackend resolves the tool that manages the TPM2 keyslot on
+// this node: systemd-cryptenroll where the initramfs opens systemd TPM2
+// enrollments (dracut), the Clevis tpm2 pin on initramfs-tools, whose
+// cryptroot scripts ignore systemd tokens. UNSPECIFIED with a reason means
+// no backend can unlock at boot here.
+func EffectiveTPMBackend(t *pb.Tpm2Protector, p *Platform) (backend pb.TpmBackend, reason string) {
+	gen := p.InitramfsGenerator
+	switch t.GetBackend() {
+	case pb.TpmBackend_TPM_BACKEND_CLEVIS:
+		if gen == "dracut" || gen == "initramfs-tools" {
+			return pb.TpmBackend_TPM_BACKEND_CLEVIS, ""
+		}
+		return pb.TpmBackend_TPM_BACKEND_UNSPECIFIED, gen + " systems are not supported with the Clevis TPM2 backend"
+	case pb.TpmBackend_TPM_BACKEND_SYSTEMD:
+		if gen == "dracut" {
+			return pb.TpmBackend_TPM_BACKEND_SYSTEMD, ""
+		}
+		return pb.TpmBackend_TPM_BACKEND_UNSPECIFIED, gen + " systems cannot unlock systemd TPM2 enrollments at boot; use the automatic or the Clevis backend"
+	}
+	switch gen {
+	case "dracut":
+		return pb.TpmBackend_TPM_BACKEND_SYSTEMD, ""
+	case "initramfs-tools":
+		return pb.TpmBackend_TPM_BACKEND_CLEVIS, ""
+	}
+	return pb.TpmBackend_TPM_BACKEND_UNSPECIFIED, gen + " systems cannot unlock a TPM2 keyslot at boot yet"
+}
+
+// enforceClevisTPM2 binds or re-binds the Clevis tpm2 slot: bind new ->
+// verify -> unbind stale, the same ordering as a Tang re-bind, so the
+// volume never loses its working TPM slot to a failed bind.
+func enforceClevisTPM2(ctx context.Context, cfg *Config, pol *pb.DiskEncryptionPolicy, vi *VolumeInfo,
+	header *Header, cred *Credential, state *State) []Item {
+	item := func(status pb.ComplianceStatus, msg string) []Item {
+		return []Item{{SchemaID: "luks:tpm2", Key: vi.LuksUUID, Status: status, Message: msg}}
+	}
+	if !ClevisAvailable(cfg) {
+		return item(pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT,
+			"clevis is not installed; install clevis-luks and clevis-tpm2 (and clevis-initramfs or clevis-dracut for unlocking at boot)")
+	}
+	t := pol.GetTpm2()
+	pcrs := PCRList(t)
+	autoReseal := t.AutoReseal == nil || t.GetAutoReseal()
+
+	var current *Keyslot
+	var stale []*Keyslot
+	for _, s := range header.SlotsOfKind(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_CLEVIS) {
+		if !IsClevisTPM2Slot(s) {
+			continue
+		}
+		if current == nil && ClevisTPM2BindingCurrent(s, pcrs) {
+			current = s
+		} else {
+			stale = append(stale, s)
+		}
+	}
+
+	healthy := false
+	if current != nil {
+		// The binding is healthy when the TPM unseals it in the current
+		// PCR state.
+		if pass, err := ClevisPass(ctx, cfg, vi.DevicePath, current.Index); err == nil {
+			Zero(pass)
+			healthy = true
+		}
+	}
+	ok := fmt.Sprintf("TPM2 bound with Clevis (PCR %s)", pcrArg(pcrs))
+	reseal := current != nil && !healthy
+	if reseal && (!autoReseal || !resealAllowed(vi.LuksUUID, state)) {
+		return item(pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT,
+			"the TPM2 binding does not unseal in the current PCR state and auto_reseal is off or rate-limited")
+	}
+	if current != nil && healthy && len(stale) == 0 {
+		return item(pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT, ok)
+	}
+
+	if current == nil || reseal {
+		if header.JSONAreaFree > 0 && header.JSONAreaFree < 2048 {
+			return item(pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT,
+				fmt.Sprintf("only %d bytes left in the LUKS2 metadata area; re-format with --luks2-metadata-size to bind the TPM", header.JSONAreaFree))
+		}
+		if cred == nil || cred.Key == nil {
+			return item(pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR,
+				"binding the TPM needs a key credential (clevis reads it from stdin); none was available")
+		}
+		slot, err := ClevisBindTPM2(ctx, cfg, vi.DevicePath, append([]byte(nil), cred.Key...), pcrs)
+		if err != nil {
+			return item(pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, "TPM2 bind failed: "+err.Error())
+		}
+		// Verify the new binding end to end before touching other slots.
+		pass, err := ClevisPass(ctx, cfg, vi.DevicePath, slot)
+		if err != nil {
+			return item(pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR, "the new TPM2 binding did not verify: "+err.Error())
+		}
+		Zero(pass)
+		if reseal {
+			stale = append(stale, current)
+			markResealed(vi.LuksUUID, state)
+			log.Printf("luks: TPM2 re-bound on %s after a PCR change (luks.tpm_reseal)", vi.LuksUUID)
+		}
+	}
+	for _, s := range stale {
+		if err := ClevisUnbind(ctx, cfg, vi.DevicePath, s.Index); err != nil {
+			log.Printf("luks: unbind stale clevis tpm2 slot %d on %s: %v", s.Index, vi.LuksUUID, err)
+		}
+	}
+	return item(pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT, ok)
+}
+
 // resealAllowed rate-limits auto-reseal to once per boot.
 func resealAllowed(uuid string, state *State) bool {
 	return state.Volume(uuid).LastResealBoot != bootID()
@@ -467,6 +575,10 @@ func enforceTang(ctx context.Context, cfg *Config, pol *pb.DiskEncryptionPolicy,
 	var current *Keyslot
 	var stale []*Keyslot
 	for _, s := range clevisSlots {
+		if IsClevisTPM2Slot(s) {
+			// The TPM2 protector owns plain tpm2 bindings.
+			continue
+		}
 		if current == nil && TangBindingCurrent(s, tang.GetServers(), tang.GetThreshold()) {
 			current = s
 		} else {
@@ -596,12 +708,33 @@ func EnforceInitramfs(ctx context.Context, pol *pb.DiskEncryptionPolicy, inv *In
 	if !wantTPM2 && !wantTang {
 		return nil, nil
 	}
-	if inv.Platform.InitramfsGenerator != "dracut" {
+	// The backend decides what the TPM2 protector needs in the initramfs;
+	// without a usable backend luks:tpm2 already says so.
+	wantClevisTPM2 := false
+	if wantTPM2 {
+		backend, _ := EffectiveTPMBackend(pol.GetTpm2(), inv.Platform)
+		wantClevisTPM2 = backend == pb.TpmBackend_TPM_BACKEND_CLEVIS
+		wantTPM2 = backend == pb.TpmBackend_TPM_BACKEND_SYSTEMD
+	}
+	switch inv.Platform.InitramfsGenerator {
+	case "dracut":
+	case "initramfs-tools":
+		check := VerifyInitramfsTools(ctx, wantClevisTPM2, wantTang)
+		item := initramfsCheckItem(check)
+		if pol.GetInitramfsMode() == pb.InitramfsMode_INITRAMFS_MODE_MANAGE &&
+			item.Status == pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT {
+			item.Message += "; Bor does not rebuild the initramfs on initramfs-tools systems"
+		}
+		return []Item{item}, nil
+	default:
 		return []Item{{
 			SchemaID: "luks:initramfs", Key: "initramfs",
 			Status:  pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE,
-			Message: inv.Platform.InitramfsGenerator + " systems are verified in Phase 2",
+			Message: "boot-time unlock support is not verified on " + inv.Platform.InitramfsGenerator + " systems",
 		}}, nil
+	}
+	if !wantTPM2 && !wantClevisTPM2 && !wantTang {
+		return nil, nil
 	}
 
 	inScope := inv.InScope(pol)
@@ -617,7 +750,7 @@ func EnforceInitramfs(ctx context.Context, pol *pb.DiskEncryptionPolicy, inv *In
 	manage := pol.GetInitramfsMode() == pb.InitramfsMode_INITRAMFS_MODE_MANAGE
 	if manage {
 		changed := false
-		if c, err := WriteDracutDropIn(DracutDropInContent(wantTPM2, tangOnRoot)); err != nil {
+		if c, err := WriteDracutDropIn(DracutDropInContent(wantTPM2 || wantClevisTPM2, tangOnRoot)); err != nil {
 			return []Item{{
 				SchemaID: "luks:initramfs", Key: "initramfs",
 				Status:  pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR,
@@ -648,26 +781,24 @@ func EnforceInitramfs(ctx context.Context, pol *pb.DiskEncryptionPolicy, inv *In
 		}
 	}
 
-	check := VerifyInitramfs(ctx, wantTPM2, wantTang, tangOnRoot, mappingNames)
+	check := VerifyInitramfs(ctx, wantTPM2, wantClevisTPM2, wantTang, tangOnRoot, mappingNames)
+	return append(items, initramfsCheckItem(check)), managedPaths
+}
+
+// initramfsCheckItem turns a verification result into the luks:initramfs
+// compliance item.
+func initramfsCheckItem(check *InitramfsCheck) Item {
+	item := Item{SchemaID: "luks:initramfs", Key: "initramfs"}
 	switch check.Status {
 	case "ok":
-		items = append(items, Item{
-			SchemaID: "luks:initramfs", Key: "initramfs",
-			Status:  pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT,
-			Message: "boot-time unlock support present (takes effect at next boot)",
-		})
+		item.Status = pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT
+		item.Message = "boot-time unlock support present (takes effect at next boot)"
 	case "unknown":
-		items = append(items, Item{
-			SchemaID: "luks:initramfs", Key: "initramfs",
-			Status:  pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR,
-			Message: strings.Join(check.Missing, "; "),
-		})
+		item.Status = pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR
+		item.Message = strings.Join(check.Missing, "; ")
 	default:
-		items = append(items, Item{
-			SchemaID: "luks:initramfs", Key: "initramfs",
-			Status:  pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT,
-			Message: strings.Join(check.Missing, "; "),
-		})
+		item.Status = pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT
+		item.Message = strings.Join(check.Missing, "; ")
 	}
-	return items, managedPaths
+	return item
 }

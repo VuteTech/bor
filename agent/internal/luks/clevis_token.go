@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -31,6 +32,12 @@ type ClevisInfo struct {
 	// keys in the embedded advertisements. A binding whose thumbprints do
 	// not include the registry's preferred key is stale.
 	SigningThumbprints []string
+	// TPM2PCRs and TPM2PCRBank are the PCR binding of a tpm2 pin (nested
+	// pins included). HasTPM2 tells a tpm2 pin without PCRs from no tpm2
+	// pin at all.
+	HasTPM2     bool
+	TPM2PCRs    []uint32
+	TPM2PCRBank string
 }
 
 // clevisProtected mirrors the JWE protected header layout Clevis writes.
@@ -45,6 +52,12 @@ type clevisProtected struct {
 			T    uint32   `json:"t"`
 			JWEs []string `json:"jwe"`
 		} `json:"sss"`
+		TPM2 struct {
+			PCRBank string `json:"pcr_bank"`
+			// A comma-separated string ("7,14"); a JSON array or a bare
+			// number are accepted too.
+			PCRIDs json.RawMessage `json:"pcr_ids"`
+		} `json:"tpm2"`
 	} `json:"clevis"`
 }
 
@@ -97,6 +110,15 @@ func decodeClevisInto(protected string, info *ClevisInfo, depth int) error {
 				info.SigningThumbprints = append(info.SigningThumbprints, thp)
 			}
 		}
+	case "tpm2":
+		info.HasTPM2 = true
+		info.TPM2PCRBank = hdr.Clevis.TPM2.PCRBank
+		for _, p := range parseClevisPCRIDs(hdr.Clevis.TPM2.PCRIDs) {
+			if !slices.Contains(info.TPM2PCRs, p) {
+				info.TPM2PCRs = append(info.TPM2PCRs, p)
+			}
+		}
+		slices.Sort(info.TPM2PCRs)
 	case "sss":
 		if depth == 0 {
 			info.Threshold = hdr.Clevis.SSS.T
@@ -114,6 +136,51 @@ func decodeClevisInto(protected string, info *ClevisInfo, depth int) error {
 		}
 	}
 	return nil
+}
+
+// parseClevisPCRIDs reads the pcr_ids of a tpm2 pin: "7,14", [7,14],
+// ["7","14"] or 7. Entries that are not PCR indexes are dropped.
+func parseClevisPCRIDs(raw json.RawMessage) []uint32 {
+	if len(raw) == 0 {
+		return nil
+	}
+	var parts []string
+	var s string
+	var n uint32
+	var nums []json.Number
+	switch {
+	case json.Unmarshal(raw, &s) == nil:
+		parts = strings.Split(s, ",")
+	case json.Unmarshal(raw, &n) == nil:
+		return []uint32{n}
+	default:
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		var anyList []interface{}
+		if err := dec.Decode(&anyList); err != nil {
+			return nil
+		}
+		for _, v := range anyList {
+			switch t := v.(type) {
+			case json.Number:
+				nums = append(nums, t)
+			case string:
+				parts = append(parts, t)
+			}
+		}
+		for _, num := range nums {
+			parts = append(parts, num.String())
+		}
+	}
+	var out []uint32
+	for _, p := range parts {
+		v, err := strconv.ParseUint(strings.TrimSpace(p), 10, 8)
+		if err != nil || v > 23 {
+			continue
+		}
+		out = append(out, uint32(v))
+	}
+	return out
 }
 
 // advSigningThumbprints extracts the RFC 7638 thumbprints of the signing

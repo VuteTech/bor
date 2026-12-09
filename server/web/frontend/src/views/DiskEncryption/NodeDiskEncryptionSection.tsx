@@ -24,6 +24,7 @@ import {
   LuksVolume,
   NodeDiskEncryptionDetail,
   rotateRecoveryKey,
+  volumeProtectors,
 } from "../../apiClient/diskEncryptionApi";
 import { RevealKeyModal } from "./RevealKeyModal";
 
@@ -135,7 +136,7 @@ export const NodeDiskEncryptionSection: React.FC<Props> = ({ nodeId }) => {
         />
       )}
       {detail?.volumes.map((v) => {
-        const kinds = new Set((v.state?.keyslots ?? []).map((k) => k.kind ?? ""));
+        const protectors = volumeProtectors(v);
         const age = keyAge(v.active_key?.confirmed_at);
         const unmanaged = (v.state?.keyslots ?? []).filter(
           (k) => k.kind === "LUKS_KEYSLOT_KIND_PASSWORD" || k.kind === "LUKS_KEYSLOT_KIND_OTHER",
@@ -151,10 +152,10 @@ export const NodeDiskEncryptionSection: React.FC<Props> = ({ nodeId }) => {
               {v.volume_key_bits > 0 && <> · {v.volume_key_bits}-bit key</>}
             </div>
             <div style={{ display: "flex", gap: 4, flexWrap: "wrap", margin: "0.25rem 0" }}>
-              {kinds.has("LUKS_KEYSLOT_KIND_TPM2") && (
+              {protectors.tpm2 && (
                 <Label isCompact color="green" icon={<CheckCircleIcon />}>TPM2</Label>
               )}
-              {kinds.has("LUKS_KEYSLOT_KIND_CLEVIS") && (
+              {protectors.tang && (
                 <Label isCompact color="green" icon={<CheckCircleIcon />}>Tang</Label>
               )}
               {v.active_key ? (

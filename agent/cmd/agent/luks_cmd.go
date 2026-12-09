@@ -106,7 +106,11 @@ func luksStatus(ctx context.Context, lcfg *luks.Config) {
 			case pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_TPM2:
 				extra = fmt.Sprintf(" (PCRs %v)", ks.TPM2PCRs)
 			case pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_CLEVIS:
-				extra = fmt.Sprintf(" (%s %v)", ks.ClevisPin, ks.TangURLs)
+				if ks.ClevisTPM2 {
+					extra = fmt.Sprintf(" (%s, PCRs %v)", ks.ClevisPin, ks.TPM2PCRs)
+				} else {
+					extra = fmt.Sprintf(" (%s %v)", ks.ClevisPin, ks.TangURLs)
+				}
 			case pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_BOR_RECOVERY:
 				extra = fmt.Sprintf(" (escrow %s)", ks.BorEscrowID)
 			}

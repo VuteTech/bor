@@ -38,6 +38,7 @@ import {
   fetchLuksVolumes,
   LuksVolume,
   rotateRecoveryKey,
+  volumeProtectors,
 } from "../../apiClient/diskEncryptionApi";
 import { RevealKeyModal } from "./RevealKeyModal";
 
@@ -52,15 +53,16 @@ function keyAgeDays(v: LuksVolume): number | null {
 /** Protector labels from the volume's last reported keyslots. */
 function protectorLabels(v: LuksVolume): React.ReactNode {
   const kinds = new Set((v.state?.keyslots ?? []).map((k) => k.kind ?? ""));
+  const protectors = volumeProtectors(v);
   const labels: React.ReactNode[] = [];
-  if (kinds.has("LUKS_KEYSLOT_KIND_TPM2")) {
+  if (protectors.tpm2) {
     labels.push(
       <Label key="tpm2" isCompact color="green" icon={<CheckCircleIcon />}>
         TPM2
       </Label>,
     );
   }
-  if (kinds.has("LUKS_KEYSLOT_KIND_CLEVIS")) {
+  if (protectors.tang) {
     labels.push(
       <Label key="tang" isCompact color="green" icon={<CheckCircleIcon />}>
         Tang
