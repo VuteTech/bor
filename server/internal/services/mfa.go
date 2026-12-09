@@ -24,6 +24,8 @@ import (
 
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
+	"github.com/boombuler/barcode"
+	"github.com/boombuler/barcode/qr"
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
 	"golang.org/x/crypto/bcrypt"
@@ -263,9 +265,26 @@ func renderTOTPQR(username, algStr, secret string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create qr code: %w", err)
 	}
+	return frameQR(code)
+}
 
-	// key.Image draws the code edge to edge. Add a white quiet zone so
-	// scanners find the code on any page background, including dark themes.
+// RenderTextQR renders text as a PNG QR code with a white quiet zone.
+func RenderTextQR(text string) ([]byte, error) {
+	code, err := qr.Encode(text, qr.M, qr.Auto)
+	if err != nil {
+		return nil, fmt.Errorf("create qr code: %w", err)
+	}
+	scaled, err := barcode.Scale(code, qrImageSize, qrImageSize)
+	if err != nil {
+		return nil, fmt.Errorf("scale qr code: %w", err)
+	}
+	return frameQR(scaled)
+}
+
+// frameQR encodes a QR code that is drawn edge to edge as a PNG with a
+// white quiet zone, so scanners find the code on any page background,
+// including dark themes.
+func frameQR(code image.Image) ([]byte, error) {
 	full := qrImageSize + 2*qrQuietZone
 	img := image.NewGray(image.Rect(0, 0, full, full))
 	draw.Draw(img, img.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)

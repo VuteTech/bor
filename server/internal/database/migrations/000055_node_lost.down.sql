@@ -1,0 +1,2 @@
+ALTER TABLE nodes DROP COLUMN IF EXISTS reenroll_until;
+ALTER TABLE nodes DROP COLUMN IF EXISTS lost_at;

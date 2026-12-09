@@ -6,6 +6,7 @@ and how CI runs them. A pull request is expected to be green on all of them.
 | Check | Local command | Runs in CI |
 |---|---|---|
 | Go tests | `make test` | yes (`test` job) |
+| PKCS#11 key storage, against a throwaway SoftHSM token (needs `softhsm2-util` and a C compiler) | `make test-pkcs11` | yes (`test` job) |
 | End-to-end tests | `make e2e` | yes (`e2e` job) |
 | golangci-lint (includes gofmt and goimports) | `make lint-server`, `make lint-agent`, `make lint-e2e` | yes (`lint` job) |
 | Frontend design-token guardrail | `make check-frontend-tokens` | yes (`lint` job) |

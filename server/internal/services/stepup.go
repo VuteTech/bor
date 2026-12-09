@@ -23,6 +23,10 @@ import (
 // StepUpPurposeRevealRecoveryKey gates recovery-key reveals.
 const StepUpPurposeRevealRecoveryKey = "reveal_recovery_key"
 
+// StepUpPurposeApproveReveal gates the approval of another person's
+// request to reveal a recovery key.
+const StepUpPurposeApproveReveal = "approve_reveal_request"
+
 // stepUpAudience marks step-up tokens so they can never pass as session JWTs.
 const stepUpAudience = "bor-step-up"
 
@@ -32,8 +36,11 @@ const stepUpLifetime = 5 * time.Minute
 // Errors surfaced by StepUpService.
 var (
 	// ErrStepUpMFARequired is returned when the deployment requires a
-	// second factor for the purpose but the user has no TOTP enrolled.
-	ErrStepUpMFARequired = errors.New("enroll MFA (TOTP) to perform this action")
+	// second factor for the purpose but the user has none enrolled.
+	ErrStepUpMFARequired = errors.New("enroll MFA (TOTP or a security key) to perform this action")
+	// ErrStepUpWebAuthnUnavailable is returned when a security key cannot
+	// be used: WebAuthn is not configured or the user has no credential.
+	ErrStepUpWebAuthnUnavailable = errors.New("no security key is available for re-authentication")
 	// ErrStepUpInvalid is returned for failed re-authentication.
 	ErrStepUpInvalid = errors.New("re-authentication failed")
 	// ErrStepUpTOTPNeeded is returned when the user's TOTP code is needed
@@ -54,6 +61,7 @@ type StepUpClaims struct {
 type StepUpService struct {
 	authSvc    *AuthService
 	mfaSvc     *MFAService
+	webauthn   *WebAuthnService
 	jwtSecret  string
 	requireMFA bool
 
@@ -62,9 +70,10 @@ type StepUpService struct {
 	usedJTIs map[string]time.Time
 }
 
-// NewStepUpService creates a StepUpService. requireMFA enforces a TOTP code
-// during step-up (BOR_ESCROW_REQUIRE_MFA, default true - NIS2: MFA for
-// privileged access).
+// NewStepUpService creates a StepUpService. requireMFA enforces a second
+// factor during step-up: a TOTP code with the password, or a security key
+// that verifies the user (BOR_ESCROW_REQUIRE_MFA, default true - NIS2: MFA
+// for privileged access).
 func NewStepUpService(authSvc *AuthService, mfaSvc *MFAService, jwtSecret string, requireMFA bool) *StepUpService {
 	return &StepUpService{
 		authSvc:    authSvc,
@@ -73,6 +82,60 @@ func NewStepUpService(authSvc *AuthService, mfaSvc *MFAService, jwtSecret string
 		requireMFA: requireMFA,
 		usedJTIs:   map[string]time.Time{},
 	}
+}
+
+// WithWebAuthn lets users re-authenticate with a registered security key
+// or passkey instead of their password.
+func (s *StepUpService) WithWebAuthn(svc *WebAuthnService) *StepUpService {
+	s.webauthn = svc
+	return s
+}
+
+// HasWebAuthn reports whether the user can re-authenticate with a security
+// key: WebAuthn is configured and the user has a credential.
+func (s *StepUpService) HasWebAuthn(ctx context.Context, userID string) bool {
+	if s.webauthn == nil {
+		return false
+	}
+	has, err := s.webauthn.HasCredentials(ctx, userID)
+	return err == nil && has
+}
+
+// BeginWebAuthn starts a security key re-authentication for purpose and
+// returns the request options for the browser. When the deployment
+// requires a second factor, the key has to verify the user (PIN or
+// biometrics): possession of the key alone is one factor.
+func (s *StepUpService) BeginWebAuthn(ctx context.Context, userID, purpose string) ([]byte, error) {
+	if purpose == "" {
+		return nil, fmt.Errorf("%w: a purpose is required", ErrStepUpInvalid)
+	}
+	if s.webauthn == nil {
+		return nil, ErrStepUpWebAuthnUnavailable
+	}
+	options, err := s.webauthn.BeginStepUp(ctx, userID, purpose, s.requireMFA)
+	if errors.Is(err, ErrWebAuthnNoCredentials) {
+		return nil, ErrStepUpWebAuthnUnavailable
+	}
+	if err != nil {
+		return nil, fmt.Errorf("begin security key re-authentication: %w", err)
+	}
+	return options, nil
+}
+
+// IssueWebAuthn completes the security key re-authentication BeginWebAuthn
+// started for the same purpose and returns a single-use step-up token. The
+// challenge is bound to the user and the purpose and is consumed here.
+func (s *StepUpService) IssueWebAuthn(ctx context.Context, userID, purpose string, assertion []byte) (string, error) {
+	if purpose == "" {
+		return "", fmt.Errorf("%w: a purpose is required", ErrStepUpInvalid)
+	}
+	if s.webauthn == nil {
+		return "", ErrStepUpWebAuthnUnavailable
+	}
+	if err := s.webauthn.FinishStepUp(ctx, userID, purpose, assertion); err != nil {
+		return "", fmt.Errorf("%w: %s", ErrStepUpInvalid, "the security key was not accepted")
+	}
+	return s.issueToken(userID, purpose)
 }
 
 // Issue re-authenticates the user (password, plus TOTP when required or

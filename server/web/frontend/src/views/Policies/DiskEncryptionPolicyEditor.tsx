@@ -52,6 +52,7 @@ import {
   PCR_PROFILE_OPTIONS,
   serializeDiskEncContent,
   validateDiskEncContent,
+  tangServerCount,
   VOLUME_SCOPE_OPTIONS,
 } from "./diskEncryptionModel";
 
@@ -72,6 +73,7 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
   const [registry, setRegistry] = useState<TangServer[]>([]);
   const [registryError, setRegistryError] = useState<string | null>(null);
   const [escrowConfigured, setEscrowConfigured] = useState<boolean>(true);
+  const [responderEnabled, setResponderEnabled] = useState<boolean>(false);
   const [tangPickerOpen, setTangPickerOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [pcrsDraft, setPcrsDraft] = useState(() => content.tpm2.pcrs.join(", "));
@@ -94,7 +96,10 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
       });
     fetchDiskEncryptionSummary()
       .then((s) => {
-        if (!cancelled) setEscrowConfigured(s.escrow_configured);
+        if (!cancelled) {
+          setEscrowConfigured(s.escrow_configured);
+          setResponderEnabled(s.tang_responder_enabled === true);
+        }
       })
       .catch(() => {
         /* the summary needs disk_encryption:view; keep the editor usable */
@@ -130,7 +135,7 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
   const removeTangServer = (index: number) => {
     update((d) => {
       d.tang.servers.splice(index, 1);
-      if (d.tang.threshold > d.tang.servers.length) d.tang.threshold = d.tang.servers.length;
+      if (d.tang.threshold > tangServerCount(d)) d.tang.threshold = tangServerCount(d);
     });
   };
 
@@ -372,8 +377,35 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
                     message={`The Tang server registry could not be loaded: ${registryError}`}
                   />
                 )}
+                <FormGroup fieldId="de-tang-responder">
+                  <Switch
+                    id="de-tang-responder"
+                    label="Use the Bor Tang responder"
+                    isChecked={content.tang.borResponder}
+                    onChange={(_e, v) =>
+                      update((d) => {
+                        d.tang.borResponder = v;
+                        if (d.tang.threshold > tangServerCount(d)) d.tang.threshold = tangServerCount(d);
+                      })
+                    }
+                    isDisabled={isDisabled || (!responderEnabled && !content.tang.borResponder)}
+                    aria-describedby="de-tang-responder-help"
+                  />
+                  <FormHelperText>
+                    <HelperText id="de-tang-responder-help">
+                      <HelperTextItem>
+                        {responderEnabled
+                          ? "The Bor server answers the unlock request itself, with a separate key for every node. " +
+                            "Each unlock is recorded in the audit log, and marking a node as lost stops its " +
+                            "network unlock. It counts as one of the servers below."
+                          : "This server does not run the Tang responder. An administrator enables it with " +
+                            "BOR_TANG_LISTEN and BOR_TANG_URL."}
+                      </HelperTextItem>
+                    </HelperText>
+                  </FormHelperText>
+                </FormGroup>
                 <FormGroup label="Servers" fieldId="de-tang-servers">
-                  {content.tang.servers.length === 0 && (
+                  {content.tang.servers.length === 0 && !content.tang.borResponder && (
                     <p className="bor-text-secondary">
                       No servers yet - pick one from the registry below.
                     </p>
@@ -441,7 +473,7 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
                     </HelperText>
                   </FormHelperText>
                 </FormGroup>
-                {content.tang.servers.length > 1 && (
+                {tangServerCount(content) > 1 && (
                   <FormGroup
                     label="Servers required to unlock (threshold)"
                     fieldId="de-tang-threshold"
@@ -450,10 +482,10 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
                       id="de-tang-threshold"
                       value={content.tang.threshold || 1}
                       min={1}
-                      max={content.tang.servers.length}
+                      max={tangServerCount(content)}
                       onMinus={() => update((d) => (d.tang.threshold = Math.max(1, (d.tang.threshold || 1) - 1)))}
                       onPlus={() =>
-                        update((d) => (d.tang.threshold = Math.min(d.tang.servers.length, (d.tang.threshold || 1) + 1)))
+                        update((d) => (d.tang.threshold = Math.min(tangServerCount(d), (d.tang.threshold || 1) + 1)))
                       }
                       onChange={(e) => {
                         const v = Number((e.target as HTMLInputElement).value);
@@ -466,6 +498,30 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
                     />
                   </FormGroup>
                 )}
+                <FormGroup fieldId="de-tang-with-tpm2">
+                  <Switch
+                    id="de-tang-with-tpm2"
+                    label="Require the TPM and Tang together"
+                    isChecked={content.tang.requireTpm2Too}
+                    onChange={(_e, v) => update((d) => (d.tang.requireTpm2Too = v))}
+                    isDisabled={isDisabled || (!content.tpm2.enabled && !content.tang.requireTpm2Too)}
+                    aria-describedby="de-tang-with-tpm2-help"
+                  />
+                  <FormHelperText>
+                    <HelperText id="de-tang-with-tpm2-help">
+                      <HelperTextItem>
+                        Off: the TPM and Tang are two independent ways to unlock, and either one is
+                        enough. On: one binding needs both, so a stolen device unlocks only in its
+                        intact boot state and on the corporate network. Away from the network the
+                        volume then opens only with a passphrase or the recovery key, so do not
+                        use this for laptops that boot off-site.
+                      </HelperTextItem>
+                      {!content.tpm2.enabled && (
+                        <HelperTextItem>Enable the TPM2 protector to use this.</HelperTextItem>
+                      )}
+                    </HelperText>
+                  </FormHelperText>
+                </FormGroup>
               </>
             )}
           </CardBody>
@@ -605,6 +661,34 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
             isDisabled={isDisabled}
           />
         </FormGroup>
+        <FormGroup fieldId="de-ensure-packages">
+          <Checkbox
+            id="de-ensure-packages"
+            label="Install missing tools"
+            description="Install Clevis and the TPM2 tools the protectors need through the node's package manager, instead of reporting the node as non-compliant"
+            isChecked={content.ensurePackages}
+            onChange={(_e, v) => update((d) => (d.ensurePackages = v))}
+            isDisabled={isDisabled}
+          />
+        </FormGroup>
+        <FormGroup fieldId="de-remove-passphrases">
+          <Checkbox
+            id="de-remove-passphrases"
+            label="Remove user passphrases"
+            description="Wipe the passphrase keyslots once a recovery key is escrowed and the machine has booted without a typed passphrase"
+            isChecked={content.removePassphrases}
+            onChange={(_e, v) => update((d) => (d.removePassphrases = v))}
+            isDisabled={isDisabled}
+          />
+        </FormGroup>
+        {content.removePassphrases && (
+          <LiveAlert
+            id="de-remove-passphrases-warning"
+            variant="warning"
+            isInline
+            message="After this, a machine whose TPM or Tang unlock fails can only be opened with the recovery key from Bor. Roll it out to a pilot group first."
+          />
+        )}
         <FormGroup label="Minimum volume key size (bits, 0 = default 512)" fieldId="de-min-bits">
           <NumberInput
             id="de-min-bits"
@@ -640,12 +724,16 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
           {content.tpm2.enabled && <Label color="green">TPM2 - unattended boot on an intact chain</Label>}{" "}
           {content.tang.enabled && (
             <Label color="green">
-              Tang ({content.tang.servers.length || "no"} server
-              {content.tang.servers.length === 1 ? "" : "s"}) - unattended boot on the corporate network
+              Tang ({tangServerCount(content) || "no"} server
+              {tangServerCount(content) === 1 ? "" : "s"}) - unattended boot on the corporate network
             </Label>
           )}{" "}
           {content.recovery.escrow && <Label color="green">Recovery key - escrowed, typed when all else fails</Label>}{" "}
-          <Label variant="outline">User passphrase - kept</Label>
+          {content.removePassphrases ? (
+            <Label color="orange">User passphrase - removed once automatic unlock is proven</Label>
+          ) : (
+            <Label variant="outline">User passphrase - kept</Label>
+          )}
         </div>
       </FormGroup>
 

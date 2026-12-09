@@ -99,8 +99,14 @@ const LIFECYCLE_BLOCKED_BY_BINDINGS: Record<LifecycleAction, boolean> = {
   restore: true,
 };
 
+// A pending revision belongs to the released content: the server refuses to
+// unpublish or archive the policy until it is published or discarded.
+const blockedByRevision = (p: Policy, action: LifecycleAction): boolean =>
+  !!p.revision_updated_at && (action === "unpublish" || action === "archive");
+
 const isEligible = (p: Policy, action: LifecycleAction): boolean =>
   p.state === LIFECYCLE_FROM[action] &&
+  !blockedByRevision(p, action) &&
   (!LIFECYCLE_BLOCKED_BY_BINDINGS[action] || (p.enabled_bindings_count ?? 0) === 0);
 
 interface ActionFeedback {
@@ -433,7 +439,14 @@ export const PoliciesPage: React.FC = () => {
   const rowActions = (policy: Policy): IAction[] => {
     const enabled = policy.enabled_bindings_count ?? 0;
     const bindingsBlock = (verb: string) =>
-      enabled > 0
+      policy.revision_updated_at
+        ? {
+            isAriaDisabled: true,
+            tooltipProps: {
+              content: `Cannot ${verb}: the policy has a pending revision. Publish or discard it first.`,
+            },
+          }
+        : enabled > 0
         ? {
             isAriaDisabled: true,
             tooltipProps: {
@@ -462,7 +475,7 @@ export const PoliciesPage: React.FC = () => {
       items.push({ title: "Restore to draft", onClick: () => requestLifecycle("restore", [policy]) });
     }
     items.push({
-      title: policy.state === "draft" ? "Edit" : "View details",
+      title: policy.state === "draft" ? "Edit" : policy.state === "released" ? "View or edit" : "View details",
       onClick: () => handleEdit(policy),
     });
     items.push({ title: "Export policy", onClick: () => handleExport([policy.id]) });
@@ -823,6 +836,11 @@ export const PoliciesPage: React.FC = () => {
                     <Label color={statusLabelColor(policy.state)} isCompact>
                       {policy.state.charAt(0).toUpperCase() + policy.state.slice(1)}
                     </Label>
+                    {policy.revision_updated_at && (
+                      <Label color="orange" isCompact style={{ marginLeft: "0.5rem" }}>
+                        Revision pending
+                      </Label>
+                    )}
                     {policy.deprecated_at && (
                       <Label color="orange" isCompact style={{ marginLeft: "0.5rem" }}>
                         Deprecated

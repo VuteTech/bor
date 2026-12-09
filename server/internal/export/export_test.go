@@ -167,9 +167,10 @@ func TestParseResourceStrictEnvelope(t *testing.T) {
 /* ── import pipeline with fake stores ── */
 
 type fakePolicies struct {
-	existing []*models.Policy
-	created  []*models.CreatePolicyRequest
-	updated  map[string]*models.UpdatePolicyRequest
+	existing  []*models.Policy
+	created   []*models.CreatePolicyRequest
+	updated   map[string]*models.UpdatePolicyRequest
+	revisions map[string]*models.SavePolicyRevisionRequest
 }
 
 func (f *fakePolicies) ListAllPolicies(_ context.Context) ([]*models.Policy, error) {
@@ -185,6 +186,13 @@ func (f *fakePolicies) UpdatePolicy(_ context.Context, id string, req *models.Up
 	}
 	f.updated[id] = req
 	return &models.Policy{ID: id}, nil
+}
+func (f *fakePolicies) SavePolicyRevision(_ context.Context, id string, req *models.SavePolicyRevisionRequest, actor string) (*models.PolicyRevision, error) {
+	if f.revisions == nil {
+		f.revisions = map[string]*models.SavePolicyRevisionRequest{}
+	}
+	f.revisions[id] = req
+	return &models.PolicyRevision{PolicyID: id, UpdatedBy: actor}, nil
 }
 
 type fakeBindings struct {
@@ -308,15 +316,27 @@ func TestImportConflictModes(t *testing.T) {
 		t.Fatalf("new-version mode wrong: %+v", report)
 	}
 
-	// new-version against a released policy: rejected
+	// new-version against a released policy: saved as its pending
+	// revision, the released content is not touched
 	fp, fb, fg = importFixture()
 	fp.existing = []*models.Policy{{ID: "p1", Name: "Firefox Baseline", Type: "Firefox", State: "released"}}
 	report, err = Import(context.Background(), fp, fb, fg, nil, []byte(importBundle), Options{OnConflict: OnConflictNewVersion})
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !report.Ok || report.Updated != 1 || fp.revisions["p1"] == nil || fp.updated["p1"] != nil {
+		t.Fatalf("released policy should get a pending revision: %+v", report)
+	}
+
+	// new-version against an archived policy: rejected
+	fp, fb, fg = importFixture()
+	fp.existing = []*models.Policy{{ID: "p1", Name: "Firefox Baseline", Type: "Firefox", State: "archived"}}
+	report, err = Import(context.Background(), fp, fb, fg, nil, []byte(importBundle), Options{OnConflict: OnConflictNewVersion})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if report.Ok || report.Errors == 0 {
-		t.Fatalf("released policy update should be rejected: %+v", report)
+		t.Fatalf("archived policy update should be rejected: %+v", report)
 	}
 }
 

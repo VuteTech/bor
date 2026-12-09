@@ -61,6 +61,19 @@ func (c *Client) EscrowRecoveryKey(ctx context.Context, luksUUID, escrowID strin
 	return nil
 }
 
+// GetTangBinding asks the server for this node's binding to its built-in
+// Tang responder: the URL, the signing thumbprint to pin and an
+// advertisement with the node's own exchange key.
+func (c *Client) GetTangBinding(ctx context.Context) (url, thumbprint string, advertisement []byte, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	resp, err := c.client.GetTangBinding(ctx, &pb.GetTangBindingRequest{ClientId: c.clientID})
+	if err != nil {
+		return "", "", nil, fmt.Errorf("GetTangBinding RPC failed: %w", err)
+	}
+	return resp.GetUrl(), resp.GetThumbprint(), resp.GetAdvertisement(), nil
+}
+
 // ConfirmRecoveryKey promotes a pending escrow to ACTIVE once its keyslot
 // exists and was verified. Implements luks.EscrowClient.
 func (c *Client) ConfirmRecoveryKey(ctx context.Context, luksUUID, escrowID string, keyslot int, fingerprint string) error {

@@ -51,6 +51,17 @@ type Keyslot struct {
 	ClevisThreshold        uint32
 	TangURLs               []string
 	TangSigningThumbprints []string
+	// TangExchangeThumbprints are the exchange keys the binding embeds.
+	TangExchangeThumbprints []string
+	// ClevisTPM2 reports a Clevis binding that uses the tpm2 pin; its PCRs
+	// are in TPM2PCRs and the PCR bank in ClevisPCRBank.
+	ClevisTPM2    bool
+	ClevisPCRBank string
+	// ClevisTopPins, ClevisNestedThreshold and ClevisTPM2Share describe the
+	// structure of an sss binding (see ClevisInfo).
+	ClevisTopPins         []string
+	ClevisNestedThreshold uint32
+	ClevisTPM2Share       string
 	// BorEscrowID is set on the slot the bor-escrow token points at.
 	BorEscrowID string
 	// TokenIDs are the header token ids bound to this slot.
@@ -214,6 +225,15 @@ func classifyToken(slot *Keyslot, t *headerToken) {
 			slot.ClevisThreshold = info.Threshold
 			slot.TangURLs = info.TangURLs
 			slot.TangSigningThumbprints = info.SigningThumbprints
+			slot.TangExchangeThumbprints = info.ExchangeThumbprints
+			slot.ClevisTPM2 = info.HasTPM2
+			slot.ClevisPCRBank = info.TPM2PCRBank
+			slot.ClevisTopPins = info.TopPins
+			slot.ClevisNestedThreshold = info.NestedThreshold
+			slot.ClevisTPM2Share = info.TPM2Share
+			if info.HasTPM2 {
+				slot.TPM2PCRs = info.TPM2PCRs
+			}
 		}
 	default:
 		if slot.Kind == pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_PASSWORD {

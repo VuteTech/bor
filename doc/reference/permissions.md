@@ -16,7 +16,7 @@ always applies to all objects of its resource type.
 |---|---|
 | `policy:view` | List and open policies, export policies, and load the reference data the policy editors use (dconf schemas, polkit actions, Flatpak catalog, repository look-ups). |
 | `policy:create` | Create policies, including with the create-policy wizard, and import policy bundles. |
-| `policy:edit` | Edit draft policies and change the lifecycle state of a policy: **Release**, **Unpublish**, **Archive**, **Restore to draft**. |
+| `policy:edit` | Edit draft policies, save, publish and discard the revision of a released policy, and change the lifecycle state of a policy: **Release**, **Unpublish**, **Archive**, **Restore to draft**. |
 | `policy:delete` | Delete policies (and their disabled bindings). |
 | `policy:release` | Seeded and assignable, but not currently checked by the server. Lifecycle changes are authorized with `policy:edit`. |
 
@@ -36,6 +36,7 @@ always applies to all objects of its resource type.
 | `node:create` | Add nodes to node groups, request a metadata refresh (**Update metadata**), and revoke a node's certificate. |
 | `node:edit` | Edit node notes. |
 | `node:delete` | Decommission nodes (deletes the node and revokes its certificate) and remove nodes from node groups. |
+| `node:mark_lost` | Mark a node as lost (ends its network unlock at the Bor Tang responder and revokes its certificate) and restore it when it is found. |
 | `node_group:view` | List and open node groups. |
 | `node_group:create` | Create node groups and generate enrollment tokens. |
 | `node_group:edit` | Rename node groups and change their description. |
@@ -95,6 +96,7 @@ hold yourself.
 |---|---|
 | `disk_encryption:view` | The **Disk Encryption** page and the disk encryption section of the node details. |
 | `disk_encryption:reveal` | Reveal an escrowed LUKS recovery key. Revealing also requires re-authentication and is always audit-logged. |
+| `disk_encryption:approve_reveal` | Approve or deny another person's request to reveal a recovery key, when the server requires approval. Nobody can decide their own request. |
 | `disk_encryption:rotate` | Request rotation of a recovery key. |
 
 ### Services & timers
@@ -152,6 +154,7 @@ together with the report tables; a community server has neither.
 | `node:create` | Y | Y | | | | |
 | `node:edit` | Y | Y | | | | |
 | `node:delete` | Y | Y | | | | |
+| `node:mark_lost` | Y | | | | | |
 | `node_group:view` | Y | Y | | | | Y |
 | `node_group:create` | Y | Y | | | | |
 | `node_group:edit` | Y | Y | | | | |
@@ -186,6 +189,7 @@ together with the report tables; a community server has neither.
 | `secret:manage` | Y | Y | | | | |
 | `disk_encryption:view` | Y | Y | | | | Y |
 | `disk_encryption:reveal` | Y | | | | | |
+| `disk_encryption:approve_reveal` | Y | | | | | |
 | `disk_encryption:rotate` | Y | | | | | |
 | `systemd:exec` | Y | | | | | |
 | `systemd:operate` | Y | | | | | |

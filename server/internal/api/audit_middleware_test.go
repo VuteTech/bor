@@ -185,3 +185,21 @@ func TestRedactBodyPolicyContent(t *testing.T) {
 		t.Errorf("content = %v", plain["content"])
 	}
 }
+
+func TestPolicyRevisionAction(t *testing.T) {
+	tests := []struct {
+		method, path, want string
+	}{
+		{http.MethodPut, "/api/v1/policies/all/abc/revision", "revision_save"},
+		{http.MethodDelete, "/api/v1/policies/all/abc/revision", "revision_discard"},
+		{http.MethodPost, "/api/v1/policies/all/abc/revision/publish", "revision_publish"},
+		{http.MethodDelete, "/api/v1/policies/all/abc", ""},
+		{http.MethodPut, "/api/v1/policies/all/abc/state", ""},
+		{http.MethodDelete, "/api/v1/nodes/abc/revision", ""},
+	}
+	for _, tt := range tests {
+		if got := policyRevisionAction(tt.method, tt.path); got != tt.want {
+			t.Errorf("policyRevisionAction(%s, %s) = %q, want %q", tt.method, tt.path, got, tt.want)
+		}
+	}
+}

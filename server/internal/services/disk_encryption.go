@@ -6,6 +6,7 @@ package services
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -143,6 +144,16 @@ func ValidateDiskEncryptionContent(content string) error {
 	if err := validateTangProtector(pol.GetTang()); err != nil {
 		return err
 	}
+	if tang := pol.GetTang(); tang.GetEnabled() && tang.GetRequireTpm2Too() {
+		// One binding that needs the TPM and Tang together. Its PCRs come
+		// from the TPM2 protector, and it is always a Clevis binding.
+		if !pol.GetTpm2().GetEnabled() {
+			return fmt.Errorf("tang.require_tpm2_too needs the TPM2 protector enabled in the same policy")
+		}
+		if pol.GetTpm2().GetBackend() == pb.TpmBackend_TPM_BACKEND_SYSTEMD {
+			return fmt.Errorf("tang.require_tpm2_too binds with Clevis; set tpm2.backend to automatic or Clevis")
+		}
+	}
 	if rec := pol.GetRecovery(); rec != nil && rec.RotationIntervalDays != nil {
 		d := rec.GetRotationIntervalDays()
 		if d != 0 && (d < diskEncMinRotationDays || d > diskEncMaxRotationDays) {
@@ -156,6 +167,17 @@ func ValidateDiskEncryptionContent(content string) error {
 		pb.PassphraseMode_PASSPHRASE_MODE_REMOVE:
 	default:
 		return fmt.Errorf("unknown passphrase_mode %d", int32(pol.GetPassphraseMode()))
+	}
+	if pol.GetPassphraseMode() == pb.PassphraseMode_PASSPHRASE_MODE_REMOVE {
+		// Without the escrowed key nobody could unlock a machine whose
+		// TPM or network fails, and without a protector it would not boot
+		// unattended at all.
+		if !pol.GetRecovery().GetEscrow() {
+			return fmt.Errorf("passphrase_mode REMOVE requires recovery.escrow")
+		}
+		if !pol.GetTpm2().GetEnabled() && !pol.GetTang().GetEnabled() {
+			return fmt.Errorf("passphrase_mode REMOVE requires the TPM2 or the Tang protector")
+		}
 	}
 	switch pol.GetInitramfsMode() {
 	case pb.InitramfsMode_INITRAMFS_MODE_UNSPECIFIED, pb.InitramfsMode_INITRAMFS_MODE_VERIFY_ONLY,
@@ -208,6 +230,9 @@ func validateTpm2Protector(t *pb.Tpm2Protector) error {
 	default:
 		return fmt.Errorf("unknown tpm2.backend %d", int32(t.GetBackend()))
 	}
+	if t.GetWithPin() {
+		return fmt.Errorf("tpm2.with_pin is not available yet")
+	}
 	return nil
 }
 
@@ -219,11 +244,19 @@ func validateTangProtector(t *pb.TangProtector) error {
 	if !t.GetBorResponder() && n == 0 {
 		return fmt.Errorf("the Tang protector requires at least one server")
 	}
-	if n > diskEncMaxTangServers {
-		return fmt.Errorf("at most %d Tang servers are allowed per policy (LUKS2 metadata budget)", diskEncMaxTangServers)
+	// The Bor Tang responder counts as one more server of the binding.
+	total := n
+	if t.GetBorResponder() {
+		if !tangResponderEnabled.Load() {
+			return fmt.Errorf("tang.bor_responder: %w", ErrTangResponderDisabled)
+		}
+		total++
 	}
-	if thr := t.GetThreshold(); thr > uint32(n) && n > 0 { //nolint:gosec // n <= 4
-		return fmt.Errorf("tang.threshold (%d) exceeds the number of servers (%d)", thr, n)
+	if total > diskEncMaxTangServers {
+		return fmt.Errorf("at most %d Tang servers are allowed per policy, the Bor Tang responder included (LUKS2 metadata budget)", diskEncMaxTangServers)
+	}
+	if thr := t.GetThreshold(); thr > uint32(total) { //nolint:gosec // total <= 4
+		return fmt.Errorf("tang.threshold (%d) exceeds the number of servers (%d)", thr, total)
 	}
 	seenURLs := map[string]bool{}
 	for i, s := range t.GetServers() {
@@ -235,6 +268,9 @@ func validateTangProtector(t *pb.TangProtector) error {
 			return fmt.Errorf("%s: duplicate server URL %q", prefix, s.GetUrl())
 		}
 		seenURLs[s.GetUrl()] = true
+		if len(s.GetAdvertisement()) > 0 {
+			return fmt.Errorf("%s: an advertisement cannot be set in a policy", prefix)
+		}
 		if s.GetThumbprint() == "" {
 			return fmt.Errorf("%s: a confirmed signing thumbprint is required (never bind with -y)", prefix)
 		}
@@ -243,9 +279,6 @@ func validateTangProtector(t *pb.TangProtector) error {
 				return fmt.Errorf("%s: invalid thumbprint %q (expected 43 base64url characters, RFC 7638 S256)", prefix, thp)
 			}
 		}
-	}
-	if t.GetBorResponder() {
-		return fmt.Errorf("tang.bor_responder is not available yet (Phase 2)")
 	}
 	return nil
 }
@@ -346,9 +379,12 @@ type DiskEncryptionTaskSender interface {
 
 // DiskEncryptionConfig carries the escrow retention and MFA settings.
 type DiskEncryptionConfig struct {
-	RequireMFAForReveal  bool
-	RetiredRetentionDays int
-	OrphanRetentionDays  int
+	RequireMFAForReveal bool
+	// RequireRevealApproval makes a reveal consume a request that a
+	// second person approved.
+	RequireRevealApproval bool
+	RetiredRetentionDays  int
+	OrphanRetentionDays   int
 }
 
 // DiskEncryptionService implements the LUKS recovery-key escrow flows, the
@@ -373,6 +409,9 @@ type DiskEncryptionService struct {
 
 	janitorCancel context.CancelFunc
 	janitorWG     sync.WaitGroup
+	// janitorHooks run at the end of every janitor pass.
+	hookMu       sync.Mutex
+	janitorHooks []func(context.Context)
 	// lastTangCheck coordinates the 6-hourly Tang check inside the hourly
 	// janitor tick.
 	tangSvc       *TangServerService
@@ -542,6 +581,20 @@ func (s *DiskEncryptionService) ProcessStateReport(ctx context.Context, node *mo
 
 		// Clones: the same LUKS UUID on more than one node.
 		s.detectClone(ctx, node, model.LuksUUID)
+
+		// A recovery key typed at the boot prompt.
+		s.detectRecoveryUse(ctx, node, volumeID, vol)
+
+		// Passphrase slots the agent wiped under a policy that removes
+		// user passphrases: one audit event per slot.
+		for i, slot := range vol.GetRemovedPassphraseSlots() {
+			if i >= 32 {
+				break
+			}
+			s.emitAudit(ctx, node.Name, "luks.passphrase_removed", true, "luks_volume", volumeID, map[string]interface{}{
+				"node": node.Name, "luks_uuid": model.LuksUUID, "keyslot": slot,
+			})
+		}
 	}
 
 	return s.tasksForNode(ctx, node)
@@ -763,6 +816,13 @@ func (s *DiskEncryptionService) Summary(ctx context.Context) (*models.DiskEncryp
 		return nil, err
 	}
 	sum.EscrowConfigured = s.escrowSvc.Configured()
+	sum.TangResponderEnabled = tangResponderEnabled.Load()
+	sum.RevealApprovalRequired = s.cfg.RequireRevealApproval
+	if n, err := s.repo.CountPendingRevealRequests(ctx); err != nil {
+		log.Printf("WARNING: disk_encryption: count reveal requests: %v", err)
+	} else {
+		sum.PendingRevealRequests = n
+	}
 	return sum, nil
 }
 
@@ -814,7 +874,7 @@ func (s *DiskEncryptionService) NodeDetail(ctx context.Context, nodeID string) (
 // Reveal decrypts an escrowed key for an authorised human. RBAC and step-up
 // are enforced by the HTTP handler; the handler also emits the audit events
 // so denied step-ups are captured.
-func (s *DiskEncryptionService) Reveal(ctx context.Context, actor, volumeID string, req *models.RevealRecoveryKeyRequest) (*models.RevealRecoveryKeyResponse, error) {
+func (s *DiskEncryptionService) Reveal(ctx context.Context, actor, actorID, volumeID string, req *models.RevealRecoveryKeyRequest) (*models.RevealRecoveryKeyResponse, error) {
 	if !s.escrowSvc.Configured() {
 		return nil, ErrEscrowNotConfigured
 	}
@@ -839,6 +899,16 @@ func (s *DiskEncryptionService) Reveal(ctx context.Context, actor, volumeID stri
 	}
 	if len(row.Ciphertext) == 0 {
 		return nil, diskEncInvalid("this key has been destroyed (crypto-shredded) and can no longer be revealed")
+	}
+	// With approval required the reveal uses up the caller's approved
+	// request for exactly this volume and key.
+	approvedBy := ""
+	if s.cfg.RequireRevealApproval {
+		approval, aerr := s.repo.ConsumeRevealRequest(ctx, volumeID, actorID, req.EscrowID)
+		if aerr != nil {
+			return nil, aerr
+		}
+		approvedBy = approval.ApproverName
 	}
 	keyBytes, err := s.escrowSvc.Open(row.WrappedDEK, row.Ciphertext, row.KEKID, row.VolumeID, row.VolumeUUID, row.ID)
 	if err != nil {
@@ -870,6 +940,14 @@ func (s *DiskEncryptionService) Reveal(ctx context.Context, actor, volumeID stri
 		Keyslot:         row.Keyslot,
 		CreatedAt:       row.CreatedAt,
 		RotationPending: rotationPending,
+		ApprovedBy:      approvedBy,
+	}
+	// The QR code is a convenience: a failure to draw it never blocks a
+	// reveal that is already audited.
+	if png, qrErr := RenderTextQR(resp.RecoveryKey); qrErr != nil {
+		log.Printf("disk encryption: recovery key QR code: %v", qrErr)
+	} else {
+		resp.QRImage = "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)
 	}
 	zeroBytes(keyBytes)
 	return resp, nil
@@ -970,6 +1048,14 @@ func (s *DiskEncryptionService) StartJanitor(ctx context.Context) {
 	}()
 }
 
+// AddJanitorHook registers work for the end of every janitor pass, for
+// records of other services that follow the same key-encryption key.
+func (s *DiskEncryptionService) AddJanitorHook(hook func(context.Context)) {
+	s.hookMu.Lock()
+	defer s.hookMu.Unlock()
+	s.janitorHooks = append(s.janitorHooks, hook)
+}
+
 // StopJanitor stops the janitor goroutine and waits for it.
 func (s *DiskEncryptionService) StopJanitor() {
 	if s.janitorCancel != nil {
@@ -1013,6 +1099,15 @@ func (s *DiskEncryptionService) JanitorPass(ctx context.Context) {
 		}
 	}
 
+	// Reveal requests nobody decided, and approvals nobody used.
+	if ids, err := s.repo.ExpireRevealRequests(ctx); err != nil {
+		log.Printf("WARNING: disk_encryption janitor: expire reveal requests: %v", err)
+	} else {
+		for _, id := range ids {
+			s.emitAudit(ctx, "janitor", "recoverykey.reveal_request_expired", true, "reveal_request", id, nil)
+		}
+	}
+
 	// Scheduled rotations from each node's effective interval.
 	s.scheduleRotations(ctx, now)
 
@@ -1031,6 +1126,12 @@ func (s *DiskEncryptionService) JanitorPass(ctx context.Context) {
 
 	// Rewrap records whose KEK is not current.
 	s.rewrapKeys(ctx)
+	s.hookMu.Lock()
+	hooks := s.janitorHooks
+	s.hookMu.Unlock()
+	for _, hook := range hooks {
+		hook(ctx)
+	}
 
 	// Tang advertisement checks every 6 hours.
 	if s.tangSvc != nil && now.Sub(s.lastTangCheck) >= 6*time.Hour {

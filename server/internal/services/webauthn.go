@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -236,18 +237,49 @@ func (s *WebAuthnService) FinishRegistration(ctx context.Context, userID, userna
 	}, nil
 }
 
+// sessionAuthentication is the ceremony state of a login.
+const sessionAuthentication = "authentication"
+
+// stepUpSession names the ceremony state of a step-up for purpose. The
+// purpose is part of the name, so a challenge issued for one purpose
+// cannot complete a step-up for another.
+func stepUpSession(purpose string) string { return "step-up:" + purpose }
+
+// ErrWebAuthnNoCredentials is returned when a ceremony is started for a
+// user without a registered credential.
+var ErrWebAuthnNoCredentials = errors.New("no WebAuthn credentials registered")
+
 // BeginAuthentication starts the WebAuthn authentication ceremony.
 // Returns JSON-encoded PublicKeyCredentialRequestOptions.
 func (s *WebAuthnService) BeginAuthentication(ctx context.Context, userID string) ([]byte, error) {
-	// Load user credentials from DB.
+	return s.beginAssertion(ctx, userID, sessionAuthentication, false)
+}
+
+// FinishAuthentication completes the WebAuthn authentication ceremony.
+func (s *WebAuthnService) FinishAuthentication(ctx context.Context, userID string, responseJSON []byte) error {
+	return s.finishAssertion(ctx, userID, sessionAuthentication, responseJSON, false)
+}
+
+// BeginStepUp starts an assertion ceremony that re-authenticates a signed-in
+// user for purpose. With requireUserVerification the authenticator has to
+// verify the user (PIN or biometrics), which makes the assertion two
+// factors; a key that cannot do that is refused when the ceremony finishes.
+func (s *WebAuthnService) BeginStepUp(ctx context.Context, userID, purpose string, requireUserVerification bool) ([]byte, error) {
+	return s.beginAssertion(ctx, userID, stepUpSession(purpose), requireUserVerification)
+}
+
+// FinishStepUp completes the ceremony BeginStepUp started for purpose. The
+// challenge is consumed: the same assertion does not verify twice.
+func (s *WebAuthnService) FinishStepUp(ctx context.Context, userID, purpose string, responseJSON []byte) error {
+	return s.finishAssertion(ctx, userID, stepUpSession(purpose), responseJSON, true)
+}
+
+// assertionUser loads the user with the credentials an assertion may use.
+func (s *WebAuthnService) assertionUser(ctx context.Context, userID string) (*webAuthnUser, error) {
 	rows, err := s.repo.ListByUserID(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list webauthn credentials: %w", err)
 	}
-	if len(rows) == 0 {
-		return nil, fmt.Errorf("no WebAuthn credentials registered")
-	}
-
 	user := &webAuthnUser{
 		id:          []byte(userID),
 		name:        userID,
@@ -276,8 +308,25 @@ func (s *WebAuthnService) BeginAuthentication(ctx context.Context, userID string
 			Transport: transports,
 		})
 	}
+	return user, nil
+}
 
-	options, sessionData, err := s.wa.BeginLogin(user)
+// beginAssertion starts an assertion ceremony and stores its state under
+// sessionType. It returns JSON-encoded PublicKeyCredentialRequestOptions.
+func (s *WebAuthnService) beginAssertion(ctx context.Context, userID, sessionType string, requireUserVerification bool) ([]byte, error) {
+	user, err := s.assertionUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if len(user.credentials) == 0 {
+		return nil, ErrWebAuthnNoCredentials
+	}
+
+	var opts []webauthn.LoginOption
+	if requireUserVerification {
+		opts = append(opts, webauthn.WithUserVerification(protocol.VerificationRequired))
+	}
+	options, sessionData, err := s.wa.BeginLogin(user, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("begin webauthn login: %w", err)
 	}
@@ -289,7 +338,7 @@ func (s *WebAuthnService) BeginAuthentication(ctx context.Context, userID string
 
 	err = s.repo.CreateSession(ctx, &database.WebAuthnSessionRow{
 		UserID:      userID,
-		SessionType: "authentication",
+		SessionType: sessionType,
 		SessionData: string(sessionJSON),
 		ExpiresAt:   time.Now().Add(5 * time.Minute),
 	})
@@ -304,14 +353,22 @@ func (s *WebAuthnService) BeginAuthentication(ctx context.Context, userID string
 	return optionsJSON, nil
 }
 
-// FinishAuthentication completes the WebAuthn authentication ceremony.
-func (s *WebAuthnService) FinishAuthentication(ctx context.Context, userID string, responseJSON []byte) error {
-	sessionRow, err := s.repo.GetSession(ctx, userID, "authentication")
+// finishAssertion completes the assertion ceremony stored under sessionType.
+// With consumeFirst the challenge is spent before the response is checked,
+// so every attempt needs a fresh challenge.
+func (s *WebAuthnService) finishAssertion(ctx context.Context, userID, sessionType string, responseJSON []byte, consumeFirst bool) error {
+	sessionRow, err := s.repo.GetSession(ctx, userID, sessionType)
 	if err != nil {
 		return fmt.Errorf("get webauthn session: %w", err)
 	}
 	if sessionRow == nil {
 		return fmt.Errorf("no active authentication session")
+	}
+
+	if consumeFirst {
+		if delErr := s.repo.DeleteSession(ctx, userID, sessionType); delErr != nil {
+			return fmt.Errorf("consume webauthn session: %w", delErr)
+		}
 	}
 
 	var sessionData webauthn.SessionData
@@ -320,38 +377,9 @@ func (s *WebAuthnService) FinishAuthentication(ctx context.Context, userID strin
 		return fmt.Errorf("unmarshal webauthn session data: %w", err)
 	}
 
-	// Build user with credentials.
-	rows, err := s.repo.ListByUserID(ctx, userID)
+	user, err := s.assertionUser(ctx, userID)
 	if err != nil {
-		return fmt.Errorf("list webauthn credentials: %w", err)
-	}
-	user := &webAuthnUser{
-		id:          []byte(userID),
-		name:        userID,
-		displayName: userID,
-	}
-	for _, row := range rows {
-		rawID, decodeErr := base64.RawURLEncoding.DecodeString(row.CredentialID)
-		if decodeErr != nil {
-			continue
-		}
-		transports := make([]protocol.AuthenticatorTransport, len(row.Transports))
-		for i, t := range row.Transports {
-			transports[i] = protocol.AuthenticatorTransport(t)
-		}
-		user.credentials = append(user.credentials, webauthn.Credential{
-			ID:        rawID,
-			PublicKey: row.PublicKey,
-			Flags: webauthn.CredentialFlags{
-				BackupEligible: row.BackupEligible,
-				BackupState:    row.BackupState,
-			},
-			Authenticator: webauthn.Authenticator{
-				AAGUID:    []byte(row.AAGUID),
-				SignCount: row.SignCount,
-			},
-			Transport: transports,
-		})
+		return err
 	}
 
 	parsedResponse, err := protocol.ParseCredentialRequestResponseBody(bytes.NewReader(responseJSON))
@@ -365,7 +393,7 @@ func (s *WebAuthnService) FinishAuthentication(ctx context.Context, userID strin
 	}
 
 	// Delete the used session.
-	_ = s.repo.DeleteSession(ctx, userID, "authentication")
+	_ = s.repo.DeleteSession(ctx, userID, sessionType)
 
 	// Update sign count and backup state in DB.
 	credentialID := base64.RawURLEncoding.EncodeToString(credential.ID)

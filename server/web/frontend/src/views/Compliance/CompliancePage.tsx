@@ -58,6 +58,7 @@ const LUKS_ITEM_LABELS: Record<string, string> = {
   "luks:tang":           "Tang protector",
   "luks:initramfs":      "Initramfs",
   "luks:bootstrap":      "Bootstrap slot",
+  "luks:passphrase":     "User passphrases",
   "luks:adoption":       "Adoption",
   "platform:tpm2":       "TPM 2.0",
   "platform:secureboot": "Secure Boot",

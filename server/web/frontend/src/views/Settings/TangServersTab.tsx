@@ -22,6 +22,7 @@ import { BorEmptyState } from "../../components/BorEmptyState";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { useToast } from "../../components/ToastHost";
 import { hasPermission } from "../../apiClient/permissions";
+import { TangResponderPanel } from "./TangResponderPanel";
 import {
   checkTangServer,
   deleteTangServer,
@@ -150,6 +151,8 @@ export const TangServersTab: React.FC = () => {
         reaches zero.
       </p>
       {error && <LiveAlert variant="danger" isInline message={error} style={{ marginBottom: 12 }} />}
+
+      <TangResponderPanel />
 
       <BorToolbar
         searchValue={search}

@@ -75,8 +75,8 @@ Every policy is in one of three states:
 
 | State | Meaning | Delivered to agents |
 |---|---|---|
-| **Draft** | Being written. The only state in which the policy can be edited. New and imported policies always start here. | No |
-| **Released** | Final. Can be bound to node groups. | Yes, through enabled bindings |
+| **Draft** | Being written. The policy can be edited freely. New and imported policies always start here. | No |
+| **Released** | In use. Can be bound to node groups. Changed through a [revision](#change-a-released-policy). | Yes, through enabled bindings |
 | **Archived** | Retired. Kept for reference. | No |
 
 Allowed transitions:
@@ -96,6 +96,60 @@ then retry.
 
 Changing the state of a policy notifies all agents in node groups with an
 enabled binding to that policy, so they pick up the change immediately.
+
+## Change a released policy
+
+A released policy is changed through a **revision**: an edited copy of its
+description and configuration that is stored next to the policy. Nodes keep
+the released version while you work on the revision. Publishing replaces
+the released configuration in one step, so the policy never leaves the
+nodes and nothing is cleaned up and applied again.
+
+1. Open the released policy and select **Edit**. The description and the
+   configuration become editable. The name and the type cannot be changed
+   in a revision.
+2. Select **Save revision**. The policy shows **Revision pending** in the
+   editor and in the policy list. You can leave and continue later, and so
+   can anyone else with `policy:edit` on the policy: a policy has one
+   pending revision at a time.
+3. Select **Publish revision**. The server validates the configuration as
+   it does on **Release**, replaces the released configuration, raises the
+   version and notifies the agents of the bound node groups.
+
+**Discard revision** deletes the pending changes; the released policy and
+its nodes are not affected.
+
+While you edit, the **Overview** tab lists **Changes in this revision**:
+every setting whose value differs from the released version, with both
+values, so that whoever publishes can see what will change on the nodes.
+
+If publishing would put the policy in conflict with another policy of the
+same priority on the same nodes, the console warns before it publishes,
+as it does on **Release**.
+
+**Require a second person.** With `security.policy_revision_second_person:
+true` in the server configuration (or
+`BOR_POLICY_REVISION_SECOND_PERSON=true`), the person who saved a revision
+last cannot publish it: someone else with `policy:edit` on the policy has
+to. The server refuses the publish with `403` otherwise, and the editor
+says so. The rule is off by default. It needs at least two people who can
+edit the policy.
+
+An import with **Update the existing policy** saves the imported content of
+a released policy as its pending revision instead of refusing it; nothing
+reaches the nodes until you publish. An export always contains the
+released content, not a pending revision. A secret that only a pending
+revision refers to counts as used and cannot be deleted.
+
+Like a draft, a revision can be saved incomplete; it is validated when it
+is published. While a revision is pending the policy cannot be
+unpublished or archived: publish or discard the revision first.
+
+Saving, discarding and publishing a revision are recorded in the audit log
+as `revision_save`, `revision_discard` and `revision_publish` on the
+policy. A revision that runs commands or carries custom SELinux or AppArmor
+content needs the same extra permissions to save and to publish as a draft
+needs to save and to release.
 
 !!! note "Permission used for lifecycle changes"
     Release, unpublish, archive and restore are authorized with the
@@ -300,7 +354,7 @@ The policy state is not exported.
     |---|---|
     | **Fail the import (recommended)** | The document is an error and nothing is imported. |
     | **Skip that policy** | The existing policy is kept unchanged. |
-    | **Update the existing draft** | The existing policy's content is replaced, but only if it is a draft; a released or archived policy is an error. |
+    | **Update the existing policy** | A draft's content is replaced. A released policy gets the content as its [pending revision](#change-a-released-policy), which nodes do not get until you publish it. An archived policy is an error. |
 
     The same option applies to a binding in the file whose policy and
     node group are already bound on the server, which is the usual case
@@ -310,7 +364,7 @@ The policy state is not exported.
     |---|---|
     | **Fail the import (recommended)** | The document is an error and nothing is imported. |
     | **Skip that policy** | The existing binding is kept unchanged. |
-    | **Update the existing draft** | The priority is set to the one in the file. A binding that already has that priority is reported as `skipped`. |
+    | **Update the existing policy** | The priority is set to the one in the file. A binding that already has that priority is reported as `skipped`. |
 
     Changing the option re-runs the preview.
 4. If the preview shows a warning about **conflicting values at the same

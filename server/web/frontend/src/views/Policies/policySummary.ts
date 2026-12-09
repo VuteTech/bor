@@ -469,7 +469,7 @@ export function buildSettingsRows(policyType: string, content: string): Settings
       requireTpm2?: boolean;
       requireSecureBoot?: boolean;
       tpm2?: { enabled?: boolean; pcrProfile?: string; pcrs?: number[]; autoReseal?: boolean };
-      tang?: { enabled?: boolean; servers?: DeTangServer[]; threshold?: number };
+      tang?: { enabled?: boolean; servers?: DeTangServer[]; threshold?: number; requireTpm2Too?: boolean; borResponder?: boolean };
       recovery?: {
         escrow?: boolean;
         rotationIntervalDays?: number;
@@ -478,6 +478,8 @@ export function buildSettingsRows(policyType: string, content: string): Settings
       };
       initramfsMode?: string;
       adoptExisting?: boolean;
+      ensurePackages?: boolean;
+      passphraseMode?: string;
     };
     const scopeLabel =
       String(de.volumeScope ?? "").replace("LUKS_VOLUME_SCOPE_", "").toLowerCase().replace("_", " ") || "system";
@@ -502,12 +504,14 @@ export function buildSettingsRows(policyType: string, content: string): Settings
       });
     }
     if (de.tang?.enabled) {
-      const servers = de.tang.servers ?? [];
+      const servers = (de.tang.servers ?? []).map((s) => s.url ?? "");
+      if (de.tang.borResponder) servers.push("Bor Tang responder (a key per node)");
       rows.push({
         setting: "Protector › Tang",
         value:
-          servers.map((s) => s.url ?? "").join(", ") +
-          (servers.length > 1 ? ` (threshold ${de.tang.threshold || 1})` : ""),
+          servers.join(", ") +
+          (servers.length > 1 ? ` (threshold ${de.tang.threshold || 1})` : "") +
+          (de.tang.requireTpm2Too ? ", required together with TPM2" : ""),
         locked: null,
       });
     }
@@ -527,6 +531,10 @@ export function buildSettingsRows(policyType: string, content: string): Settings
       locked: null,
     });
     if (de.adoptExisting === false) rows.push({ setting: "Adopt existing enrollments", value: "No", locked: null });
+    if (de.ensurePackages) rows.push({ setting: "Install missing tools", value: "Yes", locked: null });
+    if (de.passphraseMode === "PASSPHRASE_MODE_REMOVE") {
+      rows.push({ setting: "User passphrases", value: "Removed once automatic unlock is proven", locked: null });
+    }
     return rows;
   }
 
@@ -672,4 +680,38 @@ export function buildSettingsRows(policyType: string, content: string): Settings
   }
 
   return rows;
+}
+
+/** One setting whose value differs between two versions of a policy. */
+export interface SettingsChange {
+  setting: string;
+  /** "-" when the setting is not set in that version. */
+  before: string;
+  after: string;
+}
+
+const describeRow = (row: SettingsRow | undefined): string => {
+  if (!row) return "-";
+  return row.locked === null ? row.value : `${row.value} (locked: ${row.locked})`;
+};
+
+/**
+ * The settings that differ between two versions of a policy's content, in the
+ * order of the newer version, with removed settings last.
+ */
+export function diffSettingsRows(policyType: string, before: string, after: string): SettingsChange[] {
+  const oldRows = new Map(buildSettingsRows(policyType, before).map((r) => [r.setting, r]));
+  const newRows = buildSettingsRows(policyType, after);
+  const changes: SettingsChange[] = [];
+  const seen = new Set<string>();
+  for (const row of newRows) {
+    seen.add(row.setting);
+    const a = describeRow(oldRows.get(row.setting));
+    const b = describeRow(row);
+    if (a !== b) changes.push({ setting: row.setting, before: a, after: b });
+  }
+  for (const [setting, row] of oldRows) {
+    if (!seen.has(setting)) changes.push({ setting, before: describeRow(row), after: "-" });
+  }
+  return changes;
 }

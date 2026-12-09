@@ -142,6 +142,10 @@ service PolicyService {
   rpc BeginRecoveryKeyRotation(BeginRecoveryKeyRotationRequest)
       returns (BeginRecoveryKeyRotationResponse);
 
+  // GetTangBinding returns the node's binding to the server's built-in
+  // Tang responder and creates the node's exchange key on first use.
+  rpc GetTangBinding(GetTangBindingRequest) returns (GetTangBindingResponse);
+
   // RegisterWireguardPeer records the public key a node generated for a
   // WireGuard connection and returns the addresses the server reserved
   // for the node.

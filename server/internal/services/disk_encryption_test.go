@@ -7,7 +7,9 @@ package services
 import (
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/pkg/diskencmerge"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
@@ -123,9 +125,40 @@ func TestValidateDiskEncryptionContent(t *testing.T) {
 			wantErr: "expected http(s)://",
 		},
 		{
-			name:    "bor responder is phase 2",
+			name: "TPM and Tang together",
+			content: `{"tpm2": {"enabled": true}, "tang": {"enabled": true, "requireTpm2Too": true, "servers": [` +
+				`{"url": "http://tang1.corp", "thumbprint": "` + validThp + `"}]}}`,
+		},
+		{
+			name: "TPM and Tang together without the TPM2 protector",
+			content: `{"tang": {"enabled": true, "requireTpm2Too": true, "servers": [` +
+				`{"url": "http://tang1.corp", "thumbprint": "` + validThp + `"}]}}`,
+			wantErr: "needs the TPM2 protector",
+		},
+		{
+			name: "TPM and Tang together with the systemd backend",
+			content: `{"tpm2": {"enabled": true, "backend": "TPM_BACKEND_SYSTEMD"}, "tang": {"enabled": true, "requireTpm2Too": true, "servers": [` +
+				`{"url": "http://tang1.corp", "thumbprint": "` + validThp + `"}]}}`,
+			wantErr: "binds with Clevis",
+		},
+		{
+			name:    "bor responder needs the responder enabled",
 			content: `{"tang": {"enabled": true, "borResponder": true}}`,
-			wantErr: "Phase 2",
+			wantErr: "not enabled on this server",
+		},
+		{
+			name:    "removing passphrases needs escrow",
+			content: `{"tpm2": {"enabled": true}, "passphraseMode": "PASSPHRASE_MODE_REMOVE"}`,
+			wantErr: "requires recovery.escrow",
+		},
+		{
+			name:    "removing passphrases needs a protector",
+			content: `{"recovery": {"escrow": true}, "passphraseMode": "PASSPHRASE_MODE_REMOVE"}`,
+			wantErr: "requires the TPM2 or the Tang protector",
+		},
+		{
+			name:    "removing passphrases with escrow and TPM2",
+			content: `{"recovery": {"escrow": true}, "tpm2": {"enabled": true}, "passphraseMode": "PASSPHRASE_MODE_REMOVE", "ensurePackages": true}`,
 		},
 		{
 			name:    "rotation interval too small",
@@ -260,5 +293,124 @@ func TestEffectiveRotationIntervalDays(t *testing.T) {
 	never := &pb.DiskEncryptionPolicy{Recovery: &pb.RecoveryKeyPolicy{Escrow: true, RotationIntervalDays: uint32Ptr(0)}}
 	if got := EffectiveRotationIntervalDays(never); got != 0 {
 		t.Errorf("explicit 0 interval = %d, want 0 (never)", got)
+	}
+}
+
+func TestValidateTangResponderPolicy(t *testing.T) {
+	tangResponderEnabled.Store(true)
+	t.Cleanup(func() { tangResponderEnabled.Store(false) })
+	thp := strings.Repeat("A", 43)
+	server := func(i int) string {
+		return `{"url": "http://tang` + string(rune('0'+i)) + `.corp", "thumbprint": "` + thp + `"}`
+	}
+	tests := []struct {
+		name    string
+		tang    string
+		wantErr string
+	}{
+		{"responder alone", `{"enabled": true, "borResponder": true}`, ""},
+		{"responder and three servers", `{"enabled": true, "borResponder": true, "servers": [` + server(1) + `,` + server(2) + `,` + server(3) + `]}`, ""},
+		{"responder and four servers", `{"enabled": true, "borResponder": true, "servers": [` + server(1) + `,` + server(2) + `,` + server(3) + `,` + server(4) + `]}`, "at most 4"},
+		{"threshold counts the responder", `{"enabled": true, "borResponder": true, "threshold": 2, "servers": [` + server(1) + `]}`, ""},
+		{"threshold too high", `{"enabled": true, "borResponder": true, "threshold": 2}`, "exceeds"},
+		{"advertisement smuggled in", `{"enabled": true, "servers": [{"url": "http://t.corp", "thumbprint": "` + thp + `", "advertisement": "e30="}]}`, "advertisement"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateDiskEncryptionContent(`{"tang": ` + tt.tang + `}`)
+			switch {
+			case tt.wantErr == "" && err != nil:
+				t.Errorf("unexpected error: %v", err)
+			case tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)):
+				t.Errorf("error = %v, want one containing %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestTangDenialAuditIsSpaced(t *testing.T) {
+	s := &TangResponderService{}
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	if !s.auditDenial("kid", now) {
+		t.Error("first refusal not audited")
+	}
+	if s.auditDenial("kid", now.Add(time.Minute)) {
+		t.Error("retry a minute later audited again")
+	}
+	if !s.auditDenial("other", now.Add(time.Minute)) {
+		t.Error("another key shares the spacing")
+	}
+	if !s.auditDenial("kid", now.Add(11*time.Minute)) {
+		t.Error("refusal after the interval not audited")
+	}
+}
+
+func TestRecoveryKeyOnly(t *testing.T) {
+	slot := func(k pb.LuksKeyslotKind) *pb.LuksKeyslot { return &pb.LuksKeyslot{Kind: k} }
+	tests := []struct {
+		name  string
+		slots []*pb.LuksKeyslot
+		want  bool
+	}{
+		{"recovery and automatic protectors", []*pb.LuksKeyslot{
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_BOR_RECOVERY),
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_TPM2),
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_CLEVIS)}, true},
+		{"a passphrase can be typed too", []*pb.LuksKeyslot{
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_BOR_RECOVERY),
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_PASSWORD)}, false},
+		{"a foreign recovery key", []*pb.LuksKeyslot{
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_BOR_RECOVERY),
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_RECOVERY)}, false},
+		{"an unidentified slot", []*pb.LuksKeyslot{
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_BOR_RECOVERY),
+			slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_OTHER)}, false},
+		{"no Bor recovery key", []*pb.LuksKeyslot{slot(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_TPM2)}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := recoveryKeyOnly(&pb.LuksVolumeState{Keyslots: tt.slots}); got != tt.want {
+				t.Errorf("recoveryKeyOnly = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestTypedRecoveryKey(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	at := func(h int) *time.Time { ts := now.Add(time.Duration(h) * time.Hour); return &ts }
+	key := func(id, status string, createdH int, confirmed *time.Time, reveals int) *models.LuksRecoveryKeyMeta {
+		return &models.LuksRecoveryKeyMeta{ID: id, Status: status, CreatedAt: *at(createdH), ConfirmedAt: confirmed, RevealCount: reveals}
+	}
+	tests := []struct {
+		name string
+		keys []*models.LuksRecoveryKeyMeta
+		want string
+	}{
+		{"active key revealed", []*models.LuksRecoveryKeyMeta{
+			key("new", models.RecoveryKeyStatusActive, -100, at(-100), 1)}, "new"},
+		{"rotated a moment ago after a reveal", []*models.LuksRecoveryKeyMeta{
+			key("new", models.RecoveryKeyStatusActive, -1, at(-1), 0),
+			key("old", models.RecoveryKeyStatusSuperseded, -100, at(-100), 1),
+			key("older", models.RecoveryKeyStatusRetired, -200, at(-200), 3)}, "old"},
+		{"rotated long ago", []*models.LuksRecoveryKeyMeta{
+			key("new", models.RecoveryKeyStatusActive, -48, at(-48), 0),
+			key("old", models.RecoveryKeyStatusRetired, -100, at(-100), 1)}, "new"},
+		{"previous key never revealed", []*models.LuksRecoveryKeyMeta{
+			key("new", models.RecoveryKeyStatusActive, -1, at(-1), 0),
+			key("old", models.RecoveryKeyStatusSuperseded, -100, at(-100), 0)}, "new"},
+		{"no active key", []*models.LuksRecoveryKeyMeta{
+			key("old", models.RecoveryKeyStatusRetired, -100, at(-100), 1)}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ""
+			if k := typedRecoveryKey(tt.keys, now); k != nil {
+				got = k.ID
+			}
+			if got != tt.want {
+				t.Errorf("typed key = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

@@ -113,6 +113,8 @@ export interface BindingConflictCheck {
   priority: number;
   /** The binding being edited, which never conflicts with itself. */
   exclude_binding_id?: string;
+  /** Compare the content of the policy's pending revision, not its released content. */
+  revision?: boolean;
 }
 
 export async function fetchBindingConflicts(check: BindingConflictCheck): Promise<BindingConflict[]> {
@@ -122,6 +124,7 @@ export async function fetchBindingConflicts(check: BindingConflictCheck): Promis
     priority: String(check.priority),
   });
   if (check.exclude_binding_id) params.set("exclude_binding_id", check.exclude_binding_id);
+  if (check.revision) params.set("revision", "true");
   return apiRequest<BindingConflict[]>(`/api/v1/policy-bindings/conflicts?${params.toString()}`, {
     headers: authHeaders(),
   });

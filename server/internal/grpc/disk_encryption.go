@@ -150,3 +150,30 @@ func (s *PolicyServer) BeginRecoveryKeyRotation(ctx context.Context, req *pb.Beg
 		CompleteBy:         timestamppb.New(completeBy),
 	}, nil
 }
+
+// WithTangResponder attaches the built-in Tang responder.
+func (s *PolicyServer) WithTangResponder(svc *services.TangResponderService) *PolicyServer {
+	s.tangResponder = svc
+	return s
+}
+
+// GetTangBinding returns the calling node's binding to the built-in Tang
+// responder. The node's exchange key is created on first use.
+func (s *PolicyServer) GetTangBinding(ctx context.Context, req *pb.GetTangBindingRequest) (*pb.GetTangBindingResponse, error) {
+	if !s.tangResponder.Enabled() {
+		return nil, status.Error(codes.FailedPrecondition, services.ErrTangResponderDisabled.Error())
+	}
+	node, err := s.resolveNode(ctx, req.GetClientId())
+	if err != nil {
+		return nil, err
+	}
+	url, thumbprint, adv, err := s.tangResponder.Binding(ctx, node)
+	switch {
+	case errors.Is(err, services.ErrTangKeyDisabled):
+		return nil, status.Error(codes.PermissionDenied, "network unlock is disabled for this node")
+	case err != nil:
+		log.Printf("tang responder: binding for node %s: %v", node.Name, err)
+		return nil, status.Error(codes.Internal, "failed to create the Tang binding")
+	}
+	return &pb.GetTangBindingResponse{Url: url, Thumbprint: thumbprint, Advertisement: adv}, nil
+}

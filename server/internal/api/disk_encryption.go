@@ -52,8 +52,13 @@ func diskEncServiceError(w http.ResponseWriter, err error, context string) {
 	switch {
 	case errors.As(err, &verr):
 		diskEncHTTPError(w, http.StatusBadRequest, verr.Msg)
-	case errors.Is(err, services.ErrLuksVolumeNotFound), errors.Is(err, services.ErrRecoveryKeyNotFound):
+	case errors.Is(err, services.ErrLuksVolumeNotFound), errors.Is(err, services.ErrRecoveryKeyNotFound),
+		errors.Is(err, services.ErrRevealRequestNotFound):
 		diskEncHTTPError(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, services.ErrRevealRequestOpen), errors.Is(err, services.ErrRevealRequestNotPending):
+		diskEncHTTPError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, services.ErrRevealNotApproved), errors.Is(err, services.ErrRevealSelfApproval):
+		diskEncHTTPError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, services.ErrEscrowNotConfigured):
 		diskEncHTTPError(w, http.StatusConflict, err.Error())
 	default:
@@ -185,7 +190,7 @@ func (h *DiskEncryptionHandler) reveal(w http.ResponseWriter, r *http.Request, v
 		return
 	}
 
-	resp, err := h.svc.Reveal(r.Context(), claims.Username, volumeID, &req)
+	resp, err := h.svc.Reveal(r.Context(), claims.Username, claims.UserID, volumeID, &req)
 	if err != nil {
 		h.svc.EmitRevealAudit(r.Context(), claims.Username, claims.UserID, volumeID, srcIP, false, map[string]interface{}{
 			"error":  err.Error(),
@@ -198,11 +203,108 @@ func (h *DiskEncryptionHandler) reveal(w http.ResponseWriter, r *http.Request, v
 		"escrow_id":        resp.EscrowID,
 		"reason":           req.Reason,
 		"rotation_pending": resp.RotationPending,
+		"approved_by":      resp.ApprovedBy,
 	})
 
 	// The key is displayed once and never cached anywhere.
 	w.Header().Set("Cache-Control", "no-store")
 	diskEncJSON(w, http.StatusOK, resp)
+}
+
+// IsRevealDecisionPath reports whether the request approves or denies a
+// reveal request (the route wiring applies the approval permission).
+func IsRevealDecisionPath(r *http.Request) bool {
+	return r.Method == http.MethodPost &&
+		(strings.HasSuffix(r.URL.Path, "/approve") || strings.HasSuffix(r.URL.Path, "/deny"))
+}
+
+// RevealRequests serves /api/v1/disk-encryption/reveal-requests:
+//
+//	GET  ?open=1&mine=1&volume_id=   list (view permission)
+//	POST                      file a request (reveal permission)
+//	POST /{id}/approve|deny   decide (approve_reveal permission, never the requester)
+//	POST /{id}/cancel         withdraw the caller's own request
+//
+// The service writes the audit events.
+func (h *DiskEncryptionHandler) RevealRequests(w http.ResponseWriter, r *http.Request) {
+	claims := GetUserFromContext(r.Context())
+	if claims == nil {
+		diskEncHTTPError(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/v1/disk-encryption/reveal-requests"), "/")
+	if rest == "" {
+		switch r.Method {
+		case http.MethodGet:
+			q := r.URL.Query()
+			all, err := h.svc.ListRevealRequests(r.Context(), q.Get("open") == "1", q.Get("volume_id"))
+			if err != nil {
+				diskEncServiceError(w, err, "list reveal requests")
+				return
+			}
+			items := make([]*models.LuksRevealRequest, 0, len(all))
+			for _, item := range all {
+				item.Mine = item.RequesterID == claims.UserID
+				if item.Mine || q.Get("mine") != "1" {
+					items = append(items, item)
+				}
+			}
+			diskEncJSON(w, http.StatusOK, map[string]interface{}{
+				"items":             items,
+				"approval_required": h.svc.RevealApprovalRequired(),
+			})
+		case http.MethodPost:
+			var req models.CreateRevealRequestRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req); err != nil {
+				diskEncHTTPError(w, http.StatusBadRequest, "invalid request body")
+				return
+			}
+			created, err := h.svc.RequestReveal(r.Context(), claims.Username, claims.UserID, &req)
+			if err != nil {
+				diskEncServiceError(w, err, "request reveal")
+				return
+			}
+			created.Mine = true
+			diskEncJSON(w, http.StatusCreated, created)
+		default:
+			diskEncHTTPError(w, http.StatusMethodNotAllowed, "method not allowed")
+		}
+		return
+	}
+	parts := strings.Split(rest, "/")
+	if len(parts) != 2 || r.Method != http.MethodPost {
+		diskEncHTTPError(w, http.StatusNotFound, "not found")
+		return
+	}
+	switch parts[1] {
+	case "approve", "deny":
+		var req models.DecideRevealRequestRequest
+		// The note is optional and so is the body.
+		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req)
+		// Approving releases a key to somebody else: the approver proves
+		// who they are again, like the person who reveals. Denying does
+		// not need it.
+		if parts[1] == "approve" {
+			if err := h.stepUp.Consume(r.Header.Get(StepUpHeader), claims.UserID, services.StepUpPurposeApproveReveal); err != nil {
+				diskEncHTTPError(w, http.StatusForbidden, err.Error())
+				return
+			}
+		}
+		decided, err := h.svc.DecideRevealRequest(r.Context(), claims.Username, claims.UserID, parts[0], parts[1] == "approve", req.Note)
+		if err != nil {
+			diskEncServiceError(w, err, "decide reveal request")
+			return
+		}
+		diskEncJSON(w, http.StatusOK, decided)
+	case "cancel":
+		if err := h.svc.CancelRevealRequest(r.Context(), claims.Username, claims.UserID, parts[0]); err != nil {
+			diskEncServiceError(w, err, "cancel reveal request")
+			return
+		}
+		diskEncJSON(w, http.StatusOK, map[string]string{"status": "cancelled"})
+	default:
+		diskEncHTTPError(w, http.StatusNotFound, "not found")
+	}
 }
 
 // rotate handles POST /api/v1/disk-encryption/volumes/{id}/rotate.

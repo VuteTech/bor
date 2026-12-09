@@ -69,8 +69,8 @@ type VaultConfig struct {
 	TimeoutSeconds    int    // BOR_VAULT_TIMEOUT_SECONDS (default 10)
 }
 
-// DiskEncryptionConfig configures LUKS recovery-key escrow and (Phase 2) the
-// Bor Tang responder. Without a
+// DiskEncryptionConfig configures LUKS recovery-key escrow and the
+// built-in Tang responder. Without a
 // KEK the escrow RPCs fail closed and the policy editor shows a blocking
 // warning.
 type DiskEncryptionConfig struct {
@@ -95,15 +95,23 @@ type DiskEncryptionConfig struct {
 	// RequireMFAForReveal demands a second factor during step-up before a
 	// recovery key is revealed (NIS2: MFA for privileged access).
 	RequireMFAForReveal bool // BOR_ESCROW_REQUIRE_MFA - default true
+	// RequireRevealApproval makes every reveal wait for the approval of a
+	// second person who holds disk_encryption:approve_reveal.
+	RequireRevealApproval bool // BOR_ESCROW_REQUIRE_APPROVAL - default false
 	// RetiredRetentionDays keeps retired keys revealable before they are
 	// crypto-shredded (covers disks restored from older header backups).
 	RetiredRetentionDays int // BOR_ESCROW_RETIRED_RETENTION_DAYS - default 30
 	// OrphanRetentionDays keeps keys of volumes whose node was deleted.
 	OrphanRetentionDays int // BOR_ESCROW_ORPHAN_RETENTION_DAYS - default 90
-	// TangListen enables the Phase 2 Bor Tang responder ("" = off).
-	TangListen string // BOR_TANG_LISTEN - Phase 2
-	// TangAllowedNetworks are the CIDRs allowed to call /rec (Phase 2).
-	TangAllowedNetworks []string // BOR_TANG_ALLOWED_NETWORKS - Phase 2
+	// TangListen is the address the built-in Tang responder listens on,
+	// plain HTTP like any Tang server ("" = off).
+	TangListen string // BOR_TANG_LISTEN
+	// TangURL is the address clients reach the responder at from their
+	// initramfs, e.g. http://bor.example.com:8445. Required with TangListen.
+	TangURL string // BOR_TANG_URL
+	// TangAllowedNetworks are the CIDRs recovery requests are answered
+	// for; empty allows every network.
+	TangAllowedNetworks []string // BOR_TANG_ALLOWED_NETWORKS
 }
 
 // AgentRepoConfig locates the static agent package repository that the
@@ -265,6 +273,9 @@ type SecurityConfig struct {
 	// EnrollRateLimit caps Enroll, KerberosEnroll and CreateEnrollmentToken
 	// calls per client IP per minute. 0 disables the limit.
 	EnrollRateLimit int // BOR_ENROLL_RATE_LIMIT, default 60
+	// PolicyRevisionSecondPerson makes the revision of a released policy
+	// need a second person: whoever saved it last cannot publish it.
+	PolicyRevisionSecondPerson bool // BOR_POLICY_REVISION_SECOND_PERSON - default false
 	// CryptoStrict refuses classical-only key exchange on the server's own
 	// listeners (post-quantum hybrids only, TLS 1.3 on the web UI port) and
 	// refuses agent certificate requests whose key is not ECDSA P-384/P-521
@@ -424,7 +435,9 @@ type fileConfig struct {
 		AdminToken      string `yaml:"admin_token"`
 		AdminPassword   string `yaml:"admin_password"`
 		EnrollRateLimit *int   `yaml:"enroll_rate_limit"`
-		CryptoStrict    bool   `yaml:"crypto_strict"`
+		// PolicyRevisionSecondPerson: see SecurityConfig.
+		PolicyRevisionSecondPerson bool `yaml:"policy_revision_second_person"`
+		CryptoStrict               bool `yaml:"crypto_strict"`
 		// The key-encryption key of the secrets manager and the
 		// recovery-key escrow (same as disk_encryption.escrow_kek_*).
 		MasterKeyFile          string   `yaml:"master_key_file"`
@@ -535,9 +548,11 @@ type fileConfig struct {
 		EscrowKEKPreviousFiles []string `yaml:"escrow_kek_previous_files"`
 		EscrowPKCS11KeyLabel   string   `yaml:"escrow_pkcs11_key_label"`
 		RequireMFAForReveal    *bool    `yaml:"require_mfa_for_reveal"`
+		RequireRevealApproval  bool     `yaml:"require_reveal_approval"`
 		RetiredRetentionDays   int      `yaml:"retired_retention_days"`
 		OrphanRetentionDays    int      `yaml:"orphan_retention_days"`
 		TangListen             string   `yaml:"tang_listen"`
+		TangURL                string   `yaml:"tang_url"`
 		TangAllowedNetworks    []string `yaml:"tang_allowed_networks"`
 	} `yaml:"disk_encryption"`
 	ACME struct {
@@ -844,16 +859,17 @@ func Load() (*Config, error) {
 			Hostnames:      hostnames,
 		},
 		Security: SecurityConfig{
-			JWTSecret:       resolveJWTSecret(getEnv("JWT_SECRET", fc.Security.JWTSecret)),
-			JWTLifetime:     jwtLifetime,
-			RefreshLifetime: refreshLifetime,
-			TLSEnabled:      getEnvBool("TLS_ENABLED", false),
-			TLSCertFile:     getEnv("TLS_CERT_FILE", ""),
-			TLSKeyFile:      getEnv("TLS_KEY_FILE", ""),
-			AdminToken:      getEnv("BOR_ADMIN_TOKEN", fc.Security.AdminToken),
-			AdminPassword:   getEnv("BOR_ADMIN_PASSWORD", fc.Security.AdminPassword),
-			EnrollRateLimit: enrollRateLimit,
-			CryptoStrict:    getEnvBool("BOR_CRYPTO_STRICT", fc.Security.CryptoStrict),
+			JWTSecret:                  resolveJWTSecret(getEnv("JWT_SECRET", fc.Security.JWTSecret)),
+			JWTLifetime:                jwtLifetime,
+			RefreshLifetime:            refreshLifetime,
+			TLSEnabled:                 getEnvBool("TLS_ENABLED", false),
+			TLSCertFile:                getEnv("TLS_CERT_FILE", ""),
+			TLSKeyFile:                 getEnv("TLS_KEY_FILE", ""),
+			AdminToken:                 getEnv("BOR_ADMIN_TOKEN", fc.Security.AdminToken),
+			AdminPassword:              getEnv("BOR_ADMIN_PASSWORD", fc.Security.AdminPassword),
+			EnrollRateLimit:            enrollRateLimit,
+			PolicyRevisionSecondPerson: getEnvBool("BOR_POLICY_REVISION_SECOND_PERSON", fc.Security.PolicyRevisionSecondPerson),
+			CryptoStrict:               getEnvBool("BOR_CRYPTO_STRICT", fc.Security.CryptoStrict),
 		},
 		TLS: TLSConfig{
 			CertFile:   tlsCertFile,
@@ -952,9 +968,11 @@ func Load() (*Config, error) {
 
 			EscrowPKCS11PreviousKeyLabels: kekPKCS11Previous,
 			RequireMFAForReveal:           escrowRequireMFA,
+			RequireRevealApproval:         getEnvBool("BOR_ESCROW_REQUIRE_APPROVAL", fc.DiskEncryption.RequireRevealApproval),
 			RetiredRetentionDays:          escrowRetiredDays,
 			OrphanRetentionDays:           escrowOrphanDays,
 			TangListen:                    getEnv("BOR_TANG_LISTEN", fc.DiskEncryption.TangListen),
+			TangURL:                       strings.TrimRight(getEnv("BOR_TANG_URL", fc.DiskEncryption.TangURL), "/"),
 			TangAllowedNetworks:           tangAllowedNetworks,
 		},
 		UI: UIConfig{

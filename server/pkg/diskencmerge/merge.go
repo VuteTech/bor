@@ -115,6 +115,7 @@ func Merge(sources []Source) (*pb.DiskEncryptionPolicy, []prioritymerge.Conflict
 				bools.Set("recovery.server_assisted_rotation", src, rec.GetServerAssistedRotation())
 			}
 		}
+		out.EnsurePackages = out.EnsurePackages || p.GetEnsurePackages()
 		if p.GetPassphraseMode() != pb.PassphraseMode_PASSPHRASE_MODE_UNSPECIFIED {
 			passphrase.Set("passphrase_mode", src, p.GetPassphraseMode())
 		}

@@ -40,6 +40,12 @@ type LuksVolume struct {
 	LastReportedAt      time.Time       `json:"last_reported_at" db:"last_reported_at"`
 	OrphanedAt          *time.Time      `json:"orphaned_at,omitempty" db:"orphaned_at"`
 	CreatedAt           time.Time       `json:"created_at" db:"created_at"`
+	// ManualUnlockAt is when the server last learned that somebody typed a
+	// passphrase or recovery key to unlock the volume at boot.
+	ManualUnlockAt *time.Time `json:"manual_unlock_at,omitempty" db:"manual_unlock_at"`
+	// ManualUnlockRecovery: at that boot the Bor recovery key was the only
+	// key a person could type.
+	ManualUnlockRecovery bool `json:"manual_unlock_recovery,omitempty" db:"manual_unlock_recovery"`
 
 	// ActiveKey is the metadata of the ACTIVE recovery key, when one exists.
 	// Never carries key material.
@@ -92,6 +98,60 @@ type DiskEncryptionSummary struct {
 	ExternallyManaged int  `json:"externally_managed"`
 	CloneSuspects     int  `json:"clone_suspects"`
 	EscrowConfigured  bool `json:"escrow_configured"`
+	// TangResponderEnabled: the server runs its own Tang responder, so a
+	// policy may select it.
+	TangResponderEnabled bool `json:"tang_responder_enabled"`
+	// RevealApprovalRequired: a second person has to approve every reveal.
+	RevealApprovalRequired bool `json:"reveal_approval_required"`
+	// PendingRevealRequests counts the requests waiting for a decision.
+	PendingRevealRequests int `json:"pending_reveal_requests"`
+}
+
+// Reveal request states.
+const (
+	RevealRequestPending   = "pending"
+	RevealRequestApproved  = "approved"
+	RevealRequestDenied    = "denied"
+	RevealRequestCancelled = "cancelled"
+	RevealRequestExpired   = "expired"
+	RevealRequestUsed      = "used"
+)
+
+// LuksRevealRequest is a request to reveal a recovery key that a second
+// person approves or denies. It never carries key material.
+type LuksRevealRequest struct {
+	ID            string     `json:"id"`
+	VolumeID      string     `json:"volume_id"`
+	EscrowID      string     `json:"escrow_id,omitempty"` // empty: the active key
+	RequesterID   string     `json:"requester_id"`
+	RequesterName string     `json:"requester_name"`
+	Reason        string     `json:"reason"`
+	Status        string     `json:"status"`
+	ApproverID    string     `json:"approver_id,omitempty"`
+	ApproverName  string     `json:"approver_name,omitempty"`
+	DecisionNote  string     `json:"decision_note,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
+	DecidedAt     *time.Time `json:"decided_at,omitempty"`
+	ExpiresAt     time.Time  `json:"expires_at"`
+	UsedAt        *time.Time `json:"used_at,omitempty"`
+	// Names of the volume, for lists.
+	NodeName    string `json:"node_name"`
+	MappingName string `json:"mapping_name"`
+	LuksUUID    string `json:"luks_uuid"`
+	// Mine marks the caller's own requests in API responses.
+	Mine bool `json:"mine"`
+}
+
+// CreateRevealRequestRequest asks for approval to reveal a key.
+type CreateRevealRequestRequest struct {
+	VolumeID string `json:"volume_id"`
+	EscrowID string `json:"escrow_id,omitempty"`
+	Reason   string `json:"reason"`
+}
+
+// DecideRevealRequestRequest carries the approver's optional note.
+type DecideRevealRequestRequest struct {
+	Note string `json:"note,omitempty"`
 }
 
 // LuksVolumeListResponse is the paginated fleet directory response.
@@ -130,6 +190,13 @@ type RevealRecoveryKeyResponse struct {
 	Keyslot         *int      `json:"keyslot"`
 	CreatedAt       time.Time `json:"created_at"`
 	RotationPending bool      `json:"rotation_pending"`
+	// ApprovedBy names the person who approved the reveal, when approval
+	// is required.
+	ApprovedBy string `json:"approved_by,omitempty"`
+	// QRImage is the recovery key as a QR code (PNG data URI), for
+	// scanning at the boot prompt of machines that support it or for
+	// handing the key over without reading it aloud.
+	QRImage string `json:"qr_image,omitempty"`
 }
 
 // TangServer is a registered external Tang server (Settings -> Tang servers).
@@ -185,6 +252,14 @@ type StepUpRequest struct {
 	Purpose  string `json:"purpose"`
 	Password string `json:"password"`
 	TOTPCode string `json:"totp_code,omitempty"`
+	// Assertion is the security key response to the challenge of
+	// POST /api/v1/auth/step-up/begin; it replaces password and TOTP code.
+	Assertion json.RawMessage `json:"assertion,omitempty"`
+}
+
+// StepUpBeginRequest is the body of POST /api/v1/auth/step-up/begin.
+type StepUpBeginRequest struct {
+	Purpose string `json:"purpose"`
 }
 
 // StepUpMethodResponse tells the web UI how the user re-authenticates:
@@ -192,6 +267,9 @@ type StepUpRequest struct {
 type StepUpMethodResponse struct {
 	Method string `json:"method"`
 	URL    string `json:"url,omitempty"`
+	// WebAuthn reports that the user may use a registered security key or
+	// passkey instead of the password (method "password" only).
+	WebAuthn bool `json:"webauthn,omitempty"`
 }
 
 // StepUpResponse carries the single-use step-up token.

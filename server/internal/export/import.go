@@ -19,6 +19,8 @@ type PolicyStore interface {
 	ListAllPolicies(ctx context.Context) ([]*models.Policy, error)
 	CreatePolicy(ctx context.Context, req *models.CreatePolicyRequest, createdBy string) (*models.Policy, error)
 	UpdatePolicy(ctx context.Context, id string, req *models.UpdatePolicyRequest) (*models.Policy, error)
+	// SavePolicyRevision stores the pending revision of a released policy.
+	SavePolicyRevision(ctx context.Context, id string, req *models.SavePolicyRevisionRequest, actor string) (*models.PolicyRevision, error)
 }
 
 // BindingStore is the slice of PolicyBindingService the importer needs.
@@ -111,7 +113,10 @@ type pendingPolicy struct {
 	ptype    string
 	content  string
 	existing *models.Policy // non-nil when OnConflict resolves to update
-	skip     bool
+	// asRevision: the existing policy is released, so the import becomes
+	// its pending revision and nodes keep the released content.
+	asRevision bool
+	skip       bool
 }
 
 type pendingBinding struct {
@@ -249,8 +254,12 @@ func Import(ctx context.Context, policies PolicyStore, bindings BindingStore, gr
 				case OnConflictSkip:
 					p.skip = true
 				case OnConflictNewVersion:
-					if prev.State != "draft" {
-						fail(n, res.Kind, name, fmt.Sprintf("existing policy is %s; only drafts can be updated (release it manually after import)", prev.State))
+					switch prev.State {
+					case models.PolicyStateDraft:
+					case models.PolicyStateReleased:
+						p.asRevision = true
+					default:
+						fail(n, res.Kind, name, fmt.Sprintf("existing policy is %s; restore it to draft before importing a new version", prev.State))
 						continue
 					}
 					p.existing = prev
@@ -349,7 +358,11 @@ func Import(ctx context.Context, policies PolicyStore, bindings BindingStore, gr
 				report.Results = append(report.Results, DocResult{Doc: p.doc, Kind: "Policy", Name: p.name, Status: "skipped", Message: "name exists"})
 			case p.existing != nil:
 				report.Updated++
-				report.Results = append(report.Results, DocResult{Doc: p.doc, Kind: "Policy", Name: p.name, Status: "updated", Message: "would update existing draft"})
+				msg := "would update existing draft"
+				if p.asRevision {
+					msg = "would save a pending revision of the released policy; nodes keep the released version until it is published"
+				}
+				report.Results = append(report.Results, DocResult{Doc: p.doc, Kind: "Policy", Name: p.name, Status: "updated", Message: msg})
 			default:
 				report.Created++
 				report.Results = append(report.Results, DocResult{Doc: p.doc, Kind: "Policy", Name: p.name, Status: "created", Message: "would create as draft"})
@@ -409,6 +422,20 @@ func Import(ctx context.Context, policies PolicyStore, bindings BindingStore, gr
 			if p.slug != "" {
 				slugToID[p.slug] = byName[p.name].ID // bindings may still attach
 			}
+		case p.existing != nil && p.asRevision:
+			if _, err := policies.SavePolicyRevision(ctx, p.existing.ID, &models.SavePolicyRevisionRequest{
+				Description: &p.desc,
+				Content:     &p.content,
+			}, opts.Actor); err != nil {
+				fail(p.doc, "Policy", p.name, err.Error())
+				continue
+			}
+			report.Updated++
+			if p.slug != "" {
+				slugToID[p.slug] = p.existing.ID
+			}
+			report.Results = append(report.Results, DocResult{Doc: p.doc, Kind: "Policy", Name: p.name, Status: "updated",
+				Message: "saved as a pending revision; publish it to apply"})
 		case p.existing != nil:
 			if _, err := policies.UpdatePolicy(ctx, p.existing.ID, &models.UpdatePolicyRequest{
 				Description: &p.desc,

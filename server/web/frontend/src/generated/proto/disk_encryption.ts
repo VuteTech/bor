@@ -55,7 +55,10 @@ export enum PassphraseMode {
   PASSPHRASE_MODE_UNSPECIFIED = 0,
   /** PASSPHRASE_MODE_KEEP - Unmanaged passphrase slots are left alone. */
   PASSPHRASE_MODE_KEEP = 1,
-  /** PASSPHRASE_MODE_REMOVE - Phase 2: wipe them once protectors + escrow are verified (TPM/Tang-only). */
+  /**
+   * PASSPHRASE_MODE_REMOVE - Wipe them once the escrowed recovery key and an automatic protector
+   * are verified, for machines that unlock without a typed passphrase.
+   */
   PASSPHRASE_MODE_REMOVE = 2,
   UNRECOGNIZED = -1,
 }
@@ -92,6 +95,20 @@ export enum LuksKeyslotKind {
   UNRECOGNIZED = -1,
 }
 
+/**
+ * LuksUnlockMethod tells whether somebody typed a passphrase or recovery
+ * key to unlock a volume at boot.
+ */
+export enum LuksUnlockMethod {
+  /** LUKS_UNLOCK_METHOD_UNSPECIFIED - The boot journal has no evidence either way. */
+  LUKS_UNLOCK_METHOD_UNSPECIFIED = 0,
+  /** LUKS_UNLOCK_METHOD_AUTOMATIC - A token (TPM2, Tang) unlocked the volume without a prompt. */
+  LUKS_UNLOCK_METHOD_AUTOMATIC = 1,
+  /** LUKS_UNLOCK_METHOD_MANUAL - The prompt was answered by a person. */
+  LUKS_UNLOCK_METHOD_MANUAL = 2,
+  UNRECOGNIZED = -1,
+}
+
 /** SecureBootState is the platform Secure Boot state read from efivars. */
 export enum SecureBootState {
   SECURE_BOOT_STATE_UNSPECIFIED = 0,
@@ -111,6 +128,8 @@ export enum RecoveryKeyReason {
   RECOVERY_KEY_REASON_ADMIN_REQUEST = 4,
   RECOVERY_KEY_REASON_DRIFT = 5,
   RECOVERY_KEY_REASON_AFTER_RELEASE = 6,
+  /** RECOVERY_KEY_REASON_AFTER_USE - The recovery key was typed at the boot prompt. */
+  RECOVERY_KEY_REASON_AFTER_USE = 7,
   UNRECOGNIZED = -1,
 }
 
@@ -145,6 +164,31 @@ export interface TangServer {
   accepted_thumbprints: string[];
   /** UI cache: the tang_servers row it was copied from; ignored by the agent. */
   registry_id: string;
+  /**
+   * The server's signed advertisement (JWS). Never part of a policy: the
+   * agent fills it in for the Bor Tang responder from GetTangBinding and
+   * binds with it instead of fetching /adv.
+   */
+  advertisement: Uint8Array;
+}
+
+/**
+ * GetTangBindingRequest asks for the node's binding to the Bor Tang
+ * responder.
+ */
+export interface GetTangBindingRequest {
+  client_id: string;
+}
+
+/**
+ * GetTangBindingResponse carries what the agent needs to bind a volume to
+ * the Bor Tang responder: the URL the initramfs calls, the signing
+ * thumbprint to pin and an advertisement holding this node's exchange key.
+ */
+export interface GetTangBindingResponse {
+  url: string;
+  thumbprint: string;
+  advertisement: Uint8Array;
 }
 
 /** TangProtector configures Clevis/Tang network-bound unlocking. */
@@ -154,9 +198,12 @@ export interface TangProtector {
   servers: TangServer[];
   /** sss "t"; 0 = 1. */
   threshold: number;
-  /** Phase 2: bind to the Bor Tang responder with a per-node key. */
+  /**
+   * Bind to the Bor Tang responder with a per-node key, in addition to
+   * the listed servers.
+   */
   bor_responder: boolean;
-  /** Phase 2: sss t=2 over {tang set, tpm2}. */
+  /** sss t=2 over {tang set, tpm2}. */
   require_tpm2_too: boolean;
 }
 
@@ -203,7 +250,14 @@ export interface DiskEncryptionPolicy {
   passphrase_mode: PassphraseMode;
   initramfs_mode: InitramfsMode;
   /** Unset = true. */
-  adopt_existing?: boolean | undefined;
+  adopt_existing?:
+    | boolean
+    | undefined;
+  /**
+   * Install the tools the protectors need (Clevis, TPM2 tools) when they
+   * are missing, instead of reporting the node as non-compliant.
+   */
+  ensure_packages: boolean;
 }
 
 /** LuksKeyslot is the agent's view of one LUKS2 keyslot. Carries no secrets. */
@@ -243,6 +297,21 @@ export interface LuksVolumeState {
   initramfs_status: string;
   /** LUKS2 metadata budget remaining for new tokens. */
   json_area_free_bytes: number;
+  /**
+   * How the volume was unlocked in the boot named by unlock_boot_id, as far
+   * as the boot journal tells.
+   */
+  unlock_method: LuksUnlockMethod;
+  /**
+   * The kernel boot id (/proc/sys/kernel/random/boot_id) unlock_method
+   * belongs to. One manual unlock is reported on every sync of that boot.
+   */
+  unlock_boot_id: string;
+  /**
+   * Passphrase keyslots the agent wiped because the policy removes user
+   * passphrases; reported until the server acknowledged the report.
+   */
+  removed_passphrase_slots: number[];
 }
 
 /** DiskEncryptionPlatform carries per-node platform facts. */

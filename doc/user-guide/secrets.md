@@ -247,8 +247,8 @@ the key cannot be used, the server does not start.
 **Move from a key file to a token.** Add `master_key_pkcs11` and leave
 `master_key_file` in place, then restart. New records are protected by
 the token; records of the key file stay readable. Select **Re-encrypt
-with the current key**, wait for the recovery keys (hourly job, see the
-server log), and let every user with an authenticator sign in once, or
+with the current key**, wait for the recovery keys and the keys of the
+Bor Tang responder (hourly job, see the server log), and let every user with an authenticator sign in once, or
 reset their second factor. Then remove `master_key_file` and restart.
 The way back from a token to a key file is not supported.
 

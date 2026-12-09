@@ -59,6 +59,7 @@ type PolicyServer struct {
 	updatesActions updatesActionSink
 	hub            *PolicyHub
 	diskEncSvc     *services.DiskEncryptionService
+	tangResponder  *services.TangResponderService
 	// compliance is told about every reported compliance result; nil when
 	// nobody listens.
 	compliance complianceListener

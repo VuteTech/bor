@@ -225,6 +225,12 @@ These metrics carry aggregate labels only, never node names or key material.
 :   Recovery keys revealed to administrators. Each reveal is also recorded in
     the audit log.
 
+`bor_tang_recovery_requests_total` (counter, label `result`)
+:   Unlock requests the built-in Tang responder received. `result` is
+    `answered`, `denied` (key disabled or network not allowed),
+    `unknown_key`, `bad_request` or `error`. A rise in `denied` or
+    `unknown_key` is worth an alert.
+
 ### Compliance reports (Bor Enterprise)
 
 Served by servers whose license includes compliance reports. Like the

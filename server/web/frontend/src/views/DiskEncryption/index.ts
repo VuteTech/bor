@@ -4,3 +4,4 @@
 
 export { DiskEncryptionPage } from "./DiskEncryptionPage";
 export { RevealKeyModal } from "./RevealKeyModal";
+export { PendingRevealBadge, PendingRevealRequestsCard } from "./pendingRevealRequests";

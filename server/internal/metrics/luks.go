@@ -26,3 +26,13 @@ func NewLuksReveals() prometheus.Counter {
 		Help: "LUKS recovery keys revealed to administrators.",
 	})
 }
+
+// NewTangRecoveries returns the counter for unlock requests the built-in
+// Tang responder received, by result: answered, denied, unknown_key,
+// bad_request or error.
+func NewTangRecoveries() *prometheus.CounterVec {
+	return prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "bor_tang_recovery_requests_total",
+		Help: "Unlock requests received by the built-in Tang responder, by result.",
+	}, []string{"result"})
+}

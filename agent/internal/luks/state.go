@@ -34,6 +34,9 @@ type VolumeState struct {
 	RotationID  string    `json:"rotation_id,omitempty"`
 	OldSlots    []int     `json:"old_slots,omitempty"`
 	StartedAt   time.Time `json:"started_at,omitempty"`
+	// RemovedSlots are wiped passphrase slots the server has not been told
+	// about yet.
+	RemovedSlots []int `json:"removed_slots,omitempty"`
 	// LastReseal rate-limits TPM auto-reseal to once per boot.
 	LastResealBoot string `json:"last_reseal_boot,omitempty"`
 }
@@ -41,6 +44,9 @@ type VolumeState struct {
 // State is the content of luks-state.json.
 type State struct {
 	Volumes map[string]*VolumeState `json:"volumes"`
+	// Responder is the last binding to the Bor Tang responder the server
+	// handed out (public values only).
+	Responder *ResponderBinding `json:"responder,omitempty"`
 }
 
 // LoadState reads the state file; a missing file yields an empty state.

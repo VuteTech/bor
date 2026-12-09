@@ -6,6 +6,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -231,7 +232,7 @@ func (h *PolicyBindingHandler) Conflicts(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	conflicts, err := h.findConflicts(r, policyID, groupID, priority, q.Get("exclude_binding_id"))
+	conflicts, err := h.findConflicts(r, policyID, groupID, priority, q.Get("exclude_binding_id"), q.Get("revision") == "true")
 	if err != nil {
 		log.Printf("Failed to find binding conflicts: %v", err)
 		http.Error(w, `{"error":"failed to find binding conflicts"}`, http.StatusInternalServerError)
@@ -253,10 +254,25 @@ func (h *PolicyBindingHandler) Conflicts(w http.ResponseWriter, r *http.Request)
 // findConflicts returns the released policies of the same type that reach
 // nodes of the group through an enabled binding of the same priority and
 // set at least one key differently from the policy.
-func (h *PolicyBindingHandler) findConflicts(r *http.Request, policyID, groupID string, priority int, excludeBindingID string) ([]models.BindingConflict, error) {
+//
+// With revision set, the policy is compared with the content of its
+// pending revision: the answer says what publishing that revision would
+// collide with.
+func (h *PolicyBindingHandler) findConflicts(r *http.Request, policyID, groupID string, priority int, excludeBindingID string, revision bool) ([]models.BindingConflict, error) {
 	in, err := h.bindingSvc.LoadConflictInputs(r.Context(), policyID, groupID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load conflict inputs: %w", err)
+	}
+	if revision && h.policySvc != nil && in.Policy != nil {
+		rev, rerr := h.policySvc.GetPolicyRevision(r.Context(), policyID)
+		if rerr != nil && !errors.Is(rerr, services.ErrNoPolicyRevision) {
+			return nil, fmt.Errorf("failed to load the pending revision: %w", rerr)
+		}
+		if rev != nil {
+			withRevision := *in.Policy
+			withRevision.Content = rev.Content
+			in.Policy = &withRevision
+		}
 	}
 	return bindingconflict.Detect(
 		bindingconflict.Query{Policy: in.Policy, GroupID: groupID, Priority: priority, ExcludeBindingID: excludeBindingID},

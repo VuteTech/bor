@@ -52,7 +52,8 @@ type RecoveryKeyRow struct {
 
 const luksVolumeColumns = `v.id, v.node_id, v.node_name, v.machine_id, v.luks_uuid, v.mapping_name,
 	v.mountpoints, v.is_system, v.luks_version, v.cipher, v.volume_key_bits, v.state_json,
-	v.rotation_requested_at, v.rotation_reason, v.last_reported_at, v.orphaned_at, v.created_at`
+	v.rotation_requested_at, v.rotation_reason, v.last_reported_at, v.orphaned_at, v.created_at,
+	v.manual_unlock_at, v.manual_unlock_recovery`
 
 type luksRowScanner interface {
 	Scan(dest ...interface{}) error
@@ -66,12 +67,14 @@ func scanLuksVolume(s luksRowScanner, withActiveKey bool) (*models.LuksVolume, e
 		rotationAt     sql.NullTime
 		rotationReason sql.NullString
 		orphanedAt     sql.NullTime
+		manualUnlockAt sql.NullTime
 		stateJSON      []byte
 	)
 	dest := []interface{}{
 		&v.ID, &nodeID, &v.NodeName, &v.MachineID, &v.LuksUUID, &v.MappingName,
 		&mountpoints, &v.IsSystem, &v.LuksVersion, &v.Cipher, &v.VolumeKeyBits, &stateJSON,
 		&rotationAt, &rotationReason, &v.LastReportedAt, &orphanedAt, &v.CreatedAt,
+		&manualUnlockAt, &v.ManualUnlockRecovery,
 	}
 	var (
 		keyID          sql.NullString
@@ -109,6 +112,10 @@ func scanLuksVolume(s luksRowScanner, withActiveKey bool) (*models.LuksVolume, e
 	if orphanedAt.Valid {
 		t := orphanedAt.Time
 		v.OrphanedAt = &t
+	}
+	if manualUnlockAt.Valid {
+		t := manualUnlockAt.Time
+		v.ManualUnlockAt = &t
 	}
 	if withActiveKey && keyID.Valid {
 		meta := &models.LuksRecoveryKeyMeta{

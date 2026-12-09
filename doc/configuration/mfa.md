@@ -179,21 +179,37 @@ encryption](../policy-types/disk-encryption.md)). The **Reveal recovery
 key** dialog asks for:
 
 - **Reason or ticket number**, stored in the audit log,
-- **Your password** (for LDAP accounts, checked against the directory),
-- a **TOTP code** from the authenticator app.
+- and then one of:
+    - a registered **security key or passkey**, or
+    - **Your password** (for LDAP accounts, checked against the directory)
+      with a **TOTP code** from the authenticator app.
 
-The TOTP rules are:
+When the account has a security key, the dialog offers it first: click
+**Confirm with security key and reveal** and answer the browser prompt.
+**Use your password instead** switches to the password form.
+
+The rules for the password form are:
 
 | User has an authenticator app | `disk_encryption.require_mfa_for_reveal` | Result |
 |-------------------------------|------------------------------------------|--------|
 | Yes | any | Password and TOTP code (or a backup code) are required. |
-| No | `true` (default) | Refused with `enroll MFA (TOTP) to perform this action`. |
+| No | `true` (default) | Refused with `enroll MFA (TOTP or a security key) to perform this action`. |
 | No | `false` | Password alone is enough. |
 
+The rules for a security key are:
+
+| `disk_encryption.require_mfa_for_reveal` | Result |
+|------------------------------------------|--------|
+| `true` (default) | The key must verify the user with its PIN or a fingerprint. Holding the key is one factor, the PIN or fingerprint is the second. A key without a PIN is refused. |
+| `false` | Touching the key is enough. |
+
 !!! note
-    Only the authenticator app counts for step-up authentication. A user who
-    has only security keys must also set up an authenticator app before
-    revealing recovery keys while `require_mfa_for_reveal` is `true`.
+    A user who has only security keys can reveal recovery keys without an
+    authenticator app. With `require_mfa_for_reveal` set to `true`, set a
+    PIN on the key first (the browser or the vendor's tool offers this).
+
+Accounts that sign in through an identity provider re-authenticate there;
+the security key option is not offered to them.
 
 ## Reset MFA for a locked-out user
 

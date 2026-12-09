@@ -68,6 +68,36 @@ export interface LuksKeyslotState {
   borEscrowId?: string;
 }
 
+/**
+ * Which automatic protectors a volume's reported keyslots carry. A Clevis
+ * binding counts as TPM2 when its pin is tpm2 and as Tang otherwise. A
+ * threshold binding over the TPM and Tang servers that needs at least two
+ * of them is reported as combined instead: neither unlocks on its own.
+ */
+export function volumeProtectors(v: { state?: LuksVolumeState }): {
+  tpm2: boolean;
+  tang: boolean;
+  combined: boolean;
+} {
+  let tpm2 = false;
+  let tang = false;
+  let combined = false;
+  for (const k of v.state?.keyslots ?? []) {
+    if (k.kind === "LUKS_KEYSLOT_KIND_TPM2") tpm2 = true;
+    if (k.kind === "LUKS_KEYSLOT_KIND_CLEVIS") {
+      const hasTpm = (k.tpm2Pcrs ?? []).length > 0;
+      const hasTang = (k.tangUrls ?? []).length > 0;
+      if (k.clevisPin === "tpm2") tpm2 = true;
+      else if (k.clevisPin === "sss" && hasTpm && hasTang && (k.clevisThreshold ?? 0) >= 2) combined = true;
+      else {
+        tang = tang || hasTang || !hasTpm;
+        tpm2 = tpm2 || hasTpm;
+      }
+    }
+  }
+  return { tpm2, tang, combined };
+}
+
 export interface LuksVolumeState {
   luksUuid?: string;
   mappingName?: string;
@@ -101,6 +131,20 @@ export interface LuksVolume {
   created_at: string;
   active_key?: RecoveryKeyMeta;
   clone_suspected?: boolean;
+  /** When the server last learned of a boot unlocked by hand. */
+  manual_unlock_at?: string | null;
+  /** At that boot only the Bor recovery key could be typed. */
+  manual_unlock_recovery?: boolean;
+}
+
+/**
+ * The recovery key was typed at the boot prompt and is still the active
+ * one. Once a newer key is confirmed the finding is history.
+ */
+export function recoveryKeyTypedAtBoot(v: LuksVolume): boolean {
+  if (!v.manual_unlock_recovery || !v.manual_unlock_at) return false;
+  const confirmed = v.active_key?.confirmed_at;
+  return !confirmed || new Date(confirmed).getTime() < new Date(v.manual_unlock_at).getTime();
 }
 
 export interface DiskEncryptionSummary {
@@ -112,6 +156,11 @@ export interface DiskEncryptionSummary {
   externally_managed: number;
   clone_suspects: number;
   escrow_configured: boolean;
+  /** The server runs its own Tang responder, so a policy may select it. */
+  tang_responder_enabled?: boolean;
+  /** A second person has to approve every reveal. */
+  reveal_approval_required?: boolean;
+  pending_reveal_requests?: number;
 }
 
 export interface LuksVolumePage {
@@ -195,6 +244,10 @@ export interface RevealRecoveryKeyResponse {
   keyslot: number | null;
   created_at: string;
   rotation_pending: boolean;
+  /** The key as a QR code (PNG data URI). */
+  qr_image?: string;
+  /** Who approved the reveal, when approval is required. */
+  approved_by?: string;
 }
 
 /**
@@ -215,6 +268,90 @@ export async function revealRecoveryKey(
       headers: { ...authHeaders(), "X-Bor-Step-Up": stepUpToken },
       body: JSON.stringify({ reason, escrow_id: escrowId || undefined }),
     },
+  );
+}
+
+/* ── Reveal requests (approval by a second person) ── */
+
+export type RevealRequestStatus = "pending" | "approved" | "denied" | "cancelled" | "expired" | "used";
+
+export interface RevealRequest {
+  id: string;
+  volume_id: string;
+  /** Empty: the active key. */
+  escrow_id?: string;
+  requester_name: string;
+  reason: string;
+  status: RevealRequestStatus;
+  approver_name?: string;
+  decision_note?: string;
+  created_at: string;
+  decided_at?: string | null;
+  expires_at: string;
+  node_name: string;
+  mapping_name: string;
+  luks_uuid: string;
+  /** The signed-in user filed this request. */
+  mine: boolean;
+}
+
+export interface RevealRequestList {
+  items: RevealRequest[];
+  approval_required: boolean;
+}
+
+export async function fetchRevealRequests(params: {
+  open?: boolean;
+  mine?: boolean;
+  volumeId?: string;
+}): Promise<RevealRequestList> {
+  const q = new URLSearchParams();
+  if (params.open) q.set("open", "1");
+  if (params.mine) q.set("mine", "1");
+  if (params.volumeId) q.set("volume_id", params.volumeId);
+  const res = await apiRequest<Partial<RevealRequestList>>(
+    `/api/v1/disk-encryption/reveal-requests?${q.toString()}`,
+    { headers: authHeaders() },
+  );
+  return { items: res.items ?? [], approval_required: res.approval_required ?? false };
+}
+
+/** Asks a second person to approve revealing a volume's key. */
+export async function requestReveal(volumeId: string, reason: string, escrowId?: string): Promise<RevealRequest> {
+  return apiRequest<RevealRequest>("/api/v1/disk-encryption/reveal-requests", {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ volume_id: volumeId, reason, escrow_id: escrowId || undefined }),
+  });
+}
+
+/** The step-up purpose for approving another person's reveal request. */
+export const STEP_UP_PURPOSE_APPROVE_REVEAL = "approve_reveal_request";
+
+/**
+ * Approves or denies a reveal request. Approving needs a step-up token for
+ * STEP_UP_PURPOSE_APPROVE_REVEAL; denying does not.
+ */
+export async function decideRevealRequest(
+  id: string,
+  approve: boolean,
+  stepUpToken?: string,
+  note?: string,
+): Promise<RevealRequest> {
+  return apiRequest<RevealRequest>(
+    `/api/v1/disk-encryption/reveal-requests/${encodeURIComponent(id)}/${approve ? "approve" : "deny"}`,
+    {
+      method: "POST",
+      headers: { ...authHeaders(), ...(stepUpToken ? { "X-Bor-Step-Up": stepUpToken } : {}) },
+      body: JSON.stringify({ note: note || undefined }),
+    },
+  );
+}
+
+export async function cancelRevealRequest(id: string): Promise<void> {
+  await apiRequest<{ status: string }>(
+    `/api/v1/disk-encryption/reveal-requests/${encodeURIComponent(id)}/cancel`,
+    { method: "POST", headers: authHeaders(), body: "{}" },
   );
 }
 
@@ -246,10 +383,39 @@ export async function issueStepUp(
   });
 }
 
+/**
+ * Starts a security key re-authentication for purpose and returns the
+ * WebAuthn request options for the browser.
+ */
+export async function beginStepUp(purpose: string): Promise<{ publicKey: unknown }> {
+  return apiRequest<{ publicKey: unknown }>("/api/v1/auth/step-up/begin", {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ purpose }),
+  });
+}
+
+/**
+ * Completes a security key re-authentication with the assertion the
+ * browser produced for beginStepUp and returns a single-use token.
+ */
+export async function issueStepUpWithKey(
+  purpose: string,
+  assertion: unknown,
+): Promise<{ token: string; expires_in: number }> {
+  return apiRequest<{ token: string; expires_in: number }>("/api/v1/auth/step-up", {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ purpose, assertion }),
+  });
+}
+
 export interface StepUpMethod {
   /** "password": password (+ TOTP); "redirect": identity provider popup. */
   method: "password" | "redirect";
   url?: string;
+  /** A registered security key or passkey may replace the password. */
+  webauthn?: boolean;
 }
 
 /** Tells how the signed-in user re-authenticates for purpose. */
@@ -373,4 +539,76 @@ export function isValidTangUrl(url: string): boolean {
     !/[\s"']/.test(url) &&
     url.length <= 2048
   );
+}
+
+/** A node's key at the server's own Tang responder. */
+export interface NetworkUnlockKey {
+  status: "active" | "disabled";
+  thumbprint: string;
+  disabled_at?: string;
+  last_used_at?: string;
+  use_count: number;
+}
+
+export interface NodeNetworkUnlock {
+  responder_enabled: boolean;
+  key: NetworkUnlockKey | null;
+  /** When the node was marked as lost. */
+  lost_at: string | null;
+  /** Until when a restored node may enroll again into this record. */
+  reenroll_until: string | null;
+}
+
+export async function fetchNodeNetworkUnlock(nodeId: string): Promise<NodeNetworkUnlock> {
+  const res = await apiRequest<Partial<NodeNetworkUnlock>>(
+    `/api/v1/nodes/${encodeURIComponent(nodeId)}/network-unlock`,
+    { headers: authHeaders() },
+  );
+  return {
+    responder_enabled: res.responder_enabled === true,
+    key: res.key ?? null,
+    lost_at: res.lost_at ?? null,
+    reenroll_until: res.reenroll_until ?? null,
+  };
+}
+
+/** Ends the node's network unlock and revokes its agent certificate. */
+export async function markNodeLost(nodeId: string, reason: string): Promise<void> {
+  await apiRequest<{ status: string }>(`/api/v1/nodes/${encodeURIComponent(nodeId)}/mark-lost`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ reason }),
+  });
+}
+
+/** Takes back "mark as lost": the key answers again and the machine may enroll again. */
+export async function restoreLostNode(nodeId: string, reason: string): Promise<void> {
+  await apiRequest<{ status: string }>(`/api/v1/nodes/${encodeURIComponent(nodeId)}/restore-lost`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ reason }),
+  });
+}
+
+/** The server's own Tang responder, for Settings -> Tang servers. */
+export interface TangResponderStatus {
+  enabled: boolean;
+  url?: string;
+  signing_thumbprint?: string;
+  signing_key_since?: string;
+  node_keys: number;
+  disabled_node_keys: number;
+}
+
+export async function fetchTangResponder(): Promise<TangResponderStatus> {
+  return apiRequest<TangResponderStatus>("/api/v1/tang-responder", { headers: authHeaders() });
+}
+
+/** Replaces the key that signs the responder's advertisements. */
+export async function rotateTangResponderSigningKey(): Promise<void> {
+  await apiRequest<{ signing_thumbprint: string }>("/api/v1/tang-responder/rotate-signing-key", {
+    method: "POST",
+    headers: authHeaders(),
+    body: "{}",
+  });
 }

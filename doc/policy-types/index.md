@@ -213,13 +213,13 @@ that type. If none remain, it cleans up:
 | Session Access | The `time.conf` managed block and Bor's `pam_time` configuration are removed; logind enforcement stops. |
 | Disk encryption | No protection is removed. Keyslots, enrollments and escrowed keys stay; only Bor's dracut drop-in is withdrawn. |
 
-!!! warning "Editing a released policy"
-    The configuration of a released policy is read-only. To change it you
-    **Unpublish** it, which returns it to draft. Draft policies are not
-    delivered, so the nodes clean up as described above until you
-    **Release** the policy again. Plan changes to important policies for a
-    maintenance window, or create the new version as a separate policy,
-    release it, and then retire the old one.
+!!! tip "Editing a released policy"
+    Do not unpublish a policy to change it: a draft is not delivered, so
+    the nodes would clean up as described above until you release it
+    again. Select **Edit** on the released policy instead and publish the
+    revision. The nodes keep the released version until then and switch to
+    the new one in one step. See
+    [Change a released policy](../user-guide/policies.md#change-a-released-policy).
 
 ## Desktop notifications
 
