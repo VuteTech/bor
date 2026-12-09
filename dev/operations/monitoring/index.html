@@ -4054,6 +4054,11 @@ completed yet.</dd>
 <dt><code>bor_luks_recovery_key_reveals_total</code> (counter, no labels)</dt>
 <dd>Recovery keys revealed to administrators. Each reveal is also recorded in
 the audit log.</dd>
+<dt><code>bor_tang_recovery_requests_total</code> (counter, label <code>result</code>)</dt>
+<dd>Unlock requests the built-in Tang responder received. <code>result</code> is
+<code>answered</code>, <code>denied</code> (key disabled or network not allowed),
+<code>unknown_key</code>, <code>bad_request</code> or <code>error</code>. A rise in <code>denied</code> or
+<code>unknown_key</code> is worth an alert.</dd>
 </dl>
 <h3 id="compliance-reports-bor-enterprise">Compliance reports (Bor Enterprise)<a class="headerlink" href="#compliance-reports-bor-enterprise" title="Permanent link">&para;</a></h3>
 <p>Served by servers whose license includes compliance reports. Like the

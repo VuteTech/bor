@@ -1364,6 +1364,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#change-a-released-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change a released policy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#create-a-policy" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1398,7 +1409,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#change-a-released-policy" class="md-nav__link">
+  <a href="#change-a-released-policy_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Change a released policy
@@ -3547,6 +3558,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#change-a-released-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change a released policy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#create-a-policy" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3581,7 +3603,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#change-a-released-policy" class="md-nav__link">
+  <a href="#change-a-released-policy_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Change a released policy
@@ -3829,12 +3851,12 @@ rest (the menu shows how many are eligible), plus <strong>Edit</strong> (one pol
 <tbody>
 <tr>
 <td><strong>Draft</strong></td>
-<td>Being written. The only state in which the policy can be edited. New and imported policies always start here.</td>
+<td>Being written. The policy can be edited freely. New and imported policies always start here.</td>
 <td>No</td>
 </tr>
 <tr>
 <td><strong>Released</strong></td>
-<td>Final. Can be bound to node groups.</td>
+<td>In use. Can be bound to node groups. Changed through a <a href="#change-a-released-policy">revision</a>.</td>
 <td>Yes, through enabled bindings</td>
 </tr>
 <tr>
@@ -3883,6 +3905,52 @@ first.</code> Disable the bindings on the <a href="../bindings/">Policy Bindings
 then retry.</p>
 <p>Changing the state of a policy notifies all agents in node groups with an
 enabled binding to that policy, so they pick up the change immediately.</p>
+<h2 id="change-a-released-policy">Change a released policy<a class="headerlink" href="#change-a-released-policy" title="Permanent link">&para;</a></h2>
+<p>A released policy is changed through a <strong>revision</strong>: an edited copy of its
+description and configuration that is stored next to the policy. Nodes keep
+the released version while you work on the revision. Publishing replaces
+the released configuration in one step, so the policy never leaves the
+nodes and nothing is cleaned up and applied again.</p>
+<ol>
+<li>Open the released policy and select <strong>Edit</strong>. The description and the
+   configuration become editable. The name and the type cannot be changed
+   in a revision.</li>
+<li>Select <strong>Save revision</strong>. The policy shows <strong>Revision pending</strong> in the
+   editor and in the policy list. You can leave and continue later, and so
+   can anyone else with <code>policy:edit</code> on the policy: a policy has one
+   pending revision at a time.</li>
+<li>Select <strong>Publish revision</strong>. The server validates the configuration as
+   it does on <strong>Release</strong>, replaces the released configuration, raises the
+   version and notifies the agents of the bound node groups.</li>
+</ol>
+<p><strong>Discard revision</strong> deletes the pending changes; the released policy and
+its nodes are not affected.</p>
+<p>While you edit, the <strong>Overview</strong> tab lists <strong>Changes in this revision</strong>:
+every setting whose value differs from the released version, with both
+values, so that whoever publishes can see what will change on the nodes.</p>
+<p>If publishing would put the policy in conflict with another policy of the
+same priority on the same nodes, the console warns before it publishes,
+as it does on <strong>Release</strong>.</p>
+<p><strong>Require a second person.</strong> With <code>security.policy_revision_second_person:
+true</code> in the server configuration (or
+<code>BOR_POLICY_REVISION_SECOND_PERSON=true</code>), the person who saved a revision
+last cannot publish it: someone else with <code>policy:edit</code> on the policy has
+to. The server refuses the publish with <code>403</code> otherwise, and the editor
+says so. The rule is off by default. It needs at least two people who can
+edit the policy.</p>
+<p>An import with <strong>Update the existing policy</strong> saves the imported content of
+a released policy as its pending revision instead of refusing it; nothing
+reaches the nodes until you publish. An export always contains the
+released content, not a pending revision. A secret that only a pending
+revision refers to counts as used and cannot be deleted.</p>
+<p>Like a draft, a revision can be saved incomplete; it is validated when it
+is published. While a revision is pending the policy cannot be
+unpublished or archived: publish or discard the revision first.</p>
+<p>Saving, discarding and publishing a revision are recorded in the audit log
+as <code>revision_save</code>, <code>revision_discard</code> and <code>revision_publish</code> on the
+policy. A revision that runs commands or carries custom SELinux or AppArmor
+content needs the same extra permissions to save and to publish as a draft
+needs to save and to release.</p>
 <div class="admonition note">
 <p class="admonition-title">Permission used for lifecycle changes</p>
 <p>Release, unpublish, archive and restore are authorized with the
@@ -3966,7 +4034,7 @@ notice that the policy must be moved back to draft to make changes.</dd>
 <p>For drafts, change the fields and select <strong>Save Changes</strong>. Each save
 increases the version number by one. Lifecycle buttons are disabled while
 there are unsaved changes. Editing requires <code>policy:edit</code>.</p>
-<h3 id="change-a-released-policy">Change a released policy<a class="headerlink" href="#change-a-released-policy" title="Permanent link">&para;</a></h3>
+<h3 id="change-a-released-policy_1">Change a released policy<a class="headerlink" href="#change-a-released-policy_1" title="Permanent link">&para;</a></h3>
 <p>Released policies cannot be edited in place, and Bor does not keep earlier
 versions of the content: the version number is a counter, not a history. To
 change a released policy:</p>
@@ -4101,8 +4169,8 @@ The policy state is not exported.</p>
 <td>The existing policy is kept unchanged.</td>
 </tr>
 <tr>
-<td><strong>Update the existing draft</strong></td>
-<td>The existing policy's content is replaced, but only if it is a draft; a released or archived policy is an error.</td>
+<td><strong>Update the existing policy</strong></td>
+<td>A draft's content is replaced. A released policy gets the content as its <a href="#change-a-released-policy">pending revision</a>, which nodes do not get until you publish it. An archived policy is an error.</td>
 </tr>
 </tbody>
 </table>
@@ -4126,7 +4194,7 @@ when a file is imported a second time:</p>
 <td>The existing binding is kept unchanged.</td>
 </tr>
 <tr>
-<td><strong>Update the existing draft</strong></td>
+<td><strong>Update the existing policy</strong></td>
 <td>The priority is set to the one in the file. A binding that already has that priority is reported as <code>skipped</code>.</td>
 </tr>
 </tbody>

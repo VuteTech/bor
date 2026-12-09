@@ -3598,6 +3598,11 @@ and how CI runs them. A pull request is expected to be green on all of them.</p>
 <td>yes (<code>test</code> job)</td>
 </tr>
 <tr>
+<td>PKCS#11 key storage, against a throwaway SoftHSM token (needs <code>softhsm2-util</code> and a C compiler)</td>
+<td><code>make test-pkcs11</code></td>
+<td>yes (<code>test</code> job)</td>
+</tr>
+<tr>
 <td>End-to-end tests</td>
 <td><code>make e2e</code></td>
 <td>yes (<code>e2e</code> job)</td>

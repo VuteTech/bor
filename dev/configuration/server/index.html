@@ -4163,6 +4163,12 @@ as <code>bor-server --reset-mfa</code> must run as the <code>bor</code> user.</p
 <td>Most <code>Enroll</code>, <code>KerberosEnroll</code> and <code>CreateEnrollmentToken</code> calls accepted per client IP address per minute on the enrollment port. Further calls fail with <code>ResourceExhausted</code> until the minute is over. Raise it when many machines enroll at once from behind one NAT address; <code>0</code> turns the limit off.</td>
 </tr>
 <tr>
+<td><code>security.policy_revision_second_person</code></td>
+<td><code>BOR_POLICY_REVISION_SECOND_PERSON</code></td>
+<td><code>false</code></td>
+<td>Require a second person for changes to released policies: the user who saved the pending revision of a policy last cannot publish it. See <a href="../../user-guide/policies/#change-a-released-policy">Change a released policy</a>.</td>
+</tr>
+<tr>
 <td><code>security.crypto_strict</code></td>
 <td><code>BOR_CRYPTO_STRICT</code></td>
 <td><code>false</code></td>
@@ -4851,7 +4857,31 @@ configured here is the server's one such key: it also protects the
 <td><code>disk_encryption.require_mfa_for_reveal</code></td>
 <td><code>BOR_ESCROW_REQUIRE_MFA</code></td>
 <td><code>true</code></td>
-<td>Revealing a recovery key requires the user's authenticator (TOTP) code in addition to the password. See <a href="../mfa/#step-up-authentication">Step-up authentication</a>.</td>
+<td>Revealing a recovery key requires a second factor: the user's authenticator (TOTP) code in addition to the password, or a security key that verifies the user with a PIN or fingerprint. See <a href="../mfa/#step-up-authentication">Step-up authentication</a>.</td>
+</tr>
+<tr>
+<td><code>disk_encryption.require_reveal_approval</code></td>
+<td><code>BOR_ESCROW_REQUIRE_APPROVAL</code></td>
+<td><code>false</code></td>
+<td>Every reveal of a recovery key needs a request that a second person with <code>disk_encryption:approve_reveal</code> approved. See <a href="../../policy-types/disk-encryption/#approval-by-a-second-person">Approval by a second person</a>.</td>
+</tr>
+<tr>
+<td><code>disk_encryption.tang_listen</code></td>
+<td><code>BOR_TANG_LISTEN</code></td>
+<td><code>""</code></td>
+<td>Listen address of the built-in Tang responder, plain HTTP (for example <code>:8445</code>). Empty disables it. Needs <code>BOR_TANG_URL</code> and the escrow key. See <a href="../../policy-types/disk-encryption/#the-bor-tang-responder">The Bor Tang responder</a>.</td>
+</tr>
+<tr>
+<td><code>disk_encryption.tang_url</code></td>
+<td><code>BOR_TANG_URL</code></td>
+<td><code>""</code></td>
+<td>Address endpoints reach the responder at from their initramfs, for example <code>http://bor.example.com:8445</code>. It is written into every binding: changing it later makes agents bind again.</td>
+</tr>
+<tr>
+<td><code>disk_encryption.tang_allowed_networks</code></td>
+<td><code>BOR_TANG_ALLOWED_NETWORKS</code></td>
+<td>none</td>
+<td>Comma-separated CIDRs whose unlock requests are answered. Empty answers every network.</td>
 </tr>
 <tr>
 <td><code>disk_encryption.retired_retention_days</code></td>

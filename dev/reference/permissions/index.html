@@ -3680,7 +3680,7 @@ always applies to all objects of its resource type.</p>
 </tr>
 <tr>
 <td><code>policy:edit</code></td>
-<td>Edit draft policies and change the lifecycle state of a policy: <strong>Release</strong>, <strong>Unpublish</strong>, <strong>Archive</strong>, <strong>Restore to draft</strong>.</td>
+<td>Edit draft policies, save, publish and discard the revision of a released policy, and change the lifecycle state of a policy: <strong>Release</strong>, <strong>Unpublish</strong>, <strong>Archive</strong>, <strong>Restore to draft</strong>.</td>
 </tr>
 <tr>
 <td><code>policy:delete</code></td>
@@ -3739,6 +3739,10 @@ always applies to all objects of its resource type.</p>
 <tr>
 <td><code>node:delete</code></td>
 <td>Decommission nodes (deletes the node and revokes its certificate) and remove nodes from node groups.</td>
+</tr>
+<tr>
+<td><code>node:mark_lost</code></td>
+<td>Mark a node as lost (ends its network unlock at the Bor Tang responder and revokes its certificate) and restore it when it is found.</td>
 </tr>
 <tr>
 <td><code>node_group:view</code></td>
@@ -3926,6 +3930,10 @@ hold yourself.</p>
 <tr>
 <td><code>disk_encryption:reveal</code></td>
 <td>Reveal an escrowed LUKS recovery key. Revealing also requires re-authentication and is always audit-logged.</td>
+</tr>
+<tr>
+<td><code>disk_encryption:approve_reveal</code></td>
+<td>Approve or deny another person's request to reveal a recovery key, when the server requires approval. Nobody can decide their own request.</td>
 </tr>
 <tr>
 <td><code>disk_encryption:rotate</code></td>
@@ -4184,6 +4192,15 @@ together with the report tables; a community server has neither.</p>
 <td></td>
 </tr>
 <tr>
+<td><code>node:mark_lost</code></td>
+<td>Y</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
 <td><code>node_group:view</code></td>
 <td>Y</td>
 <td>Y</td>
@@ -4482,6 +4499,15 @@ together with the report tables; a community server has neither.</p>
 </tr>
 <tr>
 <td><code>disk_encryption:reveal</code></td>
+<td>Y</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>disk_encryption:approve_reveal</code></td>
 <td>Y</td>
 <td></td>
 <td></td>

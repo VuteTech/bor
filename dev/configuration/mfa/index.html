@@ -3725,10 +3725,17 @@ encryption</a>). The <strong>Reveal recovery
 key</strong> dialog asks for:</p>
 <ul>
 <li><strong>Reason or ticket number</strong>, stored in the audit log,</li>
-<li><strong>Your password</strong> (for LDAP accounts, checked against the directory),</li>
-<li>a <strong>TOTP code</strong> from the authenticator app.</li>
+<li>and then one of:<ul>
+<li>a registered <strong>security key or passkey</strong>, or</li>
+<li><strong>Your password</strong> (for LDAP accounts, checked against the directory)
+  with a <strong>TOTP code</strong> from the authenticator app.</li>
 </ul>
-<p>The TOTP rules are:</p>
+</li>
+</ul>
+<p>When the account has a security key, the dialog offers it first: click
+<strong>Confirm with security key and reveal</strong> and answer the browser prompt.
+<strong>Use your password instead</strong> switches to the password form.</p>
+<p>The rules for the password form are:</p>
 <table>
 <thead>
 <tr>
@@ -3746,7 +3753,7 @@ key</strong> dialog asks for:</p>
 <tr>
 <td>No</td>
 <td><code>true</code> (default)</td>
-<td>Refused with <code>enroll MFA (TOTP) to perform this action</code>.</td>
+<td>Refused with <code>enroll MFA (TOTP or a security key) to perform this action</code>.</td>
 </tr>
 <tr>
 <td>No</td>
@@ -3755,12 +3762,33 @@ key</strong> dialog asks for:</p>
 </tr>
 </tbody>
 </table>
+<p>The rules for a security key are:</p>
+<table>
+<thead>
+<tr>
+<th><code>disk_encryption.require_mfa_for_reveal</code></th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>true</code> (default)</td>
+<td>The key must verify the user with its PIN or a fingerprint. Holding the key is one factor, the PIN or fingerprint is the second. A key without a PIN is refused.</td>
+</tr>
+<tr>
+<td><code>false</code></td>
+<td>Touching the key is enough.</td>
+</tr>
+</tbody>
+</table>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Only the authenticator app counts for step-up authentication. A user who
-has only security keys must also set up an authenticator app before
-revealing recovery keys while <code>require_mfa_for_reveal</code> is <code>true</code>.</p>
+<p>A user who has only security keys can reveal recovery keys without an
+authenticator app. With <code>require_mfa_for_reveal</code> set to <code>true</code>, set a
+PIN on the key first (the browser or the vendor's tool offers this).</p>
 </div>
+<p>Accounts that sign in through an identity provider re-authenticate there;
+the security key option is not offered to them.</p>
 <h2 id="reset-mfa-for-a-locked-out-user">Reset MFA for a locked-out user<a class="headerlink" href="#reset-mfa-for-a-locked-out-user" title="Permanent link">&para;</a></h2>
 <p>When a user has lost their authenticator app and backup codes, an
 administrator with root access to the Bor server removes the user's
