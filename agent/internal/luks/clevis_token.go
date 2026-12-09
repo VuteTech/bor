@@ -38,6 +38,15 @@ type ClevisInfo struct {
 	HasTPM2     bool
 	TPM2PCRs    []uint32
 	TPM2PCRBank string
+	// TopPins are the pins directly under a top-level sss pin, sorted;
+	// NestedThreshold is the "t" of an sss pin among them. Together with
+	// Threshold they tell "the TPM and Tang" from "any two of three".
+	TopPins         []string
+	NestedThreshold uint32
+	// TPM2Share is the compact JWE of a tpm2 pin directly under a
+	// top-level sss pin. Decrypting it exercises the TPM alone, without
+	// the other pins. It is ciphertext, not key material.
+	TPM2Share string
 }
 
 // clevisProtected mirrors the JWE protected header layout Clevis writes.
@@ -75,27 +84,28 @@ type clevisJWK struct {
 // following nested sss JWEs recursively.
 func DecodeClevisProtected(protected string) (*ClevisInfo, error) {
 	info := &ClevisInfo{}
-	if err := decodeClevisInto(protected, info, 0); err != nil {
+	if _, err := decodeClevisInto(protected, info, 0); err != nil {
 		return nil, err
 	}
+	sort.Strings(info.TopPins)
 	sort.Strings(info.TangURLs)
 	sort.Strings(info.SigningThumbprints)
 	return info, nil
 }
 
-// decodeClevisInto accumulates pin metadata into info. depth caps sss
-// nesting (Clevis itself only nests one level).
-func decodeClevisInto(protected string, info *ClevisInfo, depth int) error {
+// decodeClevisInto accumulates pin metadata into info and returns the pin
+// of this header. depth caps sss nesting.
+func decodeClevisInto(protected string, info *ClevisInfo, depth int) (string, error) {
 	if depth > 3 {
-		return errors.New("luks: clevis sss nesting too deep")
+		return "", errors.New("luks: clevis sss nesting too deep")
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(protected, "="))
 	if err != nil {
-		return fmt.Errorf("luks: clevis protected header: %w", err)
+		return "", fmt.Errorf("luks: clevis protected header: %w", err)
 	}
 	var hdr clevisProtected
 	if err := json.Unmarshal(raw, &hdr); err != nil {
-		return fmt.Errorf("luks: clevis protected header JSON: %w", err)
+		return "", fmt.Errorf("luks: clevis protected header JSON: %w", err)
 	}
 	if info.Pin == "" {
 		info.Pin = hdr.Clevis.Pin
@@ -120,8 +130,11 @@ func decodeClevisInto(protected string, info *ClevisInfo, depth int) error {
 		}
 		slices.Sort(info.TPM2PCRs)
 	case "sss":
-		if depth == 0 {
+		switch depth {
+		case 0:
 			info.Threshold = hdr.Clevis.SSS.T
+		case 1:
+			info.NestedThreshold = hdr.Clevis.SSS.T
 		}
 		for _, compact := range hdr.Clevis.SSS.JWEs {
 			// Compact JWE: protected.encrypted_key.iv.ciphertext.tag -
@@ -130,12 +143,19 @@ func decodeClevisInto(protected string, info *ClevisInfo, depth int) error {
 			if len(parts) == 0 || parts[0] == "" {
 				continue
 			}
-			if err := decodeClevisInto(parts[0], info, depth+1); err != nil {
-				return err
+			child, err := decodeClevisInto(parts[0], info, depth+1)
+			if err != nil {
+				return "", err
+			}
+			if depth == 0 {
+				info.TopPins = append(info.TopPins, child)
+				if child == "tpm2" && info.TPM2Share == "" {
+					info.TPM2Share = compact
+				}
 			}
 		}
 	}
-	return nil
+	return hdr.Clevis.Pin, nil
 }
 
 // parseClevisPCRIDs reads the pcr_ids of a tpm2 pin: "7,14", [7,14],

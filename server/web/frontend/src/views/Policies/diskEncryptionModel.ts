@@ -52,6 +52,8 @@ export interface DiskEncContent {
     enabled: boolean;
     servers: DiskEncTangServer[];
     threshold: number;
+    /** One binding that needs the TPM and Tang together. */
+    requireTpm2Too: boolean;
   };
   recovery: {
     escrow: boolean;
@@ -117,7 +119,7 @@ export function defaultDiskEncContent(): DiskEncContent {
       autoReseal: true,
       allowFirmwarePcrs: false,
     },
-    tang: { enabled: false, servers: [], threshold: 0 },
+    tang: { enabled: false, servers: [], threshold: 0, requireTpm2Too: false },
     recovery: {
       escrow: true,
       rotationIntervalDays: DEFAULT_ROTATION_DAYS,
@@ -175,6 +177,7 @@ export function parseDiskEncContent(raw: string): DiskEncContent {
   if (tang && typeof tang === "object") {
     out.tang.enabled = tang.enabled === true;
     out.tang.threshold = typeof tang.threshold === "number" ? tang.threshold : 0;
+    out.tang.requireTpm2Too = tang.requireTpm2Too === true;
     out.tang.servers = Array.isArray(tang.servers)
       ? tang.servers
           .filter((s: any) => s && typeof s === "object")
@@ -241,6 +244,7 @@ export function serializeDiskEncContent(c: DiskEncContent): string {
         ...(s.registryId ? { registryId: s.registryId } : {}),
       })),
       ...(c.tang.servers.length > 1 ? { threshold: c.tang.threshold || 1 } : {}),
+      ...(c.tang.requireTpm2Too ? { requireTpm2Too: true } : {}),
     };
   }
   if (c.recovery.escrow) {
@@ -289,6 +293,9 @@ export function validateDiskEncContent(c: DiskEncContent): string | null {
     }
     if (c.tang.servers.length > 1 && c.tang.threshold > c.tang.servers.length) {
       return "The Tang threshold cannot exceed the number of servers";
+    }
+    if (c.tang.requireTpm2Too && !c.tpm2.enabled) {
+      return "Requiring the TPM and Tang together needs the TPM2 protector enabled";
     }
   }
   if (

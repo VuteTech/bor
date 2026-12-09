@@ -123,6 +123,23 @@ func TestValidateDiskEncryptionContent(t *testing.T) {
 			wantErr: "expected http(s)://",
 		},
 		{
+			name: "TPM and Tang together",
+			content: `{"tpm2": {"enabled": true}, "tang": {"enabled": true, "requireTpm2Too": true, "servers": [` +
+				`{"url": "http://tang1.corp", "thumbprint": "` + validThp + `"}]}}`,
+		},
+		{
+			name: "TPM and Tang together without the TPM2 protector",
+			content: `{"tang": {"enabled": true, "requireTpm2Too": true, "servers": [` +
+				`{"url": "http://tang1.corp", "thumbprint": "` + validThp + `"}]}}`,
+			wantErr: "needs the TPM2 protector",
+		},
+		{
+			name: "TPM and Tang together with the systemd backend",
+			content: `{"tpm2": {"enabled": true, "backend": "TPM_BACKEND_SYSTEMD"}, "tang": {"enabled": true, "requireTpm2Too": true, "servers": [` +
+				`{"url": "http://tang1.corp", "thumbprint": "` + validThp + `"}]}}`,
+			wantErr: "binds with Clevis",
+		},
+		{
 			name:    "bor responder is phase 2",
 			content: `{"tang": {"enabled": true, "borResponder": true}}`,
 			wantErr: "Phase 2",

@@ -469,7 +469,7 @@ export function buildSettingsRows(policyType: string, content: string): Settings
       requireTpm2?: boolean;
       requireSecureBoot?: boolean;
       tpm2?: { enabled?: boolean; pcrProfile?: string; pcrs?: number[]; autoReseal?: boolean };
-      tang?: { enabled?: boolean; servers?: DeTangServer[]; threshold?: number };
+      tang?: { enabled?: boolean; servers?: DeTangServer[]; threshold?: number; requireTpm2Too?: boolean };
       recovery?: {
         escrow?: boolean;
         rotationIntervalDays?: number;
@@ -507,7 +507,8 @@ export function buildSettingsRows(policyType: string, content: string): Settings
         setting: "Protector › Tang",
         value:
           servers.map((s) => s.url ?? "").join(", ") +
-          (servers.length > 1 ? ` (threshold ${de.tang.threshold || 1})` : ""),
+          (servers.length > 1 ? ` (threshold ${de.tang.threshold || 1})` : "") +
+          (de.tang.requireTpm2Too ? ", required together with TPM2" : ""),
         locked: null,
       });
     }

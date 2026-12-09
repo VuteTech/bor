@@ -70,19 +70,32 @@ export interface LuksKeyslotState {
 
 /**
  * Which automatic protectors a volume's reported keyslots carry. A Clevis
- * binding counts as TPM2 when its pin is tpm2 and as Tang otherwise.
+ * binding counts as TPM2 when its pin is tpm2 and as Tang otherwise. A
+ * threshold binding over the TPM and Tang servers that needs at least two
+ * of them is reported as combined instead: neither unlocks on its own.
  */
-export function volumeProtectors(v: { state?: LuksVolumeState }): { tpm2: boolean; tang: boolean } {
+export function volumeProtectors(v: { state?: LuksVolumeState }): {
+  tpm2: boolean;
+  tang: boolean;
+  combined: boolean;
+} {
   let tpm2 = false;
   let tang = false;
+  let combined = false;
   for (const k of v.state?.keyslots ?? []) {
     if (k.kind === "LUKS_KEYSLOT_KIND_TPM2") tpm2 = true;
     if (k.kind === "LUKS_KEYSLOT_KIND_CLEVIS") {
+      const hasTpm = (k.tpm2Pcrs ?? []).length > 0;
+      const hasTang = (k.tangUrls ?? []).length > 0;
       if (k.clevisPin === "tpm2") tpm2 = true;
-      else tang = true;
+      else if (k.clevisPin === "sss" && hasTpm && hasTang && (k.clevisThreshold ?? 0) >= 2) combined = true;
+      else {
+        tang = tang || hasTang || !hasTpm;
+        tpm2 = tpm2 || hasTpm;
+      }
     }
   }
-  return { tpm2, tang };
+  return { tpm2, tang, combined };
 }
 
 export interface LuksVolumeState {

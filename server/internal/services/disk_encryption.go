@@ -144,6 +144,16 @@ func ValidateDiskEncryptionContent(content string) error {
 	if err := validateTangProtector(pol.GetTang()); err != nil {
 		return err
 	}
+	if tang := pol.GetTang(); tang.GetEnabled() && tang.GetRequireTpm2Too() {
+		// One binding that needs the TPM and Tang together. Its PCRs come
+		// from the TPM2 protector, and it is always a Clevis binding.
+		if !pol.GetTpm2().GetEnabled() {
+			return fmt.Errorf("tang.require_tpm2_too needs the TPM2 protector enabled in the same policy")
+		}
+		if pol.GetTpm2().GetBackend() == pb.TpmBackend_TPM_BACKEND_SYSTEMD {
+			return fmt.Errorf("tang.require_tpm2_too binds with Clevis; set tpm2.backend to automatic or Clevis")
+		}
+	}
 	if rec := pol.GetRecovery(); rec != nil && rec.RotationIntervalDays != nil {
 		d := rec.GetRotationIntervalDays()
 		if d != 0 && (d < diskEncMinRotationDays || d > diskEncMaxRotationDays) {

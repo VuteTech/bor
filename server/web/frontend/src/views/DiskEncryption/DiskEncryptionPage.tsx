@@ -55,6 +55,13 @@ function protectorLabels(v: LuksVolume): React.ReactNode {
   const kinds = new Set((v.state?.keyslots ?? []).map((k) => k.kind ?? ""));
   const protectors = volumeProtectors(v);
   const labels: React.ReactNode[] = [];
+  if (protectors.combined) {
+    labels.push(
+      <Label key="combined" isCompact color="green" icon={<CheckCircleIcon />}>
+        TPM2 + Tang together
+      </Label>,
+    );
+  }
   if (protectors.tpm2) {
     labels.push(
       <Label key="tpm2" isCompact color="green" icon={<CheckCircleIcon />}>

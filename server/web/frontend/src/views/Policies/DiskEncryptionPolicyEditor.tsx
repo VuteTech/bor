@@ -466,6 +466,30 @@ export const DiskEncryptionPolicyEditor: React.FC<DiskEncryptionPolicyEditorProp
                     />
                   </FormGroup>
                 )}
+                <FormGroup fieldId="de-tang-with-tpm2">
+                  <Switch
+                    id="de-tang-with-tpm2"
+                    label="Require the TPM and Tang together"
+                    isChecked={content.tang.requireTpm2Too}
+                    onChange={(_e, v) => update((d) => (d.tang.requireTpm2Too = v))}
+                    isDisabled={isDisabled || (!content.tpm2.enabled && !content.tang.requireTpm2Too)}
+                    aria-describedby="de-tang-with-tpm2-help"
+                  />
+                  <FormHelperText>
+                    <HelperText id="de-tang-with-tpm2-help">
+                      <HelperTextItem>
+                        Off: the TPM and Tang are two independent ways to unlock, and either one is
+                        enough. On: one binding needs both, so a stolen device unlocks only in its
+                        intact boot state and on the corporate network. Away from the network the
+                        volume then opens only with a passphrase or the recovery key, so do not
+                        use this for laptops that boot off-site.
+                      </HelperTextItem>
+                      {!content.tpm2.enabled && (
+                        <HelperTextItem>Enable the TPM2 protector to use this.</HelperTextItem>
+                      )}
+                    </HelperText>
+                  </FormHelperText>
+                </FormGroup>
               </>
             )}
           </CardBody>

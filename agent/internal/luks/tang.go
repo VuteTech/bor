@@ -8,10 +8,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 )
@@ -102,6 +104,150 @@ func ClevisBindTPM2(ctx context.Context, cfg *Config, device string, credential 
 	return clevisBindPin(ctx, cfg, device, credential, "tpm2", pinCfg)
 }
 
+// CombinedWanted reports whether the policy asks for one binding that needs
+// the TPM and Tang together instead of two independent keyslots.
+func CombinedWanted(pol *pb.DiskEncryptionPolicy) bool {
+	return pol.GetTang().GetEnabled() && pol.GetTang().GetRequireTpm2Too()
+}
+
+// combinedPinConfig builds the sss config of a binding that unlocks only
+// with the TPM and the Tang set together: threshold 2 over exactly two
+// pins, tpm2 and the Tang pin (itself an sss pin for several servers).
+// The servers never sit next to tpm2 in one flat pin list: there, two Tang
+// servers would reach the threshold without the TPM.
+func combinedPinConfig(servers []*pb.TangServer, threshold uint32, pcrs []uint32) (string, error) {
+	tangPin, tangCfg, err := tangPinConfig(servers, threshold)
+	if err != nil {
+		return "", err
+	}
+	tpmCfg, err := tpm2PinConfig(pcrs)
+	if err != nil {
+		return "", err
+	}
+	b, err := json.Marshal(map[string]interface{}{
+		"t": 2,
+		"pins": map[string]json.RawMessage{
+			"tpm2":  json.RawMessage(tpmCfg),
+			tangPin: json.RawMessage(tangCfg),
+		},
+	})
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+// ClevisBindCombined binds a new Clevis slot that needs the TPM (sealed
+// against pcrs) and the Tang set together. Returns the new slot index.
+func ClevisBindCombined(ctx context.Context, cfg *Config, device string, credential []byte,
+	servers []*pb.TangServer, threshold uint32, pcrs []uint32) (int, error) {
+	pinCfg, err := combinedPinConfig(servers, threshold, pcrs)
+	if err != nil {
+		Zero(credential)
+		return -1, err
+	}
+	return clevisBindPin(ctx, cfg, device, credential, "sss", pinCfg)
+}
+
+// CombinedBindingCurrent reports whether a Clevis binding is the combined
+// TPM and Tang binding for exactly the desired servers and PCRs.
+func CombinedBindingCurrent(slot *Keyslot, servers []*pb.TangServer, threshold uint32, pcrs []uint32) bool {
+	if slot.Kind != pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_CLEVIS || slot.ClevisPin != "sss" || slot.ClevisThreshold != 2 {
+		return false
+	}
+	wantTop := []string{"tang", "tpm2"}
+	if len(servers) > 1 {
+		wantTop = []string{"sss", "tpm2"}
+		if threshold == 0 {
+			threshold = 1
+		}
+		if slot.ClevisNestedThreshold != threshold {
+			return false
+		}
+	}
+	if !slices.Equal(slot.ClevisTopPins, wantTop) {
+		return false
+	}
+	if slot.ClevisPCRBank != clevisTPM2PCRBank || !PCRsMatch(slot, pcrs) {
+		return false
+	}
+	return tangServersMatch(slot, servers)
+}
+
+// tangServersMatch reports whether a binding covers exactly the desired
+// server URLs and embeds each server's preferred signing key.
+func tangServersMatch(slot *Keyslot, servers []*pb.TangServer) bool {
+	wantURLs := make([]string, 0, len(servers))
+	for _, s := range servers {
+		wantURLs = append(wantURLs, s.GetUrl())
+	}
+	slices.Sort(wantURLs)
+	if !slices.Equal(wantURLs, slot.TangURLs) {
+		return false
+	}
+	for _, s := range servers {
+		if !slices.Contains(slot.TangSigningThumbprints, s.GetThumbprint()) {
+			return false
+		}
+	}
+	return true
+}
+
+// combinedTokenBytes estimates the LUKS2 metadata a combined binding takes.
+// Every Tang pin embeds the server's advertisement, and each level of sss
+// nesting base64-encodes it once more.
+func combinedTokenBytes(servers int) int {
+	if servers <= 1 {
+		return combinedTokenOneServer
+	}
+	return combinedTokenSetBase + servers*combinedTokenPerServer
+}
+
+// Sizes measured with Clevis 20 and P-521 Tang keys, rounded up.
+const (
+	combinedTokenOneServer = 4096
+	combinedTokenSetBase   = 2048
+	combinedTokenPerServer = 2560
+)
+
+// tangReachable reports whether every server answers its advertisement
+// request right now. Package var so tests can stub the network.
+var tangReachable = func(ctx context.Context, servers []*pb.TangServer) bool {
+	client := &http.Client{Timeout: 10 * time.Second}
+	for _, s := range servers {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(s.GetUrl(), "/")+"/adv", http.NoBody)
+		if err != nil {
+			return false
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			return false
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return false
+		}
+	}
+	return len(servers) > 0
+}
+
+// ClevisTPM2ShareUnseals reports whether the TPM half of a combined binding
+// unseals in the current PCR state. It decrypts only the tpm2 share, so
+// the answer does not depend on Tang being reachable; one share reveals
+// nothing about the slot passphrase and is discarded.
+func ClevisTPM2ShareUnseals(ctx context.Context, cfg *Config, slot *Keyslot) bool {
+	if slot.ClevisTPM2Share == "" || ensureRunDir(cfg) != nil {
+		return false
+	}
+	_, err := runCommand(ctx, &runRequest{
+		Name:  cfg.ClevisBinary(),
+		Args:  []string{"decrypt"},
+		Stdin: []byte(slot.ClevisTPM2Share),
+		Env:   []string{"TMPDIR=" + cfg.RunDirPath()},
+	})
+	return err == nil
+}
+
 // clevisBindPin runs `clevis luks bind` for one pin and finds the slot it
 // created.
 func clevisBindPin(ctx context.Context, cfg *Config, device string, credential []byte, pin, pinCfg string) (int, error) {
@@ -159,6 +305,10 @@ func ClevisUnbind(ctx context.Context, cfg *Config, device string, slot int) err
 // v16) - a usable unlock credential while Tang is reachable, and the
 // verification step after every bind. The caller must Zero the result.
 func ClevisPass(ctx context.Context, cfg *Config, device string, slot int) ([]byte, error) {
+	// The pins create their work files under TMPDIR.
+	if err := ensureRunDir(cfg); err != nil {
+		return nil, err
+	}
 	res, err := runCommand(ctx, &runRequest{
 		Name: cfg.ClevisBinary(),
 		Args: []string{"luks", "pass", "-d", device, "-s", strconv.Itoa(slot)},
@@ -206,20 +356,7 @@ func TangBindingCurrent(slot *Keyslot, servers []*pb.TangServer, threshold uint3
 	if wantPin == "sss" && slot.ClevisThreshold != wantThreshold {
 		return false
 	}
-	wantURLs := make([]string, 0, len(servers))
-	for _, s := range servers {
-		wantURLs = append(wantURLs, s.GetUrl())
-	}
-	slices.Sort(wantURLs)
-	if !slices.Equal(wantURLs, slot.TangURLs) {
-		return false
-	}
-	for _, s := range servers {
-		if !slices.Contains(slot.TangSigningThumbprints, s.GetThumbprint()) {
-			return false
-		}
-	}
-	return true
+	return tangServersMatch(slot, servers)
 }
 
 // ClevisTPM2BindingCurrent reports whether a Clevis binding is a plain tpm2

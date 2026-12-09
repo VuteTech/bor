@@ -27,15 +27,26 @@ type EscrowClient interface {
 // local sources so a key leaves the server only when nothing else works
 // . serverAssisted enables source #5 (the effective policy's
 // server_assisted_rotation switch); it also requires a pending rotation
-// task server-side. Returns nil when no credential is available - the
-// caller reports luks:adoption NON_COMPLIANT.
-func ResolveCredential(ctx context.Context, cfg *Config, client EscrowClient, vol *Volume, header *Header, serverAssisted bool) (cred *Credential, rotationID string) {
+// task server-side. preferKey asks for a key rather than a token
+// credential, for runs that have to create a Clevis binding. Returns nil
+// when no credential is available - the caller reports luks:adoption
+// NON_COMPLIANT.
+func ResolveCredential(ctx context.Context, cfg *Config, client EscrowClient, vol *Volume, header *Header,
+	serverAssisted, preferKey bool) (cred *Credential, rotationID string) {
 	// #2 - the TPM2 slot via the libcryptsetup plugin, when it unseals in
 	// the current PCR state. (#1, a key created earlier in the same run, is
 	// handled by the rotation flow itself.)
-	if len(header.SlotsOfKind(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_TPM2)) > 0 &&
-		TPM2Healthy(ctx, cfg, vol.DevicePath) {
-		return &Credential{TokenType: "systemd-tpm2", Source: "tpm2"}, "" //nolint:gosec // G101: a LUKS2 token type name, not a credential
+	fromTPM2 := func() *Credential {
+		if len(header.SlotsOfKind(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_TPM2)) > 0 &&
+			TPM2Healthy(ctx, cfg, vol.DevicePath) {
+			return &Credential{TokenType: "systemd-tpm2", Source: "tpm2"} //nolint:gosec // G101: a LUKS2 token type name, not a credential
+		}
+		return nil
+	}
+	if !preferKey {
+		if c := fromTPM2(); c != nil {
+			return c, ""
+		}
 	}
 
 	// #3 - an existing Clevis binding (Tang reachable). This is what makes
@@ -55,6 +66,15 @@ func ResolveCredential(ctx context.Context, cfg *Config, client EscrowClient, vo
 		log.Printf("luks: bootstrap key for %s: %v", vol.LuksUUID, err)
 	} else if key != nil {
 		return &Credential{Key: key, Source: "bootstrap"}, ""
+	}
+
+	// With preferKey the TPM2 token comes after the local key sources: it
+	// still covers the recovery rotation, whose new key then serves the
+	// binding.
+	if preferKey {
+		if c := fromTPM2(); c != nil {
+			return c, ""
+		}
 	}
 
 	// #5 - server-assisted rotation: the ACTIVE key is released only while

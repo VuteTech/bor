@@ -152,6 +152,9 @@ export const NodeDiskEncryptionSection: React.FC<Props> = ({ nodeId }) => {
               {v.volume_key_bits > 0 && <> · {v.volume_key_bits}-bit key</>}
             </div>
             <div style={{ display: "flex", gap: 4, flexWrap: "wrap", margin: "0.25rem 0" }}>
+              {protectors.combined && (
+                <Label isCompact color="green" icon={<CheckCircleIcon />}>TPM2 + Tang together</Label>
+              )}
               {protectors.tpm2 && (
                 <Label isCompact color="green" icon={<CheckCircleIcon />}>TPM2</Label>
               )}

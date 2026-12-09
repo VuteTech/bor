@@ -199,7 +199,8 @@ func enforceVolume(ctx context.Context, cfg *Config, client EscrowClient, pol *p
 	rotationID := ""
 	if needsMutation {
 		serverAssisted := effectiveServerAssisted(pol)
-		cred, rotationID = ResolveCredential(ctx, cfg, client, vi.Volume, header, serverAssisted)
+		cred, rotationID = ResolveCredential(ctx, cfg, client, vi.Volume, header, serverAssisted,
+			needsClevisBind(pol, header, inv))
 		if cred == nil {
 			// A resumable rotation needs no credential; try it first.
 			vs := state.Volume(vi.LuksUUID)
@@ -289,13 +290,18 @@ func enforceVolume(ctx context.Context, cfg *Config, client EscrowClient, pol *p
 		}
 	}
 
-	// ── TPM2 ─────────────────────────────────────────────────────
-	if pol.GetTpm2().GetEnabled() {
+	// ── TPM2 and Tang ────────────────────────────────────────────
+	switch {
+	case CombinedWanted(pol):
+		items = append(items, enforceCombined(ctx, cfg, pol, vi, header, cred, inv, state)...)
+		if fresh, err := DumpHeader(ctx, cfg.CryptsetupBinary(), vi.DevicePath, vi.LuksUUID); err == nil {
+			header = fresh
+			vi.Header = fresh
+		}
+	case pol.GetTpm2().GetEnabled():
 		items = append(items, enforceTPM2(ctx, cfg, pol, vi, header, cred, inv, state)...)
 	}
-
-	// ── Tang ─────────────────────────────────────────────────────
-	if wantTang {
+	if wantTang && !CombinedWanted(pol) {
 		items = append(items, enforceTang(ctx, cfg, pol, vi, header, cred)...)
 		if fresh, err := DumpHeader(ctx, cfg.CryptsetupBinary(), vi.DevicePath, vi.LuksUUID); err == nil {
 			header = fresh
@@ -534,6 +540,166 @@ func enforceClevisTPM2(ctx context.Context, cfg *Config, pol *pb.DiskEncryptionP
 	return item(pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT, ok)
 }
 
+// needsClevisBind reports whether this run has to create a Clevis binding,
+// which takes a key on stdin: a TPM2 token credential is not enough then.
+func needsClevisBind(pol *pb.DiskEncryptionPolicy, header *Header, inv *Inventory) bool {
+	clevisSlots := header.SlotsOfKind(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_CLEVIS)
+	missing := func(current func(*Keyslot) bool) bool {
+		for _, s := range clevisSlots {
+			if current(s) {
+				return false
+			}
+		}
+		return true
+	}
+	tang, pcrs := pol.GetTang(), PCRList(pol.GetTpm2())
+	if CombinedWanted(pol) {
+		return missing(func(s *Keyslot) bool {
+			return CombinedBindingCurrent(s, tang.GetServers(), tang.GetThreshold(), pcrs)
+		})
+	}
+	if tang.GetEnabled() && missing(func(s *Keyslot) bool {
+		return TangBindingCurrent(s, tang.GetServers(), tang.GetThreshold())
+	}) {
+		return true
+	}
+	if pol.GetTpm2().GetEnabled() && inv.Platform.TPM2Present && inv.ExternallyManaged == "" {
+		if backend, _ := EffectiveTPMBackend(pol.GetTpm2(), inv.Platform); backend == pb.TpmBackend_TPM_BACKEND_CLEVIS {
+			return missing(func(s *Keyslot) bool { return ClevisTPM2BindingCurrent(s, pcrs) })
+		}
+	}
+	return false
+}
+
+// enforceCombined keeps one Clevis binding that unlocks only with the TPM
+// and Tang together, and removes every keyslot that would unlock with one
+// of them alone. Order: bind new -> verify -> remove the others, so a
+// failed bind never costs the volume a working protector.
+func enforceCombined(ctx context.Context, cfg *Config, pol *pb.DiskEncryptionPolicy, vi *VolumeInfo,
+	header *Header, cred *Credential, inv *Inventory, state *State) []Item {
+	result := func(status pb.ComplianceStatus, msg string) []Item {
+		return []Item{
+			{SchemaID: "luks:tang", Key: vi.LuksUUID, Status: status, Message: msg},
+			{SchemaID: "luks:tpm2", Key: vi.LuksUUID, Status: status, Message: "part of the combined TPM2 and Tang binding"},
+		}
+	}
+	const (
+		nonCompliant = pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT
+		failed       = pb.ComplianceStatus_COMPLIANCE_STATUS_ERROR
+	)
+	switch {
+	case inv.ExternallyManaged != "":
+		return result(nonCompliant, "the combined TPM2 and Tang binding needs the TPM, which is managed by "+inv.ExternallyManaged)
+	case !inv.Platform.TPM2Present:
+		return result(nonCompliant, "the combined TPM2 and Tang binding needs a TPM 2.0; none is present")
+	}
+	if backend, reason := EffectiveTPMBackend(&pb.Tpm2Protector{Backend: pb.TpmBackend_TPM_BACKEND_CLEVIS}, inv.Platform); backend != pb.TpmBackend_TPM_BACKEND_CLEVIS {
+		return result(pb.ComplianceStatus_COMPLIANCE_STATUS_INAPPLICABLE, reason)
+	}
+	if !ClevisAvailable(cfg) {
+		return result(nonCompliant,
+			"clevis is not installed; install clevis-luks and clevis-tpm2 (and clevis-initramfs or clevis-dracut for unlocking at boot)")
+	}
+	t, tang := pol.GetTpm2(), pol.GetTang()
+	pcrs := PCRList(t)
+	autoReseal := t == nil || t.AutoReseal == nil || t.GetAutoReseal()
+
+	// Every other Clevis binding and every systemd TPM2 enrollment unlocks
+	// with one factor alone, so none of them may stay.
+	var current *Keyslot
+	var staleClevis []*Keyslot
+	for _, s := range header.SlotsOfKind(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_CLEVIS) {
+		if current == nil && CombinedBindingCurrent(s, tang.GetServers(), tang.GetThreshold(), pcrs) {
+			current = s
+		} else {
+			staleClevis = append(staleClevis, s)
+		}
+	}
+	standaloneTPM := header.SlotsOfKind(pb.LuksKeyslotKind_LUKS_KEYSLOT_KIND_TPM2)
+
+	// Only the TPM half is probed: an unreachable Tang server is the
+	// normal state of a machine off the network, not a reason to re-bind.
+	reseal := current != nil && !ClevisTPM2ShareUnseals(ctx, cfg, current)
+	if reseal && (!autoReseal || !resealAllowed(vi.LuksUUID, state)) {
+		return result(nonCompliant,
+			"the TPM half of the combined binding does not unseal in the current PCR state and auto_reseal is off or rate-limited")
+	}
+
+	left := 0
+	unbind := func(slots []*Keyslot) {
+		for _, s := range slots {
+			if err := ClevisUnbind(ctx, cfg, vi.DevicePath, s.Index); err != nil {
+				log.Printf("luks: unbind clevis slot %d on %s: %v", s.Index, vi.LuksUUID, err)
+				left++
+			}
+		}
+	}
+	if current == nil || reseal {
+		if cred == nil || cred.Key == nil {
+			return result(failed,
+				"binding the TPM and Tang needs a key credential (clevis reads it from stdin); none was available - request a recovery key rotation for this volume")
+		}
+		if reseal {
+			staleClevis = append(staleClevis, current)
+		}
+		// A combined token is large, and the default LUKS2 metadata area
+		// often has no room for the old and the new binding at once. Then
+		// the old bindings go first, but only while every Tang server
+		// answers, so that the bind that follows can be expected to work.
+		madeRoom := false
+		if need := combinedTokenBytes(len(tang.GetServers())); header.JSONAreaFree > 0 && header.JSONAreaFree < need {
+			if len(staleClevis) == 0 {
+				return result(nonCompliant,
+					fmt.Sprintf("only %d bytes left in the LUKS2 metadata area; re-format with --luks2-metadata-size to bind the TPM and Tang", header.JSONAreaFree))
+			}
+			if !tangReachable(ctx, tang.GetServers()) {
+				return result(failed,
+					"the LUKS2 metadata area has no room for the new binding next to the old one; the old one is removed first only while every Tang server answers")
+			}
+			unbind(staleClevis)
+			staleClevis, madeRoom = nil, true
+		}
+		note := ""
+		if madeRoom {
+			note = " (the previous binding was removed first to make room; the next run binds again)"
+		}
+		slot, err := ClevisBindCombined(ctx, cfg, vi.DevicePath, append([]byte(nil), cred.Key...),
+			tang.GetServers(), tang.GetThreshold(), pcrs)
+		if err != nil {
+			return result(failed, "the combined TPM2 and Tang bind failed: "+err.Error()+note)
+		}
+		// Verify the new binding end to end before touching other slots.
+		pass, err := ClevisPass(ctx, cfg, vi.DevicePath, slot)
+		if err != nil {
+			// An unverified binding would count as current on the next
+			// run; take it off again.
+			if unbindErr := ClevisUnbind(ctx, cfg, vi.DevicePath, slot); unbindErr != nil {
+				log.Printf("luks: unbind unverified clevis slot %d on %s: %v", slot, vi.LuksUUID, unbindErr)
+			}
+			return result(failed, "the new combined TPM2 and Tang binding did not verify: "+err.Error()+note)
+		}
+		Zero(pass)
+		if reseal {
+			markResealed(vi.LuksUUID, state)
+			log.Printf("luks: TPM2 and Tang re-bound on %s after a PCR change (luks.tpm_reseal)", vi.LuksUUID)
+		}
+	}
+
+	unbind(staleClevis)
+	for _, s := range standaloneTPM {
+		if err := KillSlot(ctx, cfg, vi.DevicePath, s.Index); err != nil {
+			log.Printf("luks: remove standalone TPM2 slot %d on %s: %v", s.Index, vi.LuksUUID, err)
+			left++
+		}
+	}
+	if left > 0 {
+		return result(nonCompliant,
+			fmt.Sprintf("%d keyslot(s) that unlock with the TPM or Tang alone could not be removed", left))
+	}
+	return result(pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT,
+		fmt.Sprintf("TPM2 (PCR %s) and Tang (%d server(s)) bound together", pcrArg(pcrs), len(tang.GetServers())))
+}
+
 // resealAllowed rate-limits auto-reseal to once per boot.
 func resealAllowed(uuid string, state *State) bool {
 	return state.Volume(uuid).LastResealBoot != bootID()
@@ -711,7 +877,12 @@ func EnforceInitramfs(ctx context.Context, pol *pb.DiskEncryptionPolicy, inv *In
 	// The backend decides what the TPM2 protector needs in the initramfs;
 	// without a usable backend luks:tpm2 already says so.
 	wantClevisTPM2 := false
-	if wantTPM2 {
+	switch {
+	case CombinedWanted(pol):
+		// The combined binding is a Clevis binding whatever the backend.
+		wantClevisTPM2 = inv.Platform.TPM2Present && inv.ExternallyManaged == ""
+		wantTPM2 = false
+	case wantTPM2:
 		backend, _ := EffectiveTPMBackend(pol.GetTpm2(), inv.Platform)
 		wantClevisTPM2 = backend == pb.TpmBackend_TPM_BACKEND_CLEVIS
 		wantTPM2 = backend == pb.TpmBackend_TPM_BACKEND_SYSTEMD
