@@ -16,6 +16,7 @@ import { Table, Thead, Tr, Th, Tbody, Td, ActionsColumn, IAction } from "@patter
 import EllipsisVIcon from "@patternfly/react-icons/dist/esm/icons/ellipsis-v-icon";
 import PlusCircleIcon from "@patternfly/react-icons/dist/esm/icons/plus-circle-icon";
 
+import ExclamationTriangleIcon from "@patternfly/react-icons/dist/esm/icons/exclamation-triangle-icon";
 import { LiveAlert } from "../../components/LiveAlert";
 import { BorToolbar } from "../../components/BorToolbar";
 import { BorEmptyState } from "../../components/BorEmptyState";
@@ -222,6 +223,18 @@ export const TangServersTab: React.FC = () => {
                       </Tooltip>
                     ) : (
                       <Label color={st.color}>{st.text}</Label>
+                    )}
+                    {(server.weak_curves ?? []).length > 0 && (
+                      <>
+                        {" "}
+                        <Tooltip
+                          content={`The server uses ${(server.weak_curves ?? []).join(", ")} keys, which are no longer approved. Generate P-521 keys on the Tang host (the default of tangd-keygen) and rotate.`}
+                        >
+                          <Label color="orange" icon={<ExclamationTriangleIcon />}>
+                            Weak key ({(server.weak_curves ?? []).join(", ")})
+                          </Label>
+                        </Tooltip>
+                      </>
                     )}
                   </Td>
                   <Td dataLabel="Last check">{formatWhen(server.last_check_at)}</Td>

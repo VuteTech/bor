@@ -178,3 +178,38 @@ func keysOf(m map[string]*JWK) []string {
 	}
 	return out
 }
+
+func TestWeakCurves(t *testing.T) {
+	tests := []struct {
+		name string
+		adv  Advertisement
+		want []string
+	}{
+		{"P-521 keys", Advertisement{
+			SigningKeys:  map[string]*JWK{"a": {Crv: "P-521"}},
+			ExchangeKeys: map[string]*JWK{"b": {Crv: "P-521"}},
+		}, nil},
+		{"P-384 key", Advertisement{SigningKeys: map[string]*JWK{"a": {Crv: "P-384"}}}, nil},
+		{"P-256 exchange key", Advertisement{
+			SigningKeys:  map[string]*JWK{"a": {Crv: "P-521"}},
+			ExchangeKeys: map[string]*JWK{"b": {Crv: "P-256"}, "c": {Crv: "P-256"}},
+		}, []string{"P-256"}},
+		{"several weak curves are sorted", Advertisement{
+			SigningKeys:  map[string]*JWK{"a": {Crv: "secp256k1"}},
+			ExchangeKeys: map[string]*JWK{"b": {Crv: "P-256"}},
+		}, []string{"P-256", "secp256k1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.adv.WeakCurves()
+			if len(got) != len(tt.want) {
+				t.Fatalf("WeakCurves = %v, want %v", got, tt.want)
+			}
+			for i := range got {
+				if got[i] != tt.want[i] {
+					t.Fatalf("WeakCurves = %v, want %v", got, tt.want)
+				}
+			}
+		})
+	}
+}

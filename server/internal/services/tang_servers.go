@@ -159,6 +159,7 @@ func (s *TangServerService) List(ctx context.Context) (*models.TangServerListRes
 		counts = map[string]int{}
 	}
 	for _, srv := range servers {
+		setTangWeakCurves(srv)
 		srv.BoundVolumes = map[string]int{}
 		for _, thp := range srv.TrustedThumbprints {
 			if n, ok := counts[thp]; ok {
@@ -176,7 +177,25 @@ func (s *TangServerService) List(ctx context.Context) (*models.TangServerListRes
 
 // Get returns one Tang server.
 func (s *TangServerService) Get(ctx context.Context, id string) (*models.TangServer, error) {
-	return s.repo.GetTangServer(ctx, id)
+	srv, err := s.repo.GetTangServer(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	setTangWeakCurves(srv)
+	return srv, nil
+}
+
+// setTangWeakCurves fills WeakCurves from the stored advertisement, which
+// is kept only when a trusted key signed it.
+func setTangWeakCurves(srv *models.TangServer) {
+	if len(srv.Advertisement) == 0 {
+		return
+	}
+	adv, err := tang.ParseAdvertisement(srv.Advertisement)
+	if err != nil {
+		return
+	}
+	srv.WeakCurves = adv.WeakCurves()
 }
 
 // Create registers a Tang server. The trusted thumbprints must have been
@@ -192,7 +211,7 @@ func (s *TangServerService) Create(ctx context.Context, req *models.TangServerRe
 	}
 	// Best effort: run the first check right away so the row shows a status.
 	s.checkServer(ctx, srv)
-	return s.repo.GetTangServer(ctx, srv.ID)
+	return s.Get(ctx, srv.ID)
 }
 
 // Update changes a Tang server's name, URL or trusted thumbprints
@@ -209,7 +228,7 @@ func (s *TangServerService) Update(ctx context.Context, id string, req *models.T
 		return nil, err
 	}
 	s.checkServer(ctx, srv)
-	return s.repo.GetTangServer(ctx, id)
+	return s.Get(ctx, id)
 }
 
 func applyTangServerRequest(srv *models.TangServer, req *models.TangServerRequest) error {
@@ -305,6 +324,7 @@ func (s *TangServerService) Probe(ctx context.Context, rawURL string) (*models.T
 		URL:                 base,
 		SigningThumbprints:  sortedKeys(adv.SigningKeys),
 		ExchangeThumbprints: sortedKeys(adv.ExchangeKeys),
+		WeakCurves:          adv.WeakCurves(),
 	}, nil
 }
 
@@ -316,7 +336,7 @@ func (s *TangServerService) Check(ctx context.Context, id string) (*models.TangS
 		return nil, err
 	}
 	s.checkServer(ctx, srv)
-	return s.repo.GetTangServer(ctx, id)
+	return s.Get(ctx, id)
 }
 
 // CheckAll checks every registered server (called by the janitor).
