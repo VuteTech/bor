@@ -11,9 +11,14 @@ server:
   # Requires a valid, non-revoked client certificate (RequireAndVerifyClientCert).
   policy_port: 8444
   # Skip server certificate verification during enrollment only.
-  # Set to true when the server uses a self-signed certificate.
+  # Leave this false: the server's web port then needs a certificate the
+  # system trusts, either a publicly trusted one or the Bor CA added to the
+  # system trust store (the Deploy agent dialog in the web UI shows the
+  # commands). Set it to true only for a test against a server whose
+  # certificate cannot be trusted yet; the enrollment token is then sent to
+  # whatever answers on the address.
   # After enrollment, the CA cert is stored locally and used for verification.
-  insecure_skip_verify: true
+  insecure_skip_verify: false
 
 agent:
   # Unique client identifier (defaults to hostname if empty)

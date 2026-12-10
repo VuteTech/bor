@@ -33,7 +33,7 @@ How the agent reaches the Bor server.
 | `server.address` | `localhost` | Host name or IP address of the Bor server, without a port. Used for both ports. The host name must match the server certificate (see [Verification](#how-the-agent-verifies-the-server)). |
 | `server.enrollment_port` | `8443` | The server's web port, used only for enrollment and re-enrollment. Must match the server's `server.enrollment_port`; set `443` when the server uses the recommended production port. |
 | `server.policy_port` | `8444` | Port for the policy stream and certificate renewal. Must match the server's `server.policy_port`. |
-| `server.insecure_skip_verify` | `false` | Skip verification of the server certificate **during enrollment only**. The packaged `config.yaml` sets this to `true`; see below. |
+| `server.insecure_skip_verify` | `false` | Skip verification of the server certificate **during enrollment only**. Leave it `false` outside of tests; see below. |
 | `server.ca_cert` | `""` | Accepted in the file but currently not used by the agent. Trust the server's CA through the system trust store instead. |
 
 ```yaml
@@ -64,17 +64,20 @@ the server differently:
    enrollment.
 
 `insecure_skip_verify: true` is convenient for a first test, but someone
-able to intercept the enrollment connection could hand the agent a
-different CA. For production, add the Bor CA to the endpoint's trust store
-and set `insecure_skip_verify: false`. The deployment dialog in the web UI
-generates exactly these commands; the manual equivalent is in
+able to intercept the enrollment connection receives the enrollment token
+and could hand the agent a different CA. Keep it `false`: use a publicly
+trusted certificate on the server's web port, or add the Bor CA to the
+endpoint's trust store. The deployment dialog in the web UI generates
+exactly these commands; the manual equivalent is in
 [TLS: Trust the Bor CA on endpoints](tls.md#trust-the-bor-ca-on-endpoints).
 
 !!! note "The shipped default"
     The `config.yaml` installed by the package contains
-    `insecure_skip_verify: true` so that an enrollment against a server with
-    the auto-generated certificate works out of the box. The built-in
-    default when the key is missing is `false`.
+    `insecure_skip_verify: false`, which is also the built-in default when
+    the key is missing. Packages before 0.11.0 shipped it as `true`. An
+    upgrade keeps the configuration file that is already on the machine,
+    so check it on machines installed from an earlier package. The setting
+    has no effect on an agent that is already enrolled.
 
 ## agent
 

@@ -303,9 +303,9 @@ enrollment:
     the server certificate is not verified during enrollment and the agent
     logs a warning. After enrollment the setting is ignored: the agent
     always verifies the policy port against the CA certificate it received
-    during enrollment. **The packaged configuration file sets this to
-    `true`.** Set it to `false` once the CA is trusted; the wizard's
-    enrollment step does that.
+    during enrollment. The packaged configuration file sets this to
+    `false`; packages before 0.11.0 set it to `true`, and an upgrade
+    keeps the file that is already installed.
 
 `agent.client_id`
 :   The node name. Empty means the machine's host name. It must be unique in

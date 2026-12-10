@@ -713,7 +713,7 @@ verified yet. Comparing the fingerprint closes that gap.
 ### Trust the Bor CA on endpoints
 
 Add the CA to the system trust store of each endpoint before enrolling, and
-set `server.insecure_skip_verify: false` in `/etc/bor/config.yaml`:
+keep `server.insecure_skip_verify: false` in `/etc/bor/config.yaml`:
 
 === "Debian / Ubuntu"
 
