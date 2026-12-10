@@ -56,6 +56,7 @@ Bor uses the fork and branch workflow against `master`.
     make fmt
     make lint
     make test
+    make security                                 # known vulnerabilities, leaked secrets
     make server agent
     cd server/web/frontend && npm run typecheck   # for UI changes
     ```

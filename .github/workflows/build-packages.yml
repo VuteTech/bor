@@ -158,6 +158,53 @@ jobs:
       - name: Build agent
         run: cd agent && go build ./...
 
+  # Known vulnerabilities and leaked secrets. The same checks run every
+  # day against the default branch (security-scheduled.yml), because new
+  # advisories appear without a change in the code. Locally: make security.
+  security:
+    name: Security scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The secret scan reads the whole history.
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: server/go.mod
+          cache: true
+          cache-dependency-path: |
+            server/go.sum
+            agent/go.sum
+            e2e/go.sum
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Install scanners
+        run: make install-security-tools
+
+      # Fails on a vulnerability whose vulnerable function the code calls,
+      # unless .govulncheck-allow accepts it for a limited time.
+      - name: Go vulnerabilities (govulncheck)
+        run: make security-go
+
+      # Dependencies that end up in the shipped bundle; build-time tooling
+      # is left to the dependency update pull requests.
+      - name: Frontend vulnerabilities (npm audit)
+        run: make security-frontend
+
+      # The whole history, all branches the checkout fetched. Findings
+      # that were checked and are not secrets are listed in .gitleaksignore.
+      - name: Leaked secrets (gitleaks)
+        run: make security-secrets
+
   build-server-frontend:
     name: Build Server Frontend
     runs-on: ubuntu-latest

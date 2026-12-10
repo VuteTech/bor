@@ -1,0 +1,21 @@
+# Secret scanning configuration (gitleaks). The default rules apply; the
+# entries below only leave out files that cannot hold a secret of ours and
+# make the scan slow or noisy.
+title = "Bor"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Built and generated files"
+paths = [
+    '''^server/web/static/''',
+    '''(^|/)package-lock\.json$''',
+    '''(^|/)go\.sum$''',
+    '''\.pb\.go$''',
+    '''^server/web/frontend/src/generated/''',
+]
+
+[[allowlists]]
+description = "References to stored secrets (bor-secret:<id>) name a secret, they are not its value"
+regexes = ['''bor-secret:[0-9a-fA-F-]{36}''']

@@ -97,6 +97,39 @@ When a finding is a deliberate exception, suppress it on the line with a
 `//nolint:<linter> // reason` comment that explains why, as the existing
 code does. Do not disable linters globally.
 
+## Security scans
+
+```bash
+make security
+```
+
+runs the checks of the **Security scan** job in CI. The same checks run
+every day against the default branch, because a new advisory can affect
+code that has not changed.
+
+| Target | Tool | Fails when |
+|---|---|---|
+| `make security-go` | [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) on the server, agent and e2e modules | The code calls a function with a known vulnerability. A vulnerable module that is only required, without the vulnerable function being called, is not reported |
+| `make security-frontend` | `npm audit --omit=dev --audit-level=high` | A dependency that ends up in the shipped bundle has a high or critical advisory |
+| `make security-secrets` | [gitleaks](https://github.com/gitleaks/gitleaks) over the whole git history | A commit contains something that looks like a key, token or password |
+
+`make install-security-tools` installs govulncheck and gitleaks at the
+versions CI uses (`make install-deps` includes it). `make security-go` also
+needs `jq` and a C compiler, because it scans the PKCS#11 build as well.
+
+When a check fails:
+
+- **A Go or npm vulnerability**: update the dependency. If no fixed
+  version exists yet and the vulnerable code cannot be reached in a
+  harmful way, add the identifier to `.govulncheck-allow` with a reason and
+  a date. After that date the check fails again, so the exception is looked
+  at once more.
+- **A secret**: if it is real, revoke and replace it first; removing it
+  from the file does not remove it from the history. If it is a
+  placeholder or a test value, add the fingerprint that gitleaks prints to
+  `.gitleaksignore`. Files that cannot hold a secret (the built bundle,
+  generated code, lock files) are left out in `.gitleaks.toml`.
+
 ## Formatting
 
 ```bash
