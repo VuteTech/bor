@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 )
 
@@ -124,6 +125,7 @@ func buildBinaries(ctx context.Context, root, dir string) error {
 	for _, b := range []struct{ module, pkg, out string }{
 		{"server", "./cmd/server", "bor-server"},
 		{"agent", "./cmd/agent", "bor-agent"},
+		{"e2e", "./cmd/tlsendpoints", "tls-endpoints"},
 	} {
 		log.Printf("e2e: building %s", b.out)
 		cmd := exec.CommandContext(ctx, "go", "build", "-trimpath", "-o", filepath.Join(dir, b.out), b.pkg) //nolint:gosec // G204: fixed arguments
@@ -135,6 +137,9 @@ func buildBinaries(ctx context.Context, root, dir string) error {
 	}
 	return nil
 }
+
+// serverCAPath is the internal CA certificate inside a server container.
+const serverCAPath = "/var/lib/bor/pki/ca/ca.crt"
 
 // masterKeyPath is the key-encryption key inside the server container.
 const masterKeyPath = "/etc/bor-keys/master.key"
@@ -168,55 +173,77 @@ func (s *Stack) startPostgres(ctx context.Context) error {
 }
 
 func (s *Stack) startServer(ctx context.Context) error {
-	s.track(s.Server())
-	args := []string{
-		"run", "-d", "--name", s.Server(), "--hostname", s.Server(), "--network", s.Network,
-		"-p", "127.0.0.1::8443", "-p", "127.0.0.1::8444",
-		"-v", s.BinDir + ":/opt/bor:ro,z",
-		"-v", s.KeyDir + ":/etc/bor-keys:ro,z",
-	}
-	for k, v := range map[string]string{
-		"BOR_MASTER_KEY_FILE": masterKeyPath,
-		"DB_HOST":             s.postgres(), "DB_PORT": "5432", "DB_USER": "bor", "DB_PASSWORD": "bor-e2e",
-		"DB_NAME": "bor", "DB_SSLMODE": "disable",
-		"JWT_SECRET":          randomHex(32),
-		"BOR_ADMIN_PASSWORD":  s.adminPassword,
-		"BOR_ENROLLMENT_PORT": "8443", "BOR_POLICY_PORT": "8444",
-		"BOR_HOSTNAMES":    s.Server() + ",localhost,127.0.0.1",
-		"BOR_METRICS_ADDR": "127.0.0.1:9090",
-		// The admin of a test run has no second factor to step up with.
-		"BOR_ESCROW_REQUIRE_MFA": "false",
-	} {
-		args = append(args, "-e", k+"="+v)
-	}
-	args = append(args, NodeImage, "/opt/bor/bor-server")
-	if _, err := s.RT.Run(ctx, args...); err != nil {
+	if err := s.runServer(ctx, s.Server(), "bor", nil); err != nil {
 		return err
 	}
 	return s.connect(ctx)
 }
 
-// connect finds the published ports, waits for the server and signs in.
+// runServer starts a server container named name on database db. extra
+// adds to, or replaces, the environment of the default server.
+func (s *Stack) runServer(ctx context.Context, name, db string, extra map[string]string) error {
+	s.track(name)
+	args := []string{
+		"run", "-d", "--name", name, "--hostname", name, "--network", s.Network,
+		"-p", "127.0.0.1::8443", "-p", "127.0.0.1::8444",
+		"-v", s.BinDir + ":/opt/bor:ro,z",
+		"-v", s.KeyDir + ":/etc/bor-keys:ro,z",
+	}
+	env := map[string]string{
+		"BOR_MASTER_KEY_FILE": masterKeyPath,
+		"DB_HOST":             s.postgres(), "DB_PORT": "5432", "DB_USER": "bor", "DB_PASSWORD": "bor-e2e",
+		"DB_NAME": db, "DB_SSLMODE": "disable",
+		"JWT_SECRET":          randomHex(32),
+		"BOR_ADMIN_PASSWORD":  s.adminPassword,
+		"BOR_ENROLLMENT_PORT": "8443", "BOR_POLICY_PORT": "8444",
+		"BOR_HOSTNAMES":    name + ",localhost,127.0.0.1",
+		"BOR_METRICS_ADDR": "127.0.0.1:9090",
+		// The admin of a test run has no second factor to step up with.
+		"BOR_ESCROW_REQUIRE_MFA": "false",
+	}
+	for k, v := range extra {
+		env[k] = v
+	}
+	for k, v := range env {
+		args = append(args, "-e", k+"="+v)
+	}
+	args = append(args, NodeImage, "/opt/bor/bor-server")
+	_, err := s.RT.Run(ctx, args...)
+	return err
+}
+
+// connect finds the published ports of the default server, waits for it
+// and signs in.
 func (s *Stack) connect(ctx context.Context) error {
-	web, err := s.RT.HostPort(ctx, s.Server(), 8443)
+	api, base, policyAddr, err := s.connectTo(ctx, s.Server())
 	if err != nil {
 		return err
 	}
-	pol, err := s.RT.HostPort(ctx, s.Server(), 8444)
+	s.API, s.Base, s.PolicyAddr = api, base, policyAddr
+	return nil
+}
+
+// connectTo finds the published ports of the server container name, waits
+// for the server and signs in as admin.
+func (s *Stack) connectTo(ctx context.Context, name string) (api *API, base, policyAddr string, err error) {
+	web, err := s.RT.HostPort(ctx, name, 8443)
 	if err != nil {
-		return err
+		return nil, "", "", err
 	}
-	s.Base = "https://127.0.0.1:" + web
-	s.PolicyAddr = "127.0.0.1:" + pol
+	pol, err := s.RT.HostPort(ctx, name, 8444)
+	if err != nil {
+		return nil, "", "", err
+	}
+	base = "https://127.0.0.1:" + web
+	policyAddr = "127.0.0.1:" + pol
 	// The server writes its CA at the first start, before it listens.
-	var api *API
 	if err := Eventually(ctx, 2*time.Minute, time.Second, func() (bool, string) {
 		if api == nil {
-			ca, caErr := s.ServerCA(ctx)
+			ca, caErr := s.RT.ReadFile(ctx, name, serverCAPath)
 			if caErr != nil {
 				return false, "server CA: " + caErr.Error()
 			}
-			if api, caErr = NewAPI(s.Base, []byte(ca)); caErr != nil {
+			if api, caErr = NewAPI(base, []byte(ca)); caErr != nil {
 				api = nil
 				return false, caErr.Error()
 			}
@@ -227,13 +254,56 @@ func (s *Stack) connect(ctx context.Context) error {
 		}
 		return true, ""
 	}); err != nil {
-		return fmt.Errorf("server did not come up: %w\n%s", err, s.RT.Logs(ctx, s.Server()))
+		return nil, "", "", fmt.Errorf("server did not come up: %w\n%s", err, s.RT.Logs(ctx, name))
 	}
 	if err := api.Login(ctx, "admin", s.adminPassword); err != nil {
-		return err
+		return nil, "", "", err
 	}
-	s.API = api
-	return nil
+	return api, base, policyAddr, nil
+}
+
+// StartExtraServer starts a second server with its own database and the
+// given additions to the environment, and returns an API signed in as its
+// admin. It shares nothing with the default server but the network. suffix
+// makes the names unique in the run.
+func (s *Stack) StartExtraServer(ctx context.Context, suffix string, env map[string]string) (*API, error) {
+	db := "bor_" + suffix
+	if out, err := s.RT.Exec(ctx, s.postgres(), "createdb", "-U", "bor", db); err != nil {
+		return nil, fmt.Errorf("create database %s: %w\n%s", db, err, out)
+	}
+	name := s.ID + "-server-" + suffix
+	if err := s.runServer(ctx, name, db, env); err != nil {
+		return nil, err
+	}
+	api, _, _, err := s.connectTo(ctx, name)
+	return api, err
+}
+
+// TLSEndpoints is a container with two HTTPS listeners that differ in the
+// key exchange they accept. Their certificate is trusted by nobody.
+type TLSEndpoints struct {
+	// ClassicalURL accepts ECDH P-384 only, HybridURL X25519MLKEM768 only.
+	ClassicalURL, HybridURL string
+}
+
+// StartTLSEndpoints starts the listeners on the network of the stack.
+func (s *Stack) StartTLSEndpoints(ctx context.Context, suffix string) (*TLSEndpoints, error) {
+	name := s.ID + "-tls-" + suffix
+	s.track(name)
+	if _, err := s.RT.Run(ctx, "run", "-d", "--name", name, "--hostname", name, "--network", s.Network,
+		"-v", s.BinDir+":/opt/bor:ro,z", NodeImage, "/opt/bor/tls-endpoints"); err != nil {
+		return nil, err
+	}
+	if err := Eventually(ctx, time.Minute, time.Second, func() (bool, string) {
+		logs := s.RT.Logs(ctx, name)
+		return strings.Contains(logs, "classical key exchange on"), logs
+	}); err != nil {
+		return nil, fmt.Errorf("TLS endpoints did not start: %w", err)
+	}
+	return &TLSEndpoints{
+		ClassicalURL: "https://" + name + ":9441",
+		HybridURL:    "https://" + name + ":9442",
+	}, nil
 }
 
 // RestartServer restarts the server container (database and PKI are kept)
@@ -247,7 +317,7 @@ func (s *Stack) RestartServer(ctx context.Context) error {
 
 // ServerCA returns the PEM of the server's internal CA.
 func (s *Stack) ServerCA(ctx context.Context) (string, error) {
-	return s.RT.ReadFile(ctx, s.Server(), "/var/lib/bor/pki/ca/ca.crt")
+	return s.RT.ReadFile(ctx, s.Server(), serverCAPath)
 }
 
 // DatabaseDump returns the whole database as SQL text.
