@@ -4007,7 +4007,7 @@ marks it as a configuration file, so upgrades never overwrite your edits.</p>
 <tr>
 <td><code>server.insecure_skip_verify</code></td>
 <td><code>false</code></td>
-<td>Skip verification of the server certificate <strong>during enrollment only</strong>. The packaged <code>config.yaml</code> sets this to <code>true</code>; see below.</td>
+<td>Skip verification of the server certificate <strong>during enrollment only</strong>. Leave it <code>false</code> outside of tests; see below.</td>
 </tr>
 <tr>
 <td><code>server.ca_cert</code></td>
@@ -4041,17 +4041,20 @@ the server differently:</p>
    enrollment.</li>
 </ol>
 <p><code>insecure_skip_verify: true</code> is convenient for a first test, but someone
-able to intercept the enrollment connection could hand the agent a
-different CA. For production, add the Bor CA to the endpoint's trust store
-and set <code>insecure_skip_verify: false</code>. The deployment dialog in the web UI
-generates exactly these commands; the manual equivalent is in
+able to intercept the enrollment connection receives the enrollment token
+and could hand the agent a different CA. Keep it <code>false</code>: use a publicly
+trusted certificate on the server's web port, or add the Bor CA to the
+endpoint's trust store. The deployment dialog in the web UI generates
+exactly these commands; the manual equivalent is in
 <a href="../tls/#trust-the-bor-ca-on-endpoints">TLS: Trust the Bor CA on endpoints</a>.</p>
 <div class="admonition note">
 <p class="admonition-title">The shipped default</p>
 <p>The <code>config.yaml</code> installed by the package contains
-<code>insecure_skip_verify: true</code> so that an enrollment against a server with
-the auto-generated certificate works out of the box. The built-in
-default when the key is missing is <code>false</code>.</p>
+<code>insecure_skip_verify: false</code>, which is also the built-in default when
+the key is missing. Packages before 0.11.0 shipped it as <code>true</code>. An
+upgrade keeps the configuration file that is already on the machine,
+so check it on machines installed from an earlier package. The setting
+has no effect on an agent that is already enrolled.</p>
 </div>
 <h2 id="agent">agent<a class="headerlink" href="#agent" title="Permanent link">&para;</a></h2>
 <table>
