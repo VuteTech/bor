@@ -3137,6 +3137,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#security-scans" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security scans
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#formatting" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3538,6 +3549,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#security-scans" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security scans
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#formatting" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3760,29 +3782,77 @@ version you just installed.</p>
 <p>When a finding is a deliberate exception, suppress it on the line with a
 <code>//nolint:&lt;linter&gt; // reason</code> comment that explains why, as the existing
 code does. Do not disable linters globally.</p>
+<h2 id="security-scans">Security scans<a class="headerlink" href="#security-scans" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>make<span class="w"> </span>security
+</code></pre></div>
+<p>runs the checks of the <strong>Security scan</strong> job in CI. The same checks run
+every day against the default branch, because a new advisory can affect
+code that has not changed.</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Tool</th>
+<th>Fails when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>make security-go</code></td>
+<td><a href="https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck">govulncheck</a> on the server, agent and e2e modules</td>
+<td>The code calls a function with a known vulnerability. A vulnerable module that is only required, without the vulnerable function being called, is not reported</td>
+</tr>
+<tr>
+<td><code>make security-frontend</code></td>
+<td><code>npm audit --omit=dev --audit-level=high</code></td>
+<td>A dependency that ends up in the shipped bundle has a high or critical advisory</td>
+</tr>
+<tr>
+<td><code>make security-secrets</code></td>
+<td><a href="https://github.com/gitleaks/gitleaks">gitleaks</a> over the whole git history</td>
+<td>A commit contains something that looks like a key, token or password</td>
+</tr>
+</tbody>
+</table>
+<p><code>make install-security-tools</code> installs govulncheck and gitleaks at the
+versions CI uses (<code>make install-deps</code> includes it). <code>make security-go</code> also
+needs <code>jq</code> and a C compiler, because it scans the PKCS#11 build as well.</p>
+<p>When a check fails:</p>
+<ul>
+<li><strong>A Go or npm vulnerability</strong>: update the dependency. If no fixed
+  version exists yet and the vulnerable code cannot be reached in a
+  harmful way, add the identifier to <code>.govulncheck-allow</code> with a reason and
+  a date. After that date the check fails again, so the exception is looked
+  at once more.</li>
+<li><strong>A secret</strong>: if it is real, revoke and replace it first; removing it
+  from the file does not remove it from the history. If it is a
+  placeholder or a test value, add the fingerprint that gitleaks prints to
+  <code>.gitleaksignore</code>. Files that cannot hold a secret (the built bundle,
+  generated code, lock files) are left out in <code>.gitleaks.toml</code>.</li>
+</ul>
 <h2 id="formatting">Formatting<a class="headerlink" href="#formatting" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>make<span class="w"> </span>fmt<span class="w">     </span><span class="c1"># go fmt ./... in server/ and agent/</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>make<span class="w"> </span>fmt<span class="w">     </span><span class="c1"># go fmt ./... in server/ and agent/</span>
 </code></pre></div>
 <p>gofmt and goimports are also enforced by golangci-lint, so unformatted code
 fails the lint job.</p>
 <h2 id="frontend-checks">Frontend checks<a class="headerlink" href="#frontend-checks" title="Permanent link">&para;</a></h2>
 <p>Run these in <code>server/web/frontend/</code> after <code>npm install</code> (or <code>npm ci</code>).</p>
 <h3 id="typecheck">Typecheck<a class="headerlink" href="#typecheck" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>npm<span class="w"> </span>run<span class="w"> </span>typecheck<span class="w">    </span><span class="c1"># tsc --noEmit</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>npm<span class="w"> </span>run<span class="w"> </span>typecheck<span class="w">    </span><span class="c1"># tsc --noEmit</span>
 </code></pre></div>
 <p>webpack builds the UI through <code>babel-loader</code> with
 <code>@babel/preset-typescript</code>, which removes type annotations without checking
 them. A type error therefore does not break <code>npm run build</code> or <code>npm run dev</code>.
 <code>tsc --noEmit</code> is the only real typecheck, and CI runs it before the build.</p>
 <h3 id="accessibility-lint">Accessibility lint<a class="headerlink" href="#accessibility-lint" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>make<span class="w"> </span>lint-frontend<span class="w">   </span><span class="c1"># npm run lint: eslint "src/**/*.{ts,tsx}"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>make<span class="w"> </span>lint-frontend<span class="w">   </span><span class="c1"># npm run lint: eslint "src/**/*.{ts,tsx}"</span>
 </code></pre></div>
 <p><code>server/web/frontend/eslint.config.mjs</code> enables the recommended rules of
 <code>eslint-plugin-jsx-a11y</code> only. It is an accessibility gate, not a general
 style linter. CI does not run it yet, so run it yourself for UI changes. The
 UI targets WCAG 2.2 Level AA; see <a href="../frontend/">Frontend</a>.</p>
 <h3 id="design-token-guardrail">Design-token guardrail<a class="headerlink" href="#design-token-guardrail" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>make<span class="w"> </span>check-frontend-tokens
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>make<span class="w"> </span>check-frontend-tokens
 </code></pre></div>
 <p><code>scripts/check-frontend-tokens.sh</code> is a plain shell script (no Node needed)
 with two rules for <code>server/web/frontend/src</code>:</p>
@@ -3797,10 +3867,10 @@ with two rules for <code>server/web/frontend/src</code>:</p>
 </ol>
 <p>If you remove hex literals, the script passes and suggests refreshing the
 baseline. After an intentional, reviewed change, regenerate it:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>scripts/check-frontend-tokens.sh<span class="w"> </span>--update
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>scripts/check-frontend-tokens.sh<span class="w"> </span>--update
 </code></pre></div>
 <h3 id="component-tests">Component tests<a class="headerlink" href="#component-tests" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>make<span class="w"> </span>test-frontend<span class="w">   </span><span class="c1"># npm test: vitest run</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>make<span class="w"> </span>test-frontend<span class="w">   </span><span class="c1"># npm test: vitest run</span>
 </code></pre></div>
 <p>Component tests use <a href="https://vitest.dev">Vitest</a> with
 <a href="https://testing-library.com">Testing Library</a> and run in jsdom, without
@@ -3839,9 +3909,9 @@ typecheck, the lints above, and by checking them in a browser.</p>
 <p>For scripted checks you can log in with curl. Authentication uses cookies:
 <code>bor_session</code> (HttpOnly) carries the session and <code>bor_csrf</code> must be echoed in
 the <code>X-CSRF-Token</code> header on state-changing requests.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>curl<span class="w"> </span>-sk<span class="w"> </span>-c<span class="w"> </span>jar.txt<span class="w"> </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"username":"admin","password":"a-local-dev-password"}'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span>https://localhost:8443/api/v1/auth/login
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>curl<span class="w"> </span>-sk<span class="w"> </span>-c<span class="w"> </span>jar.txt<span class="w"> </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"username":"admin","password":"a-local-dev-password"}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">  </span>https://localhost:8443/api/v1/auth/login
 </code></pre></div>
 <p>Use a fresh database or delete the test objects you created when you are
 done, so that test data and the development admin password do not linger.</p>
