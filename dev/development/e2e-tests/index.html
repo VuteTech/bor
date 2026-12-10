@@ -3522,7 +3522,7 @@ restored, a revoked certificate that still works.</p>
 <h2 id="what-a-run-does">What a run does<a class="headerlink" href="#what-a-run-does" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Builds static <code>bor-server</code> and <code>bor-agent</code> binaries from the working tree
-   (<code>CGO_ENABLED=0</code>).</li>
+   (<code>CGO_ENABLED=0</code>), and the <code>tls-endpoints</code> helper from <code>e2e/cmd</code>.</li>
 <li>Builds the node image from <code>e2e/images/node/Containerfile</code>: Fedora with
    the tools some policy types need (<code>dconf</code>, <code>gsettings-desktop-schemas</code>,
    <code>polkit</code>) and <code>procps-ng</code> for the harness.</li>
@@ -3579,6 +3579,10 @@ are left to VM-based tests.</p>
 <tr>
 <td><code>TestSecrets</code></td>
 <td>A policy setting that refers to a stored secret reaches the node as the value; a replaced value follows without a new release, also after a server restart; a node outside the scope of the secret keeps its settings and reports an error; a value that the setting referring to the secret does not accept is refused, and so is the release of a policy with such a secret; a secret in use cannot be deleted, a value cannot be read, an unknown reference is refused; the value appears in no log, API response or database dump.</td>
+</tr>
+<tr>
+<td><code>TestStrictOutboundCryptography</code></td>
+<td>A second server runs with <code>BOR_CRYPTO_STRICT_OUTBOUND=true</code>. A helper container offers two HTTPS services, one with classical key exchange only and one with a post-quantum hybrid only. The default server agrees on a key exchange with both; the strict server agrees with the hybrid one and is refused by the classical one.</td>
 </tr>
 </tbody>
 </table>

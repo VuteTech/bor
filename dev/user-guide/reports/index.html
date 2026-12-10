@@ -4129,8 +4129,9 @@ like manual reports.</p>
   formats, and links to the report and its downloads when
   <code>reports.public_url</code> is set). With a signing secret the request carries
   <code>X-Bor-Timestamp</code> and
-  <code>X-Bor-Signature: sha256=&lt;HMAC-SHA256 of "&lt;timestamp&gt;.&lt;body&gt;"&gt;</code>; verify
-  it before trusting the payload. <code>X-Bor-Delivery</code> identifies the delivery
+  <code>X-Bor-Signature: sha256=&lt;HMAC-SHA256 of "&lt;timestamp&gt;.&lt;body&gt;"&gt;</code> and
+  <code>X-Bor-Signature-384: sha384=&lt;HMAC-SHA384 of the same input&gt;</code>; verify
+  one of them, preferably the second, before trusting the payload. <code>X-Bor-Delivery</code> identifies the delivery
   and stays the same when it is retried, so a receiver can discard
   duplicates. Redirects are not followed. The signing secret is kept in
   the <a href="../secrets/#other-secrets-the-server-keeps">secrets manager</a>: it

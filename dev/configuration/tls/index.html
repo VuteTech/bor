@@ -1041,6 +1041,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Post-quantum key exchange">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#connections-to-other-services" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connections to other services
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-stays-classical" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What stays classical
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3687,6 +3715,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Post-quantum key exchange">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#connections-to-other-services" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connections to other services
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-stays-classical" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What stays classical
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4075,6 +4131,91 @@ find the machines that still need the new agent.</p>
 <p>Agents released before post-quantum key exchange cannot connect, renew
 their certificate or enroll while strict mode is on. Upgrade them first.</p>
 </div>
+<h3 id="connections-to-other-services">Connections to other services<a class="headerlink" href="#connections-to-other-services" title="Permanent link">&para;</a></h3>
+<p>The server also opens connections of its own: to the LDAP directory, the
+syslog collector, Tang servers, a HashiCorp Vault or OpenBao secrets
+manager, device certificate authorities, Flatpak and package repositories
+and, in Bor Enterprise, identity providers, the mail relay, report
+webhooks, the time stamp authority and the CA renewal service. For these
+it offers a post-quantum hybrid first and falls back to classical key
+exchange, because the other end is upgraded on its own schedule.</p>
+<p>The <strong>Quantum Readiness</strong> page lists what each of these services
+negotiated (see <a href="../../user-guide/cryptography/#the-quantum-readiness-page">Quantum readiness</a>).
+Once every row is post-quantum, turn on strict mode for outbound
+connections:</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>security.crypto_strict_outbound</code></td>
+<td><code>BOR_CRYPTO_STRICT_OUTBOUND</code></td>
+<td><code>false</code></td>
+</tr>
+</tbody>
+</table>
+<p>With it on, the server connects to these services only over TLS 1.3 with a
+post-quantum hybrid (X25519MLKEM768, SecP256r1MLKEM768 or
+SecP384r1MLKEM1024).</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>A service that offers neither can no longer be reached: sign-in
+through the directory fails, audit events are not forwarded, and so
+on. Many directory servers and log collectors do not implement ML-KEM
+yet. The setting is separate from <code>security.crypto_strict</code> for that
+reason.</p>
+</div>
+<p>The setting does not cover the ACME client (see below) and plain-HTTP
+Tang servers, which use no TLS at all.</p>
+<h3 id="what-stays-classical">What stays classical<a class="headerlink" href="#what-stays-classical" title="Permanent link">&para;</a></h3>
+<p>Some mechanisms have no post-quantum variant yet, or are chosen by another
+party. Record them in your migration plan:</p>
+<table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>Why</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ACME certificates for the web UI</td>
+<td>The built-in ACME client always requests an ECDSA P-256 certificate. Key exchange on the web port is still hybrid</td>
+<td>For a CNSA 1.0 certificate use <a href="#mode-2-your-own-certificate">your own certificate</a> with a P-384 or RSA 3072+ key</td>
+</tr>
+<tr>
+<td>Tang (network-bound disk encryption)</td>
+<td>The Tang key exchange is classical ECDH; there is no post-quantum variant</td>
+<td>Use P-521 keys on the Tang host (the default of <code>tangd-keygen</code>). <strong>Settings -&gt; Tang servers</strong> marks a server whose keys are on a weaker curve. Combine Tang with a TPM so that Tang alone does not unlock a volume</td>
+</tr>
+<tr>
+<td>Security keys and passkeys (WebAuthn)</td>
+<td>Authenticators sign with ECDSA P-256. This is authentication only: nothing recorded today can be decrypted later</td>
+<td>Keep them; they remain the strongest second factor available</td>
+</tr>
+<tr>
+<td>Kerberos</td>
+<td>Tickets use symmetric encryption types set by the realm</td>
+<td>Allow only the AES-256 types. RC4 and DES are reported as legacy in the cryptography inventory</td>
+</tr>
+<tr>
+<td>Tokens from an identity provider (Bor Enterprise)</td>
+<td>The provider chooses the signature algorithm of ID tokens and SAML assertions</td>
+<td>Prefer RS384, PS384 or ES384 at the provider where it offers them</td>
+</tr>
+<tr>
+<td>TPM-bound keys</td>
+<td>The algorithms are those of the TPM</td>
+<td>Follow the hardware vendor's firmware updates</td>
+</tr>
+</tbody>
+</table>
 <p>Go always prefers AES-128-GCM among the TLS 1.3 cipher suites and does not
 let servers change that. AES-128 is not meaningfully weakened by quantum
 computers, but strict CNSA 2.0 profiles call for AES-256; record this as a
@@ -4531,6 +4672,12 @@ certificate, restart the service.</p>
 <h3 id="mode-3-acme-lets-encrypt">Mode 3: ACME (Let's Encrypt)<a class="headerlink" href="#mode-3-acme-lets-encrypt" title="Permanent link">&para;</a></h3>
 <p>The server obtains and renews a publicly trusted certificate for the web
 UI port by itself, from Let's Encrypt or any other RFC 8555 CA.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The certificate obtained this way has an ECDSA P-256 key; the ACME
+client does not offer another one. Where the web UI certificate must
+be P-384 or RSA 3072+, use <a href="#mode-2-your-own-certificate">mode 2</a>.</p>
+</div>
 <p>Requirements:</p>
 <ul>
 <li>A DNS name (for example <code>bor.example.com</code>) that resolves to the server.</li>
