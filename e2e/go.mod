@@ -2,6 +2,8 @@ module github.com/VuteTech/Bor/e2e
 
 go 1.27.0
 
+toolchain go1.27.5
+
 require (
 	github.com/VuteTech/Bor/server v0.0.0
 	github.com/coder/websocket v1.8.16
