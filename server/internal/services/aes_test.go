@@ -50,6 +50,9 @@ func TestDeriveAESKey_DistinctFromLegacy(t *testing.T) {
 	if bytes.Equal(current, legacy) {
 		t.Error("HKDF-derived key must differ from legacy SHA-256 key")
 	}
+	if previous := deriveSHA256AESKey("passphrase"); len(previous) != 32 || bytes.Equal(current, previous) {
+		t.Error("HKDF-SHA384 key must differ from the HKDF-SHA256 key")
+	}
 }
 
 // TestDecryptSecret_CurrentAndLegacyKeys verifies that decryptSecret handles
@@ -59,8 +62,8 @@ func TestDeriveAESKey_DistinctFromLegacy(t *testing.T) {
 // crypto test.
 func TestDecryptSecret_CurrentAndLegacyKeys(t *testing.T) {
 	svc := &MFAService{
-		aesKey:       deriveAESKey("mfa-secret"),
-		legacyAESKey: deriveLegacyAESKey("mfa-secret"),
+		aesKey:          deriveAESKey("mfa-secret"),
+		previousAESKeys: [][]byte{deriveSHA256AESKey("mfa-secret"), deriveLegacyAESKey("mfa-secret")},
 	}
 	ctx := context.Background()
 
@@ -70,7 +73,8 @@ func TestDecryptSecret_CurrentAndLegacyKeys(t *testing.T) {
 		wantErr bool
 	}{
 		{"current key", svc.aesKey, false},
-		{"legacy key", svc.legacyAESKey, false},
+		{"HKDF-SHA256 key", deriveSHA256AESKey("mfa-secret"), false},
+		{"legacy key", deriveLegacyAESKey("mfa-secret"), false},
 		{"unrelated key", deriveAESKey("other-secret"), true},
 	}
 	for _, tt := range tests {
@@ -126,13 +130,13 @@ func (k xorKeyring) Open(wrapped, ciphertext []byte, kekID, a, b, c string) ([]b
 func TestTOTPSecretUnderTheKeyring(t *testing.T) {
 	const secret = "JBSWY3DPEHPK3PXP"
 	ctx := context.Background()
-	jwt := &MFAService{aesKey: deriveAESKey("jwt-1"), legacyAESKey: deriveLegacyAESKey("jwt-1")}
+	jwt := &MFAService{aesKey: deriveAESKey("jwt-1"), previousAESKeys: [][]byte{deriveSHA256AESKey("jwt-1"), deriveLegacyAESKey("jwt-1")}}
 	old, err := jwt.encryptSecret("u1", []byte(secret))
 	if err != nil || strings.HasPrefix(old, totpKeyringPrefix) {
 		t.Fatalf("without a keyring: %v %q", err, old)
 	}
 
-	svc := (&MFAService{aesKey: deriveAESKey("jwt-1"), legacyAESKey: deriveLegacyAESKey("jwt-1")}).WithKeyring(xorKeyring{id: "k1"})
+	svc := (&MFAService{aesKey: deriveAESKey("jwt-1"), previousAESKeys: [][]byte{deriveSHA256AESKey("jwt-1"), deriveLegacyAESKey("jwt-1")}}).WithKeyring(xorKeyring{id: "k1"})
 	// A secret from before is still read.
 	if got, derr := svc.decryptSecret(ctx, &database.UserMFARow{UserID: "u1", TOTPSecret: old}); derr != nil || got != secret {
 		t.Fatalf("old secret: %v", derr)
@@ -145,7 +149,7 @@ func TestTOTPSecretUnderTheKeyring(t *testing.T) {
 		t.Fatalf("round trip: %v", derr)
 	}
 	// It no longer depends on the JWT secret.
-	rotated := (&MFAService{aesKey: deriveAESKey("jwt-2"), legacyAESKey: deriveLegacyAESKey("jwt-2")}).WithKeyring(xorKeyring{id: "k1"})
+	rotated := (&MFAService{aesKey: deriveAESKey("jwt-2"), previousAESKeys: [][]byte{deriveSHA256AESKey("jwt-2"), deriveLegacyAESKey("jwt-2")}}).WithKeyring(xorKeyring{id: "k1"})
 	if got, derr := rotated.decryptSecret(ctx, &database.UserMFARow{UserID: "u1", TOTPSecret: enc}); derr != nil || got != secret {
 		t.Errorf("after a change of the JWT secret: %v", derr)
 	}
