@@ -217,6 +217,10 @@ type TangServer struct {
 	// BoundVolumes counts bound volumes per signing thumbprint, computed
 	// from inventory reports (rotation fleet view).
 	BoundVolumes map[string]int `json:"bound_volumes,omitempty"`
+
+	// WeakCurves lists the curves below P-384 among the keys of the last
+	// verified advertisement, computed when the server is read.
+	WeakCurves []string `json:"weak_curves,omitempty"`
 }
 
 // TangServerRequest is the create/update payload for a Tang server.
@@ -239,6 +243,8 @@ type TangProbeResponse struct {
 	URL                 string   `json:"url"`
 	SigningThumbprints  []string `json:"signing_thumbprints"`
 	ExchangeThumbprints []string `json:"exchange_thumbprints"`
+	// WeakCurves lists the curves below P-384 among the advertised keys.
+	WeakCurves []string `json:"weak_curves,omitempty"`
 }
 
 // TangServerListResponse lists registered Tang servers.

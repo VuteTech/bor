@@ -34,7 +34,7 @@ CI runs the suite in the `e2e` job with docker on every push.
 ## What a run does
 
 1. Builds static `bor-server` and `bor-agent` binaries from the working tree
-   (`CGO_ENABLED=0`).
+   (`CGO_ENABLED=0`), and the `tls-endpoints` helper from `e2e/cmd`.
 2. Builds the node image from `e2e/images/node/Containerfile`: Fedora with
    the tools some policy types need (`dconf`, `gsettings-desktop-schemas`,
    `polkit`) and `procps-ng` for the harness.
@@ -67,6 +67,7 @@ are left to VM-based tests.
 | `TestCertificateRenewalAndRevocation` | The agent renews its certificate (`enrollment.renew_before` above the lifetime); the replaced certificate is refused once the new one is in use; revoking the node closes its open stream. |
 | `TestReconnectAfterServerRestart` | After a server restart the agent reconnects and receives a policy bound afterwards. |
 | `TestSecrets` | A policy setting that refers to a stored secret reaches the node as the value; a replaced value follows without a new release, also after a server restart; a node outside the scope of the secret keeps its settings and reports an error; a value that the setting referring to the secret does not accept is refused, and so is the release of a policy with such a secret; a secret in use cannot be deleted, a value cannot be read, an unknown reference is refused; the value appears in no log, API response or database dump. |
+| `TestStrictOutboundCryptography` | A second server runs with `BOR_CRYPTO_STRICT_OUTBOUND=true`. A helper container offers two HTTPS services, one with classical key exchange only and one with a post-quantum hybrid only. The default server agrees on a key exchange with both; the strict server agrees with the hybrid one and is refused by the classical one. |
 
 ## Write a test
 

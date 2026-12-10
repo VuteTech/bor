@@ -14,12 +14,14 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/sha512"
 	"crypto/x509"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"io/fs"
 	"log"
@@ -388,12 +390,22 @@ func (p *pkiHost) IssueCertificate(_ context.Context, req ext.CertificateRequest
 }
 
 func (h *host) Secrets() ext.SecretBox {
-	r := hkdf.New(sha256.New, []byte(h.deps.SecretRoot), []byte("bor-ext-secretbox-v1"), []byte("ext:"+h.name))
+	return &secretBox{
+		key:      h.secretBoxKey(sha512.New384),
+		previous: h.secretBoxKey(sha256.New),
+	}
+}
+
+// secretBoxKey derives the key of the module's secret box with HKDF over
+// the given hash. Values are sealed under the SHA-384 key; the SHA-256 key
+// only opens what earlier releases sealed.
+func (h *host) secretBoxKey(hashFunc func() hash.Hash) []byte {
+	r := hkdf.New(hashFunc, []byte(h.deps.SecretRoot), []byte("bor-ext-secretbox-v1"), []byte("ext:"+h.name))
 	key := make([]byte, 32)
 	if _, err := io.ReadFull(r, key); err != nil {
 		panic("hkdf: " + err.Error()) // only fails if output exceeds 255*HashLen
 	}
-	return &secretBox{key: key}
+	return key
 }
 
 func (h *host) SecretStore() ext.SecretStore {
@@ -1003,10 +1015,12 @@ func (a *auditor) Record(ctx context.Context, r *http.Request, e *ext.Event) {
 
 // ─── Secrets ─────────────────────────────────────────────────────────────
 
-type secretBox struct{ key []byte }
+// secretBox seals values under key. previous, when set, is the key of
+// earlier releases and only opens values.
+type secretBox struct{ key, previous []byte }
 
-func (s *secretBox) aead() (cipher.AEAD, error) {
-	block, err := aes.NewCipher(s.key)
+func aesGCM(key []byte) (cipher.AEAD, error) {
+	block, err := aes.NewCipher(key)
 	if err != nil {
 		return nil, err
 	}
@@ -1014,7 +1028,7 @@ func (s *secretBox) aead() (cipher.AEAD, error) {
 }
 
 func (s *secretBox) Seal(plaintext []byte) (string, error) {
-	gcm, err := s.aead()
+	gcm, err := aesGCM(s.key)
 	if err != nil {
 		return "", err
 	}
@@ -1026,15 +1040,33 @@ func (s *secretBox) Seal(plaintext []byte) (string, error) {
 }
 
 func (s *secretBox) Open(sealed string) ([]byte, error) {
-	gcm, err := s.aead()
-	if err != nil {
-		return nil, err
-	}
+	plaintext, _, err := s.open(sealed)
+	return plaintext, err
+}
+
+// open also reports whether the value was sealed under the current key.
+func (s *secretBox) open(sealed string) (plaintext []byte, current bool, err error) {
 	data, err := base64.RawURLEncoding.DecodeString(sealed)
-	if err != nil || len(data) < gcm.NonceSize() {
-		return nil, errors.New("ext: malformed sealed value")
+	if err != nil {
+		return nil, false, errors.New("ext: malformed sealed value")
 	}
-	return gcm.Open(nil, data[:gcm.NonceSize()], data[gcm.NonceSize():], nil)
+	for i, key := range [][]byte{s.key, s.previous} {
+		if key == nil {
+			continue
+		}
+		gcm, gerr := aesGCM(key)
+		if gerr != nil {
+			return nil, false, gerr
+		}
+		if len(data) < gcm.NonceSize() {
+			return nil, false, errors.New("ext: malformed sealed value")
+		}
+		plaintext, err = gcm.Open(nil, data[:gcm.NonceSize()], data[gcm.NonceSize():], nil)
+		if err == nil {
+			return plaintext, i == 0, nil
+		}
+	}
+	return nil, false, err
 }
 
 // secretStore is the secrets manager of one module.
@@ -1074,8 +1106,13 @@ func (s *secretStore) Protect(plaintext []byte, binding string) (string, error) 
 
 func (s *secretStore) Unprotect(protected, binding string) (plaintext []byte, current bool, err error) {
 	if !strings.HasPrefix(protected, protectedPrefix) {
-		plaintext, err = s.box.Open(protected)
-		return plaintext, !s.keyringReady(), err
+		sealedCurrent := true
+		if box, ok := s.box.(*secretBox); ok {
+			plaintext, sealedCurrent, err = box.open(protected)
+		} else {
+			plaintext, err = s.box.Open(protected)
+		}
+		return plaintext, sealedCurrent && !s.keyringReady(), err
 	}
 	if !s.keyringReady() {
 		return nil, false, errors.New("ext: the value is protected by the key-encryption key, which is not configured")

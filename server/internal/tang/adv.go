@@ -45,6 +45,23 @@ type Advertisement struct {
 	Raw []byte
 }
 
+// WeakCurves returns the curves of the advertised keys that are below
+// P-384, sorted. Tang's key exchange is classical ECDH and has no
+// post-quantum variant; a key on P-521 (what tangd generates by default)
+// is the strongest it offers, while P-256 is no longer approved.
+func (a *Advertisement) WeakCurves() []string {
+	var weak []string
+	for _, keys := range []map[string]*JWK{a.SigningKeys, a.ExchangeKeys} {
+		for _, k := range keys {
+			if k.Crv != "P-384" && k.Crv != "P-521" && !slices.Contains(weak, k.Crv) {
+				weak = append(weak, k.Crv)
+			}
+		}
+	}
+	slices.Sort(weak)
+	return weak
+}
+
 // jws is the JSON (general or flattened) serialization of a JWS.
 type jws struct {
 	Payload    string         `json:"payload"`

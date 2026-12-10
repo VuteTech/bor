@@ -462,6 +462,8 @@ export interface TangServer {
   updated_at: string;
   /** Bound volumes per signing thumbprint, from agent inventory reports. */
   bound_volumes?: Record<string, number>;
+  /** Curves below P-384 among the keys of the last verified advertisement. */
+  weak_curves?: string[];
 }
 
 export interface TangServerRequest {
@@ -504,6 +506,8 @@ export interface TangProbeResponse {
   url: string;
   signing_thumbprints: string[];
   exchange_thumbprints: string[];
+  /** Curves below P-384 among the advertised keys. */
+  weak_curves?: string[];
 }
 
 /**

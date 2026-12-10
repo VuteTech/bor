@@ -10,8 +10,10 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/base64"
 	"fmt"
+	"hash"
 	"io"
 
 	"golang.org/x/crypto/hkdf"
@@ -22,9 +24,19 @@ import (
 var hkdfSalt = []byte("bor-mfa-aes-key-v1") //nolint:gochecknoglobals // fixed cryptographic parameter
 
 // deriveAESKey derives a 256-bit AES key from an arbitrary-length passphrase
-// using HKDF-SHA256 (FIPS 140-3 / BSI TR-02102 compliant).
+// using HKDF-SHA384 (FIPS 140-3 / BSI TR-02102 / CNSA compliant).
 func deriveAESKey(passphrase string) []byte {
-	r := hkdf.New(sha256.New, []byte(passphrase), hkdfSalt, []byte("mfa-secret-encryption"))
+	return hkdfAESKey(sha512.New384, passphrase)
+}
+
+// deriveSHA256AESKey derives the key the way releases before 0.11 did,
+// with HKDF-SHA256. Used only to read secrets encrypted by those releases.
+func deriveSHA256AESKey(passphrase string) []byte {
+	return hkdfAESKey(sha256.New, passphrase)
+}
+
+func hkdfAESKey(h func() hash.Hash, passphrase string) []byte {
+	r := hkdf.New(h, []byte(passphrase), hkdfSalt, []byte("mfa-secret-encryption"))
 	key := make([]byte, 32)
 	if _, err := io.ReadFull(r, key); err != nil {
 		panic("hkdf: " + err.Error()) // only fails if output exceeds 255*HashLen
@@ -32,7 +44,8 @@ func deriveAESKey(passphrase string) []byte {
 	return key
 }
 
-// deriveLegacyAESKey derives a key using the old SHA-256 method (pre-HKDF).
+// deriveLegacyAESKey derives a key using the oldest method, a bare SHA-256
+// of the passphrase (pre-HKDF).
 // Used only for migrating existing encrypted TOTP secrets.
 func deriveLegacyAESKey(passphrase string) []byte {
 	h := sha256.Sum256([]byte(passphrase))

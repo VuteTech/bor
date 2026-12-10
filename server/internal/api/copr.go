@@ -50,7 +50,8 @@ type COPRInfoHandler struct {
 func NewCOPRInfoHandler() *COPRInfoHandler {
 	return &COPRInfoHandler{
 		client: &http.Client{
-			Timeout: 20 * time.Second,
+			Timeout:   20 * time.Second,
+			Transport: packageMetadataTransport(),
 			CheckRedirect: allowlistedRedirect(
 				"copr.fedorainfracloud.org",
 				"download.copr.fedorainfracloud.org",

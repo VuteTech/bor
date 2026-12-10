@@ -50,6 +50,7 @@ export const TangServerModal: React.FC<Props> = ({ isOpen, initial, onSaved, onC
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [probed, setProbed] = useState<string[] | null>(null);
+  const [weakCurves, setWeakCurves] = useState<string[]>([]);
   const [confirmedKeys, setConfirmedKeys] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +60,7 @@ export const TangServerModal: React.FC<Props> = ({ isOpen, initial, onSaved, onC
     setName(initial?.name ?? "");
     setUrl(initial?.url ?? "");
     setProbed(initial ? initial.advertised_thumbprints : null);
+    setWeakCurves(initial?.weak_curves ?? []);
     setConfirmedKeys(new Set(initial?.trusted_thumbprints ?? []));
     setBusy(false);
     setError(null);
@@ -70,6 +72,7 @@ export const TangServerModal: React.FC<Props> = ({ isOpen, initial, onSaved, onC
     try {
       const res = await probeTangServer(url);
       setProbed(res.signing_thumbprints);
+      setWeakCurves(res.weak_curves ?? []);
       if (!name) {
         try {
           setName(new URL(res.url).host);
@@ -194,6 +197,15 @@ export const TangServerModal: React.FC<Props> = ({ isOpen, initial, onSaved, onC
             </FormGroup>
           )}
 
+          <LiveAlert
+            variant="warning"
+            isInline
+            message={
+              weakCurves.length > 0
+                ? `This server uses ${weakCurves.join(", ")} keys, which are no longer approved. Generate P-521 keys on the Tang host (the default of tangd-keygen) and rotate before binding volumes to it.`
+                : null
+            }
+          />
           <LiveAlert id="tang-modal-error" variant="danger" isInline message={error} />
         </Form>
       </ModalBody>

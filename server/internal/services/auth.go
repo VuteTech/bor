@@ -9,10 +9,13 @@ import (
 	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/sha512"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash"
 	"log"
 	"os"
 	"path/filepath"
@@ -26,17 +29,32 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-// FIPS 140-3 compliant password hashing using PBKDF2-SHA256.
-// NIST SP 800-132 recommends >= 600,000 iterations for SHA-256.
+// FIPS 140-3 compliant password hashing using PBKDF2-SHA512. The work
+// factor follows the OWASP recommendation for PBKDF2-HMAC-SHA512. Hashes
+// made with PBKDF2-SHA256 by earlier releases still verify and are replaced
+// at the next successful login.
 const (
-	pbkdf2Iterations = 600_000
-	pbkdf2KeyLen     = 32 // 256 bits
+	pbkdf2Hash       = "sha512"
+	pbkdf2Iterations = 210_000
+	pbkdf2KeyLen     = 64 // 512 bits, one block of the hash
 	pbkdf2SaltLen    = 16 // 128 bits
 
 	// minPasswordLength is the minimum length for local-account passwords,
 	// aligned with BSI/NIS2 authentication-strength expectations.
 	minPasswordLength = 12
 )
+
+// pbkdf2HashFunc returns the hash function a stored password hash names.
+func pbkdf2HashFunc(name string) func() hash.Hash {
+	switch name {
+	case "sha512":
+		return sha512.New
+	case "sha256":
+		return sha256.New
+	default:
+		return nil
+	}
+}
 
 // validatePasswordStrength enforces a minimum-strength policy on a new local
 // password. It is intentionally simple (length only) to avoid composition rules
@@ -48,29 +66,41 @@ func validatePasswordStrength(password string) error {
 	return nil
 }
 
-// hashPassword hashes a plaintext password with PBKDF2-SHA256 and returns
-// the encoded string: $pbkdf2$sha256$<iterations>$<base64-salt>$<base64-key>
+// hashPassword hashes a plaintext password with PBKDF2-SHA512 and returns
+// the encoded string: $pbkdf2$sha512$<iterations>$<base64-salt>$<base64-key>
 func hashPassword(password string) (string, error) {
 	salt := make([]byte, pbkdf2SaltLen)
 	if _, err := rand.Read(salt); err != nil {
 		return "", fmt.Errorf("failed to generate salt: %w", err)
 	}
-	key, err := pbkdf2.Key(sha256.New, password, salt, pbkdf2Iterations, pbkdf2KeyLen)
+	key, err := pbkdf2.Key(pbkdf2HashFunc(pbkdf2Hash), password, salt, pbkdf2Iterations, pbkdf2KeyLen)
 	if err != nil {
 		return "", fmt.Errorf("failed to derive key: %w", err)
 	}
-	return fmt.Sprintf("$pbkdf2$sha256$%d$%s$%s",
+	return fmt.Sprintf("$pbkdf2$%s$%d$%s$%s",
+		pbkdf2Hash,
 		pbkdf2Iterations,
 		base64.RawStdEncoding.EncodeToString(salt),
 		base64.RawStdEncoding.EncodeToString(key),
 	), nil
 }
 
-// verifyPassword checks a plaintext password against a stored PBKDF2 hash.
-func verifyPassword(hash, password string) error {
-	parts := strings.Split(hash, "$")
-	// Expected: ["", "pbkdf2", "sha256", "<iter>", "<salt>", "<key>"]
-	if len(parts) != 6 || parts[1] != "pbkdf2" || parts[2] != "sha256" {
+// passwordHashOutdated reports whether a stored hash was not made with the
+// current hash function and work factor.
+func passwordHashOutdated(stored string) bool {
+	return !strings.HasPrefix(stored, fmt.Sprintf("$pbkdf2$%s$%d$", pbkdf2Hash, pbkdf2Iterations))
+}
+
+// verifyPassword checks a plaintext password against a stored PBKDF2 hash
+// (SHA-512, or SHA-256 from earlier releases).
+func verifyPassword(stored, password string) error {
+	parts := strings.Split(stored, "$")
+	// Expected: ["", "pbkdf2", "<hash>", "<iter>", "<salt>", "<key>"]
+	if len(parts) != 6 || parts[1] != "pbkdf2" {
+		return fmt.Errorf("unsupported password hash format")
+	}
+	hashFunc := pbkdf2HashFunc(parts[2])
+	if hashFunc == nil {
 		return fmt.Errorf("unsupported password hash format")
 	}
 	var iter int
@@ -85,19 +115,11 @@ func verifyPassword(hash, password string) error {
 	if err != nil {
 		return fmt.Errorf("invalid key in hash")
 	}
-	candidate, err := pbkdf2.Key(sha256.New, password, salt, iter, len(storedKey))
+	candidate, err := pbkdf2.Key(hashFunc, password, salt, iter, len(storedKey))
 	if err != nil {
 		return fmt.Errorf("failed to derive key: %w", err)
 	}
-	// Constant-time comparison to prevent timing attacks.
-	if len(candidate) != len(storedKey) {
-		return fmt.Errorf("invalid username or password")
-	}
-	var diff byte
-	for i := range candidate {
-		diff |= candidate[i] ^ storedKey[i]
-	}
-	if diff != 0 {
+	if subtle.ConstantTimeCompare(candidate, storedKey) != 1 {
 		return fmt.Errorf("invalid username or password")
 	}
 	return nil
@@ -150,6 +172,25 @@ func (s *AuthService) WithNodeGroupScopes(repo *database.NodeGroupRepository, en
 	s.nodeGroupRepo = repo
 	s.nodeGroupScopes = enabled
 	return s
+}
+
+// upgradePasswordHash replaces a password hash made by an earlier release
+// once the password has been verified. A failure leaves the old hash in
+// place; it is tried again at the next login.
+func (s *AuthService) upgradePasswordHash(ctx context.Context, user *models.User, password string) {
+	if s.userRepo == nil || !passwordHashOutdated(user.PasswordHash) {
+		return
+	}
+	upgraded, err := hashPassword(password)
+	if err != nil {
+		log.Printf("auth: rehashing the password of user %s failed: %v", user.ID, err)
+		return
+	}
+	if err = s.userRepo.UpdatePassword(ctx, user.ID, upgraded); err != nil {
+		log.Printf("auth: rehashing the password of user %s failed: %v", user.ID, err)
+		return
+	}
+	user.PasswordHash = upgraded
 }
 
 func (s *AuthService) nodeGroupScopesEnabled() bool {
@@ -253,6 +294,7 @@ func (s *AuthService) VerifyPassword(ctx context.Context, username, password str
 		if err := verifyPassword(user.PasswordHash, password); err != nil {
 			return nil, fmt.Errorf("invalid username or password")
 		}
+		s.upgradePasswordHash(ctx, user, password)
 		return user, nil
 	}
 	if s.ldapSvc != nil && s.ldapSvc.IsEnabled() {
@@ -615,6 +657,7 @@ func (s *AuthService) authenticateLocal(user *models.User, password string) (*mo
 	if err := verifyPassword(user.PasswordHash, password); err != nil {
 		return nil, fmt.Errorf("invalid username or password")
 	}
+	s.upgradePasswordHash(context.Background(), user, password)
 
 	token, err := s.generateToken(user)
 	if err != nil {
@@ -1589,11 +1632,11 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID, currentPasswor
 	if err = verifyPassword(user.PasswordHash, currentPassword); err != nil {
 		return fmt.Errorf("current password is incorrect")
 	}
-	hash, err := hashPassword(newPassword)
+	newHash, err := hashPassword(newPassword)
 	if err != nil {
 		return fmt.Errorf("failed to hash password: %w", err)
 	}
-	if err := s.userRepo.UpdatePassword(ctx, userID, hash); err != nil {
+	if err := s.userRepo.UpdatePassword(ctx, userID, newHash); err != nil {
 		return err
 	}
 	// Revoke all outstanding sessions after a password change.
@@ -1619,11 +1662,11 @@ func (s *AuthService) AdminSetPassword(ctx context.Context, userID, newPassword 
 	if user.Source != models.SourceLocal {
 		return fmt.Errorf("password change is not available for LDAP accounts")
 	}
-	hash, err := hashPassword(newPassword)
+	newHash, err := hashPassword(newPassword)
 	if err != nil {
 		return fmt.Errorf("failed to hash password: %w", err)
 	}
-	if err := s.userRepo.UpdatePassword(ctx, userID, hash); err != nil {
+	if err := s.userRepo.UpdatePassword(ctx, userID, newHash); err != nil {
 		return err
 	}
 	// Revoke all outstanding sessions after an administrative password reset.

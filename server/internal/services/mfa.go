@@ -34,6 +34,9 @@ import (
 const (
 	totpIssuer    = "Bor"
 	backupCodeNum = 8
+	// backupCodeBcryptCost is the bcrypt work factor of new backup codes.
+	// Codes hashed with a lower cost by earlier releases still verify.
+	backupCodeBcryptCost = 12
 
 	// qrImageSize is the edge length in pixels of the rendered QR code and
 	// qrQuietZone the white margin around it. The UI shows it at 200px, so
@@ -47,7 +50,10 @@ type MFAService struct {
 	mfaRepo      *database.MFARepository
 	settingsRepo *database.SettingsRepository
 	aesKey       []byte
-	legacyAESKey []byte // pre-HKDF key for migrating existing secrets
+	// previousAESKeys read secrets encrypted by earlier releases: the
+	// HKDF-SHA256 key and the pre-HKDF key. Such a secret is re-encrypted
+	// when it is read.
+	previousAESKeys [][]byte
 	// keyring is the server's key-encryption key. With it, TOTP secrets
 	// no longer depend on the JWT secret, which can then be rotated
 	// without losing every enrolment.
@@ -151,10 +157,10 @@ func NewMFAService(mfaRepo *database.MFARepository, settingsRepo *database.Setti
 		secret = jwtSecret
 	}
 	return &MFAService{
-		mfaRepo:      mfaRepo,
-		settingsRepo: settingsRepo,
-		aesKey:       deriveAESKey(secret),
-		legacyAESKey: deriveLegacyAESKey(secret),
+		mfaRepo:         mfaRepo,
+		settingsRepo:    settingsRepo,
+		aesKey:          deriveAESKey(secret),
+		previousAESKeys: [][]byte{deriveSHA256AESKey(secret), deriveLegacyAESKey(secret)},
 	}
 }
 
@@ -480,14 +486,16 @@ func (s *MFAService) decryptSecret(ctx context.Context, row *database.UserMFARow
 		}
 		return string(b), nil
 	}
-	// Fall back to the legacy SHA-256-derived key for secrets encrypted
-	// before the HKDF migration.
-	b, legacyErr := aesDecrypt(s.legacyAESKey, row.TOTPSecret)
-	if legacyErr != nil {
-		return "", fmt.Errorf("decrypt totp secret: %w", err)
+	// Fall back to the keys of earlier releases.
+	for _, key := range s.previousAESKeys {
+		b, prevErr := aesDecrypt(key, row.TOTPSecret)
+		if prevErr != nil {
+			continue
+		}
+		s.reprotect(ctx, row, b)
+		return string(b), nil
 	}
-	s.reprotect(ctx, row, b)
-	return string(b), nil
+	return "", fmt.Errorf("decrypt totp secret: %w", err)
 }
 
 func (s *MFAService) getTOTPAlgorithm(ctx context.Context) otp.Algorithm {
@@ -520,7 +528,7 @@ func generateBackupCodes() (plain, hashed []string, err error) {
 		}
 		code := strings.ToUpper(hex.EncodeToString(b))
 		plain = append(plain, code[:5]+"-"+code[5:])
-		hash, bcryptErr := bcrypt.GenerateFromPassword([]byte(code), bcrypt.DefaultCost)
+		hash, bcryptErr := bcrypt.GenerateFromPassword([]byte(code), backupCodeBcryptCost)
 		if bcryptErr != nil {
 			return nil, nil, fmt.Errorf("backup code hash: %w", bcryptErr)
 		}

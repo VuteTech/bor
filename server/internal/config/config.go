@@ -302,6 +302,13 @@ type SecurityConfig struct {
 	// or RSA-3072+. Agents released before the post-quantum TLS profile can
 	// no longer connect or renew once this is enabled.
 	CryptoStrict bool // BOR_CRYPTO_STRICT, default false
+	// CryptoStrictOutbound limits the connections the server opens to other
+	// services (directory, log collector, Tang, secrets manager, identity
+	// provider, mail relay, webhooks) to TLS 1.3 with post-quantum hybrid
+	// key exchange. A service that does not offer one can no longer be
+	// reached. It is separate from CryptoStrict because those services are
+	// upgraded on their own schedule.
+	CryptoStrictOutbound bool // BOR_CRYPTO_STRICT_OUTBOUND, default false
 }
 
 // TLSConfig holds UI HTTPS TLS configuration.
@@ -458,6 +465,7 @@ type fileConfig struct {
 		// PolicyRevisionSecondPerson: see SecurityConfig.
 		PolicyRevisionSecondPerson bool `yaml:"policy_revision_second_person"`
 		CryptoStrict               bool `yaml:"crypto_strict"`
+		CryptoStrictOutbound       bool `yaml:"crypto_strict_outbound"`
 		// The key-encryption key of the secrets manager and the
 		// recovery-key escrow (same as disk_encryption.escrow_kek_*).
 		MasterKeyFile          string   `yaml:"master_key_file"`
@@ -896,6 +904,7 @@ func Load() (*Config, error) {
 			EnrollRateLimit:            enrollRateLimit,
 			PolicyRevisionSecondPerson: getEnvBool("BOR_POLICY_REVISION_SECOND_PERSON", fc.Security.PolicyRevisionSecondPerson),
 			CryptoStrict:               getEnvBool("BOR_CRYPTO_STRICT", fc.Security.CryptoStrict),
+			CryptoStrictOutbound:       getEnvBool("BOR_CRYPTO_STRICT_OUTBOUND", fc.Security.CryptoStrictOutbound),
 		},
 		TLS: TLSConfig{
 			CertFile:   tlsCertFile,

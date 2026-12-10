@@ -7,6 +7,7 @@ package exthost
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"net/http"
 	"os"
@@ -242,6 +243,40 @@ func testKEK(t *testing.T, id string, previous map[string]string) (svc *escrow.S
 		t.Fatal(err)
 	}
 	return escrow.NewService(w), path
+}
+
+func TestSecrets_OpensValuesOfEarlierReleases(t *testing.T) {
+	deps := testDeps()
+	h := &host{name: "sso", deps: deps}
+	// Earlier releases sealed under the HKDF-SHA256 key.
+	old, err := (&secretBox{key: h.secretBoxKey(sha256.New)}).Seal([]byte("client-secret"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := h.Secrets().Open(old)
+	if err != nil || string(got) != "client-secret" {
+		t.Fatalf("Open = %q, %v", got, err)
+	}
+	// The store reports such a value as not current, so the module seals
+	// it again.
+	store := h.SecretStore()
+	got, current, err := store.Unprotect(old, "row-1")
+	if err != nil || string(got) != "client-secret" || current {
+		t.Fatalf("Unprotect = %q, current %v, %v", got, current, err)
+	}
+	fresh, err := store.Protect(got, "row-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, current, err = store.Unprotect(fresh, "row-1"); err != nil || !current {
+		t.Fatalf("Unprotect of a fresh value: current %v, %v", current, err)
+	}
+	if _, err = (&host{name: "scim", deps: deps}).Secrets().Open(old); err == nil {
+		t.Error("another module's key must not open the secret")
+	}
+	if _, err = h.Secrets().Open("not base64 !"); err == nil {
+		t.Error("a malformed value must be refused")
+	}
 }
 
 func TestSecretStore_ProtectsModuleDataWithTheKeyEncryptionKey(t *testing.T) {

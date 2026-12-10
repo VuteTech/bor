@@ -66,3 +66,54 @@ func TestRecorderIsBounded(t *testing.T) {
 		t.Errorf("%d entries, want %d", n, maxEndpoints)
 	}
 }
+
+func TestStrictLimitsObservedConfigurations(t *testing.T) {
+	t.Cleanup(func() { SetStrict(false) })
+
+	cfg := Observe(&tls.Config{MinVersion: tls.VersionTLS12}, "LDAP")
+	if cfg.MinVersion != tls.VersionTLS12 || cfg.CurvePreferences != nil {
+		t.Fatalf("without strict mode the configuration changed: %+v", cfg)
+	}
+
+	SetStrict(true)
+	if !Strict() {
+		t.Fatal("Strict() = false after SetStrict(true)")
+	}
+	cfg = Observe(&tls.Config{MinVersion: tls.VersionTLS12}, "LDAP")
+	if cfg.MinVersion != tls.VersionTLS13 {
+		t.Errorf("minimum version = %s, want TLS 1.3", tls.VersionName(cfg.MinVersion))
+	}
+	for _, c := range cfg.CurvePreferences {
+		switch c {
+		case tls.X25519MLKEM768, tls.SecP256r1MLKEM768, tls.SecP384r1MLKEM1024:
+		default:
+			t.Errorf("strict mode offers classical key exchange %s", c)
+		}
+	}
+	if len(cfg.CurvePreferences) == 0 {
+		t.Error("strict mode set no key exchange groups")
+	}
+
+	// A service that only does classical key exchange is refused.
+	classical := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	classical.TLS = &tls.Config{MinVersion: tls.VersionTLS12, CurvePreferences: []tls.CurveID{tls.CurveP384}}
+	classical.StartTLS()
+	defer classical.Close()
+	pool := x509.NewCertPool()
+	pool.AddCert(classical.Certificate())
+	get := func(c *tls.Config) error {
+		client := &http.Client{Transport: &http.Transport{TLSClientConfig: c, DisableKeepAlives: true}}
+		resp, err := client.Get(classical.URL)
+		if err != nil {
+			return err
+		}
+		return resp.Body.Close()
+	}
+	if err := get(Observe(&tls.Config{RootCAs: pool, ServerName: "example.com"}, "Syslog")); err == nil {
+		t.Error("strict mode connected to a service without post-quantum key exchange")
+	}
+	SetStrict(false)
+	if err := get(Observe(&tls.Config{RootCAs: pool, ServerName: "example.com"}, "Syslog")); err != nil {
+		t.Errorf("without strict mode the classical service must stay reachable: %v", err)
+	}
+}
