@@ -214,8 +214,9 @@ After each run a schedule can deliver the report:
   formats, and links to the report and its downloads when
   `reports.public_url` is set). With a signing secret the request carries
   `X-Bor-Timestamp` and
-  `X-Bor-Signature: sha256=<HMAC-SHA256 of "<timestamp>.<body>">`; verify
-  it before trusting the payload. `X-Bor-Delivery` identifies the delivery
+  `X-Bor-Signature: sha256=<HMAC-SHA256 of "<timestamp>.<body>">` and
+  `X-Bor-Signature-384: sha384=<HMAC-SHA384 of the same input>`; verify
+  one of them, preferably the second, before trusting the payload. `X-Bor-Delivery` identifies the delivery
   and stays the same when it is retried, so a receiver can discard
   duplicates. Redirects are not followed. The signing secret is kept in
   the [secrets manager](secrets.md#other-secrets-the-server-keeps): it

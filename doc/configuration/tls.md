@@ -66,6 +66,53 @@ With strict mode on:
     Agents released before post-quantum key exchange cannot connect, renew
     their certificate or enroll while strict mode is on. Upgrade them first.
 
+### Connections to other services
+
+The server also opens connections of its own: to the LDAP directory, the
+syslog collector, Tang servers, a HashiCorp Vault or OpenBao secrets
+manager, device certificate authorities, Flatpak and package repositories
+and, in Bor Enterprise, identity providers, the mail relay, report
+webhooks, the time stamp authority and the CA renewal service. For these
+it offers a post-quantum hybrid first and falls back to classical key
+exchange, because the other end is upgraded on its own schedule.
+
+The **Quantum Readiness** page lists what each of these services
+negotiated (see [Quantum readiness](../user-guide/cryptography.md#the-quantum-readiness-page)).
+Once every row is post-quantum, turn on strict mode for outbound
+connections:
+
+| YAML key | Environment variable | Default |
+|----------|----------------------|---------|
+| `security.crypto_strict_outbound` | `BOR_CRYPTO_STRICT_OUTBOUND` | `false` |
+
+With it on, the server connects to these services only over TLS 1.3 with a
+post-quantum hybrid (X25519MLKEM768, SecP256r1MLKEM768 or
+SecP384r1MLKEM1024).
+
+!!! warning
+    A service that offers neither can no longer be reached: sign-in
+    through the directory fails, audit events are not forwarded, and so
+    on. Many directory servers and log collectors do not implement ML-KEM
+    yet. The setting is separate from `security.crypto_strict` for that
+    reason.
+
+The setting does not cover the ACME client (see below) and plain-HTTP
+Tang servers, which use no TLS at all.
+
+### What stays classical
+
+Some mechanisms have no post-quantum variant yet, or are chosen by another
+party. Record them in your migration plan:
+
+| Mechanism | Why | What to do |
+|-----------|-----|------------|
+| ACME certificates for the web UI | The built-in ACME client always requests an ECDSA P-256 certificate. Key exchange on the web port is still hybrid | For a CNSA 1.0 certificate use [your own certificate](#mode-2-your-own-certificate) with a P-384 or RSA 3072+ key |
+| Tang (network-bound disk encryption) | The Tang key exchange is classical ECDH; there is no post-quantum variant | Use P-521 keys on the Tang host (the default of `tangd-keygen`). **Settings -> Tang servers** marks a server whose keys are on a weaker curve. Combine Tang with a TPM so that Tang alone does not unlock a volume |
+| Security keys and passkeys (WebAuthn) | Authenticators sign with ECDSA P-256. This is authentication only: nothing recorded today can be decrypted later | Keep them; they remain the strongest second factor available |
+| Kerberos | Tickets use symmetric encryption types set by the realm | Allow only the AES-256 types. RC4 and DES are reported as legacy in the cryptography inventory |
+| Tokens from an identity provider (Bor Enterprise) | The provider chooses the signature algorithm of ID tokens and SAML assertions | Prefer RS384, PS384 or ES384 at the provider where it offers them |
+| TPM-bound keys | The algorithms are those of the TPM | Follow the hardware vendor's firmware updates |
+
 Go always prefers AES-128-GCM among the TLS 1.3 cipher suites and does not
 let servers change that. AES-128 is not meaningfully weakened by quantum
 computers, but strict CNSA 2.0 profiles call for AES-256; record this as a
@@ -456,6 +503,11 @@ certificate, restart the service.
 
 The server obtains and renews a publicly trusted certificate for the web
 UI port by itself, from Let's Encrypt or any other RFC 8555 CA.
+
+!!! note
+    The certificate obtained this way has an ECDSA P-256 key; the ACME
+    client does not offer another one. Where the web UI certificate must
+    be P-384 or RSA 3072+, use [mode 2](#mode-2-your-own-certificate).
 
 Requirements:
 

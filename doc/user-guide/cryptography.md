@@ -119,7 +119,10 @@ The toolbar limits what the cards and both lists describe:
     and the CA renewal service. Each row has the TLS version, the key
     exchange group with its status and the key of the certificate the
     service presented. A service that is not post-quantum has to be
-    upgraded or reconfigured on its own side. The list starts empty when
+    upgraded or reconfigured on its own side. When every row is
+    post-quantum,
+    [strict outbound cryptography](../configuration/tls.md#connections-to-other-services)
+    can be turned on. The list starts empty when
     the server restarts and fills as the server connects. Users whose
     access is limited to some node groups do not see it.
 
