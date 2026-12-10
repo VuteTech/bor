@@ -23,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/VuteTech/Bor/server/pkg/outboundtls"
 	"github.com/smallstep/pkcs7"
 )
 
@@ -43,7 +44,7 @@ func client(roots *x509.CertPool) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{
-			TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots},
+			TLSClientConfig:       outboundtls.Observe(&tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots}, "Device certificate authority"),
 			Proxy:                 http.ProxyFromEnvironment,
 			ResponseHeaderTimeout: timeout,
 		},

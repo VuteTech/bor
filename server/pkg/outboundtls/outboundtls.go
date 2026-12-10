@@ -13,9 +13,11 @@ import (
 	"crypto/tls"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/VuteTech/Bor/server/internal/pki"
+	"github.com/VuteTech/Bor/server/pkg/tlsprofile"
 )
 
 // maxEndpoints bounds the memory of the recorder; the endpoints are the
@@ -56,10 +58,32 @@ func NewRecorder() *Recorder {
 // Default is the recorder of the running server.
 var Default = NewRecorder()
 
+// strict is set once at startup, before the integrations build their
+// configurations.
+var strict atomic.Bool
+
+// SetStrict turns strict outbound cryptography on or off for every
+// configuration passed to Observe afterwards. Call it before the
+// integrations are set up.
+func SetStrict(on bool) { strict.Store(on) }
+
+// Strict reports whether strict outbound cryptography is on.
+func Strict() bool { return strict.Load() }
+
 // Observe makes cfg record the handshakes of the named integration in
-// the default recorder and returns cfg.
+// the default recorder and returns cfg. With strict outbound cryptography
+// on, cfg is also limited to TLS 1.3 with post-quantum hybrid key
+// exchange, so a service that offers neither fails the handshake.
 func Observe(cfg *tls.Config, integration string) *tls.Config {
+	if strict.Load() {
+		applyStrict(cfg)
+	}
 	return Default.Observe(cfg, integration)
+}
+
+func applyStrict(cfg *tls.Config) {
+	cfg.MinVersion = tls.VersionTLS13
+	cfg.CurvePreferences = tlsprofile.OutboundStrictCurves()
 }
 
 // Snapshot returns the connections of the default recorder.

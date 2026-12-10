@@ -5,9 +5,21 @@
 package api
 
 import (
+	"crypto/tls"
 	"fmt"
 	"net/http"
+
+	"github.com/VuteTech/Bor/server/pkg/outboundtls"
 )
+
+// packageMetadataTransport returns the transport of the package-metadata
+// fetchers. Its handshakes are recorded like those of the other outbound
+// connections and follow the strict outbound profile when that is on.
+func packageMetadataTransport() http.RoundTripper {
+	tr := http.DefaultTransport.(*http.Transport).Clone() //nolint:errcheck,forcetypeassert // DefaultTransport is always *http.Transport
+	tr.TLSClientConfig = outboundtls.Observe(&tls.Config{MinVersion: tls.VersionTLS12}, "Package repository lookup")
+	return tr
+}
 
 // maxOutboundRedirects caps redirect chains for the package-metadata fetchers.
 const maxOutboundRedirects = 5

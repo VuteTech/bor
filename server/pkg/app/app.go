@@ -113,6 +113,11 @@ func Run(opts Options) {
 	if err != nil {
 		log.Fatalf("Failed to load configuration: %v", err)
 	}
+	// Before any integration builds its TLS configuration.
+	outboundtls.SetStrict(cfg.Security.CryptoStrictOutbound)
+	if cfg.Security.CryptoStrictOutbound {
+		log.Println("Strict outbound cryptography is on: connections to other services require TLS 1.3 with post-quantum key exchange")
+	}
 
 	// ─── Internal CA for agent mTLS (must be created first so it can
 	//     sign the UI cert when auto-generating) ──────────────────────────

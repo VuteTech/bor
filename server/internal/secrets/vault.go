@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/VuteTech/Bor/server/internal/database"
+	"github.com/VuteTech/Bor/server/pkg/outboundtls"
 )
 
 // VaultConfig is how the server reaches a HashiCorp Vault or OpenBao
@@ -132,7 +133,7 @@ func NewVaultClient(in *VaultConfig) (*VaultClient, error) {
 		cfg: cfg,
 		http: &http.Client{
 			Timeout:   cfg.Timeout,
-			Transport: &http.Transport{TLSClientConfig: tlsCfg, Proxy: http.ProxyFromEnvironment},
+			Transport: &http.Transport{TLSClientConfig: outboundtls.Observe(tlsCfg, "Secrets manager (Vault)"), Proxy: http.ProxyFromEnvironment},
 			// A redirect would carry the token to another host.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},

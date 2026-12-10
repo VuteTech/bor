@@ -38,7 +38,8 @@ type PPAInfoHandler struct {
 func NewPPAInfoHandler() *PPAInfoHandler {
 	return &PPAInfoHandler{
 		client: &http.Client{
-			Timeout: 20 * time.Second,
+			Timeout:   20 * time.Second,
+			Transport: packageMetadataTransport(),
 			CheckRedirect: allowlistedRedirect(
 				"api.launchpad.net",
 				"keyserver.ubuntu.com",

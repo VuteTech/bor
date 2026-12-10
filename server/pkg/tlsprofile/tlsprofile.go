@@ -70,6 +70,16 @@ func WebMinVersion(strict bool) uint16 {
 	return tls.VersionTLS12
 }
 
+// OutboundStrictCurves returns the key exchanges the server offers to
+// other services (directory, log collector, Tang, identity provider, mail
+// relay and so on) when strict outbound cryptography is on: post-quantum
+// hybrids only. Without strict mode the server keeps Go's defaults for
+// those connections, which prefer a hybrid but still fall back to classical
+// key exchange, because the other end is not under Bor's control.
+func OutboundStrictCurves() []tls.CurveID {
+	return []tls.CurveID{tls.X25519MLKEM768, tls.SecP256r1MLKEM768, tls.SecP384r1MLKEM1024}
+}
+
 // TLS12CipherSuites returns the cipher suites allowed when TLS 1.2 is
 // negotiated: ECDHE with AES-GCM only. AES-256-GCM-SHA384 (CNSA 1.0) is
 // listed first; the AES-128-GCM-SHA256 suites must stay because HTTP/2
