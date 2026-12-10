@@ -378,7 +378,7 @@ export const Shell: React.FC = () => {
         <Toolbar id="masthead-toolbar" isFullHeight isStatic>
           <ToolbarContent>
             <ToolbarItem align={{ default: "alignEnd" }} style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
-              {hasPermission("remote_shell:connect") && <RemoteAccessIndicator />}
+              {(hasPermission("remote_shell:connect") || hasPermission("remote_desktop:view")) && <RemoteAccessIndicator />}
               <DeployAgentMastheadButton />
               <Tooltip
                 content={isHighContrast ? "High contrast on (click to disable)" : "High contrast off (click to enable)"}

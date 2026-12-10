@@ -86,10 +86,11 @@ type RemoteShellStore interface {
 	Create(ctx context.Context, s *models.RemoteShellSession) error
 	Get(ctx context.Context, id string) (*models.RemoteShellSession, error)
 	MarkActive(ctx context.Context, id, appliedConsent, shell string) error
+	MarkControl(ctx context.Context, id string) error
 	End(ctx context.Context, id, reason, message string, bytesIn, bytesOut int64) error
 	EndOpen(ctx context.Context, reason string) ([]*models.RemoteShellSession, error)
-	OpenForNode(ctx context.Context, nodeID string) (*models.RemoteShellSession, error)
-	ListForNode(ctx context.Context, nodeID, userID string, limit int) ([]*models.RemoteShellSession, error)
+	OpenForNode(ctx context.Context, nodeID, kind string) (*models.RemoteShellSession, error)
+	ListForNode(ctx context.Context, nodeID, userID, kind string, limit int) ([]*models.RemoteShellSession, error)
 
 	CreateRequest(ctx context.Context, req *models.RemoteShellRequest) error
 	GetRequest(ctx context.Context, id string) (*models.RemoteShellRequest, error)
@@ -97,7 +98,7 @@ type RemoteShellStore interface {
 	ReopenRequest(ctx context.Context, id string) error
 	SetRequestWaiting(ctx context.Context, id, waiting, user string) error
 	OpenRequestsForNode(ctx context.Context, nodeID string) ([]*models.RemoteShellRequest, error)
-	LatestRequest(ctx context.Context, nodeID, userID string) (*models.RemoteShellRequest, error)
+	LatestRequest(ctx context.Context, nodeID, userID, kind string) (*models.RemoteShellRequest, error)
 	RequestsOfUser(ctx context.Context, userID string, since time.Time) ([]*models.RemoteShellRequest, error)
 	LapsedRequests(ctx context.Context, now time.Time) ([]*models.RemoteShellRequest, error)
 
@@ -130,6 +131,7 @@ type RemoteShellFacts interface {
 type RemoteShellSender interface {
 	SendRemoteShellStart(clientID string, start *pb.RemoteShellStart) bool
 	SendRemoteShellAccess(clientID string, access *pb.RemoteShellAccess) bool
+	SendRemoteDesktopStart(clientID string, start *pb.RemoteDesktopStart) bool
 }
 
 // RemoteShellActor is the operator behind a request.
@@ -141,10 +143,10 @@ type RemoteShellActor struct {
 	IP string
 }
 
-// RemoteShellService decides whether a terminal may be opened on a node,
-// keeps the record of every session and relays the terminal between the
-// operator's browser and the node's agent. A session lives in the memory
-// of one server process.
+// RemoteShellService decides whether a terminal may be opened on a node
+// or its screen be shown, keeps the record of every session and relays
+// it between the operator's browser and the node's agent. A session
+// lives in the memory of one server process.
 type RemoteShellService struct {
 	store    RemoteShellStore
 	settings RemoteShellSettingsStore
@@ -153,8 +155,12 @@ type RemoteShellService struct {
 	audit    *AuditService
 	// disabledByConfig switches the feature off whatever the settings say.
 	disabledByConfig bool
-	// access re-checks an operator's permission while a session runs.
-	access func(ctx context.Context, userID string, nodeGroupIDs []string) bool
+	// desktopDisabledByConfig is the same switch for desktop assistance.
+	desktopDisabledByConfig bool
+	// access re-checks an operator's permission while a session runs;
+	// desktopAccess does it for a desktop session.
+	access        func(ctx context.Context, userID string, nodeGroupIDs []string) bool
+	desktopAccess func(ctx context.Context, userID string, nodeGroupIDs []string, control bool) bool
 	// sealer encrypts recordings; nil or unconfigured switches recording
 	// off.
 	sealer RecordingSealer
@@ -166,6 +172,7 @@ type RemoteShellService struct {
 
 	mu       sync.Mutex
 	relays   map[string]*ShellRelay
+	desktops map[string]*DesktopRelay
 	requests map[string][]time.Time
 }
 
@@ -184,6 +191,7 @@ func NewRemoteShellService(store RemoteShellStore, settings RemoteShellSettingsS
 		tick:             time.Second,
 		now:              time.Now,
 		relays:           map[string]*ShellRelay{},
+		desktops:         map[string]*DesktopRelay{},
 		requests:         map[string][]time.Time{},
 	}
 }
@@ -365,6 +373,11 @@ func consentFor(settings *models.RemoteShellSettings, node *models.Node) string 
 // now, and where their access request stands when the node's mode asks
 // its user.
 func (s *RemoteShellService) Status(ctx context.Context, node *models.Node, userID string) (*models.RemoteShellStatus, error) {
+	return s.status(ctx, node, userID, models.RemoteAccessShell)
+}
+
+// status is Status for either kind of access.
+func (s *RemoteShellService) status(ctx context.Context, node *models.Node, userID, kind string) (*models.RemoteShellStatus, error) {
 	settings, err := s.Settings(ctx)
 	if err != nil {
 		return nil, err
@@ -380,22 +393,57 @@ func (s *RemoteShellService) Status(ctx context.Context, node *models.Node, user
 		st.Code, st.Message = code, message
 		return st, nil
 	}
-	if s.disabledByConfig {
-		return refuse("disabled_by_config", "The remote shell is disabled in the server configuration.")
+	desktop := kind == models.RemoteAccessDesktop
+	feature, enabled, disabledByConfig := "The remote shell", settings.Enabled, s.disabledByConfig
+	desktopControl := false
+	if desktop {
+		ds, derr := s.DesktopSettings(ctx)
+		if derr != nil {
+			return nil, derr
+		}
+		desktopControl = ds.AllowControl
+		feature, enabled, disabledByConfig = "Desktop assistance", ds.Enabled, s.desktopDisabledByConfig
+		// The screen of a user is never shown without asking them, it is
+		// not recorded, and a session that only shows has no idle time.
+		st.Consent = models.StricterRemoteShellConsent(st.Consent, models.RemoteShellConsentApproval)
+		st.MaxSessionSeconds, st.IdleTimeoutSeconds, st.Recorded = ds.MaxSessionSeconds, 0, false
 	}
-	if !settings.Enabled {
-		return refuse("disabled", "The remote shell is switched off in Settings.")
+	if disabledByConfig {
+		return refuse("disabled_by_config", feature+" is disabled in the server configuration.")
 	}
+	if !enabled {
+		return refuse("disabled", feature+" is switched off in Settings.")
+	}
+	// The node's own floor and cap are those of its remote shell
+	// configuration, for both kinds.
 	var capability models.RemoteShellCapability
 	fact, err := s.facts.GetNodeFact(ctx, node.ID, models.FactRemoteShell, &capability)
 	if err != nil {
 		return nil, err
 	}
-	if fact == nil {
-		return refuse("unsupported", "The agent on this node has not reported remote shell support. It may be older than this feature.")
-	}
-	if !capability.Enabled {
-		return refuse("disabled_on_node", "The remote shell is disabled in the agent's configuration on this node.")
+	if desktop {
+		var screen models.RemoteDesktopCapability
+		screenFact, ferr := s.facts.GetNodeFact(ctx, node.ID, models.FactRemoteDesktop, &screen)
+		switch {
+		case ferr != nil:
+			return nil, ferr
+		case screenFact == nil:
+			return refuse("unsupported", "The agent on this node has not reported desktop assistance support. It may be older than this feature.")
+		case !screen.Enabled:
+			return refuse("disabled_on_node", "Desktop assistance is disabled in the agent's configuration on this node.")
+		case !screen.Available && screen.Reason == "no_pipewire":
+			return refuse("unavailable", "This node has no PipeWire library, which a desktop that can share its screen brings along.")
+		case !screen.Available:
+			return refuse("unavailable", "This node has no desktop login service to reach a user through.")
+		}
+		st.Control = desktopControl && screen.Control
+	} else {
+		if fact == nil {
+			return refuse("unsupported", "The agent on this node has not reported remote shell support. It may be older than this feature.")
+		}
+		if !capability.Enabled {
+			return refuse("disabled_on_node", "The remote shell is disabled in the agent's configuration on this node.")
+		}
 	}
 	st.Consent = models.StricterRemoteShellConsent(st.Consent, capability.MinConsent)
 	st.NeedsApproval = models.RemoteShellNeedsApproval(st.Consent) || st.FourEyes
@@ -407,7 +455,7 @@ func (s *RemoteShellService) Status(ctx context.Context, node *models.Node, user
 	}
 	usable := !st.NeedsApproval
 	if st.NeedsApproval && userID != "" {
-		latest, lerr := s.store.LatestRequest(ctx, node.ID, userID)
+		latest, lerr := s.store.LatestRequest(ctx, node.ID, userID, kind)
 		if lerr != nil {
 			return nil, lerr
 		}
@@ -423,12 +471,15 @@ func (s *RemoteShellService) Status(ctx context.Context, node *models.Node, user
 			}
 		}
 	}
-	open, err := s.store.OpenForNode(ctx, node.ID)
+	open, err := s.store.OpenForNode(ctx, node.ID, kind)
 	if err != nil {
 		return nil, err
 	}
 	if open != nil {
 		st.ActiveSession = open
+		if desktop {
+			return refuse("busy", "Another desktop session is open on this node.")
+		}
 		return refuse("busy", "Another remote shell session is open on this node.")
 	}
 	if !usable {
@@ -458,11 +509,16 @@ func validShellReason(reason string) (string, error) {
 // The request waits until a user of the node answers, the operator
 // cancels it or it expires; the node need not be connected.
 func (s *RemoteShellService) Request(ctx context.Context, node *models.Node, actor RemoteShellActor, reason string) (*models.RemoteShellRequest, error) {
+	return s.request(ctx, node, actor, reason, models.RemoteAccessShell, false)
+}
+
+// request is Request for either kind of access.
+func (s *RemoteShellService) request(ctx context.Context, node *models.Node, actor RemoteShellActor, reason, kind string, control bool) (*models.RemoteShellRequest, error) {
 	reason, err := validShellReason(reason)
 	if err != nil {
 		return nil, err
 	}
-	st, err := s.Status(ctx, node, actor.UserID)
+	st, err := s.status(ctx, node, actor.UserID, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -474,6 +530,9 @@ func (s *RemoteShellService) Request(ctx context.Context, node *models.Node, act
 	}
 	if st.Code != "approval_required" && st.Code != "busy" && st.Code != "offline" && st.Code != "" {
 		return nil, &RemoteShellError{Code: st.Code, Message: st.Message}
+	}
+	if control && !st.Control {
+		return nil, shellError("control_unavailable", "control of the screen is not allowed on this node; ask to view it")
 	}
 	now := s.now()
 	if r := st.Request; r != nil && (r.State == models.RemoteShellRequestPending || r.Usable(now)) {
@@ -504,7 +563,7 @@ func (s *RemoteShellService) Request(ctx context.Context, node *models.Node, act
 		return nil, err
 	}
 	req := &models.RemoteShellRequest{
-		ID: id, NodeID: node.ID, NodeName: node.Name, UserID: actor.UserID, Username: actor.Username,
+		ID: id, Kind: kind, Control: control, NodeID: node.ID, NodeName: node.Name, UserID: actor.UserID, Username: actor.Username,
 		Reason: reason, Consent: st.Consent,
 		ExpiresAt: now.Add(time.Duration(settings.RequestLifetimeSeconds) * time.Second),
 	}
@@ -515,12 +574,23 @@ func (s *RemoteShellService) Request(ctx context.Context, node *models.Node, act
 		return nil, err
 	}
 	s.auditRequest(ctx, req, actor.IP, "remote_shell.access_requested",
-		map[string]string{"consent": req.Consent, "four_eyes": strconv.FormatBool(st.FourEyes)})
+		requestDetails(req, st.FourEyes))
 	if req.AdminState == "" {
 		// A node that is not connected gets the request when it connects.
 		s.sendAccess(req, settings, false)
 	}
 	return req, nil
+}
+
+func requestDetails(req *models.RemoteShellRequest, fourEyes bool) map[string]string {
+	details := map[string]string{"consent": req.Consent, "four_eyes": strconv.FormatBool(fourEyes)}
+	if req.Kind == models.RemoteAccessDesktop {
+		details["access"] = "view"
+		if req.Control {
+			details["access"] = "control"
+		}
+	}
+	return details
 }
 
 // CancelRequest withdraws an operator's own open request and ends the
@@ -644,8 +714,16 @@ func (s *RemoteShellService) GetRequest(ctx context.Context, id string) (*models
 // Terminate ends a running session on behalf of an administrator.
 func (s *RemoteShellService) Terminate(ctx context.Context, sessionID string, actor RemoteShellActor) error {
 	s.mu.Lock()
-	relay := s.relays[sessionID]
+	relay, screen := s.relays[sessionID], s.desktops[sessionID]
 	s.mu.Unlock()
+	if screen != nil {
+		terminated := screen.session
+		terminated.UserID, terminated.Username = actor.UserID, actor.Username
+		s.logAudit(ctx, &terminated, actor.IP, "remote_shell.terminated",
+			map[string]string{"operator": screen.session.Username, "administrator": actor.Username})
+		screen.End("terminated", "ended by administrator "+actor.Username)
+		return nil
+	}
 	if relay == nil {
 		return shellError("not_found", "the session is not running")
 	}
@@ -832,13 +910,18 @@ func (s *RemoteShellService) sendAccess(req *models.RemoteShellRequest, settings
 		return
 	}
 	access := &pb.RemoteShellAccess{RequestId: req.ID, Cancelled: cancelled}
+	desktop := req.Kind == models.RemoteAccessDesktop
+	if desktop {
+		access.Kind = pb.RemoteAccessKind_REMOTE_ACCESS_KIND_DESKTOP
+		access.Control = req.Control
+	}
 	if !cancelled {
 		access.RequestedBy, access.Reason = req.Username, req.Reason
 		access.Consent = consentToProto(req.Consent)
 		access.ExpiresAt = timestamppb.New(req.ExpiresAt)
 		if settings != nil {
 			access.GrantWindowSeconds = int32(settings.GrantWindowSeconds) //nolint:gosec // bounded by UpdateSettings
-			access.Recorded = settings.Recording
+			access.Recorded = settings.Recording && !desktop
 		}
 	}
 	s.sender.SendRemoteShellAccess(req.NodeName, access)
@@ -852,15 +935,24 @@ func (s *RemoteShellService) endSessionsOf(requestID, reason, message string) {
 			relays = append(relays, r)
 		}
 	}
+	var screens []*DesktopRelay
+	for _, r := range s.desktops {
+		if r.session.RequestID == requestID {
+			screens = append(screens, r)
+		}
+	}
 	s.mu.Unlock()
 	for _, r := range relays {
+		r.End(reason, message)
+	}
+	for _, r := range screens {
 		r.End(reason, message)
 	}
 }
 
 func (s *RemoteShellService) auditRequest(ctx context.Context, req *models.RemoteShellRequest, ip, action string, extra map[string]string) {
 	session := &models.RemoteShellSession{
-		ID: "", NodeID: req.NodeID, NodeName: req.NodeName, UserID: req.UserID, Username: req.Username, Reason: req.Reason,
+		ID: "", Kind: req.Kind, NodeID: req.NodeID, NodeName: req.NodeName, UserID: req.UserID, Username: req.Username, Reason: req.Reason,
 	}
 	details := map[string]string{"request_id": req.ID}
 	for k, v := range extra {
@@ -895,7 +987,7 @@ func (s *RemoteShellService) Start(ctx context.Context, node *models.Node, actor
 		return nil, err
 	}
 	session := &models.RemoteShellSession{
-		ID: id, NodeID: node.ID, NodeName: node.Name, UserID: actor.UserID, Username: actor.Username,
+		ID: id, Kind: models.RemoteAccessShell, NodeID: node.ID, NodeName: node.Name, UserID: actor.UserID, Username: actor.Username,
 		Reason: reason, Consent: st.Consent, RequestID: requestID, Recorded: st.Recorded,
 	}
 	relay := &ShellRelay{
@@ -913,9 +1005,9 @@ func (s *RemoteShellService) Start(ctx context.Context, node *models.Node, actor
 	}
 
 	s.mu.Lock()
-	if len(s.relays) >= remoteShellMaxOpen {
+	if len(s.relays)+len(s.desktops) >= remoteShellMaxOpen {
 		s.mu.Unlock()
-		return nil, shellError("too_many_sessions", "too many remote shell sessions are open on this server")
+		return nil, shellError("too_many_sessions", "too many remote access sessions are open on this server")
 	}
 	for _, other := range s.relays {
 		if other.session.NodeID == node.ID {
@@ -1019,10 +1111,10 @@ func (s *RemoteShellService) AttachAgent(sessionID, nodeName string) (*ShellRela
 	return relay, nil
 }
 
-// History returns the latest sessions of a node. A non-empty onlyUserID
-// keeps that operator's sessions only.
-func (s *RemoteShellService) History(ctx context.Context, nodeID, onlyUserID string) ([]*models.RemoteShellSession, error) {
-	list, err := s.store.ListForNode(ctx, nodeID, onlyUserID, 50)
+// History returns the latest sessions of the given kind on a node. A
+// non-empty onlyUserID keeps that operator's sessions only.
+func (s *RemoteShellService) History(ctx context.Context, nodeID, onlyUserID, kind string) ([]*models.RemoteShellSession, error) {
+	list, err := s.store.ListForNode(ctx, nodeID, onlyUserID, kind, 50)
 	if err != nil {
 		return nil, err
 	}
@@ -1050,7 +1142,7 @@ func (s *RemoteShellService) CloseStale(ctx context.Context) {
 func (s *RemoteShellService) OpenSessions() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return len(s.relays)
+	return len(s.relays) + len(s.desktops)
 }
 
 func (s *RemoteShellService) endAll(reason, message string) {
@@ -1150,6 +1242,10 @@ func (s *RemoteShellService) auditEvent(ctx context.Context, r *ShellRelay, acti
 func (s *RemoteShellService) logAudit(ctx context.Context, session *models.RemoteShellSession, ip, action string, extra map[string]string) {
 	if s.audit == nil {
 		return
+	}
+	if session.Kind == models.RemoteAccessDesktop {
+		// The events of a desktop session carry its own prefix.
+		action = "remote_desktop." + strings.TrimPrefix(action, "remote_shell.")
 	}
 	details := map[string]string{
 		"node":   session.NodeName,

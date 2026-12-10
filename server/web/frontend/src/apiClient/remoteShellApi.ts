@@ -9,9 +9,20 @@ export type RemoteShellConsent = "silent" | "notify" | "approval" | "approval_pa
 
 export const STEP_UP_PURPOSE_REMOTE_SHELL = "remote_shell";
 
+/** The two kinds of remote access; requests and sessions carry one. */
+export type RemoteAccessKind = "shell" | "desktop";
+
+/** A short name for the kind of a request or session. */
+export const kindLabel = (kind?: RemoteAccessKind, control?: boolean): string =>
+  kind === "desktop" ? (control ? "Screen, with control" : "Screen") : "Terminal";
+
 /** An operator's request for access that a user of the node answers. */
 export interface RemoteShellRequest {
   id: string;
+  /** What is asked for: a terminal, or a view of the screen. */
+  kind?: RemoteAccessKind;
+  /** A screen request that also asks for the mouse and the keyboard. */
+  control?: boolean;
   node_id?: string;
   node_name: string;
   username: string;
@@ -47,6 +58,10 @@ export function requestUsable(r?: RemoteShellRequest | null): boolean {
 
 export interface RemoteShellSession {
   id: string;
+  /** A desktop session carries the name of the desktop in shell. */
+  kind?: RemoteAccessKind;
+  /** The user of the node gave the operator the mouse and the keyboard. */
+  control?: boolean;
   request_id?: string;
   node_id?: string;
   node_name: string;
@@ -76,6 +91,8 @@ export interface RemoteShellStatus {
   consent: RemoteShellConsent;
   max_session_seconds: number;
   idle_timeout_seconds: number;
+  /** Desktop: the caller may ask for the mouse and the keyboard of this node. */
+  control?: boolean;
   /** A request has to be approved first: by a user of the node, a second administrator, or both. */
   needs_approval?: boolean;
   /** A second administrator has to approve every request. */
@@ -306,7 +323,15 @@ const END_REASONS: Record<string, string> = {
   user_ended: "Ended by the user of the node",
   "refused:not_approved": "Refused: the node has no approval on record; its user is asked again",
   "refused:busy": "Refused: another session was open",
-  "refused:start_failed": "Refused: the shell could not be started",
+  "refused:start_failed": "Refused: the session could not be started on the node",
+  locked: "Ended: the screen of the node was locked",
+  desktop_ended: "Ended from the desktop of the node",
+  error: "Ended by an error on the node",
+  protocol_error: "Ended: the node sent something unexpected",
+  "refused:user_declined": "The user did not share the screen",
+  "refused:locked": "Refused: the screen of the node was locked",
+  "refused:not_wayland": "Refused: the desktop session does not run on Wayland",
+  "refused:unavailable": "Refused: the node cannot show a screen",
 };
 
 /** Words for a session's end reason. */

@@ -78,6 +78,8 @@ func factKind(sec *pb.NodeFactSection) string {
 		return models.FactNetwork
 	case *pb.NodeFactSection_RemoteShell:
 		return models.FactRemoteShell
+	case *pb.NodeFactSection_RemoteDesktop:
+		return models.FactRemoteDesktop
 	}
 	return ""
 }
@@ -85,7 +87,8 @@ func factKind(sec *pb.NodeFactSection) string {
 func knownFactKind(kind string) bool {
 	switch kind {
 	case models.FactSystem, models.FactHardware, models.FactMac, models.FactUpdates,
-		models.FactDiskEncryption, models.FactCrypto, models.FactNetwork, models.FactRemoteShell:
+		models.FactDiskEncryption, models.FactCrypto, models.FactNetwork, models.FactRemoteShell,
+		models.FactRemoteDesktop:
 		return true
 	}
 	return false
@@ -137,6 +140,8 @@ func (s *PolicyServer) storeFactSection(ctx context.Context, node *models.Node, 
 		data = sanitizeNetworkInventory(body.Network)
 	case *pb.NodeFactSection_RemoteShell:
 		data = remoteShellCapability(body.RemoteShell)
+	case *pb.NodeFactSection_RemoteDesktop:
+		data = remoteDesktopCapability(body.RemoteDesktop)
 	case *pb.NodeFactSection_Mac:
 		err = s.storeMacInventory(ctx, node, body.Mac)
 	case *pb.NodeFactSection_Updates:

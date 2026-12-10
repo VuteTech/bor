@@ -88,7 +88,7 @@ export const waitingText = (r: RemoteShellRequest, nodeOffline: boolean): string
 };
 
 /** What became of the last request, when it cannot be used. */
-const outcomeText = (r: RemoteShellRequest): string | null => {
+export const outcomeText = (r: RemoteShellRequest): string | null => {
   switch (r.state) {
     case "denied":
       if (r.admin_state === "denied") {
@@ -106,12 +106,12 @@ const outcomeText = (r: RemoteShellRequest): string | null => {
   }
 };
 
-const minutes = (seconds: number): string => {
+export const minutes = (seconds: number): string => {
   const m = Math.round(seconds / 60);
   return m === 1 ? "1 minute" : `${m} minutes`;
 };
 
-const duration = (s: RemoteShellSession): string => {
+export const duration = (s: RemoteShellSession): string => {
   if (!s.started_at) return "-";
   const end = s.ended_at ? new Date(s.ended_at).getTime() : Date.now();
   const secs = Math.max(0, Math.round((end - new Date(s.started_at).getTime()) / 1000));

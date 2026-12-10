@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ActionGroup,
   Button,
+  Divider,
   Flex,
   FlexItem,
   Form,
@@ -34,6 +35,7 @@ import {
   updateRemoteShellSettings,
 } from "../../apiClient/remoteShellApi";
 import { fetchNodeGroups, NodeGroup } from "../../apiClient/nodeGroupsApi";
+import { DesktopAssistanceSettings } from "./DesktopAssistanceSettings";
 
 const CONSENT_ORDER: RemoteShellConsent[] = ["approval", "approval_password", "notify", "silent"];
 const MAX_SESSION_MINUTES = 480;
@@ -402,6 +404,8 @@ export const RemoteAccessTab: React.FC = () => {
           </Button>
         </ActionGroup>
       </Form>
+      <Divider style={{ margin: "2rem 0 1.5rem" }} />
+      <DesktopAssistanceSettings />
     </>
   );
 };

@@ -48,6 +48,9 @@ var scopableResources = map[string]bool{
 	// remote_shell:connect opens a terminal on one node; the handler
 	// requires the permission for every group the node is in.
 	"remote_shell": true,
+	// remote_desktop:view asks to see the screen of one node, under the
+	// same rule.
+	"remote_desktop": true,
 }
 
 // scopableMu guards scopableResources against registrations by extension

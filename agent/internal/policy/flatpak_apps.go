@@ -11,7 +11,8 @@ import (
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 )
 
-// flatpakUserScopeMessage is reported for USER-scope entries until Phase 2.
+// flatpakUserScopeMessage is reported for USER-scope entries, which this
+// agent does not enforce.
 const flatpakUserScopeMessage = "user-scope enforcement not available in this agent version"
 
 // listFlatpakApps returns the installed apps of the selected installation.

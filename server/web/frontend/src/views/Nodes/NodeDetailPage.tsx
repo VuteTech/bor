@@ -63,12 +63,13 @@ import { ChangeGroupsModal } from "./ChangeGroupsModal";
 import { NodeCryptoSection } from "./NodeCryptoSection";
 import { NodeMacSection } from "./NodeMacSection";
 import { NodeShellSection } from "./NodeShellSection";
+import { NodeDesktopSection } from "./NodeDesktopSection";
 import { NodeNetworkSection } from "./NodeNetworkSection";
 import { NodeSystemdSection } from "./NodeSystemdSection";
 import { NodeUpdatesSection } from "./NodeUpdatesSection";
 import { NodeStatusLabel, lastSeenDisplay, macDisplay, osDisplay } from "./nodeDisplay";
 
-const TABS = ["overview", "security", "updates", "services", "network", "shell"] as const;
+const TABS = ["overview", "security", "updates", "services", "network", "shell", "desktop"] as const;
 type TabKey = (typeof TABS)[number];
 
 const MS_PER_DAY = 86_400_000;
@@ -499,6 +500,12 @@ export const NodeDetailPage: React.FC = () => {
           {hasPermission("remote_shell:connect") && (
             <Tab eventKey="shell" title={<TabTitleText>Shell</TabTitleText>}>
               <NodeShellSection nodeId={node.id} nodeName={node.name} />
+            </Tab>
+          )}
+
+          {hasPermission("remote_desktop:view") && (
+            <Tab eventKey="desktop" title={<TabTitleText>Desktop</TabTitleText>}>
+              <NodeDesktopSection nodeId={node.id} nodeName={node.name} />
             </Tab>
           )}
         </Tabs>

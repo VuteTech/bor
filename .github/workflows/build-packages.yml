@@ -275,7 +275,7 @@ jobs:
   # repodata + manifest.json) from all three architectures' bor-agent
   # packages and signs it when the release key is available. The tree ships
   # inside the bor-server packages and the container image at
-  # /usr/share/bor/agent-repo. docs/agent-package-downloads-plan.md.
+  # /usr/share/bor/agent-repo.
   assemble-agent-repo:
     name: Assemble Agent Repo
     runs-on: ubuntu-latest

@@ -44,6 +44,9 @@ var factCollectors = []factCollector{
 	{policyclient.FactRemoteShell, time.Hour, 5 * time.Second, func(context.Context) *pb.NodeFactSection {
 		return &pb.NodeFactSection{Body: &pb.NodeFactSection_RemoteShell{RemoteShell: remoteShellCapability()}}
 	}},
+	{policyclient.FactRemoteDesktop, time.Hour, 5 * time.Second, func(context.Context) *pb.NodeFactSection {
+		return &pb.NodeFactSection{Body: &pb.NodeFactSection_RemoteDesktop{RemoteDesktop: remoteDesktopCapability()}}
+	}},
 }
 
 var (

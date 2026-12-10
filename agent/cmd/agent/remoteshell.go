@@ -60,13 +60,18 @@ func initRemoteShell(ctx context.Context, client *policyclient.Client, cfg *conf
 		MaxDuration: maxDuration,
 		Start:       remoteshell.StartRootShell,
 	}
-	if mgr := logind.New(); cfg.RemoteShell.Enabled && mgr.Available() {
+	var (
+		desktop      *remoteshell.SystemDesktop
+		screenAsking *remoteshell.Consent
+	)
+	if mgr := logind.New(); (cfg.RemoteShell.Enabled || cfg.RemoteDesktop.Enabled) && mgr.Available() {
+		desktop = &remoteshell.SystemDesktop{Logind: mgr}
 		consent := remoteshell.NewConsent(remoteshell.ConsentOptions{
-			Desktop:    &remoteshell.SystemDesktop{Logind: mgr},
+			Desktop:    desktop,
 			Report:     reportRemoteShellDecision,
 			MinConsent: minConsent,
 		})
-		remoteShellConsent = consent
+		remoteShellConsent, screenAsking = consent, consent
 		opts.Approved = consent.Approved
 		opts.Session = consent.SessionStarted
 		go consent.Run(ctx)
@@ -74,6 +79,7 @@ func initRemoteShell(ctx context.Context, client *policyclient.Client, cfg *conf
 		go logind.WatchLockChanges(ctx, consent.Kick)
 	}
 	remoteShellRunner = remoteshell.NewRunner(opts)
+	initRemoteDesktop(cfg, desktop, screenAsking, minConsent, maxDuration)
 }
 
 func reportRemoteShellDecision(ctx context.Context, requestID string, decision pb.RemoteShellDecision, user string) (bool, error) {

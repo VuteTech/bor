@@ -22,7 +22,7 @@ import (
 )
 
 // ExportHandler serves policy export/import in the bor.dev/v1 envelope
-// format (docs/policy-export-import-plan.md).
+// format.
 type ExportHandler struct {
 	policySvc  *services.PolicyService
 	bindingSvc *services.PolicyBindingService

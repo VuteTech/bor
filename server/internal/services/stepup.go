@@ -30,6 +30,9 @@ const StepUpPurposeApproveReveal = "approve_reveal_request"
 // StepUpPurposeRemoteShell gates opening a terminal on a node.
 const StepUpPurposeRemoteShell = "remote_shell"
 
+// StepUpPurposeRemoteDesktop gates opening a desktop session on a node.
+const StepUpPurposeRemoteDesktop = "remote_desktop"
+
 // stepUpAudience marks step-up tokens so they can never pass as session JWTs.
 const stepUpAudience = "bor-step-up"
 

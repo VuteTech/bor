@@ -56,6 +56,9 @@ type DesktopSession struct {
 	// Active and unlocked: its user can see and answer a notice now.
 	Active bool
 	Locked bool
+	// Wayland tells that the session runs on Wayland; only such a
+	// session can show its screen.
+	Wayland bool
 }
 
 // Notice is what a Prompter shows.
@@ -161,6 +164,14 @@ type accessRequest struct {
 	until    time.Time
 	// recorded: the server keeps the terminal output of the sessions.
 	recorded bool
+	// screen: the operator asks to see the screen, not for a terminal.
+	screen bool
+	// control: the operator also asks to drive the pointer and the
+	// keyboard. controlling: the session that runs was given them.
+	control     bool
+	controlling bool
+	// approvedIn is the desktop session whose user allowed the request.
+	approvedIn DesktopSession
 	// sessionOnly marks the stand-in of a notify-mode session.
 	sessionOnly bool
 	// endSession ends the terminal session that runs under the request;
@@ -260,12 +271,14 @@ func (c *Consent) Handle(access *pb.RemoteShellAccess) {
 	req.password = consent >= pb.RemoteShellConsent_REMOTE_SHELL_CONSENT_APPROVAL_PASSWORD
 	req.window = window
 	req.recorded = access.GetRecorded()
+	req.screen = access.GetKind() == pb.RemoteAccessKind_REMOTE_ACCESS_KIND_DESKTOP
+	req.control = req.screen && access.GetControl()
 	if ts := access.GetExpiresAt(); ts != nil {
 		req.expires = ts.AsTime()
 	}
 	c.requests[id] = req
 	c.mu.Unlock()
-	log.Printf("remote shell: %q asks for access (reason: %q, consent: %s); waiting for a user to answer", req.who, req.reason, consentName(consent))
+	log.Printf("remote shell: %q asks for %s (reason: %q, consent: %s); waiting for a user to answer", req.who, req.what(), req.reason, consentName(consent))
 	c.Kick()
 }
 
@@ -277,13 +290,112 @@ func newAccessRequest(id, who, reason string) *accessRequest {
 	}
 }
 
-// Approved reports whether a user allowed the request and the approval
-// still holds.
+// what names the access a request is for, for the log.
+func (r *accessRequest) what() string {
+	if r.control {
+		return "a view and control of the screen"
+	}
+	if r.screen {
+		return "a view of the screen"
+	}
+	return "a terminal"
+}
+
+// Approved reports whether a user allowed the request for a terminal
+// and the approval still holds. An approval to show the screen opens no
+// terminal.
 func (c *Consent) Approved(requestID string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	req := c.requests[requestID]
-	return req != nil && req.approved && c.opts.Now().Before(req.until)
+	return req != nil && !req.screen && req.approved && c.opts.Now().Before(req.until)
+}
+
+// ApprovedScreen reports whether a user allowed the request to see the
+// screen and the approval still holds, and returns the desktop session
+// of that user: the screen that was offered is theirs.
+func (c *Consent) ApprovedScreen(requestID string) (DesktopSession, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	req := c.requests[requestID]
+	if req == nil || !req.screen || !req.approved || !c.opts.Now().Before(req.until) {
+		return DesktopSession{}, false
+	}
+	return req.approvedIn, true
+}
+
+// ScreenControl reports whether the request the user allowed asked for
+// control of the pointer and the keyboard. A request to view never
+// turns into one to control.
+func (c *Consent) ScreenControl(requestID string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	req := c.requests[requestID]
+	return req != nil && req.screen && req.control && req.approved && c.opts.Now().Before(req.until)
+}
+
+// HideNotice takes the notice of a request off the screens while the
+// desktop asks its own question, whose buttons the notice could cover.
+// The returned function puts it back, unless the request is gone.
+func (c *Consent) HideNotice(requestID string) (show func()) {
+	c.mu.Lock()
+	req := c.requests[requestID]
+	var prompts []Prompter
+	if req != nil {
+		for _, sp := range req.prompts {
+			prompts = append(prompts, sp.prompt)
+		}
+	}
+	c.mu.Unlock()
+	for _, p := range prompts {
+		p.Hide()
+	}
+	return func() {
+		c.mu.Lock()
+		current := req != nil && c.requests[requestID] == req
+		c.mu.Unlock()
+		if current {
+			c.refresh(req)
+		}
+	}
+}
+
+// ScreenSessionStarted is SessionStarted for a desktop session; control
+// tells whether the operator was given the pointer and the keyboard, so
+// that the notice says what happens.
+func (c *Consent) ScreenSessionStarted(start *pb.RemoteShellStart, consent pb.RemoteShellConsent, control bool, end func(reason string)) (ended func()) {
+	c.mu.Lock()
+	req := c.requests[start.GetRequestId()]
+	if req != nil {
+		req.controlling = control
+	}
+	c.mu.Unlock()
+	done := c.SessionStarted(start, consent, end)
+	return func() {
+		c.mu.Lock()
+		if req != nil {
+			req.controlling = false
+		}
+		c.mu.Unlock()
+		done()
+	}
+}
+
+// Decline closes a request as denied by user: they allowed the request
+// and then refused the desktop's own question.
+func (c *Consent) Decline(requestID, user string) {
+	c.mu.Lock()
+	req := c.requests[requestID]
+	if req == nil {
+		c.mu.Unlock()
+		return
+	}
+	delete(c.requests, requestID)
+	c.outbox = append(c.outbox, report{requestID, pb.RemoteShellDecision_REMOTE_SHELL_DECISION_DENIED, user})
+	c.mu.Unlock()
+	log.Printf("remote shell: %s did not share the screen with %q", user, req.who)
+	c.closePrompts(req)
+	c.flush()
 }
 
 // SessionStarted tells the users that a terminal session runs and gives
@@ -304,6 +416,9 @@ func (c *Consent) SessionStarted(start *pb.RemoteShellStart, consent pb.RemoteSh
 	}
 	req.recorded = start.GetRecorded()
 	req.endSession = end
+	// A session that starts is news: a user who closed the notice of the
+	// request or of the approval is told all the same.
+	req.dismissed = map[string]time.Time{}
 	c.mu.Unlock()
 	// Screens that show the request already switch to the session
 	// notice; the others get it now.
@@ -355,6 +470,9 @@ func (c *Consent) notice(req *accessRequest) *Notice {
 	if req.recorded {
 		recorded = " What the terminal shows is recorded."
 	}
+	if req.screen {
+		return screenNotice(req, who, reason)
+	}
 	switch {
 	case req.endSession != nil:
 		n := &Notice{
@@ -378,6 +496,46 @@ func (c *Consent) notice(req *accessRequest) *Notice {
 		Summary: "Remote support request",
 		Body: fmt.Sprintf("Administrator %s asks to open a terminal on this computer.%s If you allow it, they may connect for the next %s.%s",
 			who, reason, spell(req.window), recorded),
+		Actions:  []string{actionAllow, "Allow", actionDeny, "Deny"},
+		Critical: true,
+	}
+	if req.password {
+		n.Actions = []string{actionReview, "Review", actionDeny, "Deny"}
+	}
+	return n
+}
+
+// screenNotice is the notice of a request to see the screen.
+func screenNotice(req *accessRequest, who, reason string) *Notice {
+	verb, doing, closing := "view", "viewing", " They cannot control the computer."
+	choice := "the desktop asks you which screen to share"
+	if req.control {
+		verb, closing = "view and control", ""
+		choice = "the desktop asks you which screen to share and whether they may control it"
+	}
+	if req.controlling {
+		doing = "viewing and controlling"
+	}
+	switch {
+	case req.endSession != nil:
+		return &Notice{
+			Summary:  "Remote support session in progress",
+			Body:     fmt.Sprintf("Administrator %s is %s the screen of this computer.%s", who, doing, reason),
+			Actions:  []string{actionEnd, "End session", actionWithdraw, "Withdraw approval"},
+			Critical: true,
+		}
+	case req.approved:
+		return &Notice{
+			Summary: "Remote support approved",
+			Body: fmt.Sprintf("Administrator %s may %s the screen of this computer until %s. When they connect, %s.",
+				who, verb, req.until.Local().Format("15:04"), choice),
+			Actions: []string{actionWithdraw, "Withdraw approval"},
+		}
+	}
+	n := &Notice{
+		Summary: "Remote support request",
+		Body: fmt.Sprintf("Administrator %s asks to %s the screen of this computer.%s If you allow it, they may connect for the next %s, and %s.%s",
+			who, verb, reason, spell(req.window), choice, closing),
 		Actions:  []string{actionAllow, "Allow", actionDeny, "Deny"},
 		Critical: true,
 	}
@@ -541,6 +699,7 @@ func (c *Consent) onAction(req *accessRequest, s *DesktopSession, prompt Prompte
 		c.dropPrompt(req, s.ID, prompt, true)
 		prompt.Release()
 	case key == actionAllow && pending && !req.password:
+		req.approvedIn = *s
 		c.approveLocked(req, s.User)
 		c.mu.Unlock()
 		c.refresh(req)
@@ -582,7 +741,7 @@ func (c *Consent) approveLocked(req *accessRequest, user string) {
 	req.approved = true
 	req.until = c.opts.Now().Add(req.window)
 	c.outbox = append(c.outbox, report{req.id, pb.RemoteShellDecision_REMOTE_SHELL_DECISION_ALLOWED, user})
-	log.Printf("remote shell: %s allowed the request of %q until %s", user, req.who, req.until.Local().Format("15:04"))
+	log.Printf("remote shell: %s allowed the request of %q for %s until %s", user, req.who, req.what(), req.until.Local().Format("15:04"))
 }
 
 // authenticate raises the desktop's authentication dialog for the user
@@ -591,6 +750,12 @@ func (c *Consent) authenticate(ctx context.Context, req *accessRequest, s *Deskt
 	actx, cancel := context.WithTimeout(ctx, c.opts.AuthTimeout)
 	defer cancel()
 	message := fmt.Sprintf("Administrator %s asks to open a terminal on this computer.", req.who)
+	if req.screen {
+		message = fmt.Sprintf("Administrator %s asks to view the screen of this computer.", req.who)
+		if req.control {
+			message = fmt.Sprintf("Administrator %s asks to view and control the screen of this computer.", req.who)
+		}
+	}
 	if req.reason != "" {
 		message += " Reason: " + sentence(req.reason)
 	}
@@ -618,6 +783,7 @@ func (c *Consent) authenticate(ctx context.Context, req *accessRequest, s *Deskt
 		prompt.Close()
 		c.Kick()
 	case ok:
+		req.approvedIn = *s
 		c.approveLocked(req, s.User)
 		c.mu.Unlock()
 		c.refresh(req)

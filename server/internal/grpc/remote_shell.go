@@ -24,11 +24,12 @@ const maxRemoteShellOutput = 64 * 1024
 // node (services.RemoteShellService implements it).
 type remoteShellRelays interface {
 	AttachAgent(sessionID, nodeName string) (*services.ShellRelay, error)
+	AttachDesktopAgent(sessionID, nodeName string) (*services.DesktopRelay, error)
 	Decision(ctx context.Context, nodeID, requestID string, decision pb.RemoteShellDecision, user string) (bool, error)
 	NodeConnected(ctx context.Context, node *models.Node)
 }
 
-// WithRemoteShell enables the RemoteShell stream.
+// WithRemoteShell enables the RemoteShell and RemoteDesktop streams.
 func (s *PolicyServer) WithRemoteShell(relays remoteShellRelays) *PolicyServer {
 	s.remoteShell = relays
 	return s

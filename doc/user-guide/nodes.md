@@ -89,6 +89,7 @@ carries the node and the open tab, so it can be bookmarked or shared.
 | **Services** | Services & timers |
 | **Network** | NetworkManager state, active connections and devices |
 | **Shell** | A terminal as root on the node (holders of `remote_shell:connect`) |
+| **Desktop** | The screen of the user who is logged in, after they allowed it, to look at or, with a second permission, to control (holders of `remote_desktop:view`). See [Desktop assistance](desktop-assistance.md). |
 
 ### Overview
 

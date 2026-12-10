@@ -5,7 +5,7 @@
 /**
  * Flatpak API client — server-side repository settings, the indexed
  * application catalog used by the policy editor, and the `.flatpakrepo`
- * probe. See docs/flatpak-policy-plan.md §6.3 for the contract.
+ * probe.
  */
 
 import { authHeaders } from "./authApi";

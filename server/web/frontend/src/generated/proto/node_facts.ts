@@ -9,6 +9,7 @@ import type { CryptoInventory, HardwareInfo } from "./crypto_inventory";
 import type { ReportDiskEncryptionStateRequest } from "./disk_encryption";
 import type { ReportMacInventoryRequest } from "./mac";
 import type { NetworkInventory } from "./network";
+import type { RemoteDesktopCapability } from "./remote_desktop";
 import type { RemoteShellCapability } from "./remote_shell";
 import type { UpdatesInventory } from "./updates";
 
@@ -58,6 +59,7 @@ export interface NodeFactSection {
   crypto?: CryptoInventory | undefined;
   network?: NetworkInventory | undefined;
   remote_shell?: RemoteShellCapability | undefined;
+  remote_desktop?: RemoteDesktopCapability | undefined;
 }
 
 export interface ReportNodeFactsRequest {

@@ -1,0 +1,193 @@
+syntax = "proto3";
+
+package bor.policy.v1;
+
+option go_package = "github.com/VuteTech/Bor/server/pkg/grpc/policy;policy";
+
+import "remote_shell.proto";
+
+// RemoteDesktopStart is the server-to-agent command carried by a
+// PolicyUpdate of type REMOTE_DESKTOP_START: show the screen of the
+// logged-in user to an operator. The agent answers by opening the
+// RemoteDesktop stream on a connection of its own and naming session_id
+// in its first frame. The same message is the first thing the agent
+// hands to the helper it starts in the user's session.
+message RemoteDesktopStart {
+  // Server-generated, random, single use.
+  string session_id = 1;
+  // The operator's name and stated reason, for the notice on the node and
+  // the agent's log.
+  string requested_by = 2;
+  string reason = 3;
+  // What the server asks for; the node may tighten it. A desktop session
+  // always asks the user.
+  RemoteShellConsent consent = 4;
+  // Upper bound for the session the agent enforces itself; 0 means the
+  // agent's default.
+  int32 max_duration_seconds = 5;
+  // The access request the session runs under. The agent starts the
+  // session only if it saw the user allow this request.
+  string request_id = 6;
+  // Picture limits; 0 means the agent's default.
+  uint32 max_fps = 7;
+  uint32 quality = 8;
+  // Screens with a longer side are scaled down by a whole factor.
+  uint32 max_side = 9;
+  // The operator asked to control the pointer and the keyboard as well.
+  // The agent grants it only under a request that asked for it, and the
+  // desktop's dialog lets the user decide.
+  bool control = 10;
+}
+
+// RemoteDesktopCapability is what a node reports about desktop
+// assistance (node facts kind "remote_desktop").
+message RemoteDesktopCapability {
+  // False when the node's configuration switches the feature off.
+  bool enabled = 1;
+  // Whether the node has what a session needs. Whether somebody is
+  // logged in to a suitable desktop is found out when a session starts.
+  bool available = 2;
+  // Why it is not available, as a machine-readable word: "no_pipewire",
+  // "no_login_service".
+  string reason = 3;
+  // False when the node's configuration allows viewing only.
+  bool control = 4;
+}
+
+// RemoteDesktopAgentFrame is one message from the agent on the
+// RemoteDesktop stream. The first frame is hello; then either refused,
+// or started followed by picture frames and a final exit.
+message RemoteDesktopAgentFrame {
+  oneof frame {
+    RemoteDesktopHello hello = 1;
+    RemoteDesktopRefused refused = 2;
+    RemoteDesktopStarted started = 3;
+    RemoteDesktopFrame picture = 4;
+    RemoteDesktopExit exit = 5;
+  }
+}
+
+message RemoteDesktopHello {
+  string session_id = 1;
+}
+
+// RemoteDesktopRefused ends a session before a screen was shown.
+message RemoteDesktopRefused {
+  // Machine-readable cause: "disabled_on_node", "not_approved", "busy",
+  // "unavailable", "not_wayland", "locked", "user_declined",
+  // "start_failed".
+  string code = 1;
+  string message = 2;
+}
+
+message RemoteDesktopStarted {
+  // Size of the picture in pixels, after scaling.
+  uint32 width = 1;
+  uint32 height = 2;
+  // The consent that was applied after the node's own minimum.
+  RemoteShellConsent consent = 3;
+  // The desktop that is shown, for example "KDE".
+  string desktop = 4;
+  // The user let the operator control the pointer and the keyboard.
+  // False in a session that asked for control means they allowed
+  // viewing only.
+  bool control = 5;
+}
+
+// RemoteDesktopFrame brings the picture at the receiver up to date: the
+// rectangles that changed since the last frame the server acknowledged.
+// A frame is at most 1 MiB; a larger update comes as several frames, of
+// which only the last has complete set.
+message RemoteDesktopFrame {
+  // Counts up from 1. The agent sends the next update after the server
+  // acknowledged a frame, so a slow receiver gets fewer frames, not
+  // older ones.
+  uint64 sequence = 1;
+  // Size of the whole picture. A change means the screen was resized;
+  // the rectangles of that frame cover all of it.
+  uint32 width = 2;
+  uint32 height = 3;
+  repeated RemoteDesktopRect rects = 4;
+  // The picture is consistent after this frame.
+  bool complete = 5;
+}
+
+message RemoteDesktopRect {
+  uint32 x = 1;
+  uint32 y = 2;
+  uint32 width = 3;
+  uint32 height = 4;
+  // A JPEG image of exactly width x height pixels.
+  bytes jpeg = 5;
+}
+
+message RemoteDesktopExit {
+  // Machine-readable cause: "closed", "user_ended", "locked",
+  // "max_duration", "desktop_ended", "agent_stopping", "error".
+  string reason = 1;
+  string message = 2;
+}
+
+// RemoteDesktopServerFrame is one message from the server on the
+// RemoteDesktop stream.
+message RemoteDesktopServerFrame {
+  oneof frame {
+    RemoteDesktopAck ack = 1;
+    RemoteDesktopClose close = 2;
+    RemoteDesktopInput input = 3;
+  }
+}
+
+// RemoteDesktopInput is one pointer or keyboard event of the operator.
+// It is honoured only in a session whose user granted control; the
+// server, the agent and the helper each check that.
+message RemoteDesktopInput {
+  oneof event {
+    RemoteDesktopPointer pointer = 1;
+    RemoteDesktopButton button = 2;
+    RemoteDesktopScroll scroll = 3;
+    RemoteDesktopKey key = 4;
+  }
+}
+
+// RemoteDesktopPointer moves the pointer to a position of the picture.
+message RemoteDesktopPointer {
+  uint32 x = 1;
+  uint32 y = 2;
+}
+
+message RemoteDesktopButton {
+  // A Linux input button code: 0x110 left, 0x111 right, 0x112 middle,
+  // 0x113 back, 0x114 forward.
+  uint32 button = 1;
+  bool down = 2;
+}
+
+// RemoteDesktopScroll turns the wheel by whole steps; positive is down
+// and right.
+message RemoteDesktopScroll {
+  sint32 dx = 1;
+  sint32 dy = 2;
+}
+
+// RemoteDesktopKey presses or releases a key. Text is sent as a key
+// symbol, so that it types what the operator meant whatever the
+// keyboard layout of the node; modifiers and other keys without a
+// character are sent as the Linux key code of their position.
+message RemoteDesktopKey {
+  oneof key {
+    uint32 keycode = 1;
+    uint32 keysym = 2;
+  }
+  bool down = 3;
+}
+
+// RemoteDesktopAck tells the agent that the receiver has drawn every
+// frame up to sequence.
+message RemoteDesktopAck {
+  uint64 sequence = 1;
+}
+
+message RemoteDesktopClose {
+  string reason = 1;
+}

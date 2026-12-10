@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Bor remote assistance
+Comment=Shows this screen to an administrator after you allowed it
+Exec=/usr/bin/bor-agent
+Icon=preferences-desktop-remote-desktop
+NoDisplay=true

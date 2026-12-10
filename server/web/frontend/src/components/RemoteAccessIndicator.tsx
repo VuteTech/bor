@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Vute Tech LTD
 // Copyright (C) 2026 Bor contributors
 
-// The Remote access menu of the masthead: the operator's own remote
-// shell requests. A request can be answered hours after it was filed, so
+// The Remote access menu of the masthead: the operator's own requests
+// for a terminal or for a view of the screen. A request can be answered hours after it was filed, so
 // the answer is announced here, wherever the operator is in the console,
 // and is waiting here after the next sign-in.
 
@@ -13,7 +13,7 @@ import { Dropdown, DropdownGroup, DropdownItem, DropdownList, MenuToggle, MenuTo
 import TerminalIcon from "@patternfly/react-icons/dist/esm/icons/terminal-icon";
 
 import { useToast } from "./ToastHost";
-import { fetchMyRemoteShellRequests, RemoteShellRequest, requestUsable } from "../apiClient/remoteShellApi";
+import { fetchMyRemoteShellRequests, kindLabel, RemoteShellRequest, requestUsable } from "../apiClient/remoteShellApi";
 
 const POLL_MS = 30000;
 
@@ -123,10 +123,10 @@ export const RemoteAccessIndicator: React.FC = () => {
       description={requestSummary(r)}
       onClick={() => {
         setIsOpen(false);
-        if (r.node_id) navigate(`/nodes/${encodeURIComponent(r.node_id)}?tab=shell`);
+        if (r.node_id) navigate(`/nodes/${encodeURIComponent(r.node_id)}?tab=${r.kind === "desktop" ? "desktop" : "shell"}`);
       }}
     >
-      {r.node_name}
+      {r.node_name} - {kindLabel(r.kind, r.control)}
     </DropdownItem>
   );
 

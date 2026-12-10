@@ -20,6 +20,7 @@ import type { NetworkPolicy } from "./network";
 import type { PackagePolicy } from "./package";
 import type { PolkitPolicy } from "./polkit";
 import type { PortalsPolicy } from "./portals";
+import type { RemoteDesktopStart } from "./remote_desktop";
 import type { RemoteShellAccess, RemoteShellStart } from "./remote_shell";
 import type { SelinuxPolicy } from "./selinux";
 import type { SessionAccessPolicy } from "./session_access";
@@ -178,7 +179,11 @@ export interface PolicyUpdate {
     | RemoteShellStart
     | undefined;
   /** The command of a REMOTE_SHELL_ACCESS update; unset otherwise. */
-  remote_shell_access: RemoteShellAccess | undefined;
+  remote_shell_access:
+    | RemoteShellAccess
+    | undefined;
+  /** The command of a REMOTE_DESKTOP_START update; unset otherwise. */
+  remote_desktop_start: RemoteDesktopStart | undefined;
 }
 
 /** Update type */
@@ -233,6 +238,13 @@ export enum PolicyUpdate_UpdateType {
    * answers with ReportRemoteShellDecision.
    */
   REMOTE_SHELL_ACCESS = 11,
+  /**
+   * REMOTE_DESKTOP_START - REMOTE_DESKTOP_START is a server-to-agent command asking the agent
+   * to show the screen of the logged-in user; the command is in
+   * remote_desktop_start and the agent answers by opening the
+   * RemoteDesktop stream.
+   */
+  REMOTE_DESKTOP_START = 12,
   UNRECOGNIZED = -1,
 }
 

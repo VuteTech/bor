@@ -3,7 +3,7 @@
 // Copyright (C) 2026 Bor contributors
 
 // Package export implements policy export/import in the bor.dev/v1 YAML
-// envelope format (docs/policy-export-import-plan.md). YAML and JSON are two
+// envelope format. YAML and JSON are two
 // syntaxes for the same protobuf schema (proto/export/export.proto); this
 // file is the YAML<->JSON bridge with the import-boundary hardening rules:
 // no aliases/anchors, bounded depth, bounded document count and size.

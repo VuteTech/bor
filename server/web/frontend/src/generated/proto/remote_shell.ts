@@ -30,6 +30,13 @@ export enum RemoteShellConsent {
   UNRECOGNIZED = -1,
 }
 
+/** RemoteAccessKind tells the two kinds of remote access apart. */
+export enum RemoteAccessKind {
+  REMOTE_ACCESS_KIND_SHELL = 0,
+  REMOTE_ACCESS_KIND_DESKTOP = 1,
+  UNRECOGNIZED = -1,
+}
+
 /** RemoteShellDecision is what an agent reports about an access request. */
 export enum RemoteShellDecision {
   REMOTE_SHELL_DECISION_UNSPECIFIED = 0,
@@ -122,6 +129,13 @@ export interface RemoteShellAccess {
    * shown to the user says so.
    */
   recorded: boolean;
+  /** What the operator asks for: a terminal, or to see the screen. */
+  kind: RemoteAccessKind;
+  /**
+   * A desktop request that also asks for control of the pointer and the
+   * keyboard.
+   */
+  control: boolean;
 }
 
 export interface ReportRemoteShellDecisionRequest {

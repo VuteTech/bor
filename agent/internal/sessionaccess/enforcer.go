@@ -8,7 +8,7 @@
 // that is unlocked outside its allowed hours (the watchdog). The
 // unlock-prevention guarantee (Layer 2, pam_time) is separate; on GNOME the
 // watchdog here is the primary unlock enforcement because GDM ignores the
-// PAM account phase on unlock (see docs/session-access-plan.md §11).
+// PAM account phase on unlock.
 package sessionaccess
 
 import (

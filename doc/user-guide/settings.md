@@ -17,7 +17,7 @@ you can bookmark it.
 | **Roles** | `role:view` | Built-in and custom roles |
 | **User Groups** | `user_group:view` | Groups of users for role assignment |
 | **Agent Notifications** | `settings:manage` | Desktop notifications shown on nodes after policy changes |
-| **Remote Access** | `settings:manage` | The remote shell of the node page: on or off, what the user of the node sees, session limits |
+| **Remote Access** | `settings:manage` | The remote shell and desktop assistance of the node page: on or off, what the user of the node sees, session limits |
 | **MFA Policy** | `settings:manage` | Whether multi-factor authentication is mandatory |
 | **Flatpak Repositories** | `flatpak_repo:view` | Repository catalog for the Flatpak policy editor |
 | **Tang Servers** | `tang_server:view` | Tang servers for network-bound disk unlocking |
@@ -95,6 +95,21 @@ longest session in its
 `remote_shell.enabled` is `false` in the
 [server configuration](../configuration/server.md#remote_shell), the tab
 shows the settings but they cannot be changed.
+
+The second block of the tab holds the settings of
+[desktop assistance](desktop-assistance.md), which are saved on their
+own:
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| **Desktop assistance** | off | Whether holders of `remote_desktop:view` can ask to see the screen of a node. The user of the node is always asked. Switching it off ends the sessions that are open. |
+| **Control** | on | Whether holders of `remote_desktop:control` can ask for the mouse and the keyboard. The user of the node decides in the dialog of their desktop. Switching it off ends the sessions that have control. |
+| **Longest session** | 60 minutes | A session ends after this time. 1 minute to 8 hours. |
+| **Picture updates per second, at most** | 15 | 1 to 30. Fewer updates need less bandwidth. |
+| **Picture quality** | 70 | JPEG quality of a changing picture, 30 to 90. What stands still is sent again sharper. |
+
+How long a request waits, how long an approval can be used and the
+second administrator are taken from the remote shell settings above.
 
 ## MFA Policy
 

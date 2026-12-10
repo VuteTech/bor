@@ -48,6 +48,7 @@ const (
 	PolicyService_RelayScep_FullMethodName                     = "/bor.policy.v1.PolicyService/RelayScep"
 	PolicyService_RemoteShell_FullMethodName                   = "/bor.policy.v1.PolicyService/RemoteShell"
 	PolicyService_ReportRemoteShellDecision_FullMethodName     = "/bor.policy.v1.PolicyService/ReportRemoteShellDecision"
+	PolicyService_RemoteDesktop_FullMethodName                 = "/bor.policy.v1.PolicyService/RemoteDesktop"
 )
 
 // PolicyServiceClient is the client API for PolicyService service.
@@ -147,6 +148,11 @@ type PolicyServiceClient interface {
 	// ReportRemoteShellDecision reports what the user of a node answered
 	// to a REMOTE_SHELL_ACCESS request, or why nobody could be asked yet.
 	ReportRemoteShellDecision(ctx context.Context, in *ReportRemoteShellDecisionRequest, opts ...grpc.CallOption) (*ReportRemoteShellDecisionResponse, error)
+	// RemoteDesktop carries one desktop assistance session that an
+	// operator opened from the node page. The agent opens the stream after
+	// a REMOTE_DESKTOP_START command, on a connection of its own, and
+	// names the session in its first frame.
+	RemoteDesktop(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[RemoteDesktopAgentFrame, RemoteDesktopServerFrame], error)
 }
 
 type policyServiceClient struct {
@@ -462,6 +468,19 @@ func (c *policyServiceClient) ReportRemoteShellDecision(ctx context.Context, in 
 	return out, nil
 }
 
+func (c *policyServiceClient) RemoteDesktop(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[RemoteDesktopAgentFrame, RemoteDesktopServerFrame], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &PolicyService_ServiceDesc.Streams[2], PolicyService_RemoteDesktop_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[RemoteDesktopAgentFrame, RemoteDesktopServerFrame]{ClientStream: stream}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type PolicyService_RemoteDesktopClient = grpc.BidiStreamingClient[RemoteDesktopAgentFrame, RemoteDesktopServerFrame]
+
 // PolicyServiceServer is the server API for PolicyService service.
 // All implementations must embed UnimplementedPolicyServiceServer
 // for forward compatibility.
@@ -559,6 +578,11 @@ type PolicyServiceServer interface {
 	// ReportRemoteShellDecision reports what the user of a node answered
 	// to a REMOTE_SHELL_ACCESS request, or why nobody could be asked yet.
 	ReportRemoteShellDecision(context.Context, *ReportRemoteShellDecisionRequest) (*ReportRemoteShellDecisionResponse, error)
+	// RemoteDesktop carries one desktop assistance session that an
+	// operator opened from the node page. The agent opens the stream after
+	// a REMOTE_DESKTOP_START command, on a connection of its own, and
+	// names the session in its first frame.
+	RemoteDesktop(grpc.BidiStreamingServer[RemoteDesktopAgentFrame, RemoteDesktopServerFrame]) error
 	mustEmbedUnimplementedPolicyServiceServer()
 }
 
@@ -655,6 +679,9 @@ func (UnimplementedPolicyServiceServer) RemoteShell(grpc.BidiStreamingServer[Rem
 }
 func (UnimplementedPolicyServiceServer) ReportRemoteShellDecision(context.Context, *ReportRemoteShellDecisionRequest) (*ReportRemoteShellDecisionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ReportRemoteShellDecision not implemented")
+}
+func (UnimplementedPolicyServiceServer) RemoteDesktop(grpc.BidiStreamingServer[RemoteDesktopAgentFrame, RemoteDesktopServerFrame]) error {
+	return status.Errorf(codes.Unimplemented, "method RemoteDesktop not implemented")
 }
 func (UnimplementedPolicyServiceServer) mustEmbedUnimplementedPolicyServiceServer() {}
 func (UnimplementedPolicyServiceServer) testEmbeddedByValue()                       {}
@@ -1181,6 +1208,13 @@ func _PolicyService_ReportRemoteShellDecision_Handler(srv interface{}, ctx conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PolicyService_RemoteDesktop_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(PolicyServiceServer).RemoteDesktop(&grpc.GenericServerStream[RemoteDesktopAgentFrame, RemoteDesktopServerFrame]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type PolicyService_RemoteDesktopServer = grpc.BidiStreamingServer[RemoteDesktopAgentFrame, RemoteDesktopServerFrame]
+
 // PolicyService_ServiceDesc is the grpc.ServiceDesc for PolicyService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1306,6 +1340,12 @@ var PolicyService_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "RemoteShell",
 			Handler:       _PolicyService_RemoteShell_Handler,
+			ServerStreams: true,
+			ClientStreams: true,
+		},
+		{
+			StreamName:    "RemoteDesktop",
+			Handler:       _PolicyService_RemoteDesktop_Handler,
 			ServerStreams: true,
 			ClientStreams: true,
 		},

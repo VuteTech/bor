@@ -399,9 +399,9 @@ type FlatpakAppEntry struct {
 	Optional bool `protobuf:"varint,6,opt,name=optional,proto3" json:"optional,omitempty"`
 	// With ABSENT: also delete the app's data directory (--delete-data).
 	DeleteData bool `protobuf:"varint,7,opt,name=delete_data,json=deleteData,proto3" json:"delete_data,omitempty"`
-	// Phase 2: mask the app from updates (flatpak mask). Not yet enforced.
+	// Mask the app from updates (flatpak mask). Not yet enforced.
 	MaskUpdates bool `protobuf:"varint,8,opt,name=mask_updates,json=maskUpdates,proto3" json:"mask_updates,omitempty"`
-	// Phase 2: pin to an OSTree commit (flatpak update --commit). Not yet enforced.
+	// Pin to an OSTree commit (flatpak update --commit). Not yet enforced.
 	Commit string `protobuf:"bytes,9,opt,name=commit,proto3" json:"commit,omitempty"`
 	// Display name cached from the catalog for the UI. Ignored by the agent.
 	DisplayName   string `protobuf:"bytes,10,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`

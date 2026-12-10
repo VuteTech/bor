@@ -3,7 +3,7 @@
 // Copyright (C) 2026 Bor contributors
 
 // Policy export/import envelope (YAML/JSON wire format).
-// See docs/policy-export-import-plan.md. One Resource per YAML document;
+// One Resource per YAML document;
 // on the wire the active PolicySpec/BindingSpec submessage is presented
 // under the key "spec" (rewritten by the export package based on kind).
 syntax = "proto3";

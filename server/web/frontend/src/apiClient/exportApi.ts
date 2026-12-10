@@ -2,8 +2,7 @@
 // Copyright (C) 2026 Vute Tech LTD
 // Copyright (C) 2026 Bor contributors
 
-// Policy export/import in the bor.dev/v1 YAML envelope
-// (docs/policy-export-import-plan.md).
+// Policy export/import in the bor.dev/v1 YAML envelope.
 
 import { authHeaders } from "./authApi";
 import type { BindingConflict } from "./bindingsApi";

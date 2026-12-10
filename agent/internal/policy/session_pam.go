@@ -24,7 +24,8 @@ import (
 // pam_time only affects services that (a) include the account stack pam_time
 // was added to and (b) match the rule's services field, so cron/sudo/etc. are
 // never gated. Unlock is deliberately not blockable this way on GNOME/KDE
-// (see docs/session-access-plan.md §11–§12) — the Layer-1 watchdog handles it;
+// because their screen lockers ignore the PAM account phase; the Layer-1
+// watchdog handles it;
 // these rules block fresh logins, VT logins and (optionally) sshd.
 
 const (

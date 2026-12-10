@@ -10,6 +10,19 @@ import "time"
 // shell capability.
 const FactRemoteShell = "remote_shell"
 
+// FactRemoteDesktop is the node facts kind that carries a node's
+// desktop assistance capability.
+const FactRemoteDesktop = "remote_desktop"
+
+// Kinds of remote access. Requests and sessions of both kinds share
+// their tables, their life cycle and their approvals.
+const (
+	// RemoteAccessShell is a terminal as root.
+	RemoteAccessShell = "shell"
+	// RemoteAccessDesktop shows the screen of the logged-in user.
+	RemoteAccessDesktop = "desktop"
+)
+
 // Consent modes of the remote shell, from the least to the most
 // restrictive.
 const (
@@ -120,7 +133,12 @@ type RemoteShellGroupConsent struct {
 // RemoteShellRequest is an operator's request for access to a node that
 // a user of the node has to allow.
 type RemoteShellRequest struct {
-	ID          string     `json:"id"`
+	ID string `json:"id"`
+	// Kind is what is asked for: "shell" or "desktop".
+	Kind string `json:"kind"`
+	// Control: a desktop request that also asks for the pointer and the
+	// keyboard.
+	Control     bool       `json:"control,omitempty"`
 	NodeID      string     `json:"node_id,omitempty"`
 	NodeName    string     `json:"node_name"`
 	UserID      string     `json:"user_id,omitempty"`
@@ -166,9 +184,44 @@ type RemoteShellCapability struct {
 	MaxDurationSeconds int    `json:"max_duration_seconds,omitempty"`
 }
 
-// RemoteShellSession is one terminal session, from the request to its end.
+// RemoteDesktopCapability is what a node reported about desktop
+// assistance (the body of the "remote_desktop" node fact).
+type RemoteDesktopCapability struct {
+	Enabled   bool   `json:"enabled"`
+	Available bool   `json:"available"`
+	Reason    string `json:"reason,omitempty"`
+	// Control is false when the node allows viewing only.
+	Control bool `json:"control,omitempty"`
+}
+
+// RemoteDesktopSettings are the server-wide settings of desktop
+// assistance. How long a request waits, how long an approval can be
+// used and the second-administrator approval are those of the remote
+// shell.
+type RemoteDesktopSettings struct {
+	Enabled           bool `json:"enabled"`
+	MaxSessionSeconds int  `json:"max_session_seconds"`
+	// MaxFPS bounds the picture updates per second and Quality is the
+	// JPEG quality of a changing picture.
+	MaxFPS  int `json:"max_fps"`
+	Quality int `json:"quality"`
+	// AllowControl lets holders of remote_desktop:control ask for the
+	// pointer and the keyboard.
+	AllowControl bool `json:"allow_control"`
+	// DisabledByConfig is true when the server configuration switches the
+	// feature off; the other fields then have no effect. Read-only.
+	DisabledByConfig bool `json:"disabled_by_config"`
+}
+
+// RemoteShellSession is one session, from the request to its end.
 type RemoteShellSession struct {
-	ID             string `json:"id"`
+	ID string `json:"id"`
+	// Kind is "shell" or "desktop". A desktop session carries the name
+	// of the desktop in Shell and counts picture bytes in BytesOut.
+	Kind string `json:"kind"`
+	// Control: the user of the node gave the operator of a desktop
+	// session the pointer and the keyboard.
+	Control        bool   `json:"control,omitempty"`
 	RequestID      string `json:"request_id,omitempty"`
 	NodeID         string `json:"node_id,omitempty"`
 	NodeName       string `json:"node_name"`
@@ -217,6 +270,10 @@ type RemoteShellStatus struct {
 	// Request is the caller's latest access request for the node, when
 	// NeedsApproval; it tells the tab what to show.
 	Request *RemoteShellRequest `json:"request,omitempty"`
+	// Control is true when a desktop request for this node may ask for
+	// the pointer and the keyboard: the server setting and the node both
+	// allow it. Whether the caller may is a matter of their permission.
+	Control bool `json:"control,omitempty"`
 	// RetryAfter is when the caller may file a new request after a user
 	// of the node denied one.
 	RetryAfter *time.Time `json:"retry_after,omitempty"`

@@ -52,16 +52,16 @@ describe("RemoteAccessIndicator", () => {
 
   it("counts the approvals and lists the requests", async () => {
     const user = userEvent.setup();
-    listMock.mockResolvedValue({ requests: [approved, { ...pending, id: "r2", node_name: "kiosk-2" }] });
+    listMock.mockResolvedValue({ requests: [approved, { ...pending, id: "r2", node_name: "kiosk-2", kind: "desktop" }] });
     render(
       <MemoryRouter>
         <RemoteAccessIndicator />
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole("button", { name: /Remote access: 1 approved/ }));
-    expect(await screen.findByText("laptop-7")).toBeTruthy();
+    expect(await screen.findByText("laptop-7 - Terminal")).toBeTruthy();
     expect(screen.getByText(/Approved by alice, usable until/)).toBeTruthy();
-    expect(screen.getByText("kiosk-2")).toBeTruthy();
+    expect(screen.getByText("kiosk-2 - Screen")).toBeTruthy();
     expect(screen.getByText("Waiting for a user of the node")).toBeTruthy();
   });
 });

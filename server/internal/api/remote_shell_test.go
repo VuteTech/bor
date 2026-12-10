@@ -41,6 +41,7 @@ func (s *shellTestStore) Get(context.Context, string) (*models.RemoteShellSessio
 	return nil, nil
 }
 func (s *shellTestStore) MarkActive(context.Context, string, string, string) error { return nil }
+func (s *shellTestStore) MarkControl(context.Context, string) error                { return nil }
 func (s *shellTestStore) End(_ context.Context, id, reason, _ string, _, _ int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -54,10 +55,10 @@ func (s *shellTestStore) End(_ context.Context, id, reason, _ string, _, _ int64
 func (s *shellTestStore) EndOpen(context.Context, string) ([]*models.RemoteShellSession, error) {
 	return nil, nil
 }
-func (s *shellTestStore) OpenForNode(context.Context, string) (*models.RemoteShellSession, error) {
+func (s *shellTestStore) OpenForNode(context.Context, string, string) (*models.RemoteShellSession, error) {
 	return nil, nil
 }
-func (s *shellTestStore) ListForNode(_ context.Context, _, userID string, _ int) ([]*models.RemoteShellSession, error) {
+func (s *shellTestStore) ListForNode(_ context.Context, _, userID, _ string, _ int) ([]*models.RemoteShellSession, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []*models.RemoteShellSession
@@ -84,7 +85,7 @@ func (s *shellTestStore) SetRequestWaiting(context.Context, string, string, stri
 func (s *shellTestStore) OpenRequestsForNode(context.Context, string) ([]*models.RemoteShellRequest, error) {
 	return nil, nil
 }
-func (s *shellTestStore) LatestRequest(context.Context, string, string) (*models.RemoteShellRequest, error) {
+func (s *shellTestStore) LatestRequest(context.Context, string, string, string) (*models.RemoteShellRequest, error) {
 	return nil, nil
 }
 func (s *shellTestStore) RequestsOfUser(context.Context, string, time.Time) ([]*models.RemoteShellRequest, error) {
@@ -136,6 +137,8 @@ type shellTestSender struct{}
 
 func (shellTestSender) SendRemoteShellStart(string, *pb.RemoteShellStart) bool   { return true }
 func (shellTestSender) SendRemoteShellAccess(string, *pb.RemoteShellAccess) bool { return true }
+
+func (shellTestSender) SendRemoteDesktopStart(string, *pb.RemoteDesktopStart) bool { return true }
 
 type shellTestStepUp struct{ valid string }
 

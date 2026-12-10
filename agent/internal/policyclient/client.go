@@ -144,6 +144,22 @@ func (c *Client) OpenRemoteShell(ctx context.Context) (stream pb.PolicyService_R
 	return stream, func() { _ = conn.Close() }, nil
 }
 
+// OpenRemoteDesktop opens the RemoteDesktop stream on a connection of
+// its own, for the same reasons as OpenRemoteShell. close releases the
+// connection.
+func (c *Client) OpenRemoteDesktop(ctx context.Context) (stream pb.PolicyService_RemoteDesktopClient, closeConn func(), err error) {
+	conn, err := grpc.NewClient(c.target, c.dialOpts...)
+	if err != nil {
+		return nil, nil, fmt.Errorf("remote desktop: connect to %s: %w", c.target, err)
+	}
+	stream, err = pb.NewPolicyServiceClient(conn).RemoteDesktop(ctx)
+	if err != nil {
+		_ = conn.Close()
+		return nil, nil, fmt.Errorf("RemoteDesktop RPC failed: %w", err)
+	}
+	return stream, func() { _ = conn.Close() }, nil
+}
+
 // Close closes the gRPC connection.
 func (c *Client) Close() error {
 	if c.conn != nil {
@@ -191,6 +207,9 @@ type PolicyInfo struct {
 	// RemoteShellAccess carries the command of a REMOTE_SHELL_ACCESS
 	// update.
 	RemoteShellAccess *pb.RemoteShellAccess
+	// RemoteDesktopStart carries the command of a REMOTE_DESKTOP_START
+	// update.
+	RemoteDesktopStart *pb.RemoteDesktopStart
 	// MacAction carries the command of a MAC_ACTION update.
 	MacAction *pb.MacAction
 	// UpdatesAction carries the command of an UPDATES_ACTION update.
@@ -562,6 +581,12 @@ func (c *Client) SubscribePolicyUpdates(ctx context.Context, lastKnownRevision i
 				pi = &PolicyInfo{}
 			}
 			pi.RemoteShellAccess = ra
+		}
+		if rd := update.GetRemoteDesktopStart(); rd != nil {
+			if pi == nil {
+				pi = &PolicyInfo{}
+			}
+			pi.RemoteDesktopStart = rd
 		}
 		if ua := update.GetUpdatesAction(); ua != nil {
 			if pi == nil {
