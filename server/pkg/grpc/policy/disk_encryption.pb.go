@@ -146,11 +146,10 @@ const (
 	// Treated as AUTO.
 	TpmBackend_TPM_BACKEND_UNSPECIFIED TpmBackend = 0
 	// systemd-cryptenroll on systemd-initrd systems, Clevis tpm2 pin
-	// otherwise (Phase 2).
+	// otherwise.
 	TpmBackend_TPM_BACKEND_AUTO    TpmBackend = 1
 	TpmBackend_TPM_BACKEND_SYSTEMD TpmBackend = 2
-	// Phase 2.
-	TpmBackend_TPM_BACKEND_CLEVIS TpmBackend = 3
+	TpmBackend_TPM_BACKEND_CLEVIS  TpmBackend = 3
 )
 
 // Enum value maps for TpmBackend.
@@ -613,7 +612,7 @@ type Tpm2Protector struct {
 	// in the current PCR state (e.g. after a firmware or dbx update).
 	AutoReseal        *bool `protobuf:"varint,5,opt,name=auto_reseal,json=autoReseal,proto3,oneof" json:"auto_reseal,omitempty"`
 	AllowFirmwarePcrs bool  `protobuf:"varint,6,opt,name=allow_firmware_pcrs,json=allowFirmwarePcrs,proto3" json:"allow_firmware_pcrs,omitempty"`
-	// Phase 3; accepted, reported INAPPLICABLE.
+	// Accepted, reported INAPPLICABLE.
 	WithPin       bool `protobuf:"varint,7,opt,name=with_pin,json=withPin,proto3" json:"with_pin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

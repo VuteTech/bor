@@ -562,13 +562,13 @@ func Run(opts Options) {
 	}
 
 	// Agent package repository — local downloads, the deploy wizard manifest
-	// and the /agent/* apt/dnf endpoints (docs/agent-package-downloads-plan.md).
+	// and the /agent/* apt/dnf endpoints.
 	// The counter is registered on the metrics server below.
 	agentPackageDownloads := metrics.NewAgentPackageDownloads()
 	agentRepoHandler := api.NewAgentRepoHandler(cfg.AgentRepo.Dir, caTrust.AgentTrustPEM, version, agentPackageDownloads)
 	agentRepoHandler.LogStartup()
 
-	// Flatpak application catalog (docs/flatpak-policy-plan.md): indexes the
+	// Flatpak application catalog: indexes the
 	// AppStream feed of every registered remote (Flathub is seeded) so the
 	// policy editor can search apps. The counter is registered on the metrics
 	// server below; the manager is stopped in the shutdown block.

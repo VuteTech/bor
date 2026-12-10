@@ -4,7 +4,7 @@
 
 // Package flatpakcatalog downloads and parses the AppStream catalogs of
 // Flatpak remotes registered on the server and keeps the searchable copy in
-// PostgreSQL current (docs/flatpak-policy-plan.md §6).
+// PostgreSQL current.
 package flatpakcatalog
 
 import (

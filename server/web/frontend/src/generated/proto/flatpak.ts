@@ -110,9 +110,9 @@ export interface FlatpakAppEntry {
   optional: boolean;
   /** With ABSENT: also delete the app's data directory (--delete-data). */
   delete_data: boolean;
-  /** Phase 2: mask the app from updates (flatpak mask). Not yet enforced. */
+  /** Mask the app from updates (flatpak mask). Not yet enforced. */
   mask_updates: boolean;
-  /** Phase 2: pin to an OSTree commit (flatpak update --commit). Not yet enforced. */
+  /** Pin to an OSTree commit (flatpak update --commit). Not yet enforced. */
   commit: string;
   /** Display name cached from the catalog for the UI. Ignored by the agent. */
   display_name: string;

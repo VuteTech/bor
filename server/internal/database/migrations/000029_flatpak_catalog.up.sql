@@ -1,5 +1,5 @@
 -- Flatpak repositories indexed by the server (Settings → Flatpak repositories)
--- and the AppStream catalog parsed from them. See docs/flatpak-policy-plan.md.
+-- and the AppStream catalog parsed from them.
 
 CREATE TABLE flatpak_repositories (
   id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),

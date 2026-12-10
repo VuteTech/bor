@@ -112,7 +112,6 @@ func cefSeverity(action string) int {
 	case "tamper_detected",
 		// A recovery key left the escrow towards a human, or a released key
 		// was never rotated - the highest-signal disk encryption events.
-		// Phase 2 adds tang.recovery_denied and node.lost here.
 		"recoverykey.reveal", "recoverykey.release_unconfirmed":
 		return 8
 	case "recoverykey.reveal_denied", "luks.clone_suspected":

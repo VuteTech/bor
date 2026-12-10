@@ -40,11 +40,10 @@ export enum TpmBackend {
   TPM_BACKEND_UNSPECIFIED = 0,
   /**
    * TPM_BACKEND_AUTO - systemd-cryptenroll on systemd-initrd systems, Clevis tpm2 pin
-   * otherwise (Phase 2).
+   * otherwise.
    */
   TPM_BACKEND_AUTO = 1,
   TPM_BACKEND_SYSTEMD = 2,
-  /** TPM_BACKEND_CLEVIS - Phase 2. */
   TPM_BACKEND_CLEVIS = 3,
   UNRECOGNIZED = -1,
 }
@@ -146,7 +145,7 @@ export interface Tpm2Protector {
    */
   auto_reseal?: boolean | undefined;
   allow_firmware_pcrs: boolean;
-  /** Phase 3; accepted, reported INAPPLICABLE. */
+  /** Accepted, reported INAPPLICABLE. */
   with_pin: boolean;
 }
 

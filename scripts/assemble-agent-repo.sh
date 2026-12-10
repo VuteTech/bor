@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # assemble-agent-repo.sh — build the on-disk agent package repository that the
-# Bor server serves at /agent/* (docs/agent-package-downloads-plan.md).
+# Bor server serves at /agent/*.
 #
 # Takes the bor-agent packages nfpm already produced (all formats, all
 # architectures) and assembles a static tree with real distribution-repo

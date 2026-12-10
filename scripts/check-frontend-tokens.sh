@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Frontend design-token guardrail — see docs/frontend-ux-improvement-plan.md.
+# Frontend design-token guardrail.
 #
 # 1. Hard-bans legacy `--pf-v5-*` CSS variables anywhere under the frontend
 #    src. PatternFly 6 uses `--pf-t--*` / `--pf-v6-*` tokens; a v5 variable is a

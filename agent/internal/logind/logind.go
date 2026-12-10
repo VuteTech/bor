@@ -7,7 +7,7 @@
 // and lock or terminate them at a schedule boundary. It shells out to
 // loginctl rather than talking to org.freedesktop.login1 over D-Bus to
 // avoid a cgo/dbus dependency in the enforcement path and to match how the
-// feature was validated in phase 0.
+// feature was first validated.
 package logind
 
 import (

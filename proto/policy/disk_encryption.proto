@@ -41,10 +41,9 @@ enum TpmBackend {
   // Treated as AUTO.
   TPM_BACKEND_UNSPECIFIED = 0;
   // systemd-cryptenroll on systemd-initrd systems, Clevis tpm2 pin
-  // otherwise (Phase 2).
+  // otherwise.
   TPM_BACKEND_AUTO = 1;
   TPM_BACKEND_SYSTEMD = 2;
-  // Phase 2.
   TPM_BACKEND_CLEVIS = 3;
 }
 
@@ -81,7 +80,7 @@ message Tpm2Protector {
   // in the current PCR state (e.g. after a firmware or dbx update).
   optional bool auto_reseal = 5;
   bool allow_firmware_pcrs = 6;
-  // Phase 3; accepted, reported INAPPLICABLE.
+  // Accepted, reported INAPPLICABLE.
   bool with_pin = 7;
 }
 
