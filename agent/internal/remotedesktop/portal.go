@@ -18,6 +18,7 @@ const (
 	portalDest       = "org.freedesktop.portal.Desktop"
 	portalPath       = "/org/freedesktop/portal/desktop"
 	portalScreenCast = "org.freedesktop.portal.ScreenCast"
+	portalRemote     = "org.freedesktop.portal.RemoteDesktop"
 	portalRequest    = "org.freedesktop.portal.Request"
 	portalSession    = "org.freedesktop.portal.Session"
 	portalRegistry   = "org.freedesktop.host.portal.Registry"
@@ -28,6 +29,10 @@ const (
 
 	sourceMonitor  = uint32(1)
 	cursorEmbedded = uint32(2)
+	// deviceKeyboard and devicePointer are the device types of the
+	// remote desktop portal.
+	deviceKeyboard = uint32(1)
+	devicePointer  = uint32(2)
 )
 
 // ErrDeclined is returned when the user closed the desktop's dialog
@@ -48,9 +53,13 @@ type Cast struct {
 	Closed <-chan struct{}
 	// Desktop names the desktop, for display: "GNOME", "KDE" or "".
 	Desktop string
+	// Control tells whether the user let the pointer and the keyboard be
+	// driven. It is false when only the screen was asked for.
+	Control bool
 
 	conn    *dbus.Conn
 	session dbus.ObjectPath
+	input   inputState
 }
 
 // Close ends the cast.
@@ -58,6 +67,7 @@ func (c *Cast) Close() {
 	if c.conn == nil {
 		return
 	}
+	c.ReleaseAll()
 	_ = c.conn.Object(portalDest, c.session).Call(portalSession+".Close", 0).Err
 	_ = c.conn.Close()
 	if c.Remote != nil {
@@ -73,11 +83,11 @@ type portalCall struct {
 
 // request calls a portal method that answers through a Request object
 // and waits for that answer.
-func (p *portalCall) request(ctx context.Context, method string, args func(token string) []any) (map[string]dbus.Variant, error) {
+func (p *portalCall) request(ctx context.Context, iface, method string, args func(token string) []any) (map[string]dbus.Variant, error) {
 	p.n++
 	token := fmt.Sprintf("bor%d_%d", os.Getpid(), p.n)
 	var handle dbus.ObjectPath
-	call := p.conn.Object(portalDest, portalPath).CallWithContext(ctx, portalScreenCast+"."+method, 0, args(token)...)
+	call := p.conn.Object(portalDest, portalPath).CallWithContext(ctx, iface+"."+method, 0, args(token)...)
 	if err := call.Store(&handle); err != nil {
 		return nil, fmt.Errorf("%s: %w", method, err)
 	}
@@ -107,10 +117,12 @@ func (p *portalCall) request(ctx context.Context, method string, args func(token
 }
 
 // OpenCast asks the desktop of the calling user for a cast of one
-// monitor. The desktop shows its own dialog; the call returns when the
-// user answered it or ctx ended. No permission is remembered: the dialog
-// is shown for every cast.
-func OpenCast(ctx context.Context) (*Cast, error) {
+// monitor and, with control, for its pointer and keyboard. The desktop
+// shows its own dialog; the call returns when the user answered it or
+// ctx ended. No permission is remembered: the dialog is shown for every
+// cast. Without control the remote desktop portal is not touched, so
+// the process holds nothing it could send input with.
+func OpenCast(ctx context.Context, control bool) (*Cast, error) {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
 		return nil, fmt.Errorf("session bus: %w", err)
@@ -134,7 +146,16 @@ func OpenCast(ctx context.Context) (*Cast, error) {
 	// application. Desktops without the registry still work.
 	_ = obj.CallWithContext(ctx, portalRegistry+".Register", 0, AppID, map[string]dbus.Variant{}).Err
 
-	res, err := p.request(ctx, "CreateSession", func(t string) []any {
+	// A session that may send input is one of the remote desktop portal,
+	// with the screen cast attached to it.
+	owner := portalScreenCast
+	if control {
+		owner = portalRemote
+		if _, perr := obj.GetProperty(portalRemote + ".version"); perr != nil {
+			owner, control = portalScreenCast, false
+		}
+	}
+	res, err := p.request(ctx, owner, "CreateSession", func(t string) []any {
 		return []any{map[string]dbus.Variant{
 			"handle_token":         dbus.MakeVariant(t),
 			"session_handle_token": dbus.MakeVariant("s" + t),
@@ -150,7 +171,18 @@ func OpenCast(ctx context.Context) (*Cast, error) {
 	session := dbus.ObjectPath(handle)
 	closeSession := func() { _ = conn.Object(portalDest, session).Call(portalSession+".Close", 0).Err }
 
-	if _, err = p.request(ctx, "SelectSources", func(t string) []any {
+	if control {
+		if _, err = p.request(ctx, portalRemote, "SelectDevices", func(t string) []any {
+			return []any{session, map[string]dbus.Variant{
+				"handle_token": dbus.MakeVariant(t),
+				"types":        dbus.MakeVariant(deviceKeyboard | devicePointer),
+			}}
+		}); err != nil {
+			closeSession()
+			return nil, err
+		}
+	}
+	if _, err = p.request(ctx, portalScreenCast, "SelectSources", func(t string) []any {
 		return []any{session, map[string]dbus.Variant{
 			"handle_token": dbus.MakeVariant(t),
 			"types":        dbus.MakeVariant(sourceMonitor),
@@ -161,7 +193,7 @@ func OpenCast(ctx context.Context) (*Cast, error) {
 		closeSession()
 		return nil, err
 	}
-	res, err = p.request(ctx, "Start", func(t string) []any {
+	res, err = p.request(ctx, owner, "Start", func(t string) []any {
 		return []any{session, "", map[string]dbus.Variant{"handle_token": dbus.MakeVariant(t)}}
 	})
 	if err != nil {
@@ -169,6 +201,11 @@ func OpenCast(ctx context.Context) (*Cast, error) {
 		return nil, err
 	}
 	cast := &Cast{conn: conn, session: session, Desktop: desktopName(ctx, conn)}
+	if control {
+		// The user may have allowed the screen without the devices.
+		devices, _ := res["devices"].Value().(uint32)
+		cast.Control = devices&deviceKeyboard != 0 && devices&devicePointer != 0
+	}
 	streams, _ := res["streams"].Value().([][]any)
 	if len(streams) == 0 || len(streams[0]) < 2 {
 		closeSession()

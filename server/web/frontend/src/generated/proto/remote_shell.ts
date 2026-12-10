@@ -131,6 +131,11 @@ export interface RemoteShellAccess {
   recorded: boolean;
   /** What the operator asks for: a terminal, or to see the screen. */
   kind: RemoteAccessKind;
+  /**
+   * A desktop request that also asks for control of the pointer and the
+   * keyboard.
+   */
+  control: boolean;
 }
 
 export interface ReportRemoteShellDecisionRequest {

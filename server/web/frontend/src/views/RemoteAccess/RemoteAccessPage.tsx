@@ -176,7 +176,7 @@ export const RemoteAccessPage: React.FC = () => {
                     <Tr key={r.id}>
                       <Td dataLabel="Asked">{time(r.created_at)}</Td>
                       <Td dataLabel="Node">{nodeLink(r.node_id, r.node_name)}</Td>
-                    <Td dataLabel="Kind">{kindLabel(r.kind)}</Td>
+                    <Td dataLabel="Kind">{kindLabel(r.kind, r.control)}</Td>
                       <Td dataLabel="Operator">{r.username}</Td>
                       <Td dataLabel="Reason">{r.reason}</Td>
                       <Td dataLabel="Mode">{CONSENT_LABELS[r.consent] ?? r.consent}</Td>
@@ -230,7 +230,7 @@ export const RemoteAccessPage: React.FC = () => {
                   <Tr key={s.id}>
                     <Td dataLabel="Started">{time(s.started_at ?? s.created_at)}</Td>
                     <Td dataLabel="Node">{nodeLink(s.node_id, s.node_name)}</Td>
-                    <Td dataLabel="Kind">{kindLabel(s.kind)}</Td>
+                    <Td dataLabel="Kind">{kindLabel(s.kind, s.control)}</Td>
                     <Td dataLabel="Operator">{s.username}</Td>
                     <Td dataLabel="Reason">{s.reason}</Td>
                     <Td dataLabel="Mode">{CONSENT_LABELS[s.applied_consent ?? s.consent] ?? s.consent}</Td>
@@ -272,7 +272,7 @@ export const RemoteAccessPage: React.FC = () => {
                   <Tr key={r.id}>
                     <Td dataLabel="Asked">{time(r.created_at)}</Td>
                     <Td dataLabel="Node">{nodeLink(r.node_id, r.node_name)}</Td>
-                    <Td dataLabel="Kind">{kindLabel(r.kind)}</Td>
+                    <Td dataLabel="Kind">{kindLabel(r.kind, r.control)}</Td>
                     <Td dataLabel="Operator">{r.username}</Td>
                     <Td dataLabel="Reason">{r.reason}</Td>
                     <Td dataLabel="State">
@@ -310,7 +310,7 @@ export const RemoteAccessPage: React.FC = () => {
                   <Tr key={s.id}>
                     <Td dataLabel="Requested">{time(s.created_at)}</Td>
                     <Td dataLabel="Node">{nodeLink(s.node_id, s.node_name)}</Td>
-                    <Td dataLabel="Kind">{kindLabel(s.kind)}</Td>
+                    <Td dataLabel="Kind">{kindLabel(s.kind, s.control)}</Td>
                     <Td dataLabel="Operator">{s.username}</Td>
                     <Td dataLabel="Reason">{s.reason}</Td>
                     <Td dataLabel="Outcome">{endReasonText(s.end_reason)}</Td>
@@ -346,7 +346,11 @@ export const RemoteAccessPage: React.FC = () => {
         {decision && (
           <>
             <Content component="p">
-              {decision.request.username} asks {decision.request.kind === "desktop" ? "to view the screen of" : "for a root terminal on"}{" "}
+              {decision.request.username} asks {decision.request.kind === "desktop"
+                ? decision.request.control
+                  ? "to view and control the screen of"
+                  : "to view the screen of"
+                : "for a root terminal on"}{" "}
               {decision.request.node_name}. Reason:{" "}
               {decision.request.reason}
             </Content>

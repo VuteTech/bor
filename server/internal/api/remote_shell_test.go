@@ -41,6 +41,7 @@ func (s *shellTestStore) Get(context.Context, string) (*models.RemoteShellSessio
 	return nil, nil
 }
 func (s *shellTestStore) MarkActive(context.Context, string, string, string) error { return nil }
+func (s *shellTestStore) MarkControl(context.Context, string) error                { return nil }
 func (s *shellTestStore) End(_ context.Context, id, reason, _ string, _, _ int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

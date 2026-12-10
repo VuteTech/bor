@@ -76,7 +76,11 @@ type testNode struct {
 	declined string
 	ended    bool
 	helper   net.Conn // the helper's end of the link
-	lock     chan struct{}
+	// allowControl is the node's setting; controlAsked tells whether the
+	// approved request named control; controlling is what the users were
+	// told about the running session.
+	allowControl, controlAsked, controlling bool
+	lock                                    chan struct{}
 }
 
 func newTestNode() *testNode {
@@ -106,7 +110,12 @@ func (n *testNode) options() Options {
 			n.mu.Unlock()
 			return agentEnd, nil
 		},
-		Session: func(*pb.RemoteShellStart, pb.RemoteShellConsent, func(string)) func() {
+		AllowControl:    n.allowControl,
+		ControlApproved: func(string) bool { return n.controlAsked },
+		Session: func(_ *pb.RemoteShellStart, _ pb.RemoteShellConsent, control bool, _ func(string)) func() {
+			n.mu.Lock()
+			n.controlling = control
+			n.mu.Unlock()
 			return func() {
 				n.mu.Lock()
 				n.ended = true
@@ -350,5 +359,171 @@ func TestMessageLimit(t *testing.T) {
 	go func() { _, _ = a.Write([]byte{0x7f, 0xff, 0xff, 0xff}) }()
 	if err := ReadMessage(b, &pb.RemoteDesktopAgentFrame{}); err == nil {
 		t.Fatal("a message of 2 GiB was accepted")
+	}
+}
+
+func keyInput(keysym uint32, down bool) *pb.RemoteDesktopServerFrame {
+	return &pb.RemoteDesktopServerFrame{Frame: &pb.RemoteDesktopServerFrame_Input{Input: &pb.RemoteDesktopInput{
+		Event: &pb.RemoteDesktopInput_Key{Key: &pb.RemoteDesktopKey{Key: &pb.RemoteDesktopKey_Keysym{Keysym: keysym}, Down: down}},
+	}}}
+}
+
+// Control needs four yeses: the server asks for it, the node allows it,
+// the user allowed a request that named it, and the desktop granted it.
+// Without all of them no input reaches the helper.
+func TestRunnerControl(t *testing.T) {
+	tests := []struct {
+		name                                 string
+		serverAsks, nodeAllows, requestAsked bool
+		desktopGrants                        bool
+		wantAsked, wantControl               bool
+	}{
+		{name: "granted", serverAsks: true, nodeAllows: true, requestAsked: true, desktopGrants: true, wantAsked: true, wantControl: true},
+		{name: "the user allowed viewing only in the desktop's dialog", serverAsks: true, nodeAllows: true, requestAsked: true, wantAsked: true},
+		{name: "a view session", nodeAllows: true, requestAsked: true, desktopGrants: true},
+		{name: "the node allows viewing only", serverAsks: true, requestAsked: true, desktopGrants: true},
+		{name: "the approved request was for viewing", serverAsks: true, nodeAllows: true, desktopGrants: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			node := newTestNode()
+			node.allowControl, node.controlAsked = tt.nodeAllows, tt.requestAsked
+			stream := newFakeStream()
+			cmd := startCommand()
+			cmd.Control = tt.serverAsks
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				NewRunner(node.options()).Run(context.Background(), cmd, stream)
+			}()
+			link, start := node.helperLink(t)
+			if start.GetControl() != tt.wantAsked {
+				t.Fatalf("the helper was asked for control = %v, want %v", start.GetControl(), tt.wantAsked)
+			}
+			// A helper that claims control it was not asked for is not believed.
+			st := started()
+			st.GetStarted().Control = tt.desktopGrants
+			if err := WriteMessage(link, st); err != nil {
+				t.Fatal(err)
+			}
+			if got := stream.wait(t, 2)[1].GetStarted().GetControl(); got != tt.wantControl {
+				t.Fatalf("started.control = %v, want %v", got, tt.wantControl)
+			}
+			node.mu.Lock()
+			told := node.controlling
+			node.mu.Unlock()
+			if told != tt.wantControl {
+				t.Fatalf("the users were told control = %v, want %v", told, tt.wantControl)
+			}
+
+			// Input, a malformed event, then an acknowledgement: the
+			// helper sees the input only in a session with control, and
+			// never the malformed event.
+			stream.in <- keyInput(0x61, true)
+			stream.in <- keyInput(0, true)
+			stream.in <- &pb.RemoteDesktopServerFrame{Frame: &pb.RemoteDesktopServerFrame_Ack{Ack: &pb.RemoteDesktopAck{Sequence: 1}}}
+			got := &pb.RemoteDesktopServerFrame{}
+			if err := ReadMessage(link, got); err != nil {
+				t.Fatal(err)
+			}
+			if tt.wantControl {
+				if got.GetInput().GetKey().GetKeysym() != 0x61 {
+					t.Fatalf("the helper got %v, want the key", got)
+				}
+				got = &pb.RemoteDesktopServerFrame{}
+				if err := ReadMessage(link, got); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got.GetAck().GetSequence() != 1 {
+				t.Fatalf("the helper got %v, want the acknowledgement", got)
+			}
+			stream.in <- &pb.RemoteDesktopServerFrame{Frame: &pb.RemoteDesktopServerFrame_Close{Close: &pb.RemoteDesktopClose{}}}
+			close(stream.in)
+			waitDone(t, done)
+		})
+	}
+}
+
+func TestValidInput(t *testing.T) {
+	pointer := func(x, y uint32) *pb.RemoteDesktopInput {
+		return &pb.RemoteDesktopInput{Event: &pb.RemoteDesktopInput_Pointer{Pointer: &pb.RemoteDesktopPointer{X: x, Y: y}}}
+	}
+	button := func(b uint32) *pb.RemoteDesktopInput {
+		return &pb.RemoteDesktopInput{Event: &pb.RemoteDesktopInput_Button{Button: &pb.RemoteDesktopButton{Button: b, Down: true}}}
+	}
+	scroll := func(dx, dy int32) *pb.RemoteDesktopInput {
+		return &pb.RemoteDesktopInput{Event: &pb.RemoteDesktopInput_Scroll{Scroll: &pb.RemoteDesktopScroll{Dx: dx, Dy: dy}}}
+	}
+	keycode := func(c uint32) *pb.RemoteDesktopInput {
+		return &pb.RemoteDesktopInput{Event: &pb.RemoteDesktopInput_Key{Key: &pb.RemoteDesktopKey{Key: &pb.RemoteDesktopKey_Keycode{Keycode: c}}}}
+	}
+	tests := []struct {
+		name string
+		in   *pb.RemoteDesktopInput
+		want bool
+	}{
+		{"pointer", pointer(100, 200), true},
+		{"pointer far outside any screen", pointer(70000, 1), false},
+		{"left button", button(0x110), true},
+		{"a key code sent as a button", button(30), false},
+		{"wheel", scroll(0, -1), true},
+		{"wheel that does not turn", scroll(0, 0), false},
+		{"wheel spun too far", scroll(0, 500), false},
+		{"key code", keycode(30), true},
+		{"key code zero", keycode(0), false},
+		{"key code beyond the last key", keycode(5000), false},
+		{"key symbol", keyInput(0x01000439, true).GetInput(), true},
+		{"key symbol of a control character", keyInput(0x07, true).GetInput(), false},
+		{"key symbol outside the range", keyInput(0x7fffffff, true).GetInput(), false},
+		{"a key without a code", &pb.RemoteDesktopInput{Event: &pb.RemoteDesktopInput_Key{Key: &pb.RemoteDesktopKey{}}}, false},
+		{"empty", &pb.RemoteDesktopInput{}, false},
+	}
+	for _, tt := range tests {
+		if got := ValidInput(tt.in); got != tt.want {
+			t.Errorf("%s: valid = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestInputLimiterLetsReleasesThrough(t *testing.T) {
+	l := newInputLimiter(10)
+	now := time.Unix(1000, 0)
+	passed := 0
+	for range 50 {
+		if l.allow(keyInput(0x61, true).GetInput(), now) {
+			passed++
+		}
+	}
+	if passed != 10 {
+		t.Fatalf("%d presses passed at once, want 10", passed)
+	}
+	if !l.allow(keyInput(0x61, false).GetInput(), now) {
+		t.Fatal("a release was dropped")
+	}
+	if !l.allow(keyInput(0x61, true).GetInput(), now.Add(time.Second)) {
+		t.Fatal("nothing passes after a second")
+	}
+}
+
+func TestHoldTracksWhatIsDown(t *testing.T) {
+	set := map[uint32]bool{}
+	if hold(set, 30, false) {
+		t.Fatal("a release of a key that is not down was passed on")
+	}
+	if !hold(set, 30, true) {
+		t.Fatal("a press was not passed on")
+	}
+	if !hold(set, 30, true) {
+		t.Fatal("the repeat of a press was not passed on")
+	}
+	for code := uint32(100); len(set) < maxHeld; code++ {
+		hold(set, code, true)
+	}
+	if hold(set, 999, true) {
+		t.Fatal("more keys are down than a keyboard has fingers for")
+	}
+	if !hold(set, 30, false) || set[30] {
+		t.Fatal("the release was not passed on")
 	}
 }

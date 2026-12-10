@@ -7,12 +7,14 @@
 // request with a reason; the user answers it on their desktop, which can
 // be hours later; the operator then opens the session, and the desktop of
 // the node asks its user which screen to share. The operator sees the
-// screen and cannot control it.
+// screen; if they asked for control and the user gave it, they also
+// drive the mouse and the keyboard.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Button,
   Card,
+  Checkbox,
   CardBody,
   CardTitle,
   Content,
@@ -46,10 +48,11 @@ import {
   fetchRemoteDesktopHistory,
   fetchRemoteDesktopStatus,
   requestRemoteDesktopAccess,
+  KEY,
   startRemoteDesktop,
   STEP_UP_PURPOSE_REMOTE_DESKTOP,
 } from "../../apiClient/remoteDesktopApi";
-import { DesktopState, DesktopViewer } from "./DesktopViewer";
+import { DesktopState, DesktopViewer, DesktopViewerHandle } from "./DesktopViewer";
 import { duration, minutes, outcomeText, waitingText } from "./NodeShellSection";
 
 const REASON_MIN = 5;
@@ -81,6 +84,9 @@ export const NodeDesktopSection: React.FC<Props> = ({ nodeId, nodeName }) => {
 
   const [reason, setReason] = useState("");
   const [reasonTouched, setReasonTouched] = useState(false);
+  const [askControl, setAskControl] = useState(false);
+  const [keyboard, setKeyboard] = useState(false);
+  const viewer = useRef<DesktopViewerHandle>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const [session, setSession] = useState<RemoteShellSession | null>(null);
@@ -146,7 +152,8 @@ export const NodeDesktopSection: React.FC<Props> = ({ nodeId, nodeName }) => {
     setBusy(true);
     setActionError(null);
     try {
-      await requestRemoteDesktopAccess(nodeId, trimmed);
+      await requestRemoteDesktopAccess(nodeId, trimmed, askControl && status?.control === true);
+      setAskControl(false);
       setReason("");
       setReasonTouched(false);
       await load();
@@ -185,6 +192,8 @@ export const NodeDesktopSection: React.FC<Props> = ({ nodeId, nodeName }) => {
   // Causes that no request can change.
   const blocked = !!status && !status.available && !["approval_required", "offline", "busy"].includes(status.code ?? "");
   const outcome = request && !pending && !usable ? outcomeText(request) : null;
+  const controlling = screen.state === "active" && screen.control === true;
+  const wantsControl = request?.control === true;
 
   return (
     <div style={{ marginTop: "1rem" }}>
@@ -197,12 +206,36 @@ export const NodeDesktopSection: React.FC<Props> = ({ nodeId, nodeName }) => {
             <Flex alignItems={{ default: "alignItemsCenter" }}>
               <FlexItem>Screen of {nodeName}</FlexItem>
               <FlexItem>
-                {screen.state === "active" && <Label color="green">View only{screen.desktop ? `, ${screen.desktop}` : ""}</Label>}
+                {screen.state === "active" && (
+                  <Label color={controlling ? "orange" : "green"}>
+                    {controlling ? "Control" : "View only"}
+                    {screen.desktop ? `, ${screen.desktop}` : ""}
+                  </Label>
+                )}
                 {waitingForScreen && <Label color="blue">Waiting for the user</Label>}
                 {ended && <Label color="grey">Session ended</Label>}
               </FlexItem>
               <FlexItem align={{ default: "alignRight" }}>
                 <Flex>
+                  {controlling && (
+                    <>
+                      <FlexItem>
+                        <Button variant="tertiary" onClick={() => viewer.current?.sendKeys([KEY.SUPER])}>
+                          Super
+                        </Button>
+                      </FlexItem>
+                      <FlexItem>
+                        <Button variant="tertiary" onClick={() => viewer.current?.sendKeys([KEY.ALT, KEY.TAB])}>
+                          Alt+Tab
+                        </Button>
+                      </FlexItem>
+                      <FlexItem>
+                        <Button variant="tertiary" onClick={() => viewer.current?.sendKeys([KEY.CTRL, KEY.ALT, KEY.DELETE])}>
+                          Ctrl+Alt+Del
+                        </Button>
+                      </FlexItem>
+                    </>
+                  )}
                   {screen.state === "active" && (
                     <FlexItem>
                       <Button variant="secondary" icon={<ExpandIcon />} onClick={() => void frame.current?.requestFullscreen?.()}>
@@ -238,9 +271,35 @@ export const NodeDesktopSection: React.FC<Props> = ({ nodeId, nodeName }) => {
               isInline
               style={{ marginBottom: "0.5rem" }}
             />
+            <LiveAlert
+              message={
+                screen.state === "active" && screen.control_declined
+                  ? "The user allowed viewing only. You see the screen and cannot control it."
+                  : null
+              }
+              variant="warning"
+              isInline
+              style={{ marginBottom: "0.5rem" }}
+            />
+            <LiveAlert
+              message={
+                controlling
+                  ? keyboard
+                    ? "The keyboard is in the picture: what you type goes to the node. Press Ctrl+Alt+Shift together to get it back."
+                    : "Select the picture to type on the node. Ctrl+Alt+Shift together gives the keyboard back to this page."
+                  : null
+              }
+              variant="info"
+              isInline
+              isPlain
+              style={{ marginBottom: "0.5rem" }}
+            />
             {screen.state === "active" && (
               <Content component="small">
-                You see the screen and cannot control it. The user sees a notice while the session runs and can end it;
+                {controlling
+                  ? "You see the screen and control its mouse and keyboard, together with the user. Keys your browser keeps for itself, such as Ctrl+W, do not reach the node; the buttons above send the common ones. "
+                  : "You see the screen and cannot control it. "}
+                The user sees a notice while the session runs and can end it;
                 it also ends when their screen locks, when you leave this page
                 {screen.max_seconds !== undefined ? `, and at the latest in ${minutes(screen.max_seconds)}` : ""}. The
                 picture is not recorded. It is an image: its contents are not available to a screen reader, and the
@@ -248,7 +307,15 @@ export const NodeDesktopSection: React.FC<Props> = ({ nodeId, nodeName }) => {
               </Content>
             )}
             <div ref={frame} className="bor-desktop-frame" hidden={screen.state !== "active" && !ended}>
-              <DesktopViewer sessionId={session.id} nodeName={nodeName} closeRequested={closeRequested} onState={onScreenState} />
+              <DesktopViewer
+                ref={viewer}
+                sessionId={session.id}
+                nodeName={nodeName}
+                closeRequested={closeRequested}
+                control={controlling}
+                onState={onScreenState}
+                onKeyboard={setKeyboard}
+              />
             </div>
           </CardBody>
         </Card>
@@ -280,7 +347,9 @@ export const NodeDesktopSection: React.FC<Props> = ({ nodeId, nodeName }) => {
         <Card style={{ marginBottom: "1rem" }}>
           <CardTitle>
             <Flex alignItems={{ default: "alignItemsCenter" }}>
-              <FlexItem>View the screen of {nodeName}</FlexItem>
+              <FlexItem>
+                {wantsControl ? "View and control" : "View"} the screen of {nodeName}
+              </FlexItem>
               <FlexItem>
                 <Label color="green">Approved by {request.approver || "the user"}</Label>
               </FlexItem>
@@ -293,8 +362,12 @@ export const NodeDesktopSection: React.FC<Props> = ({ nodeId, nodeName }) => {
               time. Reason: {request.reason}
             </Content>
             <Content component="p">
-              When you connect, the desktop of the node asks {request.approver || "its user"} which screen to share, so
-              they should be at the computer. You see the screen and cannot control it. A session lasts at most{" "}
+              When you connect, the desktop of the node asks {request.approver || "its user"} which screen to share
+              {wantsControl ? " and whether you may control it" : ""}, so they should be at the computer.{" "}
+              {wantsControl
+                ? "If they allow it, you control the mouse and the keyboard together with them."
+                : "You see the screen and cannot control it."}{" "}
+              A session lasts at most{" "}
               {minutes(status.max_session_seconds)}, ends when the screen locks, and is not recorded.
             </Content>
             <LiveAlert
@@ -340,6 +413,7 @@ export const NodeDesktopSection: React.FC<Props> = ({ nodeId, nodeName }) => {
               on their desktop with your name and reason. If nobody is logged in it waits, for example until the next
               morning, and you are told here when it was answered. When you then connect, the desktop asks the user
               which screen to share. You see the screen and cannot control it; nothing is recorded.
+              {status.control ? " If looking is not enough, you can ask for control below; the user decides." : ""}
             </Content>
             <Form
               style={{ maxWidth: 640 }}
@@ -371,6 +445,17 @@ export const NodeDesktopSection: React.FC<Props> = ({ nodeId, nodeName }) => {
                   </HelperText>
                 </FormHelperText>
               </FormGroup>
+              {status.control && (
+                <FormGroup fieldId="desktop-control" role="group" label="Control">
+                  <Checkbox
+                    id="desktop-control"
+                    label="Also ask to control the mouse and the keyboard"
+                    description="The user of the node is told, and decides in the dialog of their desktop. Ask for it only when looking is not enough."
+                    isChecked={askControl}
+                    onChange={(_e, v) => setAskControl(v)}
+                  />
+                </FormGroup>
+              )}
               <div>
                 <Button type="submit" variant="primary" isDisabled={busy || !!status.retry_after} isLoading={busy}>
                   {status.four_eyes ? "Request access" : "Ask the user"}
@@ -405,6 +490,7 @@ export const NodeDesktopSection: React.FC<Props> = ({ nodeId, nodeName }) => {
                   <Th>Operator</Th>
                   <Th>Reason</Th>
                   <Th>Desktop</Th>
+                  <Th>Access</Th>
                   <Th>Length</Th>
                   <Th>Outcome</Th>
                 </Tr>
@@ -416,6 +502,7 @@ export const NodeDesktopSection: React.FC<Props> = ({ nodeId, nodeName }) => {
                     <Td dataLabel="Operator">{s.username}</Td>
                     <Td dataLabel="Reason">{s.reason}</Td>
                     <Td dataLabel="Desktop">{s.shell || "-"}</Td>
+                    <Td dataLabel="Access">{s.control ? "Control" : "View"}</Td>
                     <Td dataLabel="Length">{duration(s)}</Td>
                     <Td dataLabel="Outcome">
                       {s.state === "ended" ? endReasonText(s.end_reason) : s.state === "active" ? "In progress" : "Starting"}
@@ -431,7 +518,7 @@ export const NodeDesktopSection: React.FC<Props> = ({ nodeId, nodeName }) => {
       <StepUpModal
         isOpen={confirmOpen}
         purpose={STEP_UP_PURPOSE_REMOTE_DESKTOP}
-        title={`View the screen of ${nodeName}`}
+        title={`${wantsControl ? "View and control" : "View"} the screen of ${nodeName}`}
         confirmLabel="View screen"
         onConfirm={open}
         onCancel={() => setConfirmOpen(false)}

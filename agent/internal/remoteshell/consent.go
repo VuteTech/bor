@@ -166,6 +166,10 @@ type accessRequest struct {
 	recorded bool
 	// screen: the operator asks to see the screen, not for a terminal.
 	screen bool
+	// control: the operator also asks to drive the pointer and the
+	// keyboard. controlling: the session that runs was given them.
+	control     bool
+	controlling bool
 	// approvedIn is the desktop session whose user allowed the request.
 	approvedIn DesktopSession
 	// sessionOnly marks the stand-in of a notify-mode session.
@@ -268,6 +272,7 @@ func (c *Consent) Handle(access *pb.RemoteShellAccess) {
 	req.window = window
 	req.recorded = access.GetRecorded()
 	req.screen = access.GetKind() == pb.RemoteAccessKind_REMOTE_ACCESS_KIND_DESKTOP
+	req.control = req.screen && access.GetControl()
 	if ts := access.GetExpiresAt(); ts != nil {
 		req.expires = ts.AsTime()
 	}
@@ -287,6 +292,9 @@ func newAccessRequest(id, who, reason string) *accessRequest {
 
 // what names the access a request is for, for the log.
 func (r *accessRequest) what() string {
+	if r.control {
+		return "a view and control of the screen"
+	}
 	if r.screen {
 		return "a view of the screen"
 	}
@@ -314,6 +322,63 @@ func (c *Consent) ApprovedScreen(requestID string) (DesktopSession, bool) {
 		return DesktopSession{}, false
 	}
 	return req.approvedIn, true
+}
+
+// ScreenControl reports whether the request the user allowed asked for
+// control of the pointer and the keyboard. A request to view never
+// turns into one to control.
+func (c *Consent) ScreenControl(requestID string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	req := c.requests[requestID]
+	return req != nil && req.screen && req.control && req.approved && c.opts.Now().Before(req.until)
+}
+
+// HideNotice takes the notice of a request off the screens while the
+// desktop asks its own question, whose buttons the notice could cover.
+// The returned function puts it back, unless the request is gone.
+func (c *Consent) HideNotice(requestID string) (show func()) {
+	c.mu.Lock()
+	req := c.requests[requestID]
+	var prompts []Prompter
+	if req != nil {
+		for _, sp := range req.prompts {
+			prompts = append(prompts, sp.prompt)
+		}
+	}
+	c.mu.Unlock()
+	for _, p := range prompts {
+		p.Hide()
+	}
+	return func() {
+		c.mu.Lock()
+		current := req != nil && c.requests[requestID] == req
+		c.mu.Unlock()
+		if current {
+			c.refresh(req)
+		}
+	}
+}
+
+// ScreenSessionStarted is SessionStarted for a desktop session; control
+// tells whether the operator was given the pointer and the keyboard, so
+// that the notice says what happens.
+func (c *Consent) ScreenSessionStarted(start *pb.RemoteShellStart, consent pb.RemoteShellConsent, control bool, end func(reason string)) (ended func()) {
+	c.mu.Lock()
+	req := c.requests[start.GetRequestId()]
+	if req != nil {
+		req.controlling = control
+	}
+	c.mu.Unlock()
+	done := c.SessionStarted(start, consent, end)
+	return func() {
+		c.mu.Lock()
+		if req != nil {
+			req.controlling = false
+		}
+		c.mu.Unlock()
+		done()
+	}
 }
 
 // Decline closes a request as denied by user: they allowed the request
@@ -351,6 +416,9 @@ func (c *Consent) SessionStarted(start *pb.RemoteShellStart, consent pb.RemoteSh
 	}
 	req.recorded = start.GetRecorded()
 	req.endSession = end
+	// A session that starts is news: a user who closed the notice of the
+	// request or of the approval is told all the same.
+	req.dismissed = map[string]time.Time{}
 	c.mu.Unlock()
 	// Screens that show the request already switch to the session
 	// notice; the others get it now.
@@ -439,26 +507,35 @@ func (c *Consent) notice(req *accessRequest) *Notice {
 
 // screenNotice is the notice of a request to see the screen.
 func screenNotice(req *accessRequest, who, reason string) *Notice {
+	verb, doing, closing := "view", "viewing", " They cannot control the computer."
+	choice := "the desktop asks you which screen to share"
+	if req.control {
+		verb, closing = "view and control", ""
+		choice = "the desktop asks you which screen to share and whether they may control it"
+	}
+	if req.controlling {
+		doing = "viewing and controlling"
+	}
 	switch {
 	case req.endSession != nil:
 		return &Notice{
 			Summary:  "Remote support session in progress",
-			Body:     fmt.Sprintf("Administrator %s is viewing the screen of this computer.%s", who, reason),
+			Body:     fmt.Sprintf("Administrator %s is %s the screen of this computer.%s", who, doing, reason),
 			Actions:  []string{actionEnd, "End session", actionWithdraw, "Withdraw approval"},
 			Critical: true,
 		}
 	case req.approved:
 		return &Notice{
 			Summary: "Remote support approved",
-			Body: fmt.Sprintf("Administrator %s may view the screen of this computer until %s. The desktop asks you which screen to share when they connect.",
-				who, req.until.Local().Format("15:04")),
+			Body: fmt.Sprintf("Administrator %s may %s the screen of this computer until %s. When they connect, %s.",
+				who, verb, req.until.Local().Format("15:04"), choice),
 			Actions: []string{actionWithdraw, "Withdraw approval"},
 		}
 	}
 	n := &Notice{
 		Summary: "Remote support request",
-		Body: fmt.Sprintf("Administrator %s asks to view the screen of this computer.%s If you allow it, they may connect for the next %s, and the desktop asks you which screen to share. They cannot control the computer.",
-			who, reason, spell(req.window)),
+		Body: fmt.Sprintf("Administrator %s asks to %s the screen of this computer.%s If you allow it, they may connect for the next %s, and %s.%s",
+			who, verb, reason, spell(req.window), choice, closing),
 		Actions:  []string{actionAllow, "Allow", actionDeny, "Deny"},
 		Critical: true,
 	}
@@ -675,6 +752,9 @@ func (c *Consent) authenticate(ctx context.Context, req *accessRequest, s *Deskt
 	message := fmt.Sprintf("Administrator %s asks to open a terminal on this computer.", req.who)
 	if req.screen {
 		message = fmt.Sprintf("Administrator %s asks to view the screen of this computer.", req.who)
+		if req.control {
+			message = fmt.Sprintf("Administrator %s asks to view and control the screen of this computer.", req.who)
+		}
 	}
 	if req.reason != "" {
 		message += " Reason: " + sentence(req.reason)

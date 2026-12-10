@@ -77,6 +77,9 @@ message RemoteShellAccess {
   bool recorded = 8;
   // What the operator asks for: a terminal, or to see the screen.
   RemoteAccessKind kind = 9;
+  // A desktop request that also asks for control of the pointer and the
+  // keyboard.
+  bool control = 10;
 }
 
 // RemoteAccessKind tells the two kinds of remote access apart.

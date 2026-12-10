@@ -267,6 +267,15 @@ func (s *shellStore) MarkActive(_ context.Context, id, consent, shell string) er
 	return nil
 }
 
+func (s *shellStore) MarkControl(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if v, ok := s.sessions[id]; ok {
+		v.Control = true
+	}
+	return nil
+}
+
 func (s *shellStore) End(_ context.Context, id, reason, message string, in, out int64) error {
 	s.mu.Lock()
 	if v, ok := s.sessions[id]; ok && v.State != models.RemoteShellStateEnded {

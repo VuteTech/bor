@@ -86,6 +86,7 @@ type RemoteShellStore interface {
 	Create(ctx context.Context, s *models.RemoteShellSession) error
 	Get(ctx context.Context, id string) (*models.RemoteShellSession, error)
 	MarkActive(ctx context.Context, id, appliedConsent, shell string) error
+	MarkControl(ctx context.Context, id string) error
 	End(ctx context.Context, id, reason, message string, bytesIn, bytesOut int64) error
 	EndOpen(ctx context.Context, reason string) ([]*models.RemoteShellSession, error)
 	OpenForNode(ctx context.Context, nodeID, kind string) (*models.RemoteShellSession, error)
@@ -159,7 +160,7 @@ type RemoteShellService struct {
 	// access re-checks an operator's permission while a session runs;
 	// desktopAccess does it for a desktop session.
 	access        func(ctx context.Context, userID string, nodeGroupIDs []string) bool
-	desktopAccess func(ctx context.Context, userID string, nodeGroupIDs []string) bool
+	desktopAccess func(ctx context.Context, userID string, nodeGroupIDs []string, control bool) bool
 	// sealer encrypts recordings; nil or unconfigured switches recording
 	// off.
 	sealer RecordingSealer
@@ -394,11 +395,13 @@ func (s *RemoteShellService) status(ctx context.Context, node *models.Node, user
 	}
 	desktop := kind == models.RemoteAccessDesktop
 	feature, enabled, disabledByConfig := "The remote shell", settings.Enabled, s.disabledByConfig
+	desktopControl := false
 	if desktop {
 		ds, derr := s.DesktopSettings(ctx)
 		if derr != nil {
 			return nil, derr
 		}
+		desktopControl = ds.AllowControl
 		feature, enabled, disabledByConfig = "Desktop assistance", ds.Enabled, s.desktopDisabledByConfig
 		// The screen of a user is never shown without asking them, it is
 		// not recorded, and a session that only shows has no idle time.
@@ -433,6 +436,7 @@ func (s *RemoteShellService) status(ctx context.Context, node *models.Node, user
 		case !screen.Available:
 			return refuse("unavailable", "This node has no desktop login service to reach a user through.")
 		}
+		st.Control = desktopControl && screen.Control
 	} else {
 		if fact == nil {
 			return refuse("unsupported", "The agent on this node has not reported remote shell support. It may be older than this feature.")
@@ -505,11 +509,11 @@ func validShellReason(reason string) (string, error) {
 // The request waits until a user of the node answers, the operator
 // cancels it or it expires; the node need not be connected.
 func (s *RemoteShellService) Request(ctx context.Context, node *models.Node, actor RemoteShellActor, reason string) (*models.RemoteShellRequest, error) {
-	return s.request(ctx, node, actor, reason, models.RemoteAccessShell)
+	return s.request(ctx, node, actor, reason, models.RemoteAccessShell, false)
 }
 
 // request is Request for either kind of access.
-func (s *RemoteShellService) request(ctx context.Context, node *models.Node, actor RemoteShellActor, reason, kind string) (*models.RemoteShellRequest, error) {
+func (s *RemoteShellService) request(ctx context.Context, node *models.Node, actor RemoteShellActor, reason, kind string, control bool) (*models.RemoteShellRequest, error) {
 	reason, err := validShellReason(reason)
 	if err != nil {
 		return nil, err
@@ -526,6 +530,9 @@ func (s *RemoteShellService) request(ctx context.Context, node *models.Node, act
 	}
 	if st.Code != "approval_required" && st.Code != "busy" && st.Code != "offline" && st.Code != "" {
 		return nil, &RemoteShellError{Code: st.Code, Message: st.Message}
+	}
+	if control && !st.Control {
+		return nil, shellError("control_unavailable", "control of the screen is not allowed on this node; ask to view it")
 	}
 	now := s.now()
 	if r := st.Request; r != nil && (r.State == models.RemoteShellRequestPending || r.Usable(now)) {
@@ -556,7 +563,7 @@ func (s *RemoteShellService) request(ctx context.Context, node *models.Node, act
 		return nil, err
 	}
 	req := &models.RemoteShellRequest{
-		ID: id, Kind: kind, NodeID: node.ID, NodeName: node.Name, UserID: actor.UserID, Username: actor.Username,
+		ID: id, Kind: kind, Control: control, NodeID: node.ID, NodeName: node.Name, UserID: actor.UserID, Username: actor.Username,
 		Reason: reason, Consent: st.Consent,
 		ExpiresAt: now.Add(time.Duration(settings.RequestLifetimeSeconds) * time.Second),
 	}
@@ -567,12 +574,23 @@ func (s *RemoteShellService) request(ctx context.Context, node *models.Node, act
 		return nil, err
 	}
 	s.auditRequest(ctx, req, actor.IP, "remote_shell.access_requested",
-		map[string]string{"consent": req.Consent, "four_eyes": strconv.FormatBool(st.FourEyes)})
+		requestDetails(req, st.FourEyes))
 	if req.AdminState == "" {
 		// A node that is not connected gets the request when it connects.
 		s.sendAccess(req, settings, false)
 	}
 	return req, nil
+}
+
+func requestDetails(req *models.RemoteShellRequest, fourEyes bool) map[string]string {
+	details := map[string]string{"consent": req.Consent, "four_eyes": strconv.FormatBool(fourEyes)}
+	if req.Kind == models.RemoteAccessDesktop {
+		details["access"] = "view"
+		if req.Control {
+			details["access"] = "control"
+		}
+	}
+	return details
 }
 
 // CancelRequest withdraws an operator's own open request and ends the
@@ -895,6 +913,7 @@ func (s *RemoteShellService) sendAccess(req *models.RemoteShellRequest, settings
 	desktop := req.Kind == models.RemoteAccessDesktop
 	if desktop {
 		access.Kind = pb.RemoteAccessKind_REMOTE_ACCESS_KIND_DESKTOP
+		access.Control = req.Control
 	}
 	if !cancelled {
 		access.RequestedBy, access.Reason = req.Username, req.Reason

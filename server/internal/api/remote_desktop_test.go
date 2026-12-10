@@ -15,6 +15,7 @@ import (
 	"github.com/VuteTech/Bor/server/internal/authz"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/services"
+	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 )
 
 // desktopTestFacts reports a node that can run a shell and show a screen.
@@ -25,7 +26,7 @@ func (desktopTestFacts) GetNodeFact(_ context.Context, _, _ string, dest any) (*
 	case *models.RemoteShellCapability:
 		*d = models.RemoteShellCapability{Enabled: true}
 	case *models.RemoteDesktopCapability:
-		*d = models.RemoteDesktopCapability{Enabled: true, Available: true}
+		*d = models.RemoteDesktopCapability{Enabled: true, Available: true, Control: true}
 	}
 	return &models.NodeFact{}, nil
 }
@@ -55,6 +56,7 @@ func desktopRequest(body string, grants map[string]authz.Scope) *http.Request {
 
 func TestRemoteDesktopHandler_Request(t *testing.T) {
 	const body = `{"reason":"the printer dialog shows an error"}`
+	const control = `{"reason":"the printer dialog shows an error","control":true}`
 	all := map[string]authz.Scope{"node:view": authz.GlobalScope(), "remote_desktop:view": authz.GlobalScope()}
 	tests := []struct {
 		name     string
@@ -62,6 +64,8 @@ func TestRemoteDesktopHandler_Request(t *testing.T) {
 		grants   map[string]authz.Scope
 		wantCode int
 		wantErr  string
+		// wantControl: the request that was filed asks for control.
+		wantControl bool
 	}{
 		{name: "files a request", body: body, grants: all, wantCode: http.StatusCreated},
 		{name: "reason missing", body: `{"reason":" "}`, grants: all, wantCode: http.StatusBadRequest, wantErr: "invalid_reason"},
@@ -73,6 +77,15 @@ func TestRemoteDesktopHandler_Request(t *testing.T) {
 		{name: "permission for one of the node's two groups", body: body,
 			grants:   map[string]authz.Scope{"node:view": authz.GlobalScope(), "remote_desktop:view": authz.GroupScope("g1")},
 			wantCode: http.StatusForbidden},
+		{name: "control without the permission to control", body: control, grants: all, wantCode: http.StatusForbidden},
+		{name: "control for one of the node's two groups", body: control,
+			grants: map[string]authz.Scope{"node:view": authz.GlobalScope(), "remote_desktop:view": authz.GlobalScope(),
+				"remote_desktop:control": authz.GroupScope("g2")},
+			wantCode: http.StatusForbidden},
+		{name: "control", body: control,
+			grants: map[string]authz.Scope{"node:view": authz.GlobalScope(), "remote_desktop:view": authz.GlobalScope(),
+				"remote_desktop:control": authz.GlobalScope()},
+			wantCode: http.StatusCreated, wantControl: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -86,6 +99,9 @@ func TestRemoteDesktopHandler_Request(t *testing.T) {
 			_ = json.Unmarshal(w.Body.Bytes(), &resp)
 			if tt.wantErr != "" && resp["code"] != tt.wantErr {
 				t.Errorf("code = %v, want %s", resp["code"], tt.wantErr)
+			}
+			if got, _ := resp["control"].(bool); got != tt.wantControl {
+				t.Errorf("control = %v, want %v", got, tt.wantControl)
 			}
 			if tt.wantCode == http.StatusCreated && resp["kind"] != models.RemoteAccessDesktop {
 				t.Errorf("kind = %v, want %s", resp["kind"], models.RemoteAccessDesktop)
@@ -126,5 +142,36 @@ func TestRemoteDesktopHandler_StartNeedsStepUpAndApproval(t *testing.T) {
 				t.Errorf("a session was recorded")
 			}
 		})
+	}
+}
+
+func TestRemoteDesktopMessageInput(t *testing.T) {
+	tests := []struct {
+		raw  string
+		want func(in *pb.RemoteDesktopInput) bool
+	}{
+		{`{"type":"pointer","x":640,"y":400}`, func(in *pb.RemoteDesktopInput) bool {
+			return in.GetPointer().GetX() == 640 && in.GetPointer().GetY() == 400
+		}},
+		{`{"type":"button","button":272,"down":true}`, func(in *pb.RemoteDesktopInput) bool {
+			return in.GetButton().GetButton() == 0x110 && in.GetButton().GetDown()
+		}},
+		{`{"type":"scroll","dy":-1}`, func(in *pb.RemoteDesktopInput) bool { return in.GetScroll().GetDy() == -1 }},
+		{`{"type":"key","keysym":97,"down":true}`, func(in *pb.RemoteDesktopInput) bool {
+			return in.GetKey().GetKeysym() == 97 && in.GetKey().GetDown()
+		}},
+		{`{"type":"key","keycode":29}`, func(in *pb.RemoteDesktopInput) bool {
+			return in.GetKey().GetKeycode() == 29 && !in.GetKey().GetDown()
+		}},
+		{`{"type":"ack","sequence":3}`, func(in *pb.RemoteDesktopInput) bool { return in == nil }},
+	}
+	for _, tt := range tests {
+		var msg remoteDesktopMessage
+		if err := json.Unmarshal([]byte(tt.raw), &msg); err != nil {
+			t.Fatal(err)
+		}
+		if in := msg.input(); !tt.want(in) {
+			t.Errorf("%s became %v", tt.raw, in)
+		}
 	}
 }

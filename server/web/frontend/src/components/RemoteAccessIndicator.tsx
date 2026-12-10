@@ -126,7 +126,7 @@ export const RemoteAccessIndicator: React.FC = () => {
         if (r.node_id) navigate(`/nodes/${encodeURIComponent(r.node_id)}?tab=${r.kind === "desktop" ? "desktop" : "shell"}`);
       }}
     >
-      {r.node_name} - {kindLabel(r.kind)}
+      {r.node_name} - {kindLabel(r.kind, r.control)}
     </DropdownItem>
   );
 

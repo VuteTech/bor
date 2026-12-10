@@ -98,9 +98,28 @@ export const DesktopAssistanceSettings: React.FC = () => {
             <HelperText>
               <HelperTextItem>
                 The user of the node is always asked: first by Bor, with the operator&apos;s name and reason, then by
-                their desktop, which lets them choose the screen. The operator sees the screen and cannot control it.
-                Nothing is recorded. It works on GNOME and KDE Plasma in a Wayland session. Switching it off ends the
+                their desktop, which lets them choose the screen. The operator sees the screen and, unless control is
+                asked for and given, cannot control it. Nothing is recorded. It works on GNOME and KDE Plasma in a Wayland session. Switching it off ends the
                 sessions that are open.
+              </HelperTextItem>
+            </HelperText>
+          </FormHelperText>
+        </FormGroup>
+
+        <FormGroup label="Control" fieldId="rd-control">
+          <Switch
+            id="rd-control"
+            label="Operators with the remote_desktop:control permission can ask for the mouse and the keyboard"
+            isChecked={settings.allow_control}
+            isDisabled={locked}
+            onChange={(_e, v) => setSettings({ ...settings, allow_control: v })}
+          />
+          <FormHelperText>
+            <HelperText>
+              <HelperTextItem>
+                The request tells the user of the node that control is asked for, and their desktop lets them allow
+                viewing only. Switching it off ends the sessions that have control. A node can refuse control in its
+                agent configuration.
               </HelperTextItem>
             </HelperText>
           </FormHelperText>

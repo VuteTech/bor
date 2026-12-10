@@ -33,6 +33,10 @@ message RemoteDesktopStart {
   uint32 quality = 8;
   // Screens with a longer side are scaled down by a whole factor.
   uint32 max_side = 9;
+  // The operator asked to control the pointer and the keyboard as well.
+  // The agent grants it only under a request that asked for it, and the
+  // desktop's dialog lets the user decide.
+  bool control = 10;
 }
 
 // RemoteDesktopCapability is what a node reports about desktop
@@ -46,6 +50,8 @@ message RemoteDesktopCapability {
   // Why it is not available, as a machine-readable word: "no_pipewire",
   // "no_login_service".
   string reason = 3;
+  // False when the node's configuration allows viewing only.
+  bool control = 4;
 }
 
 // RemoteDesktopAgentFrame is one message from the agent on the
@@ -82,6 +88,10 @@ message RemoteDesktopStarted {
   RemoteShellConsent consent = 3;
   // The desktop that is shown, for example "KDE".
   string desktop = 4;
+  // The user let the operator control the pointer and the keyboard.
+  // False in a session that asked for control means they allowed
+  // viewing only.
+  bool control = 5;
 }
 
 // RemoteDesktopFrame brings the picture at the receiver up to date: the
@@ -124,7 +134,52 @@ message RemoteDesktopServerFrame {
   oneof frame {
     RemoteDesktopAck ack = 1;
     RemoteDesktopClose close = 2;
+    RemoteDesktopInput input = 3;
   }
+}
+
+// RemoteDesktopInput is one pointer or keyboard event of the operator.
+// It is honoured only in a session whose user granted control; the
+// server, the agent and the helper each check that.
+message RemoteDesktopInput {
+  oneof event {
+    RemoteDesktopPointer pointer = 1;
+    RemoteDesktopButton button = 2;
+    RemoteDesktopScroll scroll = 3;
+    RemoteDesktopKey key = 4;
+  }
+}
+
+// RemoteDesktopPointer moves the pointer to a position of the picture.
+message RemoteDesktopPointer {
+  uint32 x = 1;
+  uint32 y = 2;
+}
+
+message RemoteDesktopButton {
+  // A Linux input button code: 0x110 left, 0x111 right, 0x112 middle,
+  // 0x113 back, 0x114 forward.
+  uint32 button = 1;
+  bool down = 2;
+}
+
+// RemoteDesktopScroll turns the wheel by whole steps; positive is down
+// and right.
+message RemoteDesktopScroll {
+  sint32 dx = 1;
+  sint32 dy = 2;
+}
+
+// RemoteDesktopKey presses or releases a key. Text is sent as a key
+// symbol, so that it types what the operator meant whatever the
+// keyboard layout of the node; modifiers and other keys without a
+// character are sent as the Linux key code of their position.
+message RemoteDesktopKey {
+  oneof key {
+    uint32 keycode = 1;
+    uint32 keysym = 2;
+  }
+  bool down = 3;
 }
 
 // RemoteDesktopAck tells the agent that the receiver has drawn every

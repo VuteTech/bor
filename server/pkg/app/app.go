@@ -519,9 +519,12 @@ func Run(opts Options) {
 			grants, gerr := az.Grants(ctx, userID)
 			return gerr == nil && grants.Scope("remote_shell", "connect").AllowsAll(nodeGroupIDs)
 		}).
-		WithDesktopAssistance(!cfg.RemoteDesktop.Enabled, func(ctx context.Context, userID string, nodeGroupIDs []string) bool {
+		WithDesktopAssistance(!cfg.RemoteDesktop.Enabled, func(ctx context.Context, userID string, nodeGroupIDs []string, control bool) bool {
 			grants, gerr := az.Grants(ctx, userID)
-			return gerr == nil && grants.Scope("remote_desktop", "view").AllowsAll(nodeGroupIDs)
+			if gerr != nil || !grants.Scope("remote_desktop", "view").AllowsAll(nodeGroupIDs) {
+				return false
+			}
+			return !control || grants.Scope("remote_desktop", "control").AllowsAll(nodeGroupIDs)
 		})
 	remoteShellSvc.WithRecordingSealer(escrowSvc)
 	remoteShellSvc.CloseStale(context.Background())

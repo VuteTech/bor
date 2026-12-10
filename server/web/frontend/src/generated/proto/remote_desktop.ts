@@ -46,6 +46,12 @@ export interface RemoteDesktopStart {
   quality: number;
   /** Screens with a longer side are scaled down by a whole factor. */
   max_side: number;
+  /**
+   * The operator asked to control the pointer and the keyboard as well.
+   * The agent grants it only under a request that asked for it, and the
+   * desktop's dialog lets the user decide.
+   */
+  control: boolean;
 }
 
 /**
@@ -65,6 +71,8 @@ export interface RemoteDesktopCapability {
    * "no_login_service".
    */
   reason: string;
+  /** False when the node's configuration allows viewing only. */
+  control: boolean;
 }
 
 /**
@@ -103,6 +111,12 @@ export interface RemoteDesktopStarted {
   consent: RemoteShellConsent;
   /** The desktop that is shown, for example "KDE". */
   desktop: string;
+  /**
+   * The user let the operator control the pointer and the keyboard.
+   * False in a session that asked for control means they allowed
+   * viewing only.
+   */
+  control: boolean;
 }
 
 /**
@@ -154,6 +168,55 @@ export interface RemoteDesktopExit {
 export interface RemoteDesktopServerFrame {
   ack?: RemoteDesktopAck | undefined;
   close?: RemoteDesktopClose | undefined;
+  input?: RemoteDesktopInput | undefined;
+}
+
+/**
+ * RemoteDesktopInput is one pointer or keyboard event of the operator.
+ * It is honoured only in a session whose user granted control; the
+ * server, the agent and the helper each check that.
+ */
+export interface RemoteDesktopInput {
+  pointer?: RemoteDesktopPointer | undefined;
+  button?: RemoteDesktopButton | undefined;
+  scroll?: RemoteDesktopScroll | undefined;
+  key?: RemoteDesktopKey | undefined;
+}
+
+/** RemoteDesktopPointer moves the pointer to a position of the picture. */
+export interface RemoteDesktopPointer {
+  x: number;
+  y: number;
+}
+
+export interface RemoteDesktopButton {
+  /**
+   * A Linux input button code: 0x110 left, 0x111 right, 0x112 middle,
+   * 0x113 back, 0x114 forward.
+   */
+  button: number;
+  down: boolean;
+}
+
+/**
+ * RemoteDesktopScroll turns the wheel by whole steps; positive is down
+ * and right.
+ */
+export interface RemoteDesktopScroll {
+  dx: number;
+  dy: number;
+}
+
+/**
+ * RemoteDesktopKey presses or releases a key. Text is sent as a key
+ * symbol, so that it types what the operator meant whatever the
+ * keyboard layout of the node; modifiers and other keys without a
+ * character are sent as the Linux key code of their position.
+ */
+export interface RemoteDesktopKey {
+  keycode?: number | undefined;
+  keysym?: number | undefined;
+  down: boolean;
 }
 
 /**

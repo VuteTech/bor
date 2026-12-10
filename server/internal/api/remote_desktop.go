@@ -14,6 +14,7 @@ import (
 
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/services"
+	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 )
 
 // remoteDesktopMaxMessage bounds one WebSocket message from the browser;
@@ -77,7 +78,21 @@ func (h *RemoteDesktopHandler) Status(w http.ResponseWriter, r *http.Request) {
 		remoteShellError(w, err, "desktop status")
 		return
 	}
+	// For the caller, control is on offer only if they may ask for it.
+	st.Control = st.Control && h.mayControl(r, node)
 	remoteShellJSON(w, http.StatusOK, st)
+}
+
+// mayControl tells whether the caller holds remote_desktop:control for
+// every group of the node.
+func (h *RemoteDesktopHandler) mayControl(r *http.Request, node *models.Node) bool {
+	return requestScope(r, "remote_desktop", "control").AllowsAll(node.NodeGroupIDs)
+}
+
+type remoteDesktopRequestBody struct {
+	Reason string `json:"reason"`
+	// Control asks for the pointer and the keyboard as well.
+	Control bool `json:"control"`
 }
 
 // Request handles POST /api/v1/nodes/{id}/remote-desktop/requests: it
@@ -94,12 +109,16 @@ func (h *RemoteDesktopHandler) Request(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var body remoteShellRequestBody
+	var body remoteDesktopRequestBody
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	req, err := h.svc.RequestDesktop(r.Context(), node, h.actor(r, claims), body.Reason)
+	if body.Control && !h.mayControl(r, node) {
+		denyOutOfScope(w, r, "remote_desktop", "control", node.ID)
+		return
+	}
+	req, err := h.svc.RequestDesktop(r.Context(), node, h.actor(r, claims), body.Reason, body.Control)
 	if err != nil {
 		remoteShellError(w, err, "desktop request")
 		return
@@ -130,7 +149,7 @@ func (h *RemoteDesktopHandler) Start(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	session, err := h.svc.StartDesktop(r.Context(), node, h.actor(r, claims))
+	session, err := h.svc.StartDesktop(r.Context(), node, h.actor(r, claims), h.mayControl(r, node))
 	if err != nil {
 		remoteShellError(w, err, "desktop start")
 		return
@@ -189,18 +208,54 @@ func (h *RemoteDesktopHandler) Settings(w http.ResponseWriter, r *http.Request) 
 	remoteShellJSON(w, http.StatusOK, settings)
 }
 
-// remoteDesktopControl is a text message from the browser.
-type remoteDesktopControl struct {
-	Type     string `json:"type"` // "ack" or "close"
+// remoteDesktopMessage is a text message from the browser: an
+// acknowledgement, the close request, or one input event.
+type remoteDesktopMessage struct {
+	Type     string `json:"type"` // "ack", "close", "pointer", "button", "scroll", "key"
 	Sequence uint64 `json:"sequence"`
+	// pointer: a position of the picture.
+	X uint32 `json:"x"`
+	Y uint32 `json:"y"`
+	// button: a Linux input button code; key: a Linux key code or a key
+	// symbol. Down tells press from release.
+	Button  uint32 `json:"button"`
+	Keycode uint32 `json:"keycode"`
+	Keysym  uint32 `json:"keysym"`
+	Down    bool   `json:"down"`
+	// scroll: wheel steps.
+	DX int32 `json:"dx"`
+	DY int32 `json:"dy"`
+}
+
+// input turns an input message into the event the agent gets; nil when
+// the message is none.
+func (m *remoteDesktopMessage) input() *pb.RemoteDesktopInput {
+	switch m.Type {
+	case "pointer":
+		return &pb.RemoteDesktopInput{Event: &pb.RemoteDesktopInput_Pointer{Pointer: &pb.RemoteDesktopPointer{X: m.X, Y: m.Y}}}
+	case "button":
+		return &pb.RemoteDesktopInput{Event: &pb.RemoteDesktopInput_Button{Button: &pb.RemoteDesktopButton{Button: m.Button, Down: m.Down}}}
+	case "scroll":
+		return &pb.RemoteDesktopInput{Event: &pb.RemoteDesktopInput_Scroll{Scroll: &pb.RemoteDesktopScroll{Dx: m.DX, Dy: m.DY}}}
+	case "key":
+		key := &pb.RemoteDesktopKey{Down: m.Down}
+		if m.Keysym != 0 {
+			key.Key = &pb.RemoteDesktopKey_Keysym{Keysym: m.Keysym}
+		} else {
+			key.Key = &pb.RemoteDesktopKey_Keycode{Keycode: m.Keycode}
+		}
+		return &pb.RemoteDesktopInput{Event: &pb.RemoteDesktopInput_Key{Key: key}}
+	}
+	return nil
 }
 
 // Attach handles GET /api/v1/remote-desktop/sessions/{sid}/attach: the
 // WebSocket a session's picture travels over. Only the operator who
 // requested the session can attach, once. Binary messages carry picture
 // frames from the server (services.EncodeDesktopFrame); text messages
-// carry JSON: {"type":"ack","sequence":n} and {"type":"close"} from the
-// browser, {"type":"state"} from the server. The library refuses
+// carry JSON: {"type":"ack","sequence":n}, {"type":"close"} and, in a
+// session with control, input events from the browser; {"type":"state"}
+// from the server. Input of a session without control is dropped. The library refuses
 // requests whose Origin is not the request host.
 func (h *RemoteDesktopHandler) Attach(w http.ResponseWriter, r *http.Request) {
 	claims := GetUserFromContext(r.Context())
@@ -295,7 +350,7 @@ func readDesktopBrowser(ctx context.Context, conn *websocket.Conn, relay *servic
 		if typ != websocket.MessageText {
 			continue
 		}
-		var msg remoteDesktopControl
+		var msg remoteDesktopMessage
 		if json.Unmarshal(data, &msg) != nil {
 			continue
 		}
@@ -305,6 +360,10 @@ func readDesktopBrowser(ctx context.Context, conn *websocket.Conn, relay *servic
 		case "close":
 			relay.End("closed", "")
 			return
+		default:
+			if in := msg.input(); in != nil {
+				relay.Input(ctx, in)
+			}
 		}
 	}
 }

@@ -25,6 +25,7 @@ func remoteDesktopCapability(c *pb.RemoteDesktopCapability) models.RemoteDesktop
 		Enabled:   c.GetEnabled(),
 		Available: c.GetAvailable(),
 		Reason:    cleanString(c.GetReason(), 32),
+		Control:   c.GetControl(),
 	}
 }
 
@@ -100,7 +101,7 @@ func receiveRemoteDesktop(ctx context.Context, stream pb.PolicyService_RemoteDes
 		switch f := frame.GetFrame().(type) {
 		case *pb.RemoteDesktopAgentFrame_Started:
 			relay.Started(ctx, int(f.Started.GetWidth()), int(f.Started.GetHeight()),
-				cleanString(f.Started.GetDesktop(), 32), services.RemoteShellConsentFromProto(f.Started.GetConsent()))
+				cleanString(f.Started.GetDesktop(), 32), services.RemoteShellConsentFromProto(f.Started.GetConsent()), f.Started.GetControl())
 		case *pb.RemoteDesktopAgentFrame_Picture:
 			if proto.Size(f.Picture) > services.RemoteDesktopMaxFrameBytes+64<<10 {
 				relay.End("protocol_error", "the agent sent an oversized frame")

@@ -13,13 +13,16 @@ export const STEP_UP_PURPOSE_REMOTE_SHELL = "remote_shell";
 export type RemoteAccessKind = "shell" | "desktop";
 
 /** A short name for the kind of a request or session. */
-export const kindLabel = (kind?: RemoteAccessKind): string => (kind === "desktop" ? "Screen" : "Terminal");
+export const kindLabel = (kind?: RemoteAccessKind, control?: boolean): string =>
+  kind === "desktop" ? (control ? "Screen, with control" : "Screen") : "Terminal";
 
 /** An operator's request for access that a user of the node answers. */
 export interface RemoteShellRequest {
   id: string;
   /** What is asked for: a terminal, or a view of the screen. */
   kind?: RemoteAccessKind;
+  /** A screen request that also asks for the mouse and the keyboard. */
+  control?: boolean;
   node_id?: string;
   node_name: string;
   username: string;
@@ -57,6 +60,8 @@ export interface RemoteShellSession {
   id: string;
   /** A desktop session carries the name of the desktop in shell. */
   kind?: RemoteAccessKind;
+  /** The user of the node gave the operator the mouse and the keyboard. */
+  control?: boolean;
   request_id?: string;
   node_id?: string;
   node_name: string;
@@ -86,6 +91,8 @@ export interface RemoteShellStatus {
   consent: RemoteShellConsent;
   max_session_seconds: number;
   idle_timeout_seconds: number;
+  /** Desktop: the caller may ask for the mouse and the keyboard of this node. */
+  control?: boolean;
   /** A request has to be approved first: by a user of the node, a second administrator, or both. */
   needs_approval?: boolean;
   /** A second administrator has to approve every request. */

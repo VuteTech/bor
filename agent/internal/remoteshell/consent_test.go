@@ -519,3 +519,48 @@ func TestConsentDisclosesRecording(t *testing.T) {
 		t.Fatalf("the session notice does not disclose the recording: %q", p.last().Body)
 	}
 }
+
+// A user who closed the notice of the approval is still told when a
+// session starts, and whether the operator controls the screen.
+func TestConsentAnnouncesASessionAfterADismissedNotice(t *testing.T) {
+	f := newConsentFixture(t, alice)
+	f.c.Handle(&pb.RemoteShellAccess{
+		RequestId: testRequestID, RequestedBy: "operator", Reason: "printer", Consent: approval, GrantWindowSeconds: 3600,
+		ExpiresAt: timestamppb.New(f.now.Add(24 * time.Hour)),
+		Kind:      pb.RemoteAccessKind_REMOTE_ACCESS_KIND_DESKTOP, Control: true,
+	})
+	f.c.Sync()
+	p := f.desktop.prompt(t, alice.ID)
+	if n := p.last(); !strings.Contains(n.Body, "asks to view and control the screen") || strings.Contains(n.Body, "cannot control") {
+		t.Fatalf("request notice = %q", n.Body)
+	}
+	p.actions <- actionAllow
+	eventually(t, "the approval", func() bool { return f.c.ScreenControl(testRequestID) })
+	if f.c.Approved(testRequestID) {
+		t.Fatal("an approval for the screen opens a terminal")
+	}
+	// While the desktop asks its own question, the notice is out of the
+	// way of the dialog's buttons; it is back afterwards.
+	before := len(p.shown)
+	back := f.c.HideNotice(testRequestID)
+	if p.hidden != 1 {
+		t.Fatalf("hidden %d times, want once", p.hidden)
+	}
+	back()
+	if len(p.shown) != before+1 || p.last().Summary != "Remote support approved" {
+		t.Fatalf("the notice did not come back: %+v", p.last())
+	}
+	p.actions <- ActionClosed
+	eventually(t, "the dismissal", func() bool { return p.isClosed() })
+	shown := f.desktop.count(alice.ID)
+
+	done := f.c.ScreenSessionStarted(&pb.RemoteShellStart{SessionId: testID, RequestId: testRequestID, RequestedBy: "operator"},
+		approval, true, func(string) {})
+	if f.desktop.count(alice.ID) != shown+1 {
+		t.Fatal("the session was not announced after the notice was dismissed")
+	}
+	if n := f.desktop.prompt(t, alice.ID).last(); n.Summary != "Remote support session in progress" || !strings.Contains(n.Body, "viewing and controlling") {
+		t.Fatalf("session notice = %+v", n)
+	}
+	done()
+}

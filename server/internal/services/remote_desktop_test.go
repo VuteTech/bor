@@ -86,7 +86,7 @@ func TestRemoteDesktopStatus(t *testing.T) {
 func TestRemoteDesktopSettingsValidation(t *testing.T) {
 	ctx := context.Background()
 	f := newDesktopFixture(t, "approval", screenReady)
-	good := models.RemoteDesktopSettings{Enabled: true, MaxSessionSeconds: 1800, MaxFPS: 10, Quality: 60}
+	good := models.RemoteDesktopSettings{Enabled: true, MaxSessionSeconds: 1800, MaxFPS: 10, Quality: 60, AllowControl: true}
 	for name, change := range map[string]func(s *models.RemoteDesktopSettings){
 		"session too short": func(s *models.RemoteDesktopSettings) { s.MaxSessionSeconds = 10 },
 		"session too long":  func(s *models.RemoteDesktopSettings) { s.MaxSessionSeconds = 9 * 3600 },
@@ -119,7 +119,7 @@ func TestRemoteDesktopSettingsValidation(t *testing.T) {
 func approveDesktop(t *testing.T, f *shellFixture) *models.RemoteShellRequest {
 	t.Helper()
 	ctx := context.Background()
-	req, err := f.svc.RequestDesktop(ctx, f.node, f.actor, "ticket 4711, printer")
+	req, err := f.svc.RequestDesktop(ctx, f.node, f.actor, "ticket 4711, printer", false)
 	if err != nil {
 		t.Fatalf("RequestDesktop: %v", err)
 	}
@@ -141,7 +141,7 @@ func TestRemoteDesktopRequestIsItsOwnKind(t *testing.T) {
 	if _, err = f.svc.Decision(ctx, f.node.ID, shellReq.ID, shellAllowed, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.svc.StartDesktop(ctx, f.node, f.actor); shellCode(err) != "approval_required" {
+	if _, err = f.svc.StartDesktop(ctx, f.node, f.actor, false); shellCode(err) != "approval_required" {
 		t.Fatalf("StartDesktop under a shell approval = %v, want approval_required", err)
 	}
 
@@ -160,7 +160,7 @@ func TestRemoteDesktopRequestIsItsOwnKind(t *testing.T) {
 	if st.Request == nil || st.Request.ID != shellReq.ID {
 		t.Fatalf("the shell's request = %+v, want %s", st.Request, shellReq.ID)
 	}
-	if _, err = f.svc.RequestDesktop(ctx, f.node, f.actor, "once more, please"); shellCode(err) != "request_open" {
+	if _, err = f.svc.RequestDesktop(ctx, f.node, f.actor, "once more, please", false); shellCode(err) != "request_open" {
 		t.Fatalf("second desktop request = %v, want request_open", err)
 	}
 }
@@ -170,7 +170,7 @@ func TestRemoteDesktopSessionRelay(t *testing.T) {
 	f := newDesktopFixture(t, "approval", screenReady)
 	req := approveDesktop(t, f)
 
-	session, err := f.svc.StartDesktop(ctx, f.node, f.actor)
+	session, err := f.svc.StartDesktop(ctx, f.node, f.actor, false)
 	if err != nil {
 		t.Fatalf("StartDesktop: %v", err)
 	}
@@ -183,7 +183,7 @@ func TestRemoteDesktopSessionRelay(t *testing.T) {
 		t.Fatalf("start = %v", start)
 	}
 	// A terminal can run beside it; a second desktop session cannot.
-	if _, err = f.svc.StartDesktop(ctx, f.node, f.actor); shellCode(err) != "busy" {
+	if _, err = f.svc.StartDesktop(ctx, f.node, f.actor, false); shellCode(err) != "busy" {
 		t.Fatalf("second StartDesktop = %v, want busy", err)
 	}
 
@@ -204,10 +204,21 @@ func TestRemoteDesktopSessionRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	relay.Started(ctx, 1280, 800, "KDE", models.RemoteShellConsentApproval)
+	relay.Started(ctx, 1280, 800, "KDE", models.RemoteShellConsentApproval, true)
 	ev := <-relay.ToBrowser()
 	if ev.State == nil || ev.State.State != models.RemoteShellStateActive || ev.State.Width != 1280 || ev.State.Desktop != "KDE" {
 		t.Fatalf("state event = %+v", ev.State)
+	}
+	// A view session: the node's claim of control is not believed, and
+	// input goes nowhere.
+	if ev.State.Control || ev.State.ControlDeclined {
+		t.Fatalf("state event = %+v, want a view session", ev.State)
+	}
+	relay.Input(ctx, desktopKey(0x61))
+	select {
+	case got := <-relay.ToAgent():
+		t.Fatalf("input of a view session reached the agent: %v", got)
+	default:
 	}
 	frame := &pb.RemoteDesktopFrame{Sequence: 1, Width: 1280, Height: 800, Complete: true, Rects: []*pb.RemoteDesktopRect{
 		{X: 64, Y: 128, Width: 64, Height: 64, Jpeg: testJPEG(100)},
@@ -279,7 +290,7 @@ func TestRemoteDesktopDistrustsTheNode(t *testing.T) {
 
 	f := newDesktopFixture(t, "approval", screenReady)
 	approveDesktop(t, f)
-	session, err := f.svc.StartDesktop(ctx, f.node, f.actor)
+	session, err := f.svc.StartDesktop(ctx, f.node, f.actor, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +309,7 @@ func TestRemoteDesktopEndsWithItsApprovalAndSwitch(t *testing.T) {
 	t.Run("the user withdraws", func(t *testing.T) {
 		f := newDesktopFixture(t, "approval", screenReady)
 		req := approveDesktop(t, f)
-		if _, err := f.svc.StartDesktop(ctx, f.node, f.actor); err != nil {
+		if _, err := f.svc.StartDesktop(ctx, f.node, f.actor, false); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := f.svc.Decision(ctx, f.node.ID, req.ID, shellWithdrawn, "alice"); err != nil {
@@ -311,7 +322,7 @@ func TestRemoteDesktopEndsWithItsApprovalAndSwitch(t *testing.T) {
 	t.Run("switched off", func(t *testing.T) {
 		f := newDesktopFixture(t, "approval", screenReady)
 		approveDesktop(t, f)
-		if _, err := f.svc.StartDesktop(ctx, f.node, f.actor); err != nil {
+		if _, err := f.svc.StartDesktop(ctx, f.node, f.actor, false); err != nil {
 			t.Fatal(err)
 		}
 		if err := f.svc.UpdateDesktopSettings(ctx, &models.RemoteDesktopSettings{MaxSessionSeconds: 3600, MaxFPS: 15, Quality: 70}); err != nil {
@@ -324,7 +335,7 @@ func TestRemoteDesktopEndsWithItsApprovalAndSwitch(t *testing.T) {
 	t.Run("terminated by an administrator", func(t *testing.T) {
 		f := newDesktopFixture(t, "approval", screenReady)
 		approveDesktop(t, f)
-		session, err := f.svc.StartDesktop(ctx, f.node, f.actor)
+		session, err := f.svc.StartDesktop(ctx, f.node, f.actor, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -339,11 +350,144 @@ func TestRemoteDesktopEndsWithItsApprovalAndSwitch(t *testing.T) {
 		f := newDesktopFixture(t, "approval", screenReady)
 		approveDesktop(t, f)
 		f.svc.startTimeout = 20 * time.Millisecond
-		if _, err := f.svc.StartDesktop(ctx, f.node, f.actor); err != nil {
+		if _, err := f.svc.StartDesktop(ctx, f.node, f.actor, false); err != nil {
 			t.Fatal(err)
 		}
 		if reason := f.store.waitEnd(t); reason != "agent_timeout" {
 			t.Fatalf("end reason = %q, want agent_timeout", reason)
 		}
+	})
+}
+
+// desktopKey is the press of the key with a key symbol.
+func desktopKey(keysym uint32) *pb.RemoteDesktopInput {
+	return &pb.RemoteDesktopInput{Event: &pb.RemoteDesktopInput_Key{
+		Key: &pb.RemoteDesktopKey{Key: &pb.RemoteDesktopKey_Keysym{Keysym: keysym}, Down: true},
+	}}
+}
+
+var screenWithControl = &models.RemoteDesktopCapability{Enabled: true, Available: true, Control: true}
+
+// controlSession opens a desktop session under an approved request that
+// asked for control and attaches both ends.
+func controlSession(t *testing.T, f *shellFixture, mayControl bool) (*DesktopRelay, *pb.RemoteDesktopStart) {
+	t.Helper()
+	ctx := context.Background()
+	req, err := f.svc.RequestDesktop(ctx, f.node, f.actor, "ticket 4711, printer", true)
+	if err != nil {
+		t.Fatalf("RequestDesktop: %v", err)
+	}
+	if !req.Control || !f.sender.access[len(f.sender.access)-1].GetControl() {
+		t.Fatalf("the request does not ask for control: %+v", req)
+	}
+	if open, derr := f.svc.Decision(ctx, f.node.ID, req.ID, shellAllowed, "alice"); derr != nil || !open {
+		t.Fatalf("Decision(allowed) = %v, %v", open, derr)
+	}
+	session, err := f.svc.StartDesktop(ctx, f.node, f.actor, mayControl)
+	if err != nil {
+		t.Fatalf("StartDesktop: %v", err)
+	}
+	relay, err := f.svc.AttachDesktopAgent(session.ID, f.node.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.svc.AttachDesktopBrowser(session.ID, f.actor.UserID); err != nil {
+		t.Fatal(err)
+	}
+	return relay, f.sender.screens[len(f.sender.screens)-1]
+}
+
+func TestRemoteDesktopControl(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("status offers control only when the setting and the node allow it", func(t *testing.T) {
+		f := newDesktopFixture(t, "approval", screenWithControl)
+		if st, _ := f.svc.DesktopStatus(ctx, f.node, f.actor.UserID); !st.Control {
+			t.Fatal("control is not on offer")
+		}
+		f.settings.kv[remoteDesktopKeyControl] = "false"
+		if st, _ := f.svc.DesktopStatus(ctx, f.node, f.actor.UserID); st.Control {
+			t.Fatal("control is on offer although it is switched off")
+		}
+		if _, err := f.svc.RequestDesktop(ctx, f.node, f.actor, "ticket 4711, printer", true); shellCode(err) != "control_unavailable" {
+			t.Fatalf("request for control = %v, want control_unavailable", err)
+		}
+		f = newDesktopFixture(t, "approval", screenReady)
+		if _, err := f.svc.RequestDesktop(ctx, f.node, f.actor, "ticket 4711, printer", true); shellCode(err) != "control_unavailable" {
+			t.Fatalf("request for control on a view-only node = %v, want control_unavailable", err)
+		}
+	})
+
+	t.Run("granted: input reaches the agent", func(t *testing.T) {
+		f := newDesktopFixture(t, "approval", screenWithControl)
+		relay, start := controlSession(t, f, true)
+		if !start.GetControl() {
+			t.Fatal("the agent was not asked for control")
+		}
+		relay.Started(ctx, 1280, 800, "KDE", models.RemoteShellConsentApproval, true)
+		if ev := <-relay.ToBrowser(); !ev.State.Control || ev.State.ControlDeclined {
+			t.Fatalf("state event = %+v, want control", ev.State)
+		}
+		relay.Input(ctx, desktopKey(0x61))
+		relay.Input(ctx, desktopKey(0x03)) // not a key symbol
+		relay.Input(ctx, &pb.RemoteDesktopInput{Event: &pb.RemoteDesktopInput_Button{Button: &pb.RemoteDesktopButton{Button: 30, Down: true}}})
+		select {
+		case got := <-relay.ToAgent():
+			if got.GetInput().GetKey().GetKeysym() != 0x61 {
+				t.Fatalf("the agent got %v, want the key", got)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("the key did not reach the agent")
+		}
+		select {
+		case extra := <-relay.ToAgent():
+			t.Fatalf("malformed input reached the agent: %v", extra)
+		default:
+		}
+		stored, _ := f.store.Get(ctx, relay.SessionID())
+		if !stored.Control {
+			t.Fatal("the session is not recorded as controlled")
+		}
+
+		// Switching control off ends the session that has it.
+		settings, _ := f.svc.DesktopSettings(ctx)
+		settings.AllowControl = false
+		if err := f.svc.UpdateDesktopSettings(ctx, settings); err != nil {
+			t.Fatal(err)
+		}
+		if reason := f.store.waitEnd(t); reason != "revoked" {
+			t.Fatalf("end reason = %q, want revoked", reason)
+		}
+	})
+
+	t.Run("the user allowed viewing only", func(t *testing.T) {
+		f := newDesktopFixture(t, "approval", screenWithControl)
+		relay, _ := controlSession(t, f, true)
+		relay.Started(ctx, 1280, 800, "GNOME", models.RemoteShellConsentApproval, false)
+		if ev := <-relay.ToBrowser(); ev.State.Control || !ev.State.ControlDeclined {
+			t.Fatalf("state event = %+v, want control declined", ev.State)
+		}
+		relay.Input(ctx, desktopKey(0x61))
+		select {
+		case got := <-relay.ToAgent():
+			t.Fatalf("input reached the agent without control: %v", got)
+		default:
+		}
+		relay.End("closed", "")
+		f.store.waitEnd(t)
+	})
+
+	t.Run("an operator who lost the permission gets a view session", func(t *testing.T) {
+		f := newDesktopFixture(t, "approval", screenWithControl)
+		relay, start := controlSession(t, f, false)
+		if start.GetControl() {
+			t.Fatal("the agent was asked for control")
+		}
+		relay.Started(ctx, 1280, 800, "KDE", models.RemoteShellConsentApproval, true)
+		if ev := <-relay.ToBrowser(); ev.State.Control || ev.State.ControlDeclined {
+			t.Fatalf("state event = %+v, want a view session", ev.State)
+		}
+		relay.End("closed", "")
+		f.store.waitEnd(t)
 	})
 }

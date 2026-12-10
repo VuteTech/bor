@@ -38,13 +38,14 @@ var (
 // nil on a node without a desktop login service; such a node can show
 // no screen. remoteShellMu is held.
 func initRemoteDesktop(cfg *config.Config, desktop *remoteshell.SystemDesktop, consent *remoteshell.Consent, minConsent pb.RemoteShellConsent, maxDuration time.Duration) {
-	fact := &pb.RemoteDesktopCapability{Enabled: cfg.RemoteDesktop.Enabled, Available: true}
+	fact := &pb.RemoteDesktopCapability{Enabled: cfg.RemoteDesktop.Enabled, Available: true, Control: cfg.RemoteDesktop.AllowControl}
 	opts := remotedesktop.Options{
-		Enabled:     cfg.RemoteDesktop.Enabled,
-		MinConsent:  minConsent,
-		MaxDuration: maxDuration,
-		StartHelper: startDesktopHelper,
-		LockChanges: logind.WatchLockChanges,
+		Enabled:      cfg.RemoteDesktop.Enabled,
+		AllowControl: cfg.RemoteDesktop.AllowControl,
+		MinConsent:   minConsent,
+		MaxDuration:  maxDuration,
+		StartHelper:  startDesktopHelper,
+		LockChanges:  logind.WatchLockChanges,
 	}
 	switch {
 	case consent == nil || desktop == nil:
@@ -54,8 +55,10 @@ func initRemoteDesktop(cfg *config.Config, desktop *remoteshell.SystemDesktop, c
 	}
 	if consent != nil && desktop != nil {
 		opts.Approved = consent.ApprovedScreen
-		opts.Session = consent.SessionStarted
+		opts.ControlApproved = consent.ScreenControl
+		opts.Session = consent.ScreenSessionStarted
 		opts.Declined = consent.Decline
+		opts.Asking = consent.HideNotice
 		opts.Current = func(id string) (remoteshell.DesktopSession, bool) {
 			for _, s := range desktop.Sessions() {
 				if s.ID == id {

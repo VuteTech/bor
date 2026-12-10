@@ -171,10 +171,13 @@ type RemoteShellConfig struct {
 
 // RemoteDesktopConfig is the node's say over desktop assistance: an
 // operator of the Bor console sees the screen of the logged-in user,
-// who is asked every time. The least restrictive consent and the cap on
+// who is asked every time, also whether the operator may control it. The least restrictive consent and the cap on
 // a session are those of remote_shell.
 type RemoteDesktopConfig struct {
 	Enabled bool `yaml:"enabled"` // accept desktop assistance sessions (default true; the server-side switch is off by default)
+	// AllowControl false keeps every session on this node to viewing:
+	// the operator never gets the pointer and the keyboard (default true).
+	AllowControl bool `yaml:"allow_control"`
 }
 
 // MacConfig holds what both mandatory access control types share: the
@@ -376,7 +379,7 @@ func DefaultConfig() *Config {
 			Enabled:    true,
 			MinConsent: "none",
 		},
-		RemoteDesktop: RemoteDesktopConfig{Enabled: true},
+		RemoteDesktop: RemoteDesktopConfig{Enabled: true, AllowControl: true},
 		Mac: MacConfig{
 			InventoryInterval: time.Hour,
 			DenialWindow:      24 * time.Hour,

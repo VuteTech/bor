@@ -26,7 +26,7 @@ func NewRemoteShellRepository(db *DB) *RemoteShellRepository {
 
 const remoteShellColumns = `id, request_id, COALESCE(node_id::text, ''), node_name, COALESCE(user_id::text, ''), username,
 	reason, consent, applied_consent, state, end_reason, end_message, shell, bytes_in, bytes_out,
-	created_at, started_at, ended_at, recorded, kind,
+	created_at, started_at, ended_at, recorded, kind, control,
 	EXISTS (SELECT 1 FROM remote_shell_recordings rec WHERE rec.session_id = remote_shell_sessions.id)`
 
 func scanRemoteShellSession(row interface{ Scan(dest ...any) error }) (*models.RemoteShellSession, error) {
@@ -34,7 +34,7 @@ func scanRemoteShellSession(row interface{ Scan(dest ...any) error }) (*models.R
 	var started, ended sql.NullTime
 	if err := row.Scan(&s.ID, &s.RequestID, &s.NodeID, &s.NodeName, &s.UserID, &s.Username, &s.Reason, &s.Consent,
 		&s.AppliedConsent, &s.State, &s.EndReason, &s.EndMessage, &s.Shell, &s.BytesIn, &s.BytesOut,
-		&s.CreatedAt, &started, &ended, &s.Recorded, &s.Kind, &s.HasRecording); err != nil {
+		&s.CreatedAt, &started, &ended, &s.Recorded, &s.Kind, &s.Control, &s.HasRecording); err != nil {
 		return nil, err
 	}
 	if started.Valid {
@@ -86,6 +86,15 @@ func (r *RemoteShellRepository) MarkActive(ctx context.Context, id, appliedConse
 		WHERE id = $1 AND state = $6`,
 		id, models.RemoteShellStateActive, appliedConsent, shell, time.Now(), models.RemoteShellStateStarting); err != nil {
 		return fmt.Errorf("remote shell: mark session active: %w", err)
+	}
+	return nil
+}
+
+// MarkControl records that the user of the node gave the operator of a
+// desktop session the pointer and the keyboard.
+func (r *RemoteShellRepository) MarkControl(ctx context.Context, id string) error {
+	if _, err := r.db.ExecContext(ctx, `UPDATE remote_shell_sessions SET control = TRUE WHERE id = $1`, id); err != nil {
+		return fmt.Errorf("remote shell: mark session controlled: %w", err)
 	}
 	return nil
 }
@@ -185,14 +194,14 @@ func (r *RemoteShellRepository) list(ctx context.Context, where string, args ...
 
 const remoteShellRequestColumns = `id, COALESCE(node_id::text, ''), node_name, COALESCE(user_id::text, ''), username,
 	reason, consent, state, approver, waiting, waiting_user, created_at, expires_at, decided_at, grant_until,
-	admin_state, admin_approver, admin_note, admin_decided_at, kind`
+	admin_state, admin_approver, admin_note, admin_decided_at, kind, control`
 
 func scanRemoteShellRequest(row interface{ Scan(dest ...any) error }) (*models.RemoteShellRequest, error) {
 	r := &models.RemoteShellRequest{}
 	var decided, grant, adminDecided sql.NullTime
 	if err := row.Scan(&r.ID, &r.NodeID, &r.NodeName, &r.UserID, &r.Username, &r.Reason, &r.Consent, &r.State,
 		&r.Approver, &r.Waiting, &r.WaitingUser, &r.CreatedAt, &r.ExpiresAt, &decided, &grant,
-		&r.AdminState, &r.AdminApprover, &r.AdminNote, &adminDecided, &r.Kind); err != nil {
+		&r.AdminState, &r.AdminApprover, &r.AdminNote, &adminDecided, &r.Kind, &r.Control); err != nil {
 		return nil, err
 	}
 	if adminDecided.Valid {
@@ -214,11 +223,11 @@ func (r *RemoteShellRepository) CreateRequest(ctx context.Context, req *models.R
 		userID = req.UserID
 	}
 	err := r.db.QueryRowContext(ctx, `
-		INSERT INTO remote_shell_requests (id, node_id, node_name, user_id, username, reason, consent, state, expires_at, admin_state, kind)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		INSERT INTO remote_shell_requests (id, node_id, node_name, user_id, username, reason, consent, state, expires_at, admin_state, kind, control)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		RETURNING created_at`,
 		req.ID, req.NodeID, req.NodeName, userID, req.Username, req.Reason, req.Consent,
-		models.RemoteShellRequestPending, req.ExpiresAt, req.AdminState, remoteAccessKind(req.Kind),
+		models.RemoteShellRequestPending, req.ExpiresAt, req.AdminState, remoteAccessKind(req.Kind), req.Control,
 	).Scan(&req.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("remote shell: create request: %w", err)

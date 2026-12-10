@@ -39,6 +39,9 @@ const (
 	// maxRects bounds the rectangles of one frame: a full screen of the
 	// largest size in single tiles stays far below it.
 	maxRects = 4096
+	// maxInputPerSecond bounds the operator's input events. A mouse
+	// reports a few hundred positions a second at most.
+	maxInputPerSecond = 500
 )
 
 var sessionIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -59,6 +62,11 @@ type Options struct {
 	// MaxDuration caps a session whatever the server allows; 0 leaves it
 	// to the server.
 	MaxDuration time.Duration
+	// AllowControl false keeps every session to viewing.
+	AllowControl bool
+	// ControlApproved reports whether the request a session runs under
+	// asked the user for control. Nil means no.
+	ControlApproved func(requestID string) bool
 	// Approved returns the desktop session whose user allowed the
 	// request a session runs under. Nil refuses every session.
 	Approved func(requestID string) (remoteshell.DesktopSession, bool)
@@ -71,7 +79,11 @@ type Options struct {
 	// Session tells the logged-in users that a session runs; end lets
 	// them end it. It returns the function that tells them the session
 	// ended. May be nil.
-	Session func(start *pb.RemoteShellStart, consent pb.RemoteShellConsent, end func(reason string)) (ended func())
+	Session func(start *pb.RemoteShellStart, consent pb.RemoteShellConsent, control bool, end func(reason string)) (ended func())
+	// Asking is called before the desktop asks the user its own
+	// question; the returned function is called when the session has
+	// started or will not start. May be nil.
+	Asking func(requestID string) (answered func())
 	// Declined records that the user refused the desktop's own question.
 	// May be nil.
 	Declined func(requestID, user string)
@@ -162,6 +174,11 @@ func (r *Runner) Run(ctx context.Context, start *pb.RemoteDesktopStart, raw Stre
 	}
 	defer r.busy.Store(false)
 
+	if r.opts.Asking != nil {
+		// Put back in any case; a session that started has shown its
+		// own notice by then.
+		defer r.opts.Asking(start.GetRequestId())()
+	}
 	link, err := r.opts.StartHelper(&session)
 	if err != nil {
 		log.Printf("remote desktop: session %s: starting the helper: %v", id, err)
@@ -208,8 +225,12 @@ func (r *Runner) relay(ctx context.Context, start *pb.RemoteDesktopStart, stream
 	}
 	// The helper gets what it needs to know and nothing about who asks.
 	linkMu.Lock()
+	// Control is asked of the desktop only when the server asks for it,
+	// the node allows it and the user allowed a request that named it.
+	askControl := start.GetControl() && r.opts.AllowControl && r.opts.ControlApproved != nil && r.opts.ControlApproved(start.GetRequestId())
+	var control atomic.Bool
 	err := WriteMessage(link, &pb.RemoteDesktopStart{
-		SessionId: id, Consent: consent,
+		SessionId: id, Consent: consent, Control: askControl,
 		MaxFps: start.GetMaxFps(), Quality: start.GetQuality(), MaxSide: start.GetMaxSide(),
 	})
 	linkMu.Unlock()
@@ -227,9 +248,11 @@ func (r *Runner) relay(ctx context.Context, start *pb.RemoteDesktopStart, stream
 		default:
 		}
 	}
-	// From the server: acknowledgements for the helper, and the close.
+	// From the server: acknowledgements and input for the helper, and
+	// the close.
 	go func() {
 		defer close(receiveDone)
+		limiter := newInputLimiter(maxInputPerSecond)
 		for {
 			in, rerr := stream.Recv()
 			if rerr != nil {
@@ -240,6 +263,15 @@ func (r *Runner) relay(ctx context.Context, start *pb.RemoteDesktopStart, stream
 			}
 			switch f := in.GetFrame().(type) {
 			case *pb.RemoteDesktopServerFrame_Ack:
+				if toHelper(&pb.RemoteDesktopServerFrame{Frame: f}) != nil {
+					return
+				}
+			case *pb.RemoteDesktopServerFrame_Input:
+				// Dropped unless the user gave the operator control;
+				// malformed and excessive input goes no further.
+				if !control.Load() || !ValidInput(f.Input) || !limiter.allow(f.Input, time.Now()) {
+					continue
+				}
 				if toHelper(&pb.RemoteDesktopServerFrame{Frame: f}) != nil {
 					return
 				}
@@ -330,13 +362,22 @@ func (r *Runner) relay(ctx context.Context, start *pb.RemoteDesktopStart, stream
 				}
 				started = true
 				deadline.Reset(maxDuration)
+				granted := askControl && f.Started.GetControl()
+				control.Store(granted)
 				if r.opts.Session != nil {
 					ended = r.opts.Session(&pb.RemoteShellStart{
 						SessionId: id, RequestId: start.GetRequestId(), RequestedBy: who, Reason: start.GetReason(),
-					}, consent, finish)
+					}, consent, granted, finish)
 				}
-				log.Printf("remote desktop: session %s started for %q on the screen of %s (reason: %q)", id, who, session.User, start.GetReason())
-				f.Started.Consent, f.Started.Desktop = consent, clean(f.Started.GetDesktop(), 32)
+				access := "view only"
+				switch {
+				case granted:
+					access = "with control"
+				case askControl:
+					access = "view only, the user did not allow control"
+				}
+				log.Printf("remote desktop: session %s started for %q on the screen of %s, %s (reason: %q)", id, who, session.User, access, start.GetReason())
+				f.Started.Consent, f.Started.Desktop, f.Started.Control = consent, clean(f.Started.GetDesktop(), 32), granted
 				if stream.send(out) != nil {
 					return "server_disconnected", receiveDone
 				}

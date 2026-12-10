@@ -103,6 +103,7 @@ own:
 | Setting | Default | Description |
 |---------|---------|-------------|
 | **Desktop assistance** | off | Whether holders of `remote_desktop:view` can ask to see the screen of a node. The user of the node is always asked. Switching it off ends the sessions that are open. |
+| **Control** | on | Whether holders of `remote_desktop:control` can ask for the mouse and the keyboard. The user of the node decides in the dialog of their desktop. Switching it off ends the sessions that have control. |
 | **Longest session** | 60 minutes | A session ends after this time. 1 minute to 8 hours. |
 | **Picture updates per second, at most** | 15 | 1 to 30. Fewer updates need less bandwidth. |
 | **Picture quality** | 70 | JPEG quality of a changing picture, 30 to 90. What stands still is sent again sharper. |

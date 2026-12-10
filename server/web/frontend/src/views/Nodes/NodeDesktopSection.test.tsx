@@ -13,9 +13,13 @@ import { cancelRemoteShellRequest, type RemoteShellRequest, type RemoteShellSess
 import {
   fetchRemoteDesktopHistory,
   fetchRemoteDesktopStatus,
+  keyInput,
+  keysymOf,
   parseDesktopFrame,
+  pointerButton,
   requestRemoteDesktopAccess,
   startRemoteDesktop,
+  wheelSteps,
 } from "../../apiClient/remoteDesktopApi";
 
 vi.mock("../../apiClient/remoteDesktopApi", async (importOriginal) => ({
@@ -39,16 +43,26 @@ vi.mock("../../components/StepUpModal", () => ({
 
 // The picture is replaced by a stand-in that exposes what it was given.
 let viewerState: ((s: DesktopState) => void) | null = null;
-vi.mock("./DesktopViewer", () => ({
-  DesktopViewer: ({ sessionId, closeRequested, onState }: { sessionId: string; closeRequested: boolean; onState: (s: DesktopState) => void }) => {
-    viewerState = onState;
-    return (
-      <div>
-        viewer-{sessionId}-{closeRequested ? "closing" : "open"}
-      </div>
-    );
-  },
-}));
+const sentKeys: number[][] = [];
+vi.mock("./DesktopViewer", async () => {
+  const react = await import("react");
+  return {
+    DesktopViewer: react.forwardRef(
+      (
+        { sessionId, closeRequested, control, onState }: { sessionId: string; closeRequested: boolean; control: boolean; onState: (s: DesktopState) => void },
+        ref: React.Ref<{ sendKeys: (k: number[]) => void; focus: () => void }>,
+      ) => {
+        viewerState = onState;
+        react.useImperativeHandle(ref, () => ({ sendKeys: (k: number[]) => sentKeys.push(k), focus: () => undefined }), []);
+        return (
+          <div>
+            viewer-{sessionId}-{closeRequested ? "closing" : "open"}-{control ? "control" : "view"}
+          </div>
+        );
+      },
+    ),
+  };
+});
 
 const statusMock = vi.mocked(fetchRemoteDesktopStatus);
 const historyMock = vi.mocked(fetchRemoteDesktopHistory);
@@ -98,6 +112,7 @@ describe("NodeDesktopSection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     viewerState = null;
+    sentKeys.length = 0;
     historyMock.mockResolvedValue({ sessions: [], all_operators: false });
   });
 
@@ -127,7 +142,60 @@ describe("NodeDesktopSection", () => {
 
     await user.type(screen.getByRole("textbox", { name: /Reason/ }), "the printer dialog shows an error");
     await user.click(screen.getByRole("button", { name: "Ask the user" }));
-    await waitFor(() => expect(askMock).toHaveBeenCalledWith("n1", "the printer dialog shows an error"));
+    await waitFor(() => expect(askMock).toHaveBeenCalledWith("n1", "the printer dialog shows an error", false));
+    // Control is not on offer for this operator on this node.
+    expect(screen.queryByRole("checkbox", { name: /control the mouse/ })).toBeNull();
+  });
+
+  it("asks for control when the operator may and ticks it", async () => {
+    statusMock.mockResolvedValue({ ...mustAsk, control: true });
+    askMock.mockResolvedValue(request({ control: true }));
+    renderSection();
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: /Reason/ }), "the printer dialog shows an error");
+    await user.click(screen.getByRole("checkbox", { name: /Also ask to control the mouse and the keyboard/ }));
+    await user.click(screen.getByRole("button", { name: "Ask the user" }));
+    await waitFor(() => expect(askMock).toHaveBeenCalledWith("n1", "the printer dialog shows an error", true));
+  });
+
+  it("passes the mouse and the keyboard on when the user gave control", async () => {
+    const approved = request({ state: "approved", approver: "ana", control: true, grant_until: new Date(Date.now() + 3600_000).toISOString() });
+    statusMock.mockResolvedValue({ ...mustAsk, available: true, code: "", message: "", control: true, request: approved });
+    startMock.mockResolvedValue(session);
+    renderSection();
+    const user = userEvent.setup();
+    expect(await screen.findByText(/View and control the screen of laptop-7/)).toBeTruthy();
+    expect(screen.getByText(/and whether you may control it/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "View screen" }));
+    await user.click(screen.getByRole("button", { name: "confirm-remote_desktop" }));
+    await screen.findByText("viewer-abc123-open-view");
+
+    act(() => viewerState?.({ state: "active", desktop: "KDE", control: true, max_seconds: 3600 }));
+    expect(await screen.findByText("Control, KDE")).toBeTruthy();
+    expect(screen.getByText("viewer-abc123-open-control")).toBeTruthy();
+    expect(screen.getByText(/Ctrl\+Alt\+Shift together gives the keyboard back/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Alt+Tab" }));
+    await user.click(screen.getByRole("button", { name: "Ctrl+Alt+Del" }));
+    expect(sentKeys).toEqual([
+      [56, 15],
+      [29, 56, 111],
+    ]);
+  });
+
+  it("says that the user allowed viewing only", async () => {
+    const approved = request({ state: "approved", approver: "ana", control: true, grant_until: new Date(Date.now() + 3600_000).toISOString() });
+    statusMock.mockResolvedValue({ ...mustAsk, available: true, code: "", message: "", control: true, request: approved });
+    startMock.mockResolvedValue(session);
+    renderSection();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "View screen" }));
+    await user.click(screen.getByRole("button", { name: "confirm-remote_desktop" }));
+    await screen.findByText("viewer-abc123-open-view");
+    act(() => viewerState?.({ state: "active", desktop: "GNOME", control_declined: true }));
+    expect(await screen.findByText(/The user allowed viewing only/)).toBeTruthy();
+    expect(screen.getByText("View only, GNOME")).toBeTruthy();
+    expect(screen.getByText("viewer-abc123-open-view")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Alt+Tab" })).toBeNull();
   });
 
   it("shows what a pending request waits for and lets the operator cancel it", async () => {
@@ -154,7 +222,7 @@ describe("NodeDesktopSection", () => {
 
     // Until the user chose a screen, the tab says what it waits for.
     expect(await screen.findByText(/asking its user which screen to share/)).toBeTruthy();
-    expect(screen.getByText("viewer-abc123-open")).toBeTruthy();
+    expect(screen.getByText("viewer-abc123-open-view")).toBeTruthy();
 
     act(() => viewerState?.({ state: "active", width: 1280, height: 800, desktop: "KDE", max_seconds: 3600 }));
     expect(await screen.findByText("View only, KDE")).toBeTruthy();
@@ -162,7 +230,7 @@ describe("NodeDesktopSection", () => {
     expect(screen.getByRole("button", { name: "Full screen" })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "End session" }));
-    expect(screen.getByText("viewer-abc123-closing")).toBeTruthy();
+    expect(screen.getByText("viewer-abc123-closing-view")).toBeTruthy();
 
     act(() => viewerState?.({ state: "ended", reason: "locked" }));
     expect(await screen.findByText("Ended: the screen of the node was locked.")).toBeTruthy();
@@ -177,7 +245,7 @@ describe("NodeDesktopSection", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "View screen" }));
     await user.click(screen.getByRole("button", { name: "confirm-remote_desktop" }));
-    await screen.findByText("viewer-abc123-open");
+    await screen.findByText("viewer-abc123-open-view");
     act(() => viewerState?.({ state: "ended", reason: "refused:user_declined" }));
     expect(await screen.findByText("The user did not share the screen.")).toBeTruthy();
   });
@@ -246,5 +314,37 @@ describe("parseDesktopFrame", () => {
     padded.set(new Uint8Array(build([{ x: 0, y: 0, w: 8, h: 8, data: [1] }])));
     expect(parseDesktopFrame(padded.buffer)).toBeNull();
     expect(parseDesktopFrame(build([], 0, 0))).toBeNull();
+  });
+});
+
+describe("desktop input mapping", () => {
+  it("sends text as key symbols and the other keys by position", () => {
+    expect(keyInput("KeyA", "a")).toEqual({ keysym: 0x61 });
+    expect(keyInput("KeyA", "A")).toEqual({ keysym: 0x41 });
+    // The same position on another layout types another character.
+    expect(keyInput("KeyQ", "я")).toEqual({ keysym: 0x0100044f });
+    expect(keyInput("Digit2", "@")).toEqual({ keysym: 0x40 });
+    expect(keyInput("Space", " ")).toEqual({ keysym: 0x20 });
+    expect(keyInput("KeyE", "é")).toEqual({ keysym: 0xe9 });
+    expect(keyInput("Enter", "Enter")).toEqual({ keycode: 28 });
+    expect(keyInput("ShiftLeft", "Shift")).toEqual({ keycode: 42 });
+    expect(keyInput("AltRight", "AltGraph")).toEqual({ keycode: 100 });
+    expect(keyInput("Numpad7", "Home")).toEqual({ keycode: 102 });
+    expect(keyInput("BracketLeft", "Dead")).toBeNull();
+    expect(keyInput("", "Process")).toBeNull();
+    expect(keysymOf("\u0007")).toBe(0);
+  });
+
+  it("maps mouse buttons and wheel steps", () => {
+    expect(pointerButton(0)).toBe(0x110);
+    expect(pointerButton(1)).toBe(0x112);
+    expect(pointerButton(2)).toBe(0x111);
+    expect(pointerButton(7)).toBeNull();
+    expect(wheelSteps(100, 0)).toBe(1);
+    expect(wheelSteps(-250, 0)).toBe(-3);
+    expect(wheelSteps(4, 0)).toBe(1);
+    expect(wheelSteps(-3, 1)).toBe(-1);
+    expect(wheelSteps(5000, 0)).toBe(10);
+    expect(wheelSteps(0, 0)).toBe(0);
   });
 });

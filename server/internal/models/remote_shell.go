@@ -135,7 +135,10 @@ type RemoteShellGroupConsent struct {
 type RemoteShellRequest struct {
 	ID string `json:"id"`
 	// Kind is what is asked for: "shell" or "desktop".
-	Kind        string     `json:"kind"`
+	Kind string `json:"kind"`
+	// Control: a desktop request that also asks for the pointer and the
+	// keyboard.
+	Control     bool       `json:"control,omitempty"`
 	NodeID      string     `json:"node_id,omitempty"`
 	NodeName    string     `json:"node_name"`
 	UserID      string     `json:"user_id,omitempty"`
@@ -187,6 +190,8 @@ type RemoteDesktopCapability struct {
 	Enabled   bool   `json:"enabled"`
 	Available bool   `json:"available"`
 	Reason    string `json:"reason,omitempty"`
+	// Control is false when the node allows viewing only.
+	Control bool `json:"control,omitempty"`
 }
 
 // RemoteDesktopSettings are the server-wide settings of desktop
@@ -200,6 +205,9 @@ type RemoteDesktopSettings struct {
 	// JPEG quality of a changing picture.
 	MaxFPS  int `json:"max_fps"`
 	Quality int `json:"quality"`
+	// AllowControl lets holders of remote_desktop:control ask for the
+	// pointer and the keyboard.
+	AllowControl bool `json:"allow_control"`
 	// DisabledByConfig is true when the server configuration switches the
 	// feature off; the other fields then have no effect. Read-only.
 	DisabledByConfig bool `json:"disabled_by_config"`
@@ -210,7 +218,10 @@ type RemoteShellSession struct {
 	ID string `json:"id"`
 	// Kind is "shell" or "desktop". A desktop session carries the name
 	// of the desktop in Shell and counts picture bytes in BytesOut.
-	Kind           string `json:"kind"`
+	Kind string `json:"kind"`
+	// Control: the user of the node gave the operator of a desktop
+	// session the pointer and the keyboard.
+	Control        bool   `json:"control,omitempty"`
 	RequestID      string `json:"request_id,omitempty"`
 	NodeID         string `json:"node_id,omitempty"`
 	NodeName       string `json:"node_name"`
@@ -259,6 +270,10 @@ type RemoteShellStatus struct {
 	// Request is the caller's latest access request for the node, when
 	// NeedsApproval; it tells the tab what to show.
 	Request *RemoteShellRequest `json:"request,omitempty"`
+	// Control is true when a desktop request for this node may ask for
+	// the pointer and the keyboard: the server setting and the node both
+	// allow it. Whether the caller may is a matter of their permission.
+	Control bool `json:"control,omitempty"`
 	// RetryAfter is when the caller may file a new request after a user
 	// of the node denied one.
 	RetryAfter *time.Time `json:"retry_after,omitempty"`

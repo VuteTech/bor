@@ -121,7 +121,8 @@ requests of desktop assistance as well.
 
 | Permission | Allows |
 |---|---|
-| `remote_desktop:view` | Ask the user of a node to show their screen and, after they allowed it, view it from the **Desktop** tab of the node page; see your own sessions. Viewing only: the operator cannot control the node. Opening a session also requires re-authentication and a stated reason, and is audit-logged (`remote_desktop.access_requested`, `remote_desktop.started`, `remote_desktop.ended`). The feature is off until it is switched on under **Settings -> Remote Access**. Can be delegated per node group; the grant has to cover every group of the node. |
+| `remote_desktop:view` | Ask the user of a node to show their screen and, after they allowed it, view it from the **Desktop** tab of the node page; see your own sessions. Viewing only, unless the operator also holds `remote_desktop:control`. Opening a session also requires re-authentication and a stated reason, and is audit-logged (`remote_desktop.access_requested`, `remote_desktop.started`, `remote_desktop.ended`). The feature is off until it is switched on under **Settings -> Remote Access**. Can be delegated per node group; the grant has to cover every group of the node. |
+| `remote_desktop:control` | Ask for the mouse and the keyboard of the screen as well, on top of `remote_desktop:view`. The request tells the user of the node, who decides in the dialog of their desktop. Whether control was asked for and given is audit-logged (`remote_desktop.started`, `remote_desktop.control_declined`). An operator who loses the permission while a session with control runs loses the session. Can be delegated per node group; the grant has to cover every group of the node. |
 
 ### Mandatory access control
 
@@ -217,6 +218,7 @@ together with the report tables; a community server has neither.
 | `remote_shell:audit` | Y | | | | | |
 | `remote_shell:approve` | Y | | | | | |
 | `remote_desktop:view` | Y | | | | | |
+| `remote_desktop:control` | Y | | | | | |
 
 Built-in roles cannot be modified or deleted. To grant a different
 combination, create a custom role. Because `policy:release` is not

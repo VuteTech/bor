@@ -46,6 +46,7 @@ type frameStore struct {
 	bgr     bool
 	fresh   bool
 	maxSide int
+	factor  int
 	arrived chan struct{}
 	once    sync.Once
 }
@@ -53,7 +54,8 @@ type frameStore struct {
 // put is the FrameSink of the capture.
 func (s *frameStore) put(pixels []byte, stride, w, h int, bgr bool) {
 	s.mu.Lock()
-	s.buf, s.w, s.h = Shrink(s.buf, pixels, stride, w, h, ShrinkFactor(w, h, s.maxSide))
+	s.factor = ShrinkFactor(w, h, s.maxSide)
+	s.buf, s.w, s.h = Shrink(s.buf, pixels, stride, w, h, s.factor)
 	s.bgr, s.fresh = bgr, true
 	s.mu.Unlock()
 	s.once.Do(func() { close(s.arrived) })
@@ -72,10 +74,22 @@ func (s *frameStore) take(spare []byte) (frame []byte, w, h int, bgr, ok bool) {
 	return frame, w, h, bgr, true
 }
 
+// scale is how many pixels of the screen one pixel of the picture is.
+func (s *frameStore) scale() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return max(s.factor, 1)
+}
+
 func (s *frameStore) size() (w, h int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.w, s.h
+}
+
+type liveCast struct {
+	cast  *Cast
+	store *frameStore
 }
 
 type helper struct {
@@ -162,6 +176,9 @@ func RunHelper(conn io.ReadWriter) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	closed := make(chan string, 1)
+	// The cast and the picture's scale, once there are any: input that
+	// arrives earlier has nothing to act on.
+	var live atomic.Pointer[liveCast]
 	go func() {
 		defer cancel()
 		for {
@@ -175,6 +192,10 @@ func RunHelper(conn io.ReadWriter) error {
 				if seq := f.Ack.GetSequence(); seq > h.acked.Load() {
 					h.acked.Store(seq)
 				}
+			case *pb.RemoteDesktopServerFrame_Input:
+				if l := live.Load(); l != nil {
+					l.cast.Input(f.Input, l.store.scale())
+				}
 			case *pb.RemoteDesktopServerFrame_Close:
 				closed <- f.Close.GetReason()
 				return
@@ -187,7 +208,7 @@ func RunHelper(conn io.ReadWriter) error {
 		return err
 	}
 	askCtx, askDone := context.WithTimeout(ctx, portalTimeout)
-	cast, err := OpenCast(askCtx)
+	cast, err := OpenCast(askCtx, start.GetControl())
 	askDone()
 	if err != nil {
 		switch {
@@ -205,6 +226,11 @@ func RunHelper(conn io.ReadWriter) error {
 	defer cast.Close()
 
 	store := &frameStore{maxSide: maxSide, arrived: make(chan struct{})}
+	if cast.Control {
+		live.Store(&liveCast{cast: cast, store: store})
+		// Before the cast closes, so that no key stays down.
+		defer live.Store(nil)
+	}
 	captureErr := make(chan error, 1)
 	go func() { captureErr <- Capture(int(cast.Remote.Fd()), cast.Node, uint32(fps), store.put) }() //nolint:gosec // a file descriptor
 
@@ -223,7 +249,7 @@ func RunHelper(conn io.ReadWriter) error {
 		w, hgt = cast.Width/factor, cast.Height/factor
 	}
 	if werr := h.write(&pb.RemoteDesktopAgentFrame{Frame: &pb.RemoteDesktopAgentFrame_Started{
-		Started: &pb.RemoteDesktopStarted{Width: uint32(w), Height: uint32(hgt), Consent: start.GetConsent(), Desktop: cast.Desktop}, //nolint:gosec // screen sizes
+		Started: &pb.RemoteDesktopStarted{Width: uint32(w), Height: uint32(hgt), Consent: start.GetConsent(), Desktop: cast.Desktop, Control: cast.Control}, //nolint:gosec // screen sizes
 	}}); werr != nil {
 		return werr
 	}

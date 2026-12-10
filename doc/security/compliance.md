@@ -406,7 +406,10 @@ with stricter rules that cannot be relaxed:
 - The person at the node is **always asked**, by Bor with the operator's
   name and reason and then by their desktop, which lets them choose the
   screen. There is no mode without consent.
-- The operator can look and cannot control the computer.
+- The operator can look. Control of the mouse and the keyboard is a
+  separate permission, is named in the request, and is granted by the
+  person in the dialog of their desktop, which also offers viewing
+  only. It can be switched off for the installation and per node.
 - The picture is **never recorded** or stored, on the server or on the
   node. Only the fact of the session is logged.
 - The session ends when the screen locks, and the person at the node can

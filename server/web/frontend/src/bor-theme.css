@@ -309,6 +309,11 @@
   border: var(--pf-t--global--border--width--regular) solid var(--pf-t--global--border--color--default);
 }
 
+/* In a session with control the remote pointer is part of the picture. */
+.bor-desktop-viewer--control {
+  cursor: crosshair;
+}
+
 .bor-desktop-frame:fullscreen {
   display: flex;
   align-items: center;

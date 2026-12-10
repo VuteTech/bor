@@ -50,13 +50,14 @@ const (
 	remoteDesktopKeyMax     = "remote_desktop.max_session_seconds"
 	remoteDesktopKeyFPS     = "remote_desktop.max_fps"
 	remoteDesktopKeyQuality = "remote_desktop.quality"
+	remoteDesktopKeyControl = "remote_desktop.allow_control"
 )
 
 // WithDesktopAssistance sets the server configuration's switch for
 // desktop assistance and the check that an operator still holds
-// remote_desktop:view for a node's groups, which runs while a session is
-// active.
-func (s *RemoteShellService) WithDesktopAssistance(disabledByConfig bool, check func(ctx context.Context, userID string, nodeGroupIDs []string) bool) *RemoteShellService {
+// remote_desktop:view, or with control remote_desktop:control as well,
+// for a node's groups. The check runs while a session is active.
+func (s *RemoteShellService) WithDesktopAssistance(disabledByConfig bool, check func(ctx context.Context, userID string, nodeGroupIDs []string, control bool) bool) *RemoteShellService {
 	s.desktopDisabledByConfig = disabledByConfig
 	s.desktopAccess = check
 	return s
@@ -66,9 +67,14 @@ func (s *RemoteShellService) WithDesktopAssistance(disabledByConfig bool, check 
 // assistance.
 func (s *RemoteShellService) DesktopSettings(ctx context.Context) (*models.RemoteDesktopSettings, error) {
 	out := &models.RemoteDesktopSettings{
-		MaxSessionSeconds: 3600, MaxFPS: 15, Quality: 70,
+		MaxSessionSeconds: 3600, MaxFPS: 15, Quality: 70, AllowControl: true,
 		DisabledByConfig: s.desktopDisabledByConfig,
 	}
+	control, err := s.settings.Get(ctx, remoteDesktopKeyControl)
+	if err != nil {
+		return nil, err
+	}
+	out.AllowControl = control != "false"
 	enabled, err := s.settings.Get(ctx, remoteDesktopKeyEnabled)
 	if err != nil {
 		return nil, err
@@ -108,13 +114,17 @@ func (s *RemoteShellService) UpdateDesktopSettings(ctx context.Context, in *mode
 		remoteDesktopKeyMax:     strconv.Itoa(in.MaxSessionSeconds),
 		remoteDesktopKeyFPS:     strconv.Itoa(in.MaxFPS),
 		remoteDesktopKeyQuality: strconv.Itoa(in.Quality),
+		remoteDesktopKeyControl: strconv.FormatBool(in.AllowControl),
 	} {
 		if err := s.settings.Set(ctx, key, value); err != nil {
 			return err
 		}
 	}
-	if !in.Enabled {
-		s.endDesktops("revoked", "desktop assistance was switched off")
+	switch {
+	case !in.Enabled:
+		s.endDesktops(false, "revoked", "desktop assistance was switched off")
+	case !in.AllowControl:
+		s.endDesktops(true, "revoked", "control of the screen was switched off")
 	}
 	return nil
 }
@@ -127,17 +137,20 @@ func (s *RemoteShellService) DesktopStatus(ctx context.Context, node *models.Nod
 }
 
 // RequestDesktop files the request a user of the node answers before
-// their screen is shown.
-func (s *RemoteShellService) RequestDesktop(ctx context.Context, node *models.Node, actor RemoteShellActor, reason string) (*models.RemoteShellRequest, error) {
-	return s.request(ctx, node, actor, reason, models.RemoteAccessDesktop)
+// their screen is shown. With control it also asks for the pointer and
+// the keyboard; the caller has checked that the operator may ask.
+func (s *RemoteShellService) RequestDesktop(ctx context.Context, node *models.Node, actor RemoteShellActor, reason string, control bool) (*models.RemoteShellRequest, error) {
+	return s.request(ctx, node, actor, reason, models.RemoteAccessDesktop, control)
 }
 
 // StartDesktop records a desktop session under the request the user of
 // the node allowed, asks the node's agent to open it and returns it in
 // the starting state. The desktop of the node then asks its user which
 // screen to share. The caller attaches the operator's browser with
-// AttachDesktopBrowser.
-func (s *RemoteShellService) StartDesktop(ctx context.Context, node *models.Node, actor RemoteShellActor) (*models.RemoteShellSession, error) {
+// AttachDesktopBrowser. mayControl tells whether the operator holds the
+// permission to control: a request that asked for control starts a view
+// session when they lost it, or when control was switched off since.
+func (s *RemoteShellService) StartDesktop(ctx context.Context, node *models.Node, actor RemoteShellActor, mayControl bool) (*models.RemoteShellSession, error) {
 	st, err := s.status(ctx, node, actor.UserID, models.RemoteAccessDesktop)
 	if err != nil {
 		return nil, err
@@ -164,16 +177,17 @@ func (s *RemoteShellService) StartDesktop(ctx context.Context, node *models.Node
 		Reason: st.Request.Reason, Consent: st.Consent, RequestID: st.Request.ID,
 	}
 	relay := &DesktopRelay{
-		svc:         s,
-		session:     *session,
-		groupIDs:    append([]string(nil), node.NodeGroupIDs...),
-		actorIP:     actor.IP,
-		toAgent:     make(chan *pb.RemoteDesktopServerFrame, remoteDesktopQueue),
-		toBrowser:   make(chan DesktopEvent, remoteDesktopQueue),
-		done:        make(chan struct{}),
-		finished:    make(chan struct{}),
-		created:     s.now(),
-		maxDuration: time.Duration(st.MaxSessionSeconds) * time.Second,
+		svc:          s,
+		session:      *session,
+		groupIDs:     append([]string(nil), node.NodeGroupIDs...),
+		actorIP:      actor.IP,
+		toAgent:      make(chan *pb.RemoteDesktopServerFrame, remoteDesktopQueue),
+		toBrowser:    make(chan DesktopEvent, remoteDesktopQueue),
+		done:         make(chan struct{}),
+		finished:     make(chan struct{}),
+		created:      s.now(),
+		maxDuration:  time.Duration(st.MaxSessionSeconds) * time.Second,
+		controlAsked: st.Request.Control && st.Control && mayControl,
 	}
 
 	s.mu.Lock()
@@ -199,7 +213,8 @@ func (s *RemoteShellService) StartDesktop(ctx context.Context, node *models.Node
 		return nil, err
 	}
 	relay.session = *session
-	s.logAudit(ctx, &relay.session, relay.actorIP, "remote_shell.requested", map[string]string{"consent": st.Consent})
+	s.logAudit(ctx, &relay.session, relay.actorIP, "remote_shell.requested",
+		map[string]string{"consent": st.Consent, "access": desktopAccessName(relay.controlAsked)})
 
 	sent := s.sender != nil && s.sender.SendRemoteDesktopStart(node.Name, &pb.RemoteDesktopStart{
 		SessionId:          id,
@@ -211,6 +226,7 @@ func (s *RemoteShellService) StartDesktop(ctx context.Context, node *models.Node
 		MaxFps:             uint32(settings.MaxFPS),  //nolint:gosec // bounded by UpdateDesktopSettings
 		Quality:            uint32(settings.Quality), //nolint:gosec // bounded by UpdateDesktopSettings
 		MaxSide:            remoteDesktopMaxSide,
+		Control:            relay.controlAsked,
 	})
 	if !sent {
 		relay.End("not_connected", "the agent is not connected")
@@ -256,7 +272,9 @@ func (s *RemoteShellService) AttachDesktopAgent(sessionID, nodeName string) (*De
 	return relay, nil
 }
 
-func (s *RemoteShellService) endDesktops(reason, message string) {
+// endDesktops ends the desktop sessions that are open; with
+// onlyControlled those in which the operator has control.
+func (s *RemoteShellService) endDesktops(onlyControlled bool, reason, message string) {
 	s.mu.Lock()
 	relays := make([]*DesktopRelay, 0, len(s.desktops))
 	for _, r := range s.desktops {
@@ -264,7 +282,12 @@ func (s *RemoteShellService) endDesktops(reason, message string) {
 	}
 	s.mu.Unlock()
 	for _, r := range relays {
-		r.End(reason, message)
+		r.mu.Lock()
+		controlled := r.control
+		r.mu.Unlock()
+		if controlled || !onlyControlled {
+			r.End(reason, message)
+		}
 	}
 }
 
@@ -294,6 +317,7 @@ func (s *RemoteShellService) finishDesktop(r *DesktopRelay) {
 	details := map[string]string{
 		"end_reason": reason,
 		"frames":     strconv.FormatInt(r.frames.Load(), 10),
+		"inputs":     strconv.FormatInt(r.inputs.Load(), 10),
 		"bytes_out":  strconv.FormatInt(out, 10),
 	}
 	if message != "" {
@@ -321,6 +345,11 @@ type DesktopStateEvent struct {
 	Desktop string `json:"desktop,omitempty"`
 	// Seconds the session may still run.
 	MaxSeconds int `json:"max_seconds,omitempty"`
+	// Control: the operator drives the pointer and the keyboard.
+	// ControlDeclined: they asked to, and the user of the node allowed
+	// viewing only.
+	Control         bool `json:"control,omitempty"`
+	ControlDeclined bool `json:"control_declined,omitempty"`
 }
 
 // DesktopEvent is one message for the operator's browser: a picture
@@ -347,8 +376,12 @@ type DesktopRelay struct {
 
 	created     time.Time
 	maxDuration time.Duration
+	// controlAsked: the session asks the user of the node for the
+	// pointer and the keyboard.
+	controlAsked bool
 
 	frames   atomic.Int64
+	inputs   atomic.Int64
 	bytesOut atomic.Int64
 	// lastSequence is the newest frame passed to the browser and acked
 	// the newest one the browser confirmed.
@@ -360,6 +393,7 @@ type DesktopRelay struct {
 	browserAttached bool
 	started         time.Time
 	width, height   int
+	control         bool
 	ended           bool
 	endReason       string
 	endMessage      string
@@ -414,6 +448,7 @@ func (r *DesktopRelay) Snapshot() DesktopStateEvent {
 	case !r.started.IsZero():
 		ev.State, ev.Width, ev.Height, ev.Desktop = models.RemoteShellStateActive, r.width, r.height, r.session.Shell
 		ev.MaxSeconds = int((r.maxDuration - r.svc.now().Sub(r.started)).Seconds())
+		ev.Control, ev.ControlDeclined = r.control, r.controlAsked && !r.control
 	}
 	return ev
 }
@@ -429,8 +464,11 @@ func (r *DesktopRelay) queueBrowser(ctx context.Context, ev DesktopEvent) bool {
 	}
 }
 
-// Started records that the user of the node shares a screen.
-func (r *DesktopRelay) Started(ctx context.Context, width, height int, desktop, appliedConsent string) {
+// Started records that the user of the node shares a screen, and
+// whether they gave the operator control of it. An agent that claims
+// control the session did not ask for is not believed.
+func (r *DesktopRelay) Started(ctx context.Context, width, height int, desktop, appliedConsent string, control bool) {
+	control = control && r.controlAsked
 	if appliedConsent == "" {
 		appliedConsent = r.session.Consent
 	}
@@ -445,17 +483,26 @@ func (r *DesktopRelay) Started(ctx context.Context, width, height int, desktop, 
 		return
 	}
 	r.started = r.svc.now()
-	r.width, r.height = width, height
-	r.session.AppliedConsent, r.session.Shell = appliedConsent, desktop
+	r.width, r.height, r.control = width, height, control
+	r.session.AppliedConsent, r.session.Shell, r.session.Control = appliedConsent, desktop, control
 	r.mu.Unlock()
 
 	if err := r.svc.store.MarkActive(ctx, r.session.ID, appliedConsent, desktop); err != nil {
 		log.Printf("remote desktop: %v", err)
 	}
+	if control {
+		if err := r.svc.store.MarkControl(ctx, r.session.ID); err != nil {
+			log.Printf("remote desktop: %v", err)
+		}
+	}
 	r.svc.logAudit(ctx, &r.session, r.actorIP, "remote_shell.started", map[string]string{
 		"consent": appliedConsent, "desktop": desktop, "size": strconv.Itoa(width) + "x" + strconv.Itoa(height),
+		"access": desktopAccessName(control), "control_asked": strconv.FormatBool(r.controlAsked),
 	})
-	log.Printf("remote desktop: session %s on %s by %s started (%s, %dx%d)", r.session.ID, r.session.NodeName, r.session.Username, desktop, width, height)
+	if r.controlAsked && !control {
+		r.svc.logAudit(ctx, &r.session, r.actorIP, "remote_shell.control_declined", map[string]string{"desktop": desktop})
+	}
+	log.Printf("remote desktop: session %s on %s by %s started (%s, %dx%d, %s)", r.session.ID, r.session.NodeName, r.session.Username, desktop, width, height, desktopAccessName(control))
 	snapshot := r.Snapshot()
 	r.queueBrowser(ctx, DesktopEvent{State: &snapshot})
 }
@@ -500,6 +547,67 @@ func (r *DesktopRelay) Ack(sequence uint64) {
 	default:
 		// Acknowledgements are cumulative; the next one covers this one.
 	}
+}
+
+// Input passes one pointer or keyboard event of the operator on to the
+// agent. It is dropped unless the user of the node gave the operator
+// control, and when it is not something a keyboard or mouse produces.
+// Pointer positions and wheel steps are dropped when the agent is
+// behind; presses and releases wait, so that no key stays down.
+func (r *DesktopRelay) Input(ctx context.Context, in *pb.RemoteDesktopInput) {
+	r.mu.Lock()
+	allowed := r.control && !r.ended
+	r.mu.Unlock()
+	if !allowed || !ValidDesktopInput(in) {
+		return
+	}
+	frame := &pb.RemoteDesktopServerFrame{Frame: &pb.RemoteDesktopServerFrame_Input{Input: in}}
+	switch in.GetEvent().(type) {
+	case *pb.RemoteDesktopInput_Pointer, *pb.RemoteDesktopInput_Scroll:
+		select {
+		case r.toAgent <- frame:
+		default:
+		}
+	default:
+		select {
+		case r.toAgent <- frame:
+		case <-r.done:
+		case <-ctx.Done():
+		}
+	}
+	r.inputs.Add(1)
+}
+
+// ValidDesktopInput tells whether an input event is one an operator's
+// keyboard or mouse can produce: a position inside any picture, one of
+// the five pointer buttons, a few wheel steps, a Linux key code or a
+// key symbol.
+func ValidDesktopInput(in *pb.RemoteDesktopInput) bool {
+	switch e := in.GetEvent().(type) {
+	case *pb.RemoteDesktopInput_Pointer:
+		return e.Pointer.GetX() <= remoteDesktopMaxDimension && e.Pointer.GetY() <= remoteDesktopMaxDimension
+	case *pb.RemoteDesktopInput_Button:
+		return e.Button.GetButton() >= 0x110 && e.Button.GetButton() <= 0x114
+	case *pb.RemoteDesktopInput_Scroll:
+		dx, dy := e.Scroll.GetDx(), e.Scroll.GetDy()
+		return (dx != 0 || dy != 0) && dx >= -10 && dx <= 10 && dy >= -10 && dy <= 10
+	case *pb.RemoteDesktopInput_Key:
+		switch k := e.Key.GetKey().(type) {
+		case *pb.RemoteDesktopKey_Keycode:
+			return k.Keycode >= 1 && k.Keycode <= 0x2ff
+		case *pb.RemoteDesktopKey_Keysym:
+			return k.Keysym >= 0x20 && k.Keysym <= 0x0110ffff
+		}
+	}
+	return false
+}
+
+// desktopAccess names what a desktop session lets the operator do.
+func desktopAccessName(control bool) string {
+	if control {
+		return "control"
+	}
+	return "view"
 }
 
 // End closes the session with a machine-readable reason. Only the first
@@ -568,7 +676,13 @@ func (r *DesktopRelay) stillAllowed() bool {
 	if !settings.Enabled {
 		return false
 	}
-	return r.svc.desktopAccess == nil || r.svc.desktopAccess(ctx, r.session.UserID, r.groupIDs)
+	r.mu.Lock()
+	control := r.control
+	r.mu.Unlock()
+	if control && !settings.AllowControl {
+		return false
+	}
+	return r.svc.desktopAccess == nil || r.svc.desktopAccess(ctx, r.session.UserID, r.groupIDs, control)
 }
 
 // EncodeDesktopFrame checks a picture frame of an agent and lays it out
