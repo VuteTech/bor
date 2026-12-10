@@ -1,0 +1,35 @@
+# Findings of the secret scan that were looked at and are not secrets:
+# placeholders in documentation, labels in tests, names of settings.
+# One fingerprint per line (commit:file:rule:line), as gitleaks prints it.
+# Add an entry only after checking the finding; a real secret is revoked
+# and replaced, not listed here.
+0b5d3f8e2e365799179f73234e7050c02a0cce8c:dev/search/search_index.json:generic-api-key:1
+0b5d3f8e2e365799179f73234e7050c02a0cce8c:dev/user-guide/secrets/index.html:generic-api-key:3981
+0b5d3f8e2e365799179f73234e7050c02a0cce8c:dev/user-guide/secrets/index.html:generic-api-key:4012
+14f7125dbd5f63fc6cdc7c61ee394367c81a8c46:dev/search/search_index.json:generic-api-key:1
+1a5d080fd8a25922d8031bff78e7246b123340b0:dev/search/search_index.json:generic-api-key:1
+2cee358180521581c1a4da850ab003b04c35456e:doc/user-guide/secrets.md:generic-api-key:222
+2cee358180521581c1a4da850ab003b04c35456e:doc/user-guide/secrets.md:generic-api-key:241
+346044445d202876e96fbfbebe3ecfe26120e201:server/internal/config/config.go:generic-api-key:87
+346044445d202876e96fbfbebe3ecfe26120e201:server/internal/config/config_test.go:generic-api-key:248
+346044445d202876e96fbfbebe3ecfe26120e201:server/internal/config/config_test.go:generic-api-key:260
+346044445d202876e96fbfbebe3ecfe26120e201:server/internal/config/config_test.go:generic-api-key:266
+3aecd18fa1e7f5121aa6804c6fd4ed365f42f21d:dev/search/search_index.json:generic-api-key:1
+3de9c3f8a38074132b760f5056eb6c967f12a3a1:dev/search/search_index.json:generic-api-key:1
+489ec1e446982a9df131d386a5e986260c3c0721:dev/search/search_index.json:generic-api-key:1
+48f2fc15e6b62ec91290d9a71945a0feedde5cbb:dev/search/search_index.json:generic-api-key:1
+510409be38282ef1ebafbb782ca63b69dcbfa934:server/internal/services/firefox_test.go:generic-api-key:219
+54af4c402584877e15edd7dbecc2f4a8febeb2de:dev/search/search_index.json:generic-api-key:1
+6235dd096461318f428f184d2ec8be95589d705f:dev/search/search_index.json:generic-api-key:1
+72e9e9985ca6d66907bcc196490502997f320304:doc/configuration/server.md:generic-api-key:185
+72e9e9985ca6d66907bcc196490502997f320304:doc/installation/server.md:generic-api-key:240
+7a52dd6e39ec9d378d28f0f9fca5feb685c2b38d:dev/installation/server/index.html:generic-api-key:3949
+7a52dd6e39ec9d378d28f0f9fca5feb685c2b38d:dev/search/search_index.json:generic-api-key:1
+93c4f725306326de8a6c61bbc10969df76543a42:dev/search/search_index.json:generic-api-key:1
+964eab79f8a1ad588f9e33e3f841d53dcffab93a:agent/internal/luks/tang.go:generic-api-key:191
+aefca29da101b4d35ece53edb3f0265531833bfa:dev/search/search_index.json:generic-api-key:1
+b9844a61b521ca90b05b3ff9a2afe7418c13e0a8:docs/metrics.md:curl-auth-header:329
+c694ca5ad5c880bc7569613127fdd7c62627d22b:dev/search/search_index.json:generic-api-key:1
+dcf4d0ff23b533cabe2d96c520466fe3ae660b6f:dev/search/search_index.json:generic-api-key:1
+f0dcfcb5142e209fcc6e97015a2a60b8dbd02c2e:server/web/frontend/src/views/Policies/PolicyDetailsModal.tsx:generic-api-key:256
+f0dcfcb5142e209fcc6e97015a2a60b8dbd02c2e:server/web/frontend/src/views/Policies/PolicyDetailsModal.tsx:generic-api-key:546

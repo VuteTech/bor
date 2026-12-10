@@ -1,0 +1,51 @@
+name: Security scan (scheduled)
+
+# The checks of the "Security scan" job in the CI workflow, run every day
+# against the default branch: a new advisory can affect code that has not
+# changed. A failed run notifies the people who watch the repository.
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    name: Security scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: server/go.mod
+          cache: true
+          cache-dependency-path: |
+            server/go.sum
+            agent/go.sum
+            e2e/go.sum
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Install scanners
+        run: make install-security-tools
+
+      - name: Go vulnerabilities (govulncheck)
+        if: always()
+        run: make security-go
+
+      - name: Frontend vulnerabilities (npm audit)
+        if: always()
+        run: make security-frontend
+
+      - name: Leaked secrets (gitleaks)
+        if: always()
+        run: make security-secrets

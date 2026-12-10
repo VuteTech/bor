@@ -1,4 +1,4 @@
-.PHONY: help server server-pkcs11 agent frontend proto proto-go proto-ts clean test test-pkcs11 test-frontend e2e lint lint-server lint-agent lint-e2e lint-frontend check-frontend-tokens install-deps dev \
+.PHONY: help server server-pkcs11 agent frontend proto proto-go proto-ts clean test test-pkcs11 test-frontend e2e security security-go security-frontend security-secrets install-security-tools lint lint-server lint-agent lint-e2e lint-frontend check-frontend-tokens install-deps dev \
         packages packages-agent packages-server
 
 # Versioning — override with: make packages VERSION=1.2.3
@@ -28,6 +28,7 @@ help:
 	@echo "  test-agent         - Run agent tests"
 	@echo "  test-frontend      - Run frontend component tests"
 	@echo "  e2e                - Run end-to-end tests in containers (podman or docker)"
+	@echo "  security           - Scan for known vulnerabilities and leaked secrets"
 	@echo "  lint               - Run linters"
 	@echo "  lint-server        - Lint Go server code"
 	@echo "  lint-agent         - Lint Go agent code"
@@ -204,6 +205,32 @@ lint-e2e:
 	@echo "Linting end-to-end tests..."
 	cd e2e && golangci-lint run ./...
 
+# Security scans, the same as the "Security scan" job in CI.
+#   security-go        known vulnerabilities the Go code can reach
+#   security-frontend  known vulnerabilities in the shipped npm dependencies
+#   security-secrets   secrets anywhere in the git history; findings that
+#                      were checked are listed in .gitleaksignore
+GOVULNCHECK_VERSION ?= v1.10.0
+GITLEAKS_VERSION    ?= v8.30.1
+
+security: security-go security-frontend security-secrets
+
+security-go:
+	@echo "Checking Go dependencies for known vulnerabilities..."
+	./scripts/govulncheck.sh
+
+security-frontend:
+	@echo "Checking shipped npm dependencies for known vulnerabilities..."
+	cd server/web/frontend && npm audit --omit=dev --audit-level=high
+
+security-secrets:
+	@echo "Checking the git history for secrets..."
+	gitleaks git --redact --no-banner .
+
+install-security-tools:
+	go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
+	go install github.com/zricethezav/gitleaks/v8@$(GITLEAKS_VERSION)
+
 # Lint frontend accessibility (eslint-plugin-jsx-a11y). Requires deps: npm install.
 lint-frontend:
 	@echo "Linting frontend accessibility..."
@@ -268,6 +295,7 @@ install-deps:
 	go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
 	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
 	go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+	$(MAKE) install-security-tools
 	go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.46.3  # same release as CI, so local and CI packages match
 	@echo "Installing protoc-gen-bor-ui plugin..."
 	cd server && go install ./cmd/protoc-gen-bor-ui

@@ -1,0 +1,9 @@
+# Vulnerabilities that scripts/govulncheck.sh accepts for a limited time.
+# One entry per line:
+#
+#   <ID> <YYYY-MM-DD> <reason>
+#
+# The date is the last day the entry counts. After it the check fails
+# again, so every exception is looked at once more. Keep the reason
+# specific: why the vulnerable code cannot be reached in a harmful way, or
+# which upstream fix is awaited.
