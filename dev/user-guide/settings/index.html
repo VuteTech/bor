@@ -1106,6 +1106,8 @@
       
         
       
+        
+      
     
     
     
@@ -1225,6 +1227,34 @@
     
   
     Remote shell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../desktop-assistance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop assistance
   
 
     
@@ -3737,7 +3767,7 @@ you can bookmark it.</p>
 <tr>
 <td><strong>Remote Access</strong></td>
 <td><code>settings:manage</code></td>
-<td>The remote shell of the node page: on or off, what the user of the node sees, session limits</td>
+<td>The remote shell and desktop assistance of the node page: on or off, what the user of the node sees, session limits</td>
 </tr>
 <tr>
 <td><strong>MFA Policy</strong></td>
@@ -3899,6 +3929,47 @@ longest session in its
 <code>remote_shell.enabled</code> is <code>false</code> in the
 <a href="../../configuration/server/#remote_shell">server configuration</a>, the tab
 shows the settings but they cannot be changed.</p>
+<p>The second block of the tab holds the settings of
+<a href="../desktop-assistance/">desktop assistance</a>, which are saved on their
+own:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Desktop assistance</strong></td>
+<td>off</td>
+<td>Whether holders of <code>remote_desktop:view</code> can ask to see the screen of a node. The user of the node is always asked. Switching it off ends the sessions that are open.</td>
+</tr>
+<tr>
+<td><strong>Control</strong></td>
+<td>on</td>
+<td>Whether holders of <code>remote_desktop:control</code> can ask for the mouse and the keyboard. The user of the node decides in the dialog of their desktop. Switching it off ends the sessions that have control.</td>
+</tr>
+<tr>
+<td><strong>Longest session</strong></td>
+<td>60 minutes</td>
+<td>A session ends after this time. 1 minute to 8 hours.</td>
+</tr>
+<tr>
+<td><strong>Picture updates per second, at most</strong></td>
+<td>15</td>
+<td>1 to 30. Fewer updates need less bandwidth.</td>
+</tr>
+<tr>
+<td><strong>Picture quality</strong></td>
+<td>70</td>
+<td>JPEG quality of a changing picture, 30 to 90. What stands still is sent again sharper.</td>
+</tr>
+</tbody>
+</table>
+<p>How long a request waits, how long an approval can be used and the
+second administrator are taken from the remote shell settings above.</p>
 <h2 id="mfa-policy">MFA Policy<a class="headerlink" href="#mfa-policy" title="Permanent link">&para;</a></h2>
 <p><img alt="Settings, MFA Policy tab: Require MFA for all users, Set up MFA while signing in, and the TOTP algorithm" loading="lazy" src="../../images/screenshots/settings-mfa-policy.webp" /></p>
 <p>Controls multi-factor authentication for web UI sign-in.</p>

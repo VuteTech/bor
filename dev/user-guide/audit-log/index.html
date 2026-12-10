@@ -1106,6 +1106,8 @@
       
         
       
+        
+      
     
     
     
@@ -1225,6 +1227,34 @@
     
   
     Remote shell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../desktop-assistance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop assistance
   
 
     
@@ -3654,6 +3684,11 @@ requires <code>audit_log:view</code>; exporting it requires <code>audit_log:expo
 <td>Remote shell oversight</td>
 <td>A second administrator approved or denied an operator's access request, an administrator ended another operator's session, or somebody played the recording of a session. The events name the node, the operator concerned and the administrator who acted.</td>
 <td><code>remote_shell.access_admin_approved</code>, <code>remote_shell.access_admin_denied</code>, <code>remote_shell.terminated</code>, <code>remote_shell.recording_viewed</code> on <code>node</code></td>
+</tr>
+<tr>
+<td>Desktop assistance</td>
+<td>An operator asked to view the screen of a node, a user of the node allowed or denied it or took the approval back, the session started and ended, a second administrator decided on the request, or an administrator ended the session. The events name the node, the reason the operator gave, the user of the node who answered, the desktop, whether control of the mouse and the keyboard was asked for and given, and at the end the cause, the length, the amount of data sent and the number of input events. The picture and what was typed are not recorded.</td>
+<td><code>remote_desktop.access_requested</code>, <code>remote_desktop.access_approved</code>, <code>remote_desktop.access_denied</code>, <code>remote_desktop.access_withdrawn</code>, <code>remote_desktop.access_cancelled</code>, <code>remote_desktop.access_expired</code>, <code>remote_desktop.access_admin_approved</code>, <code>remote_desktop.access_admin_denied</code>, <code>remote_desktop.requested</code>, <code>remote_desktop.started</code>, <code>remote_desktop.control_declined</code>, <code>remote_desktop.ended</code>, <code>remote_desktop.terminated</code> on <code>node</code></td>
 </tr>
 <tr>
 <td>Unit actions</td>

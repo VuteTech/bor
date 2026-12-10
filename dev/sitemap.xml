@@ -2,294 +2,298 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://docs.getbor.dev/dev/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/configuration/agent/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/configuration/kerberos/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/configuration/ldap/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/configuration/mfa/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/configuration/server/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/configuration/tls/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/adding-a-policy-type/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/agent/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/ai-assisted-contributions/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/architecture/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/building/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/contributing/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/database/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/documentation/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/e2e-tests/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/editions/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/frontend/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/protocol/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/server/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/setup/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/testing/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/internals/dconf/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/development/internals/polkit/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/getting-started/concepts/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/getting-started/quickstart/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/installation/agent/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/installation/requirements/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/installation/server/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/installation/upgrade-uninstall/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/operations/backup/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/operations/monitoring/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/operations/troubleshooting/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/apparmor/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/chrome/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/crypto-policy/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/dconf/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/disk-encryption/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/edge/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/firefox/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/firewalld/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/flatpak/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/kconfig/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/network/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/packages/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/polkit/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/portals/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/selinux/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/session-access/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/ssh-server/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/systemd/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/thunderbird/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/policy-types/updates/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/reference/cli/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/reference/files-and-ports/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/reference/permissions/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/security/compliance/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/security/hardening/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/user-guide/audit-log/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/user-guide/bindings/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/user-guide/compliance/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/user-guide/cryptography/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
+    </url>
+    <url>
+         <loc>https://docs.getbor.dev/dev/user-guide/desktop-assistance/</loc>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/user-guide/node-groups/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/user-guide/nodes/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/user-guide/policies/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/user-guide/remote-shell/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/user-guide/reports/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/user-guide/secrets/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/user-guide/settings/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/user-guide/users-and-roles/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://docs.getbor.dev/dev/user-guide/web-ui/</loc>
-         <lastmod>2026-12-09</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
 </urlset>

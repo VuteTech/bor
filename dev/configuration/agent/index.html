@@ -1187,6 +1187,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#remote_desktop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        remote_desktop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#updates" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1426,6 +1437,8 @@
       
         
       
+        
+      
     
     
     
@@ -1542,6 +1555,34 @@
     
   
     Remote shell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/desktop-assistance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop assistance
   
 
     
@@ -3807,6 +3848,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#remote_desktop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        remote_desktop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#updates" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4531,6 +4583,42 @@ systemd) and a desktop whose notification service shows buttons. The
 password mode also needs the polkit action
 <code>dev.getbor.agent.remote-shell.approve</code>, which the agent packages install
 to <code>/usr/share/polkit-1/actions/dev.getbor.agent.policy</code>.</p>
+<h2 id="remote_desktop">remote_desktop<a class="headerlink" href="#remote_desktop" title="Permanent link">&para;</a></h2>
+<p>Whether this node takes part in
+<a href="../../user-guide/desktop-assistance/">desktop assistance</a>, the view of
+the screen an operator can ask for from the node page of the console.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>remote_desktop.enabled</code></td>
+<td><code>true</code></td>
+<td>Accept desktop sessions. <code>false</code> refuses every session on this node, whatever the server is set to. The feature is off on the server until an administrator switches it on, and the user of the node is asked before every session, so the default does not open a node by itself.</td>
+</tr>
+<tr>
+<td><code>remote_desktop.allow_control</code></td>
+<td><code>true</code></td>
+<td>Let an operator ask for the mouse and the keyboard of this node. <code>false</code> keeps every session on this node to viewing. With <code>true</code> the user is still asked: the request names control, and the dialog of the desktop lets them allow viewing only.</td>
+</tr>
+</tbody>
+</table>
+<p><code>remote_shell.min_consent: approval_password</code> and
+<code>remote_shell.max_duration</code> apply to desktop sessions too.</p>
+<p>The screen is captured, and input is passed on, by a helper process that the agent starts as the
+user who allowed the request, inside their session, and that ends with
+the session. It needs a Wayland session of GNOME or KDE Plasma,
+<code>xdg-desktop-portal</code> and the PipeWire library (<code>libpipewire-0.3</code>).
+Input goes through the remote desktop interface of the same portal; no
+input device is created and no extra package is needed. The
+agent packages install <code>/usr/share/applications/dev.getbor.agent.desktop</code>,
+which gives the desktop's screen sharing dialog the name
+"Bor remote assistance".</p>
 <h2 id="updates">updates<a class="headerlink" href="#updates" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

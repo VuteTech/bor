@@ -1181,6 +1181,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#remote_desktop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        remote_desktop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#disk_encryption" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1426,6 +1437,8 @@
       
         
       
+        
+      
     
     
     
@@ -1542,6 +1555,34 @@
     
   
     Remote shell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/desktop-assistance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop assistance
   
 
     
@@ -3829,6 +3870,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#remote_desktop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        remote_desktop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#disk_encryption" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4891,6 +4943,28 @@ available at all.</p>
 <td><code>BOR_REMOTE_SHELL</code></td>
 <td><code>true</code></td>
 <td><code>false</code> removes the remote shell: no session can be opened and the switch in Settings is locked. <code>true</code> leaves the decision to Settings, where the feature is off until an administrator switches it on.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="remote_desktop">remote_desktop<a class="headerlink" href="#remote_desktop" title="Permanent link">&para;</a></h2>
+<p><a href="../../user-guide/desktop-assistance/">Desktop assistance</a> is switched on
+and off in the console under <strong>Settings -&gt; Remote Access</strong>. This key is
+the switch above that one.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>Environment variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>remote_desktop.enabled</code></td>
+<td><code>BOR_REMOTE_DESKTOP</code></td>
+<td><code>true</code></td>
+<td><code>false</code> removes desktop assistance: no screen can be shown and the switch in Settings is locked. <code>true</code> leaves the decision to Settings, where the feature is off until an administrator switches it on.</td>
 </tr>
 </tbody>
 </table>

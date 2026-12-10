@@ -1104,6 +1104,8 @@
       
         
       
+        
+      
     
     
     
@@ -1220,6 +1222,34 @@
     
   
     Remote shell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/desktop-assistance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop assistance
   
 
     
@@ -2765,6 +2795,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#desktop-assistance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Desktop assistance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#mandatory-access-control" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3626,6 +3667,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#desktop-assistance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Desktop assistance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#mandatory-access-control" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4032,6 +4084,27 @@ hold yourself.</p>
 <tr>
 <td><code>remote_shell:approve</code></td>
 <td>Approve or deny the remote shell access requests of other operators when <strong>Settings -&gt; Remote Access</strong> requires a second administrator. Nobody can decide on their own request. Can be delegated per node group; the grant has to cover every group of the node.</td>
+</tr>
+</tbody>
+</table>
+<p><code>remote_shell:audit</code> and <code>remote_shell:approve</code> cover the sessions and
+requests of desktop assistance as well.</p>
+<h3 id="desktop-assistance">Desktop assistance<a class="headerlink" href="#desktop-assistance" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Permission</th>
+<th>Allows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>remote_desktop:view</code></td>
+<td>Ask the user of a node to show their screen and, after they allowed it, view it from the <strong>Desktop</strong> tab of the node page; see your own sessions. Viewing only, unless the operator also holds <code>remote_desktop:control</code>. Opening a session also requires re-authentication and a stated reason, and is audit-logged (<code>remote_desktop.access_requested</code>, <code>remote_desktop.started</code>, <code>remote_desktop.ended</code>). The feature is off until it is switched on under <strong>Settings -&gt; Remote Access</strong>. Can be delegated per node group; the grant has to cover every group of the node.</td>
+</tr>
+<tr>
+<td><code>remote_desktop:control</code></td>
+<td>Ask for the mouse and the keyboard of the screen as well, on top of <code>remote_desktop:view</code>. The request tells the user of the node, who decides in the dialog of their desktop. Whether control was asked for and given is audit-logged (<code>remote_desktop.started</code>, <code>remote_desktop.control_declined</code>). An operator who loses the permission while a session with control runs loses the session. Can be delegated per node group; the grant has to cover every group of the node.</td>
 </tr>
 </tbody>
 </table>
@@ -4664,6 +4737,24 @@ together with the report tables; a community server has neither.</p>
 </tr>
 <tr>
 <td><code>remote_shell:approve</code></td>
+<td>Y</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>remote_desktop:view</code></td>
+<td>Y</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>remote_desktop:control</code></td>
 <td>Y</td>
 <td></td>
 <td></td>

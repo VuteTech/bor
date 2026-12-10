@@ -1104,6 +1104,8 @@
       
         
       
+        
+      
     
     
     
@@ -1220,6 +1222,34 @@
     
   
     Remote shell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/desktop-assistance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop assistance
   
 
     
@@ -5102,7 +5132,7 @@ Bor does not do or only partly does.</p>
 <td>Plaintext</td>
 </tr>
 <tr>
-<td>Remote shell requests and sessions: operator, node, stated reason, mode, the login name of the user of the node who answered, times, end cause, byte counts. Never what was typed or shown.</td>
+<td>Remote shell and desktop assistance requests and sessions: operator, node, stated reason, mode, the login name of the user of the node who answered, times, end cause, byte counts. Never what was typed or shown.</td>
 <td><code>remote_shell_requests</code>, <code>remote_shell_sessions</code></td>
 <td>Plaintext (personal data)</td>
 </tr>
@@ -5202,6 +5232,22 @@ so that the customer decides this deliberately:</p>
 <li>A second administrator can be required for every access request
   (four-eyes principle), and an administrator can end any running
   session.</li>
+</ul>
+<p><a href="../../user-guide/desktop-assistance/">Desktop assistance</a> shows an
+operator the screen of the person at the node. It is a separate switch
+with stricter rules that cannot be relaxed:</p>
+<ul>
+<li>The person at the node is <strong>always asked</strong>, by Bor with the operator's
+  name and reason and then by their desktop, which lets them choose the
+  screen. There is no mode without consent.</li>
+<li>The operator can look. Control of the mouse and the keyboard is a
+  separate permission, is named in the request, and is granted by the
+  person in the dialog of their desktop, which also offers viewing
+  only. It can be switched off for the installation and per node.</li>
+<li>The picture is <strong>never recorded</strong> or stored, on the server or on the
+  node. Only the fact of the session is logged.</li>
+<li>The session ends when the screen locks, and the person at the node can
+  end it at any moment.</li>
 <li>What is typed and shown in a terminal is not recorded by default.
   Session recording is a separate switch; it keeps the output only,
   encrypted, for a set retention time, tells the user of the node, and
