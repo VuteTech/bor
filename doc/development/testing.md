@@ -111,7 +111,7 @@ code that has not changed.
 |---|---|---|
 | `make security-go` | [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) on the server, agent and e2e modules | The code calls a function with a known vulnerability. A vulnerable module that is only required, without the vulnerable function being called, is not reported |
 | `make security-frontend` | `npm audit --omit=dev --audit-level=high` | A dependency that ends up in the shipped bundle has a high or critical advisory |
-| `make security-secrets` | [gitleaks](https://github.com/gitleaks/gitleaks) over the whole git history | A commit contains something that looks like a key, token or password |
+| `make security-secrets` | [gitleaks](https://github.com/gitleaks/gitleaks) over the git history of every branch and tag, except the built documentation on `gh-pages` | A commit contains something that looks like a key, token or password |
 
 `make install-security-tools` installs govulncheck and gitleaks at the
 versions CI uses (`make install-deps` includes it). `make security-go` also
