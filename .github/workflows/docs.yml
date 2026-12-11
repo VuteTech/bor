@@ -10,6 +10,11 @@ name: Documentation
 #   - workflow_dispatch with a tag publishes that release's docs, e.g. to
 #     add an older release.
 #
+# A release is built from the pages and navigation of its tag, with the
+# theme overrides, version selector and Python packages of the default
+# branch, so every published version works the same way whatever the tag
+# itself contains.
+#
 # Pull requests only build the site, in strict mode, so broken links and
 # missing files fail the check before merge.
 
@@ -50,6 +55,7 @@ jobs:
       contents: write # mike commits to the gh-pages branch
     outputs:
       publish: ${{ steps.target.outputs.publish }}
+      version: ${{ steps.target.outputs.version }}
     steps:
       - name: Select version
         id: target
@@ -73,6 +79,8 @@ jobs:
                 echo "version=$minor"
                 echo "title=$minor"
                 echo "release=true"
+                echo "kind=release"
+                echo "tooling=${{ github.event.repository.default_branch }}"
                 echo "publish=true"
               } >> "$GITHUB_OUTPUT"
               ;;
@@ -82,12 +90,16 @@ jobs:
                 echo "version=dev"
                 echo "title=unreleased"
                 echo "release=false"
+                echo "kind=dev"
+                echo "tooling=$ref"
                 echo "publish=${{ github.event_name != 'pull_request' }}"
               } >> "$GITHUB_OUTPUT"
               ;;
             *)
               {
                 echo "ref=$GITHUB_REF"
+                echo "kind=dev"
+                echo "tooling=$GITHUB_REF"
                 echo "publish=false"
               } >> "$GITHUB_OUTPUT"
               ;;
@@ -98,20 +110,49 @@ jobs:
           ref: ${{ steps.target.outputs.ref }}
           fetch-depth: 0 # mike needs the gh-pages branch
 
+      # Theme overrides and package list: the default branch for a release,
+      # the same commit otherwise (so a pull request tests its own).
+      - name: Check out the site tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.target.outputs.tooling }}
+          path: .site-tooling
+          sparse-checkout: |
+            doc/overrides
+            doc/requirements.txt
+          sparse-checkout-cone-mode: false
+
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
           cache: pip
-          cache-dependency-path: doc/requirements.txt
+          cache-dependency-path: .site-tooling/doc/requirements.txt
 
       - name: Install MkDocs
-        # mike is named again for older release tags, whose requirements
-        # predate the versioned site.
-        run: pip install -r doc/requirements.txt 'mike>=2.1,<3'
+        run: pip install -r .site-tooling/doc/requirements.txt
+
+      # The pages and navigation come from mkdocs.yml of the checked-out
+      # ref; this adds what the versioned site needs on top of it.
+      - name: Write the publishing configuration
+        env:
+          KIND: ${{ steps.target.outputs.kind }}
+        run: |
+          cat > mkdocs.publish.yml <<YAML
+          INHERIT: mkdocs.yml
+          theme:
+            custom_dir: .site-tooling/doc/overrides
+          extra:
+            version:
+              provider: mike
+              default: latest
+              alias: true
+            # Read by the banner in overrides/main.html: "dev" or "release".
+            docs_version_kind: $KIND
+          YAML
 
       - name: Build (strict)
-        run: mkdocs build --strict --site-dir site
+        run: mkdocs build --strict --config-file mkdocs.publish.yml --site-dir site
 
       - name: Publish version to gh-pages
         if: steps.target.outputs.publish == 'true'
@@ -129,17 +170,38 @@ jobs:
             newest=$(git tag -l 'v*.*.*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
             newest="${newest#v}"; newest="${newest%.*}"
             if [ "$newest" = "$VERSION" ]; then
-              mike deploy --push --update-aliases --title "$TITLE" "$VERSION" latest
-              mike set-default --push latest
+              mike deploy -F mkdocs.publish.yml --push --update-aliases --title "$TITLE" "$VERSION" latest
+              mike set-default -F mkdocs.publish.yml --push latest
             else
-              mike deploy --push --title "$TITLE" "$VERSION"
+              mike deploy -F mkdocs.publish.yml --push --title "$TITLE" "$VERSION"
             fi
           else
-            mike deploy --push --title "$TITLE" "$VERSION"
+            mike deploy -F mkdocs.publish.yml --push --title "$TITLE" "$VERSION"
             # Before the first release is published, the site opens on dev.
-            if ! mike list | grep -q '\[latest\]'; then
-              mike set-default --push "$VERSION"
+            if ! mike list -F mkdocs.publish.yml | grep -q '\[latest\]'; then
+              mike set-default -F mkdocs.publish.yml --push "$VERSION"
             fi
+          fi
+
+      # What the site will list once deployed. A release must end up with
+      # a "latest" version; while only "dev" exists its banner has nothing
+      # to point at, which is worth a warning on every run.
+      - name: Check the published versions
+        if: steps.target.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+          RELEASE: ${{ steps.target.outputs.release }}
+        run: |
+          git show gh-pages:versions.json > versions.json
+          jq -r '.[] | "\(.version) [\(.aliases | join(", "))]"' versions.json
+          jq -e --arg v "$VERSION" 'any(.[]; .version == $v)' versions.json >/dev/null \
+            || { echo "::error::version $VERSION is missing from versions.json"; exit 1; }
+          if ! jq -e 'any(.[]; .aliases | index("latest"))' versions.json >/dev/null; then
+            if [ "$RELEASE" = "true" ]; then
+              echo "::error::no version carries the latest alias after a release"
+              exit 1
+            fi
+            echo "::warning::no release documentation is published yet; publish one with the manual trigger and a release tag"
           fi
 
       - name: Package gh-pages
@@ -183,3 +245,25 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      # The deployed site answers for the version just published and, when
+      # there is a release, for "latest". Pages can take a moment.
+      - name: Check the deployed site
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          site="${SITE%/}"
+          check() {
+            for attempt in 1 2 3 4 5 6; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "$1" || true)
+              [ "$code" = "200" ] && { echo "200 $1"; return 0; }
+              sleep 20
+            done
+            echo "::error::$1 answered $code"
+            return 1
+          }
+          check "$site/$VERSION/"
+          if curl -fsS "$site/versions.json" | jq -e 'any(.[]; .aliases | index("latest"))' >/dev/null; then
+            check "$site/latest/"
+          fi
