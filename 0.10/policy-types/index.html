@@ -1,0 +1,3739 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="User and administrator documentation for Bor, the Linux desktop policy management system.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.getbor.dev/0.10/policy-types/">
+      
+      
+        <link rel="prev" href="../user-guide/settings/">
+      
+      
+        <link rel="next" href="firefox/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Policy types - Bor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#policy-types" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  
+    This is the documentation of an older release.
+  
+  <a href="../..">
+    <strong>Go to the latest release.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL(".."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Bor Documentation" class="md-header__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Bor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Policy types
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../getting-started/concepts/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../installation/requirements/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Installation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../configuration/server/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../user-guide/web-ui/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  User guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Policy types
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../operations/monitoring/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../security/compliance/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Security
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/files-and-ports/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../development/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Bor Documentation" class="md-nav__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Bor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Installation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/upgrade-uninstall/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading and removing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS and certificates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/ldap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LDAP and Active Directory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/kerberos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kerberos enrollment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-factor authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-guide/nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-guide/node-groups/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node groups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-guide/policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-guide/bindings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy bindings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-guide/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-guide/reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance reports (Enterprise)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-guide/users-and-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Users, groups and roles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-guide/audit-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-guide/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="./" class="md-nav__link md-nav__link--active">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy types
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link md-nav__link--active" for="__nav_6" id="__nav_6_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Policy types
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="firefox/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firefox
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="thunderbird/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thunderbird
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="chrome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome and Chromium
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="edge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microsoft Edge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="kconfig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KDE Plasma (KConfig)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GNOME (dconf)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="firewalld/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firewalld
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services and timers (systemd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="selinux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SELinux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="apparmor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AppArmor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software updates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="flatpak/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flatpak
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="packages/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packages and repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="session-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="disk-encryption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disk encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security and compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardening guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/files-and-ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files and ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Permissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../development/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building and packaging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol and code generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database and migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/adding-a-policy-type/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding a policy type
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/editions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Editions and extensions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and linting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_13" id="__nav_10_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_13">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/internals/dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dconf
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/internals/polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/ai-assisted-contributions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI-assisted contributions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-a-policy-reaches-a-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How a policy reaches a node
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#merging-and-conflicts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Merging and conflicts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tamper-protection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tamper protection
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compliance-reporting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance reporting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-policy-stops-applying" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a policy stops applying
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#desktop-notifications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Desktop notifications
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="policy-types">Policy types<a class="headerlink" href="#policy-types" title="Permanent link">&para;</a></h1>
+<p>A Bor policy always has exactly one <strong>type</strong>. The type decides which editor
+the web UI shows, which settings you can configure and what the agent
+changes on the endpoint. This page lists all sixteen types, explains where
+each one writes on a node and what the node needs, and then describes the
+behavior that all types share: how several policies of the same type are
+combined, tamper protection, compliance reporting and what happens when a
+policy stops applying to a node.</p>
+<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<p>The <strong>Type</strong> column shows the label used in the create wizard
+(<strong>Policies -&gt; Create a policy</strong>). The web UI groups the types into
+<em>Browsers &amp; mail</em>, <em>Desktop environment</em> and <em>System &amp; security</em>.</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>What it manages</th>
+<th>Where it writes on the endpoint</th>
+<th>Endpoint prerequisites</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="firefox/">Firefox</a></td>
+<td>Firefox enterprise policies: updates, privacy and telemetry, security, extensions, restrictions</td>
+<td><code>/etc/firefox/policies/policies.json</code>; Flatpak: <code>/var/lib/flatpak/extension/org.mozilla.firefox.systemconfig/&lt;arch&gt;/stable/policies/policies.json</code></td>
+<td>Firefox (ESR recommended) from distribution packages or Flatpak</td>
+</tr>
+<tr>
+<td><a href="thunderbird/">Thunderbird</a></td>
+<td>Thunderbird enterprise policies: updates, security, add-ons, network</td>
+<td><code>/etc/thunderbird/policies/policies.json</code>; Flatpak: <code>/var/lib/flatpak/extension/net.thunderbird.Thunderbird.systemconfig/&lt;arch&gt;/stable/policies/policies.json</code></td>
+<td>Thunderbird from distribution packages or Flatpak</td>
+</tr>
+<tr>
+<td><a href="chrome/">Chrome</a></td>
+<td>Managed policies for Google Chrome and Chromium</td>
+<td><code>bor_managed.json</code> in <code>/etc/opt/chrome/policies/managed</code>, <code>/etc/chromium/policies/managed</code>, <code>/etc/chromium-browser/policies/managed</code> and the Flatpak Chromium extension directory</td>
+<td>Google Chrome or Chromium from packages or Flatpak</td>
+</tr>
+<tr>
+<td><a href="edge/">Microsoft Edge</a></td>
+<td>Managed policies for Microsoft Edge on Linux</td>
+<td><code>/etc/opt/edge/policies/managed/bor_managed.json</code></td>
+<td>Microsoft Edge for Linux</td>
+</tr>
+<tr>
+<td><a href="kconfig/">KDE Plasma</a> (Kconfig)</td>
+<td>KDE Kiosk restrictions, desktop layout lock, System Settings module lockdown, URL restrictions, a catalogue of Plasma and KDE application settings (screen lock, session, power, appearance, privacy, Dolphin, Konsole, Kate, Spectacle, Okular, KWallet, KDE PIM, ...) or any KConfig key, a deployed Konsole profile and applications hidden from menus</td>
+<td><code>/etc/bor/xdg/*</code> (system-wide KDE config files), <code>/etc/bor/xdg/groups/&lt;group&gt;/*</code> (files of policies scoped to a Unix group), <code>/etc/bor/share/*</code> (generated look-and-feel package, Plasma scripts, Konsole profile, hidden application entries), <code>/etc/xdg/plasma-workspace/env/zz-bor.sh</code>, <code>/etc/profile.d/99-bor.sh</code>; optionally <code>/etc/kde5rc</code> and a Flatpak system override</td>
+<td>KDE Plasma 5 or 6</td>
+</tr>
+<tr>
+<td><a href="dconf/">Dconf</a></td>
+<td>Mandatory GSettings keys with optional locks for GNOME and other GSettings-based software</td>
+<td><code>/etc/dconf/db/&lt;database&gt;.d/00-bor</code>, <code>/etc/dconf/db/&lt;database&gt;.d/locks/bor</code>, <code>/etc/dconf/profile/user</code>, then <code>dconf update</code></td>
+<td><code>dconf</code> command; <code>gsettings</code> for compliance checks</td>
+</tr>
+<tr>
+<td><a href="polkit/">Polkit</a></td>
+<td>Which users and groups may run privileged actions</td>
+<td><code>/etc/polkit-1/rules.d/&lt;priority&gt;-bor-&lt;id&gt;.rules</code> (one file per policy)</td>
+<td>polkit with JavaScript rules support</td>
+</tr>
+<tr>
+<td><a href="firewalld/">Firewall</a> (firewalld)</td>
+<td>firewalld zone services, ports, rich rules and target</td>
+<td><code>/etc/firewalld/zones/&lt;zone&gt;.xml</code>, then a firewalld reload</td>
+<td>firewalld installed and running</td>
+</tr>
+<tr>
+<td><a href="selinux/">SELinux</a></td>
+<td>Enforcement mode, booleans, per-domain permissive exceptions, policy modules, Bor-deployed CIL modules, file contexts and login mappings</td>
+<td>The runtime mode and <code>/etc/selinux/config</code>; booleans through <code>setsebool -P</code>; modules <code>bor-*</code> at semodule priority 450 with sources in <code>/etc/bor/selinux</code>; <code>/var/lib/bor/agent/selinux-state.json</code></td>
+<td>SELinux active (Fedora, RHEL, SLES 16); <code>semodule</code>, <code>setsebool</code>, <code>restorecon</code>; <code>semanage</code> for login mappings</td>
+</tr>
+<tr>
+<td><a href="apparmor/">AppArmor</a></td>
+<td>Enabled state and service, the user namespace restriction, profile modes by name or pattern, Bor-deployed profiles, local overrides of vendor profiles, extra home directories</td>
+<td><code>disable/</code> and <code>force-complain/</code> links, <code>bor-&lt;name&gt;</code> profiles, a managed block in <code>local/&lt;file&gt;</code> and <code>tunables/home.d/bor</code> under <code>/etc/apparmor.d</code>; <code>/etc/sysctl.d/zz-bor-apparmor.conf</code>; <code>/var/lib/bor/agent/apparmor-state.json</code></td>
+<td>AppArmor enabled (Ubuntu, Debian, SLES 15); <code>apparmor_parser</code></td>
+</tr>
+<tr>
+<td><a href="updates/">Software updates</a></td>
+<td>What the node installs unattended (nothing, check only, security, all), the schedule, holds, the reboot after updates with a window, a logged-in users rule and a warning, age limits for compliance, and fwupd's metadata refresh</td>
+<td>The engine configuration (<code>/etc/dnf/automatic.conf</code>, <code>/etc/apt/apt.conf.d/90bor-updates</code>, <code>/etc/os-update.conf</code>, <code>/etc/rpm-ostreed.conf</code>), a <code>90-bor.conf</code> drop-in of the engine timer, zypper locks; <code>/var/lib/bor/agent/updates-state.json</code></td>
+<td>dnf, apt, zypper or rpm-ostree; the engine package is installed when missing; <code>needrestart</code> or the dnf plugins for the reboot signal</td>
+</tr>
+<tr>
+<td><a href="systemd/">Services &amp; timers</a> (systemd)</td>
+<td>Enablement (enabled, disabled, masked) and activity (running, stopped) of existing systemd units; timer schedule and service overrides</td>
+<td>Enablement symlinks and masks through systemd; <code>/etc/systemd/system/&lt;unit&gt;.d/90-bor.conf</code> drop-ins; <code>/var/lib/bor/agent/systemd-state.json</code></td>
+<td>systemd as the init system, the D-Bus system bus; <code>systemd-analyze</code> for calendar checks</td>
+</tr>
+<tr>
+<td><a href="flatpak/">Flatpak apps</a></td>
+<td>Flatpak remotes, required, updated or removed applications, periodic updates</td>
+<td><code>/etc/bor/flatpak/*.flatpakrepo</code>, <code>*.filter</code>, <code>*.gpg</code>; the system Flatpak installation</td>
+<td><code>flatpak</code></td>
+</tr>
+<tr>
+<td><a href="packages/">Package</a></td>
+<td>Software repositories and packages to install or remove</td>
+<td><code>bor-*</code> repository and key files in <code>/etc/apt/sources.list.d</code>, <code>/etc/apt/trusted.gpg.d</code>, <code>/etc/yum.repos.d</code>, <code>/etc/pki/rpm-gpg</code> or <code>/etc/zypp/repos.d</code>; packages through PackageKit</td>
+<td>PackageKit for package installs and removals</td>
+</tr>
+<tr>
+<td><a href="session-access/">Session Access</a></td>
+<td>Weekly time windows during which users and groups may use the desktop</td>
+<td>systemd-logind session lock and terminate; managed block in <code>/etc/security/time.conf</code> and the PAM stack</td>
+<td>systemd-logind (<code>loginctl</code>); <code>pam_time</code> for the PAM layer</td>
+</tr>
+<tr>
+<td><a href="disk-encryption/">Disk encryption</a> (LUKS)</td>
+<td>LUKS2 coverage checks, TPM2 and Tang unlocking, escrowed recovery keys</td>
+<td>LUKS2 keyslots and tokens; <code>/etc/dracut.conf.d/90-bor-disk-encryption.conf</code> and <code>/etc/crypttab</code> options in manage mode</td>
+<td><code>cryptsetup</code> and LUKS2 volumes; <code>systemd-cryptenroll</code>, <code>clevis</code> and dracut depending on the protectors used</td>
+</tr>
+</tbody>
+</table>
+<p>Most paths in the table can be changed in the agent configuration file
+<code>/etc/bor/config.yaml</code>. The individual pages list the keys; see also
+<a href="../configuration/agent/">agent configuration</a>.</p>
+<div class="admonition note">
+<p class="admonition-title">Prerequisites are checked per node</p>
+<p>A policy bound to a node that lacks the software it manages does not
+fail the whole node. Depending on the type, the agent still writes its
+files (the browser types do this, so the policy is ready if the
+browser is installed later) or reports the policy as <strong>Inapplicable</strong>
+(for example Firewall when firewalld is not installed, Flatpak apps
+without <code>flatpak</code>, Package without PackageKit, a Dconf key whose
+schema is not installed, a Services &amp; timers unit that is not
+installed on the node, or an SELinux policy on a node that runs
+AppArmor and the other way round).</p>
+</div>
+<h2 id="how-a-policy-reaches-a-node">How a policy reaches a node<a class="headerlink" href="#how-a-policy-reaches-a-node" title="Permanent link">&para;</a></h2>
+<p>Only <strong>released</strong> policies with at least one <strong>enabled</strong> binding to a node
+group that contains the node are delivered to that node. When a policy is
+bound to several node groups that the node belongs to, the node receives it
+once, and its effective priority is the highest priority of those enabled
+bindings. See <a href="../user-guide/bindings/">policy bindings</a>.</p>
+<p>The agent keeps a persistent stream to the server. Whenever a policy, a
+binding or a node group membership changes, the agent re-applies the whole
+set of policies of every affected type, not just the one that changed. That
+makes the result independent of the order in which changes arrive.</p>
+<h2 id="merging-and-conflicts">Merging and conflicts<a class="headerlink" href="#merging-and-conflicts" title="Permanent link">&para;</a></h2>
+<p>Several policies of the same type can apply to one node at the same time
+(for example a fleet-wide baseline plus a stricter policy for a lab). The
+agent always merges them into one result per type. How conflicts are
+resolved differs by type, and <strong>binding priority is not used by every
+type</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>How policies are merged</th>
+<th>Conflicting values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Firefox, Thunderbird</td>
+<td>Merged into one <code>policies.json</code>. Nested settings are merged field by field; lists (extensions to install, bookmarks, cookie allow lists and so on) are concatenated.</td>
+<td>Binding priority is <strong>not</strong> used. When two policies set the same single-valued setting to different values, which one wins is not defined.</td>
+</tr>
+<tr>
+<td>Chrome, Microsoft Edge</td>
+<td>Merged into one <code>bor_managed.json</code>. Objects are merged recursively, lists are concatenated.</td>
+<td>Binding priority is <strong>not</strong> used. Conflicting single values: the winner is not defined.</td>
+</tr>
+<tr>
+<td>KDE Plasma</td>
+<td>All entries from all policies are written into the same KDE config files, each key once; policies scoped to Unix groups are written into per-group files that only members receive. URL restriction rules from all policies are combined and renumbered; System Settings module restrictions are combined.</td>
+<td>The policy with the <strong>higher</strong> binding priority wins (ties: the lexically smaller policy ID). The losing policy reports the overridden setting as Inapplicable with the message "Overridden by higher-priority policy ...".</td>
+</tr>
+<tr>
+<td>Dconf</td>
+<td>Entries are merged by schema, path and key.</td>
+<td>The policy with the <strong>higher</strong> binding priority wins. The losing policy reports the overridden key as Inapplicable with the message "Overridden by a higher-priority policy". The database name comes from the highest-priority policy that sets one.</td>
+</tr>
+<tr>
+<td>Polkit</td>
+<td>Not merged: every policy gets its own rules file.</td>
+<td>Files are evaluated in file-name order, and the file name starts with the binding priority, so the <strong>lower</strong> priority number is evaluated first. The first rule that returns a result wins.</td>
+</tr>
+<tr>
+<td>Firewall</td>
+<td>Policies targeting the same zone are merged; services, ports and rich rules are combined.</td>
+<td>The zone target comes from the policy with the <strong>higher</strong> binding priority.</td>
+</tr>
+<tr>
+<td>Services &amp; timers</td>
+<td>Units are merged by name; enablement, activity, the timer block and each service directive are resolved separately.</td>
+<td><strong>Higher</strong> binding priority wins; on equal priority the more restrictive value wins (masked over disabled over enabled, stopped over running). The losing policy reports the unit as Inapplicable with the message "overridden: ... by <policy> (priority N)".</td>
+</tr>
+<tr>
+<td>Software updates</td>
+<td>Merged per key: the mode, the schedule, the reboot rule as a whole; holds are a union.</td>
+<td><strong>Higher</strong> binding priority wins. On equal priority the mode that installs more and the reboot rule that reboots more win; two schedules are an Error for both policies.</td>
+</tr>
+<tr>
+<td>SELinux</td>
+<td>Merged per key: the mode, each boolean, each module, each custom module, file context and login mapping. Permissive domains are a union.</td>
+<td><strong>Higher</strong> binding priority wins. On equal priority enforcing beats permissive; booleans, modules and custom text with different values are a conflict reported as an Error for both policies.</td>
+</tr>
+<tr>
+<td>AppArmor</td>
+<td>Merged per profile file, custom profile, local override and switch; home directories are a union.</td>
+<td>For a profile file an exact entry beats a pattern, then the <strong>higher</strong> binding priority, then the more specific pattern, then the stricter mode. Switches take the stricter value on equal priority; custom texts with different content at equal priority are an Error.</td>
+</tr>
+<tr>
+<td>Flatpak apps</td>
+<td>Remotes merged by name, applications by ID.</td>
+<td><strong>Higher</strong> binding priority wins. <em>Auto update</em> is on if any policy enables it.</td>
+</tr>
+<tr>
+<td>Package</td>
+<td>Repositories and packages are merged by name.</td>
+<td><strong>Higher</strong> binding priority wins for the same package or repository.</td>
+</tr>
+<tr>
+<td>Session Access</td>
+<td>Rules from all policies are combined.</td>
+<td>A user's allowed time is the union of every rule that targets them.</td>
+</tr>
+<tr>
+<td>Disk encryption</td>
+<td><code>require_*</code> settings and recovery-key escrow are combined with OR; the shortest non-zero rotation interval applies.</td>
+<td>Every other setting, including the full Tang server list, comes from the <strong>higher</strong> priority policy.</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition tip">
+<p class="admonition-title">Design policies so they do not overlap</p>
+<p>For the four browser types the outcome of two policies
+that set the same single-valued setting differently is not
+deterministic. Split settings so that each one is owned by exactly one
+policy (for example a baseline policy for telemetry and updates and a
+separate policy for the home page), or keep conflicting variants on
+disjoint node groups.</p>
+</div>
+<h2 id="tamper-protection">Tamper protection<a class="headerlink" href="#tamper-protection" title="Permanent link">&para;</a></h2>
+<p>Every file-based policy type is watched on the endpoint. The agent keeps an
+inotify watch on the directories that contain its managed files. When a
+local user or administrator edits, replaces or deletes a managed file, the
+agent:</p>
+<ol>
+<li>Immediately re-applies all policies of that type, restoring the file to
+   the policy-defined content.</li>
+<li>Records which processes still held the file open (PID, command name and
+   user), if any.</li>
+<li>Reports a tamper event to the server. It appears in the
+   <a href="../user-guide/audit-log/">audit log</a> with the action
+   <code>tamper_detected</code> and resource type <code>managed_file</code>, the file path as the
+   resource ID and the node as the actor.</li>
+</ol>
+<p>Watched files per type:</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Watched files</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Firefox, Thunderbird</td>
+<td>The system <code>policies.json</code> and the Flatpak copy (only while at least one policy of the type applies)</td>
+</tr>
+<tr>
+<td>Chrome, Microsoft Edge</td>
+<td>Each <code>bor_managed.json</code> (only while at least one policy of the type applies)</td>
+</tr>
+<tr>
+<td>KDE Plasma</td>
+<td>Managed files under <code>/etc/bor/xdg</code>; the two <code>XDG_CONFIG_DIRS</code> hook scripts while at least one policy applies; <code>/etc/kde5rc</code> only when <code>kconfig.write_kde5rc</code> is set and module restrictions exist</td>
+</tr>
+<tr>
+<td>Dconf</td>
+<td><code>00-bor</code> and <code>locks/bor</code> in each database directory in use</td>
+</tr>
+<tr>
+<td>Polkit</td>
+<td>Every Bor-generated file in <code>/etc/polkit-1/rules.d</code></td>
+</tr>
+<tr>
+<td>Firewall</td>
+<td>Bor-managed zone files in the zones directory</td>
+</tr>
+<tr>
+<td>Services &amp; timers</td>
+<td>The <code>90-bor.conf</code> drop-ins and the state file <code>/var/lib/bor/agent/systemd-state.json</code> (unit states changed by hand are undone by the periodic reconcile pass, not reported as tamper events)</td>
+</tr>
+<tr>
+<td>Software updates</td>
+<td>The engine configuration file, the <code>90-bor.conf</code> timer drop-in and the state file; the timer's enabled state is re-asserted by the reconcile pass</td>
+</tr>
+<tr>
+<td>SELinux</td>
+<td>The <code>SELINUX=</code> line of <code>/etc/selinux/config</code>, the module sources in <code>/etc/bor/selinux</code> and the state file <code>/var/lib/bor/agent/selinux-state.json</code>; the runtime mode, booleans and module states are re-asserted by the reconcile pass and, when audit following is on, within seconds of a manual change, each reported as a tamper event</td>
+</tr>
+<tr>
+<td>AppArmor</td>
+<td>The <code>disable/</code> and <code>force-complain/</code> links, <code>bor-*</code> profiles, the managed blocks in <code>local/</code> files and the home tunable under <code>/etc/apparmor.d</code>, the sysctl file and the state file; loaded profile modes and sysctls are re-asserted by the reconcile pass and on the kernel's profile-change records</td>
+</tr>
+<tr>
+<td>Flatpak apps</td>
+<td>The rendered remote files in <code>/etc/bor/flatpak</code> (not Flatpak's own <code>/var/lib/flatpak/repo/config</code>)</td>
+</tr>
+<tr>
+<td>Package</td>
+<td>Bor-managed <code>bor-*</code> repository and key files</td>
+</tr>
+<tr>
+<td>Session Access</td>
+<td><code>/etc/security/time.conf</code> while a managed block is present</td>
+</tr>
+<tr>
+<td>Disk encryption</td>
+<td>The dracut drop-in and <code>/etc/crypttab</code> in manage mode</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Tamper protection only works while the agent is running. The files
+stay in place when the agent is stopped, so applications keep reading
+the last applied policy, and the agent re-applies everything when it
+reconnects to the server.</p>
+</div>
+<h2 id="compliance-reporting">Compliance reporting<a class="headerlink" href="#compliance-reporting" title="Permanent link">&para;</a></h2>
+<p>After each sync the agent reports a compliance status for every policy it
+applied. The <a href="../user-guide/compliance/">compliance page</a> shows one row
+per node and policy. The possible states are:</p>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compliant</td>
+<td>The policy is applied as intended.</td>
+</tr>
+<tr>
+<td>Non-compliant</td>
+<td>The policy is not (fully) in effect, for example a value differs or a file is missing or modified.</td>
+</tr>
+<tr>
+<td>Inapplicable</td>
+<td>The software or feature the policy manages is not present on the node. Inapplicable results are left out of the compliance score.</td>
+</tr>
+<tr>
+<td>Error</td>
+<td>The software is present but enforcement or the check failed.</td>
+</tr>
+<tr>
+<td>Unknown</td>
+<td>The agent has not reported yet.</td>
+</tr>
+</tbody>
+</table>
+<p>What "compliant" means depends on the type:</p>
+<ul>
+<li><strong>Firefox, Thunderbird, Chrome, Microsoft Edge</strong>: the agent
+  reports compliant with the message "Deployed" once the managed files are
+  written. It does not inspect the running application. If the write fails,
+  the policy is reported non-compliant with the error message.</li>
+<li><strong>KDE Plasma</strong>: one item per setting; compliant once written, inapplicable
+  when a higher-priority policy overrides it, error when a value could not
+  be written. The running session is not inspected.</li>
+<li><strong>Dconf</strong>: every key is read back with <code>gsettings get</code> and compared with
+  the policy value. Per-key results are shown in the expandable row.</li>
+<li><strong>Polkit</strong>: the rules file on disk is compared with the expected content,
+  rule by rule.</li>
+<li><strong>Firewall, Services &amp; timers, SELinux, AppArmor, Software updates,
+  Flatpak apps, Package, Session Access, Disk encryption</strong>: the agent
+  checks the live state (zone configuration, unit states reported by
+  systemd, the enforcement mode, booleans and loaded profiles of the
+  kernel's security module, the update engine's timer and last run,
+  installed applications and packages, PAM and logind tooling, LUKS
+  headers). See each type's page.</li>
+</ul>
+<h2 id="when-a-policy-stops-applying">When a policy stops applying<a class="headerlink" href="#when-a-policy-stops-applying" title="Permanent link">&para;</a></h2>
+<p>A policy stops applying to a node when you delete it, archive or unpublish
+it (return it to draft), disable or delete its binding, or remove the node
+from the node group. The agent then re-applies the remaining policies of
+that type. If none remain, it cleans up:</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Cleanup when no policy of the type applies anymore</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Firefox, Thunderbird</td>
+<td>The system <code>policies.json</code> is restored from the <code>policies.json.bor-backup</code> copy taken before Bor first wrote it; if there was no file before, it is deleted. The Flatpak copy is deleted.</td>
+</tr>
+<tr>
+<td>Chrome, Microsoft Edge</td>
+<td><code>bor_managed.json</code> is deleted from every policy directory. Other JSON files in those directories are not touched.</td>
+</tr>
+<tr>
+<td>KDE Plasma</td>
+<td>Each managed file under <code>/etc/bor/xdg</code> (and <code>/etc/kde5rc</code> when mirrored) is restored from its <code>.bor-backup</code> copy, or deleted if it did not exist before. The <code>XDG_CONFIG_DIRS</code> hook scripts stay in place.</td>
+</tr>
+<tr>
+<td>Dconf</td>
+<td>The keyfile and locks file are emptied (written without entries) and <code>dconf update</code> runs, so the keys return to their defaults or user values.</td>
+</tr>
+<tr>
+<td>Polkit</td>
+<td>The policy's rules file is deleted.</td>
+</tr>
+<tr>
+<td>Firewall</td>
+<td>Managed zone files are restored from their backups and firewalld is reloaded.</td>
+</tr>
+<tr>
+<td>Services &amp; timers</td>
+<td>Every drop-in is removed, systemd is reloaded, and each unit returns to the enablement and activity recorded when Bor first touched it (a service Bor stopped is started again if it was running before).</td>
+</tr>
+<tr>
+<td>Software updates</td>
+<td>The engine configuration is restored from its backup (or Bor's file removed), the timer drop-in removed, the timer returned to its recorded state and zypper locks removed. The engine package stays installed.</td>
+</tr>
+<tr>
+<td>SELinux</td>
+<td>The mode, each boolean, each module's enabled flag and each login mapping return to what was recorded when Bor first touched them; Bor's modules and their sources are removed and the paths of its file contexts relabelled.</td>
+</tr>
+<tr>
+<td>AppArmor</td>
+<td>Bor's profiles are unloaded and removed, its blocks leave the local files, the home tunable and the sysctl file are removed, the sysctls restored, every link put back as it was and the profiles reloaded, and vendor files Bor edited are restored from their backups.</td>
+</tr>
+<tr>
+<td>Flatpak apps</td>
+<td>Remotes Bor created are removed (unless installed applications still depend on them), adopted remotes get their original settings back and the managed files are deleted. Installed applications stay.</td>
+</tr>
+<tr>
+<td>Package</td>
+<td>Bor-managed repository and key files are removed. Installed packages stay; removing a package always requires an explicit entry.</td>
+</tr>
+<tr>
+<td>Session Access</td>
+<td>The <code>time.conf</code> managed block and Bor's <code>pam_time</code> configuration are removed; logind enforcement stops.</td>
+</tr>
+<tr>
+<td>Disk encryption</td>
+<td>No protection is removed. Keyslots, enrollments and escrowed keys stay; only Bor's dracut drop-in is withdrawn.</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">Editing a released policy</p>
+<p>The configuration of a released policy is read-only. To change it you
+<strong>Unpublish</strong> it, which returns it to draft. Draft policies are not
+delivered, so the nodes clean up as described above until you
+<strong>Release</strong> the policy again. Plan changes to important policies for a
+maintenance window, or create the new version as a separate policy,
+release it, and then retire the old one.</p>
+</div>
+<h2 id="desktop-notifications">Desktop notifications<a class="headerlink" href="#desktop-notifications" title="Permanent link">&para;</a></h2>
+<p>For Firefox, Thunderbird, Chrome, Microsoft Edge and KDE Plasma the agent
+can show a desktop notification to logged-in users after a change, asking
+them to restart the application or log in again. Notifications are
+controlled under <strong>Settings -&gt; Agent Notifications</strong> (<strong>Enable desktop
+notifications</strong>, <strong>Notification cooldown (seconds)</strong> and one message per
+product). For KDE Plasma the agent also asks KWin, Plasma and the screen
+locker to reload their configuration when their files changed.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../user-guide/settings/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Settings">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Settings
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="firefox/" class="md-footer__link md-footer__link--next" aria-label="Next: Firefox">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Firefox
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Vute Tech LTD and Bor contributors - AGPL-3.0-only
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

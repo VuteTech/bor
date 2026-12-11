@@ -1,0 +1,4425 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="User and administrator documentation for Bor, the Linux desktop policy management system.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.getbor.dev/0.10/installation/server/">
+      
+      
+        <link rel="prev" href="../requirements/">
+      
+      
+        <link rel="next" href="../agent/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Installing the server - Bor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#installing-the-server" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  
+    This is the documentation of an older release.
+  
+  <a href="../../..">
+    <strong>Go to the latest release.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Bor Documentation" class="md-header__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Bor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Installing the server
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/concepts/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../requirements/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Installation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/server/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../user-guide/web-ui/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  User guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../policy-types/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Policy types
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operations/monitoring/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../security/compliance/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Security
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/files-and-ports/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Bor Documentation" class="md-nav__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Bor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Installation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the server
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-1-download-the-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: Download the package
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 1: Download the package">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#verify-the-download" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify the download
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-2-install-postgresql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: Install PostgreSQL
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-3-install-bor-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: Install bor-server
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 3: Install bor-server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-the-package-installs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the package installs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-installation-script-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the installation script does
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-4-save-the-initial-admin-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4: Save the initial admin password
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-5-configure-the-database-and-host-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5: Configure the database and host name
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 5: Configure the database and host name">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-the-database-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check the database settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#set-up-the-database-manually" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set up the database manually
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#use-a-remote-postgresql-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use a remote PostgreSQL server
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#set-the-server-host-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set the server host name
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-6-choose-the-web-port" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6: Choose the web port
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 6: Choose the web port">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#set-the-port" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set the port
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#change-the-port-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change the port later
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-7-open-the-firewall" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7: Open the firewall
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-8-start-the-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 8: Start the server
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 8: Start the server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-the-logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check the logs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-9-log-in-for-the-first-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 9: Log in for the first time
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 9: Log in for the first time">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#trust-the-internal-ca-in-your-browser" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trust the internal CA in your browser
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#after-the-first-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After the first login
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrade-uninstall/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading and removing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS and certificates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ldap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LDAP and Active Directory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/kerberos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kerberos enrollment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-factor authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/node-groups/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node groups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/bindings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy bindings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance reports (Enterprise)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/users-and-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Users, groups and roles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/audit-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../policy-types/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy types
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Policy types
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/firefox/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firefox
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/thunderbird/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thunderbird
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/chrome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome and Chromium
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/edge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microsoft Edge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/kconfig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KDE Plasma (KConfig)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GNOME (dconf)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/firewalld/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firewalld
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services and timers (systemd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/selinux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SELinux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/apparmor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AppArmor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software updates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/flatpak/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flatpak
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/packages/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packages and repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/session-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/disk-encryption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disk encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security and compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardening guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/files-and-ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files and ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Permissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../development/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building and packaging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol and code generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database and migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/adding-a-policy-type/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding a policy type
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/editions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Editions and extensions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and linting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_13" id="__nav_10_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_13">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dconf
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/ai-assisted-contributions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI-assisted contributions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-1-download-the-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: Download the package
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 1: Download the package">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#verify-the-download" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify the download
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-2-install-postgresql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: Install PostgreSQL
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-3-install-bor-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: Install bor-server
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 3: Install bor-server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-the-package-installs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the package installs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-installation-script-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the installation script does
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-4-save-the-initial-admin-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4: Save the initial admin password
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-5-configure-the-database-and-host-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5: Configure the database and host name
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 5: Configure the database and host name">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-the-database-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check the database settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#set-up-the-database-manually" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set up the database manually
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#use-a-remote-postgresql-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use a remote PostgreSQL server
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#set-the-server-host-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set the server host name
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-6-choose-the-web-port" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6: Choose the web port
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 6: Choose the web port">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#set-the-port" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set the port
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#change-the-port-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change the port later
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-7-open-the-firewall" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7: Open the firewall
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-8-start-the-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 8: Start the server
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 8: Start the server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-the-logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check the logs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-9-log-in-for-the-first-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 9: Log in for the first time
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 9: Log in for the first time">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#trust-the-internal-ca-in-your-browser" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trust the internal CA in your browser
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#after-the-first-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After the first login
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="installing-the-server">Installing the server<a class="headerlink" href="#installing-the-server" title="Permanent link">&para;</a></h1>
+<p>This page walks you through installing the Bor server from distribution
+packages: downloading and checking the package, preparing PostgreSQL,
+installing <code>bor-server</code>, what the package does for you, capturing the
+initial administrator password, connecting to a local or remote database,
+setting the server's host name, choosing the web port, opening the
+firewall, starting the service and logging in for the first time.</p>
+<p>If you only want a test setup, the <a href="../../getting-started/quickstart/">Quick start</a>
+covers the same steps in condensed form.</p>
+<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Check the <a href="../requirements/">requirements</a>.</li>
+<li>Download the <code>bor-server</code> package for your distribution.</li>
+<li>Install and start PostgreSQL.</li>
+<li>Install <code>bor-server</code>. The package creates the database, a JWT secret and
+   an initial admin password.</li>
+<li>Set <code>server.hostnames</code> in <code>/etc/bor/server.yaml</code>.</li>
+<li>Choose the web port: the default is 8443, production installations
+   should use 443.</li>
+<li>Open the web port (443) and the agent policy port (8444).</li>
+<li>Enable and start <code>bor-server</code>.</li>
+<li>Log in at <code>https://bor.example.com</code>, change the admin password and
+   enable multi-factor authentication.</li>
+</ol>
+<h2 id="step-1-download-the-package">Step 1: Download the package<a class="headerlink" href="#step-1-download-the-package" title="Permanent link">&para;</a></h2>
+<p>Download <code>bor-server</code> for your distribution and CPU architecture from the
+<a href="https://github.com/VuteTech/Bor/releases">GitHub releases</a> page or from
+<a href="https://getbor.dev/download/">getbor.dev/download</a>. Release tags have the
+form <code>vX.Y.Z</code>; the version inside the file names has no <code>v</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Distribution family</th>
+<th>File name pattern (amd64 example)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Debian / Ubuntu</td>
+<td><code>bor-server_VERSION_amd64.deb</code> (<code>arm64</code>, <code>ppc64el</code>)</td>
+</tr>
+<tr>
+<td>RHEL / Fedora / Rocky / Alma, openSUSE / SLES</td>
+<td><code>bor-server-VERSION-1.x86_64.rpm</code> (<code>aarch64</code>, <code>ppc64le</code>)</td>
+</tr>
+<tr>
+<td>Alpine</td>
+<td><code>bor-server_VERSION_x86_64.apk</code> (<code>aarch64</code>, <code>ppc64le</code>)</td>
+</tr>
+<tr>
+<td>Arch Linux</td>
+<td><code>bor-server-VERSION-1-x86_64.pkg.tar.zst</code> (<code>aarch64</code>, <code>ppc64le</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Check the release page for the exact file names. For example, on a Debian
+server:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nv">VERSION</span><span class="o">=</span>X.Y.Z<span class="w">     </span><span class="c1"># the release you are installing, without the leading "v"</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>curl<span class="w"> </span>-fLO<span class="w"> </span><span class="s2">"https://github.com/VuteTech/Bor/releases/download/v</span><span class="si">${</span><span class="nv">VERSION</span><span class="si">}</span><span class="s2">/bor-server_</span><span class="si">${</span><span class="nv">VERSION</span><span class="si">}</span><span class="s2">_amd64.deb"</span>
+</code></pre></div>
+<h3 id="verify-the-download">Verify the download<a class="headerlink" href="#verify-the-download" title="Permanent link">&para;</a></h3>
+<p>Compute the SHA-256 checksum of the file and compare it with the digest
+shown for the same asset on the GitHub release page:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>sha256sum<span class="w"> </span>bor-server_*_amd64.deb
+</code></pre></div>
+<p>Do not install the package if the values differ.</p>
+<div class="admonition tip">
+<p class="admonition-title">Agent packages are included</p>
+<p>The <code>bor-server</code> package contains the matching <code>bor-agent</code> packages for
+all supported platforms and serves them as a package repository at
+<code>https://bor.example.com/agent/</code>. You do not need to download agent
+packages separately. See <a href="../agent/">Installing the agent</a>.</p>
+</div>
+<h2 id="step-2-install-postgresql">Step 2: Install PostgreSQL<a class="headerlink" href="#step-2-install-postgresql" title="Permanent link">&para;</a></h2>
+<p>Install and start PostgreSQL <strong>before</strong> installing <code>bor-server</code>. The
+package's installation script creates the <code>bor</code> database role and database
+only when it finds a running local PostgreSQL. If PostgreSQL is not running
+at that moment, the script prints manual instructions instead and you have
+to <a href="#set-up-the-database-manually">create the database yourself</a>.</p>
+<p>If you plan to use a remote PostgreSQL server, you can skip the local
+database on the Bor host, but note that the packages still depend on the
+PostgreSQL server package. Continue with
+<a href="#use-a-remote-postgresql-server">Use a remote PostgreSQL server</a> after
+installing <code>bor-server</code>.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:5"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><input id="__tabbed_1_5" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Debian / Ubuntu</label><label for="__tabbed_1_2">RHEL / Fedora / Rocky / Alma</label><label for="__tabbed_1_3">openSUSE / SLES</label><label for="__tabbed_1_4">Alpine</label><label for="__tabbed_1_5">Arch Linux</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>sudo<span class="w"> </span>apt<span class="w"> </span>update
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>postgresql
+</code></pre></div>
+<p>The Debian package creates a database cluster and starts it
+automatically. Check that it runs:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span>status<span class="w"> </span>postgresql
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>postgresql-server
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>sudo<span class="w"> </span>postgresql-setup<span class="w"> </span>--initdb
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>postgresql
+</code></pre></div>
+<p>On RHEL-family systems the PostgreSQL package does not create a cluster
+on its own. You must run <code>postgresql-setup --initdb</code> and start the
+service before installing <code>bor-server</code>, otherwise the database setup
+in the next step is skipped.</p>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>sudo<span class="w"> </span>zypper<span class="w"> </span>install<span class="w"> </span>postgresql-server
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>postgresql
+</code></pre></div>
+<p>The openSUSE service initializes the database cluster on its first
+start.</p>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>sudo<span class="w"> </span>apk<span class="w"> </span>add<span class="w"> </span>postgresql
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>sudo<span class="w"> </span>/etc/init.d/postgresql<span class="w"> </span>setup
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>sudo<span class="w"> </span>rc-update<span class="w"> </span>add<span class="w"> </span>postgresql
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>sudo<span class="w"> </span>rc-service<span class="w"> </span>postgresql<span class="w"> </span>start
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>sudo<span class="w"> </span>pacman<span class="w"> </span>-S<span class="w"> </span>postgresql
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>sudo<span class="w"> </span>-iu<span class="w"> </span>postgres<span class="w"> </span>initdb<span class="w"> </span>-D<span class="w"> </span>/var/lib/postgres/data
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>postgresql
+</code></pre></div>
+</div>
+</div>
+</div>
+<p>Check that the database accepts local connections before you continue:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>sudo<span class="w"> </span>-u<span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span>-c<span class="w"> </span><span class="s1">'SELECT version();'</span>
+</code></pre></div>
+<h2 id="step-3-install-bor-server">Step 3: Install bor-server<a class="headerlink" href="#step-3-install-bor-server" title="Permanent link">&para;</a></h2>
+<p>Install the downloaded file with your package manager. The package pulls in
+its dependencies automatically.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:5"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><input id="__tabbed_2_4" name="__tabbed_2" type="radio" /><input id="__tabbed_2_5" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Debian / Ubuntu</label><label for="__tabbed_2_2">RHEL / Fedora / Rocky / Alma</label><label for="__tabbed_2_3">openSUSE / SLES</label><label for="__tabbed_2_4">Alpine</label><label for="__tabbed_2_5">Arch Linux</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./bor-server_<span class="si">${</span><span class="nv">VERSION</span><span class="si">}</span>_amd64.deb
+</code></pre></div>
+<p>Use the <code>./</code> prefix so <code>apt</code> installs the local file instead of looking
+for a package in the configured repositories.</p>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>./bor-server-<span class="si">${</span><span class="nv">VERSION</span><span class="si">}</span>-1.x86_64.rpm
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>sudo<span class="w"> </span>zypper<span class="w"> </span>install<span class="w"> </span>--allow-unsigned-rpm<span class="w"> </span>./bor-server-<span class="si">${</span><span class="nv">VERSION</span><span class="si">}</span>-1.x86_64.rpm
+</code></pre></div>
+<p><code>--allow-unsigned-rpm</code> is needed because the downloaded package file is
+not signed with an RPM key that zypper knows. Verify the checksum as
+described in <a href="#verify-the-download">Step 1</a> first.</p>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>sudo<span class="w"> </span>apk<span class="w"> </span>add<span class="w"> </span>--allow-untrusted<span class="w"> </span>./bor-server_<span class="si">${</span><span class="nv">VERSION</span><span class="si">}</span>_x86_64.apk
+</code></pre></div>
+<p><code>--allow-untrusted</code> is needed because the package is not signed with an
+Alpine repository key. Verify the checksum first.</p>
+<div class="admonition warning">
+<p class="admonition-title">No OpenRC service is shipped</p>
+<p>The package installs only a systemd unit. On Alpine you have to
+create an OpenRC service yourself, see <a href="#step-8-start-the-server">Step 8</a>.</p>
+</div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>sudo<span class="w"> </span>pacman<span class="w"> </span>-U<span class="w"> </span>./bor-server-<span class="si">${</span><span class="nv">VERSION</span><span class="si">}</span>-1-x86_64.pkg.tar.zst
+</code></pre></div>
+</div>
+</div>
+</div>
+<p>Watch the output of the installation. It contains the initial admin
+password and the result of the database setup.</p>
+<h3 id="what-the-package-installs">What the package installs<a class="headerlink" href="#what-the-package-installs" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/usr/bin/bor-server</code></td>
+<td>Server binary.</td>
+</tr>
+<tr>
+<td><code>/etc/bor/server.yaml</code></td>
+<td>Main configuration file, owned <code>root:bor</code>, mode <code>0640</code>. Marked as a configuration file, so upgrades never overwrite your changes.</td>
+</tr>
+<tr>
+<td><code>/lib/systemd/system/bor-server.service</code></td>
+<td>systemd unit. Runs the server as user <code>bor</code>, reads the optional <code>/etc/bor/server.env</code>.</td>
+</tr>
+<tr>
+<td><code>/var/lib/bor/pki/</code></td>
+<td>Internal CA and auto-generated TLS certificate (created on first start).</td>
+</tr>
+<tr>
+<td><code>/var/lib/bor/acme/</code></td>
+<td>ACME certificate cache (only used when ACME is enabled).</td>
+</tr>
+<tr>
+<td><code>/usr/share/bor/agent-repo/</code></td>
+<td>Agent packages and repositories served at <code>/agent/</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="what-the-installation-script-does">What the installation script does<a class="headerlink" href="#what-the-installation-script-does" title="Permanent link">&para;</a></h3>
+<p>On a fresh installation the script:</p>
+<ol>
+<li>Creates the system group and user <code>bor</code> (home <code>/var/lib/bor</code>, no login
+   shell).</li>
+<li>Sets ownership and permissions on <code>/var/lib/bor/pki</code>,
+   <code>/var/lib/bor/acme</code> (<code>bor:bor</code>, <code>0750</code>) and <code>/etc/bor/server.yaml</code>
+   (<code>root:bor</code>, <code>0640</code>).</li>
+<li>Grants the binary the <code>cap_net_bind_service</code> capability (when <code>setcap</code>
+   is available) so it can bind privileged ports if you configure them.</li>
+<li>Replaces the placeholder <code>jwt_secret</code> in <code>/etc/bor/server.yaml</code> with a
+   random 256-bit value.</li>
+<li>Generates a random initial admin password, writes it as
+   <code>security.admin_password</code> in <code>/etc/bor/server.yaml</code> and prints it.</li>
+<li>Looks for a running local PostgreSQL. If it finds one, it creates the
+   role <code>bor</code> (login, no password) and the database <code>bor</code> owned by that
+   role, and sets <code>database.host</code> in <code>server.yaml</code> to the PostgreSQL socket
+   directory it found. The server then connects over the Unix socket with
+   peer authentication: the operating system user <code>bor</code> logs in as the
+   database role <code>bor</code> without a password.</li>
+<li>If PostgreSQL is not running or not installed, it prints instructions for
+   creating the role and database manually.</li>
+<li>Reloads systemd.</li>
+</ol>
+<p>The script does <strong>not</strong> enable or start <code>bor-server</code>. You do that after
+reviewing the configuration.</p>
+<h2 id="step-4-save-the-initial-admin-password">Step 4: Save the initial admin password<a class="headerlink" href="#step-4-save-the-initial-admin-password" title="Permanent link">&para;</a></h2>
+<p>The installer prints a block like this:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>bor-server: ======================================================
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>bor-server:  Initial admin credentials
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>bor-server:    Username: admin
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>bor-server:    Password: 6e1c0b0f2d7a4c55a9f8e3b2c1d0a9f8
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>bor-server:  Change this password immediately after first login.
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>bor-server: ======================================================
+</code></pre></div>
+<p>If it scrolled away, read it from the configuration file:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>sudo<span class="w"> </span>grep<span class="w"> </span>admin_password<span class="w"> </span>/etc/bor/server.yaml
+</code></pre></div>
+<p>How the password is used:</p>
+<ul>
+<li>The server creates the <code>admin</code> account (role <strong>Super Admin</strong>) with this
+  password on its first start, when the database contains no users yet.</li>
+<li>Once any user exists, the setting is ignored.</li>
+<li>If <code>admin_password</code> is empty and no users exist, the server generates a
+  password itself and tries to write it to
+  <code>/var/lib/bor/initial_admin_password</code>. The packaged systemd unit only
+  allows writes to <code>/var/lib/bor/pki</code> and <code>/var/lib/bor/acme</code>, so with the
+  package keep <code>admin_password</code> set until after the first successful start.</li>
+</ul>
+<p>After you have logged in and changed the password (see
+<a href="#after-the-first-login">After the first login</a>), delete the
+<code>admin_password</code> line from <code>/etc/bor/server.yaml</code>. It is a plain-text secret
+and is no longer needed.</p>
+<h2 id="step-5-configure-the-database-and-host-name">Step 5: Configure the database and host name<a class="headerlink" href="#step-5-configure-the-database-and-host-name" title="Permanent link">&para;</a></h2>
+<h3 id="check-the-database-settings">Check the database settings<a class="headerlink" href="#check-the-database-settings" title="Permanent link">&para;</a></h3>
+<p>If the installer reported
+<code>bor-server: PostgreSQL role and database 'bor' configured.</code>, the database
+is ready and <code>/etc/bor/server.yaml</code> already contains the right socket path:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nt">database</span><span class="p">:</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="w">  </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="s">"/var/run/postgresql"</span><span class="w">   </span><span class="c1"># socket directory found by the installer</span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="w">  </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5432</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="w">  </span><span class="nt">user</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="w">  </span><span class="nt">sslmode</span><span class="p">:</span><span class="w"> </span><span class="s">"disable"</span>
+</code></pre></div>
+<p>When <code>host</code> starts with <code>/</code>, it is treated as a Unix socket directory: the
+port is ignored, no password is sent and TLS does not apply.</p>
+<p>Otherwise continue with one of the next two sections.</p>
+<h3 id="set-up-the-database-manually">Set up the database manually<a class="headerlink" href="#set-up-the-database-manually" title="Permanent link">&para;</a></h3>
+<p>Use this when PostgreSQL was not running during the installation.</p>
+<ol>
+<li>Start PostgreSQL (see <a href="#step-2-install-postgresql">Step 2</a>).</li>
+<li>
+<p>Create the role and the database:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>sudo<span class="w"> </span>-u<span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span>-c<span class="w"> </span><span class="s2">"CREATE ROLE bor LOGIN;"</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>sudo<span class="w"> </span>-u<span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span>-c<span class="w"> </span><span class="s2">"CREATE DATABASE bor OWNER bor;"</span>
+</code></pre></div>
+</li>
+<li>
+<p>Make sure <code>database.host</code> in <code>/etc/bor/server.yaml</code> points to the
+   PostgreSQL socket directory. It is <code>/var/run/postgresql</code> on most
+   distributions:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>ls<span class="w"> </span>-d<span class="w"> </span>/var/run/postgresql<span class="w"> </span>/run/postgresql<span class="w"> </span><span class="m">2</span>&gt;/dev/null
+</code></pre></div>
+</li>
+</ol>
+<p>The default <code>pg_hba.conf</code> of Debian, Ubuntu, RHEL and Fedora allows local
+socket connections with <code>peer</code> authentication, which is what the server
+uses. If you changed it, make sure a <code>local</code> line allows <code>peer</code> for the
+<code>bor</code> database and user.</p>
+<h3 id="use-a-remote-postgresql-server">Use a remote PostgreSQL server<a class="headerlink" href="#use-a-remote-postgresql-server" title="Permanent link">&para;</a></h3>
+<p>To store Bor's data on a separate database server:</p>
+<ol>
+<li>
+<p>On the database server, create a role with a password and the database:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>sudo<span class="w"> </span>-u<span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span>-c<span class="w"> </span><span class="s2">"CREATE ROLE bor LOGIN PASSWORD 'Use-A-Long-Random-Password';"</span>
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>sudo<span class="w"> </span>-u<span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span>-c<span class="w"> </span><span class="s2">"CREATE DATABASE bor OWNER bor;"</span>
+</code></pre></div>
+<p>Use a password without spaces or quote characters, because the server
+passes it in a libpq connection string.</p>
+</li>
+<li>
+<p>Allow the Bor server to connect. In the database server's
+   <code>pg_hba.conf</code>, add a line for the Bor server's address and reload
+   PostgreSQL:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>hostssl  bor  bor  192.0.2.10/32  scram-sha-256
+</code></pre></div>
+<p>Make sure <code>listen_addresses</code> in <code>postgresql.conf</code> includes an address
+the Bor server can reach, and that TLS is enabled on the database server
+if you use <code>hostssl</code>.</p>
+</li>
+<li>
+<p>On the Bor server, edit the <code>database</code> section of
+   <code>/etc/bor/server.yaml</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nt">database</span><span class="p">:</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="s">"db.example.com"</span>
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w">  </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5432</span>
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">  </span><span class="nt">user</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">  </span><span class="nt">password</span><span class="p">:</span><span class="w"> </span><span class="s">"Use-A-Long-Random-Password"</span>
+<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"bor"</span>
+<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">  </span><span class="nt">sslmode</span><span class="p">:</span><span class="w"> </span><span class="s">"require"</span>
+</code></pre></div>
+<p><code>sslmode</code> accepts the usual libpq values (<code>disable</code>, <code>require</code>,
+<code>verify-ca</code>, <code>verify-full</code>). Use at least <code>require</code> for connections over
+the network.</p>
+</li>
+<li>
+<p>Optional: keep the password out of <code>server.yaml</code>. Create
+   <code>/etc/bor/server.env</code>, which the systemd unit reads if it exists.
+   Environment variables take precedence over <code>server.yaml</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">600</span><span class="w"> </span>-o<span class="w"> </span>root<span class="w"> </span>-g<span class="w"> </span>root<span class="w"> </span>/dev/null<span class="w"> </span>/etc/bor/server.env
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'DB_PASSWORD=Use-A-Long-Random-Password'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>tee<span class="w"> </span>/etc/bor/server.env<span class="w"> </span>&gt;/dev/null
+</code></pre></div>
+<p>Then remove the <code>password</code> line from <code>server.yaml</code>.</p>
+</li>
+<li>
+<p>Test the connection from the Bor server:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>psql<span class="w"> </span><span class="s2">"host=db.example.com user=bor dbname=bor sslmode=require"</span><span class="w"> </span>-c<span class="w"> </span><span class="s1">'SELECT 1;'</span>
+</code></pre></div>
+</li>
+</ol>
+<p>You can disable and remove the local PostgreSQL service on the Bor host
+once the remote database works. The package dependency stays installed.</p>
+<h3 id="set-the-server-host-name">Set the server host name<a class="headerlink" href="#set-the-server-host-name" title="Permanent link">&para;</a></h3>
+<p>Agents and browsers verify the server certificate by name. Add every DNS
+name and IP address that agents or users will use to reach the server to
+<code>server.hostnames</code> in <code>/etc/bor/server.yaml</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="nt">server</span><span class="p">:</span>
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="w">  </span><span class="nt">hostnames</span><span class="p">:</span>
+<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"bor.example.com"</span>
+<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"192.0.2.10"</span>
+</code></pre></div>
+<p>The auto-generated certificate always contains <code>localhost</code>, <code>127.0.0.1</code>,
+<code>::1</code> and the system host name in addition to these entries. On each start
+the server checks the existing certificate and regenerates it if a listed
+name is missing. See <a href="../requirements/#dns-and-host-names">Requirements</a> for
+why this matters for agents.</p>
+<p>Other settings you may want to review now are described in
+<a href="../../configuration/server/">Server configuration</a>. If you want to use your
+own certificate or ACME instead of the internal CA, read
+<a href="../../configuration/tls/">TLS and certificates</a> before you enroll agents.</p>
+<h2 id="step-6-choose-the-web-port">Step 6: Choose the web port<a class="headerlink" href="#step-6-choose-the-web-port" title="Permanent link">&para;</a></h2>
+<p>The web port serves the web UI, the REST API, the agent package repository
+(<code>/agent/</code>) and agent enrollment. It is set by <code>server.enrollment_port</code>
+(environment variable <code>BOR_ENROLLMENT_PORT</code>). The default is <strong>8443</strong>, which
+is fine for a test setup. For production, use <strong>443</strong>:</p>
+<ul>
+<li>Users open <code>https://bor.example.com</code> without a port number, and the
+  agent repository URLs in the <strong>Deploy agent</strong> wizard contain no port.</li>
+<li>Corporate firewalls and outbound proxies usually allow 443 and often
+  block other ports.</li>
+<li>With <a href="../../configuration/tls/">ACME</a> enabled, the web port offers the
+  TLS-ALPN-01 challenge protocol. The ACME CA connects to port 443 for
+  this challenge, so TLS-ALPN-01 validation works only when the web port is
+  443 (or when port 443 is forwarded to it). The HTTP-01 challenge does not depend on the web port; it uses a
+  separate listener on <code>acme.http_port</code> (default 80).</li>
+<li>WebAuthn security keys work with the default origin <code>https://&lt;rpid&gt;</code>,
+  which implies port 443. On any other port you must list the origin with
+  its port in <code>webauthn.origins</code> (see <a href="../../configuration/mfa/">Multi-factor authentication</a>).</li>
+</ul>
+<div class="admonition tip">
+<p class="admonition-title">Decide before you enroll agents</p>
+<p>Every agent stores the web port in <code>/etc/bor/config.yaml</code>
+(<code>server.enrollment_port</code>) and must use the same port as the server.
+Choose the port now, before you deploy the first agent.</p>
+</div>
+<h3 id="set-the-port">Set the port<a class="headerlink" href="#set-the-port" title="Permanent link">&para;</a></h3>
+<ol>
+<li>
+<p>Check that nothing else listens on port 443, for example a web server
+   such as Apache httpd or nginx installed on the same host:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>sudo<span class="w"> </span>ss<span class="w"> </span>-tlnp<span class="w"> </span><span class="s1">'sport = :443'</span>
+</code></pre></div>
+<p>The command prints only a header line when the port is free.</p>
+</li>
+<li>
+<p>Edit <code>/etc/bor/server.yaml</code>. The packaged file already contains the
+   line; change its value:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="nt">server</span><span class="p">:</span>
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="w">  </span><span class="nt">enrollment_port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">443</span>
+<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="w">  </span><span class="nt">policy_port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8444</span>
+</code></pre></div>
+<p>Alternatively set <code>BOR_ENROLLMENT_PORT=443</code> in <code>/etc/bor/server.env</code>.
+An environment variable takes precedence over <code>server.yaml</code>.</p>
+</li>
+</ol>
+<p>No extra privileges are needed. Ports below 1024 normally require root,
+but the <code>bor-server</code> systemd unit grants the service the
+<code>CAP_NET_BIND_SERVICE</code> capability (<code>AmbientCapabilities</code>), and the
+package's installation script also sets this capability on
+<code>/usr/bin/bor-server</code> with <code>setcap</code>. The server keeps running as the
+unprivileged user <code>bor</code>. Without systemd (for example on Alpine), only the
+<code>setcap</code> step applies, and the installation script skips it silently when
+the <code>setcap</code> command is not installed. If the server then fails with
+<code>listen tcp :443: bind: permission denied</code>, install <code>setcap</code> and run
+<code>sudo setcap 'cap_net_bind_service=+ep' /usr/bin/bor-server</code>. The
+installation script reapplies the capability on every upgrade once
+<code>setcap</code> is available.</p>
+<p>The agent policy port (<code>server.policy_port</code>, default 8444) is separate and
+uses mutual TLS. You can change it as well, but there is no need to.</p>
+<h3 id="change-the-port-later">Change the port later<a class="headerlink" href="#change-the-port-later" title="Permanent link">&para;</a></h3>
+<p>If agents are already enrolled when you change the web port:</p>
+<ol>
+<li>Change <code>server.enrollment_port</code> on the server and restart <code>bor-server</code>.</li>
+<li>Update the firewall (see <a href="#step-7-open-the-firewall">Step 7</a>).</li>
+<li>On every agent, set <code>server.enrollment_port</code> in <code>/etc/bor/config.yaml</code>
+   to the new port. Enrolled agents receive policies and renew their
+   certificates on the policy port, so they keep working in the meantime;
+   the agent uses the web port only when it enrolls or re-enrolls.</li>
+<li>Update bookmarks, the agent repository URLs on endpoints
+   (<code>/etc/apt/sources.list.d/</code>, <code>/etc/yum.repos.d/</code>, zypper repositories)
+   and, if you use security keys, <code>webauthn.origins</code>.</li>
+</ol>
+<h2 id="step-7-open-the-firewall">Step 7: Open the firewall<a class="headerlink" href="#step-7-open-the-firewall" title="Permanent link">&para;</a></h2>
+<p>Open the web port and the agent policy port. The examples use the
+recommended port 443 (the <code>https</code> service in firewalld). If you kept the
+default, open 8443 instead (<code>--add-port=8443/tcp</code>, <code>ufw allow 8443/tcp</code>):</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">firewalld (RHEL, Fedora, openSUSE)</label><label for="__tabbed_3_2">ufw (Ubuntu, Debian)</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>sudo<span class="w"> </span>firewall-cmd<span class="w"> </span>--permanent<span class="w"> </span>--add-service<span class="o">=</span>https<span class="w"> </span>--add-port<span class="o">=</span><span class="m">8444</span>/tcp
+<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>sudo<span class="w"> </span>firewall-cmd<span class="w"> </span>--reload
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>sudo<span class="w"> </span>ufw<span class="w"> </span>allow<span class="w"> </span><span class="m">443</span>/tcp
+<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>sudo<span class="w"> </span>ufw<span class="w"> </span>allow<span class="w"> </span><span class="m">8444</span>/tcp
+</code></pre></div>
+</div>
+</div>
+</div>
+<p>If you changed <code>server.policy_port</code>, open that port instead of 8444. See
+<a href="../requirements/#network-ports">Requirements</a> for all
+ports, including the optional metrics and ACME ports.</p>
+<h2 id="step-8-start-the-server">Step 8: Start the server<a class="headerlink" href="#step-8-start-the-server" title="Permanent link">&para;</a></h2>
+<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">systemd (all distributions except Alpine)</label><label for="__tabbed_4_2">Alpine (OpenRC)</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>bor-server
+<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span>status<span class="w"> </span>bor-server
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<p>The package does not include an OpenRC script. The following minimal
+service is an example you can adapt; it is not shipped with Bor. Save it
+as <code>/etc/init.d/bor-server</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="ch">#!/sbin/openrc-run</span>
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>
+<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="nv">name</span><span class="o">=</span><span class="s2">"bor-server"</span>
+<a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="nv">description</span><span class="o">=</span><span class="s2">"Bor Policy Management Server"</span>
+<a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a><span class="nv">command</span><span class="o">=</span><span class="s2">"/usr/bin/bor-server"</span>
+<a id="__codelineno-30-6" name="__codelineno-30-6" href="#__codelineno-30-6"></a><span class="nv">command_user</span><span class="o">=</span><span class="s2">"bor:bor"</span>
+<a id="__codelineno-30-7" name="__codelineno-30-7" href="#__codelineno-30-7"></a><span class="nv">command_background</span><span class="o">=</span><span class="s2">"yes"</span>
+<a id="__codelineno-30-8" name="__codelineno-30-8" href="#__codelineno-30-8"></a><span class="nv">pidfile</span><span class="o">=</span><span class="s2">"/run/</span><span class="si">${</span><span class="nv">RC_SVCNAME</span><span class="si">}</span><span class="s2">.pid"</span>
+<a id="__codelineno-30-9" name="__codelineno-30-9" href="#__codelineno-30-9"></a><span class="nv">output_log</span><span class="o">=</span><span class="s2">"/var/log/bor/server.log"</span>
+<a id="__codelineno-30-10" name="__codelineno-30-10" href="#__codelineno-30-10"></a><span class="nv">error_log</span><span class="o">=</span><span class="s2">"/var/log/bor/server.log"</span>
+<a id="__codelineno-30-11" name="__codelineno-30-11" href="#__codelineno-30-11"></a>
+<a id="__codelineno-30-12" name="__codelineno-30-12" href="#__codelineno-30-12"></a>depend<span class="o">()</span><span class="w"> </span><span class="o">{</span>
+<a id="__codelineno-30-13" name="__codelineno-30-13" href="#__codelineno-30-13"></a><span class="w">    </span>need<span class="w"> </span>net
+<a id="__codelineno-30-14" name="__codelineno-30-14" href="#__codelineno-30-14"></a><span class="w">    </span>after<span class="w"> </span>postgresql
+<a id="__codelineno-30-15" name="__codelineno-30-15" href="#__codelineno-30-15"></a><span class="o">}</span>
+<a id="__codelineno-30-16" name="__codelineno-30-16" href="#__codelineno-30-16"></a>
+<a id="__codelineno-30-17" name="__codelineno-30-17" href="#__codelineno-30-17"></a>start_pre<span class="o">()</span><span class="w"> </span><span class="o">{</span>
+<a id="__codelineno-30-18" name="__codelineno-30-18" href="#__codelineno-30-18"></a><span class="w">    </span>checkpath<span class="w"> </span>--directory<span class="w"> </span>--owner<span class="w"> </span>bor:bor<span class="w"> </span>--mode<span class="w"> </span><span class="m">0750</span><span class="w"> </span>/var/log/bor
+<a id="__codelineno-30-19" name="__codelineno-30-19" href="#__codelineno-30-19"></a><span class="o">}</span>
+</code></pre></div>
+<p>Then enable and start it:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>sudo<span class="w"> </span>chmod<span class="w"> </span><span class="m">755</span><span class="w"> </span>/etc/init.d/bor-server
+<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>sudo<span class="w"> </span>rc-update<span class="w"> </span>add<span class="w"> </span>bor-server
+<a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a>sudo<span class="w"> </span>rc-service<span class="w"> </span>bor-server<span class="w"> </span>start
+</code></pre></div>
+<p>Environment variables that the systemd unit would read from
+<code>/etc/bor/server.env</code> can be exported in <code>/etc/conf.d/bor-server</code>
+instead.</p>
+</div>
+</div>
+</div>
+<p>On every start the server:</p>
+<ol>
+<li>Loads <code>/etc/bor/server.yaml</code> and applies environment variable overrides.</li>
+<li>Creates the internal CA in <code>/var/lib/bor/pki/ca</code> on the first start.</li>
+<li>Creates or refreshes the TLS certificate in <code>/var/lib/bor/pki/ui</code>.</li>
+<li>Connects to PostgreSQL and <strong>runs all pending database migrations</strong>
+   automatically. There is no separate migration command.</li>
+<li>Creates the <code>admin</code> account if no users exist.</li>
+<li>Starts listening on the web port (443 in this example, default 8443)
+   and the policy port 8444, and on <code>127.0.0.1:9090</code> for metrics.</li>
+</ol>
+<h3 id="check-the-logs">Check the logs<a class="headerlink" href="#check-the-logs" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-server<span class="w"> </span>-f
+</code></pre></div>
+<p>A healthy start ends with lines like these (with <code>enrollment_port: 443</code>;
+with the default the third line shows <code>:8443</code>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>Server certificate ready in /var/lib/bor/pki/ui
+<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>Agent package repo: serving N files, agent version X.Y.Z, signed=true
+<a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a>HTTPS + enrollment gRPC listening on :443
+<a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a>Agent policy gRPC (mTLS) listening on :8444
+<a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a>Metrics (Prometheus) listening on http://127.0.0.1:9090/metrics
+</code></pre></div>
+<p>Common start-up failures:</p>
+<table>
+<thead>
+<tr>
+<th>Log message</th>
+<th>Cause and fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Failed to connect to database: ...</code></td>
+<td>PostgreSQL is not running, the role or database does not exist, or <code>database</code> settings are wrong. Check <a href="#step-5-configure-the-database-and-host-name">Step 5</a>.</td>
+</tr>
+<tr>
+<td><code>Failed to run database migrations: ...</code></td>
+<td>The <code>bor</code> role does not own the <code>bor</code> database or lacks privileges. Recreate the database with <code>OWNER bor</code>.</td>
+</tr>
+<tr>
+<td><code>could not persist the generated initial admin password ...</code></td>
+<td><code>admin_password</code> is empty and no users exist. Set <code>security.admin_password</code> in <code>server.yaml</code> (or <code>BOR_ADMIN_PASSWORD</code>) and restart.</td>
+</tr>
+<tr>
+<td><code>JWT_SECRET is too short ...</code></td>
+<td><code>security.jwt_secret</code> has fewer than 32 characters. Use a long random value.</td>
+</tr>
+<tr>
+<td><code>UI server error: listen tcp :443: bind: address already in use</code></td>
+<td>Another service, often a web server, uses the web port. Stop it or change <code>server.enrollment_port</code>.</td>
+</tr>
+<tr>
+<td><code>UI server error: listen tcp :443: bind: permission denied</code></td>
+<td>The process lacks <code>CAP_NET_BIND_SERVICE</code>. See <a href="#step-6-choose-the-web-port">Step 6</a>.</td>
+</tr>
+<tr>
+<td><code>Metrics server error: listen tcp 127.0.0.1:9090: bind: address already in use</code></td>
+<td>Something else (often Prometheus itself) uses port 9090. Set <code>metrics.listen_addr</code> to a free address.</td>
+</tr>
+</tbody>
+</table>
+<p>More help: <a href="../../operations/troubleshooting/">Troubleshooting</a>.</p>
+<h2 id="step-9-log-in-for-the-first-time">Step 9: Log in for the first time<a class="headerlink" href="#step-9-log-in-for-the-first-time" title="Permanent link">&para;</a></h2>
+<p><img alt="Bor sign-in page asking for the username, with a Continue button" loading="lazy" src="../../images/screenshots/login.webp" /></p>
+<ol>
+<li>Open <code>https://bor.example.com</code> in your browser (add <code>:8443</code> if you
+   kept the default port).</li>
+<li>The browser warns that the certificate is not trusted, because it is
+   issued by Bor's internal CA. Either accept the warning for this first
+   visit, or trust the CA as described below.</li>
+<li>Enter <code>admin</code> as <strong>Username</strong> and click <strong>Continue</strong>.</li>
+<li>Enter the initial password and click <strong>Log in</strong>.</li>
+</ol>
+<h3 id="trust-the-internal-ca-in-your-browser">Trust the internal CA in your browser<a class="headerlink" href="#trust-the-internal-ca-in-your-browser" title="Permanent link">&para;</a></h3>
+<p>The CA certificate is public and available from the server at
+<code>https://bor.example.com/agent/ca.crt</code>. On the server it is stored at
+<code>/var/lib/bor/pki/ca/ca.crt</code>.</p>
+<ol>
+<li>
+<p>Download it. The first download has to skip verification because the CA
+   is not trusted yet; compare the fingerprint with the one on the server if
+   you need assurance:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>curl<span class="w"> </span>-fsSk<span class="w"> </span>-o<span class="w"> </span>bor-ca.crt<span class="w"> </span>https://bor.example.com/agent/ca.crt
+<a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a>openssl<span class="w"> </span>x509<span class="w"> </span>-in<span class="w"> </span>bor-ca.crt<span class="w"> </span>-noout<span class="w"> </span>-fingerprint<span class="w"> </span>-sha256
+</code></pre></div>
+<p>On the server, run the same <code>openssl</code> command against
+<code>/var/lib/bor/pki/ca/ca.crt</code> (as root) and compare.</p>
+</li>
+<li>
+<p>Import <code>bor-ca.crt</code>:</p>
+<ul>
+<li>into your browser's certificate manager as a trusted authority for
+  websites, or</li>
+<li>
+<p>into the operating system trust store, for example on Fedora/RHEL:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>sudo<span class="w"> </span>cp<span class="w"> </span>bor-ca.crt<span class="w"> </span>/etc/pki/ca-trust/source/anchors/
+<a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a>sudo<span class="w"> </span>update-ca-trust
+</code></pre></div>
+<p>or on Debian/Ubuntu:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>sudo<span class="w"> </span>cp<span class="w"> </span>bor-ca.crt<span class="w"> </span>/usr/local/share/ca-certificates/bor-ca.crt
+<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>sudo<span class="w"> </span>update-ca-certificates
+</code></pre></div>
+</li>
+</ul>
+</li>
+</ol>
+<p>To avoid browser warnings entirely, use a certificate from a CA your
+browsers already trust, or ACME. See <a href="../../configuration/tls/">TLS and certificates</a>.</p>
+<h2 id="after-the-first-login">After the first login<a class="headerlink" href="#after-the-first-login" title="Permanent link">&para;</a></h2>
+<p>Do these steps right away:</p>
+<ol>
+<li><strong>Change the admin password.</strong> Open the user menu in the top-right
+   corner, choose <strong>Account security</strong>, and use the <strong>Change Password</strong> tab.
+   Passwords must be at least 12 characters long. Changing the password
+   signs out all other sessions of the account.</li>
+<li><strong>Remove the initial password from disk.</strong> Delete the <code>admin_password</code>
+   line from <code>/etc/bor/server.yaml</code>.</li>
+<li><strong>Enable multi-factor authentication</strong> for the admin account on the
+   <strong>Security</strong> tab of the same dialog, and consider requiring it for all
+   users. See <a href="../../configuration/mfa/">Multi-factor authentication</a>.</li>
+<li><strong>Create personal accounts.</strong> Create named accounts (or connect
+   <a href="../../configuration/ldap/">LDAP / Active Directory</a>) and give them the
+   roles they need, instead of sharing <code>admin</code>. See
+   <a href="../../user-guide/users-and-roles/">Users, groups and roles</a>.</li>
+<li><strong>Decide on TLS.</strong> Keep the internal CA, install your own certificate or
+   enable ACME. See <a href="../../configuration/tls/">TLS and certificates</a>.</li>
+<li><strong>Plan backups</strong> of the database and <code>/var/lib/bor/pki</code>. See
+   <a href="../../operations/backup/">Backup and restore</a>.</li>
+</ol>
+<p>Then continue with <a href="../agent/">Installing the agent</a>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../requirements/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Requirements">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Requirements
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../agent/" class="md-footer__link md-footer__link--next" aria-label="Next: Installing the agent">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Installing the agent
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Vute Tech LTD and Bor contributors - AGPL-3.0-only
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

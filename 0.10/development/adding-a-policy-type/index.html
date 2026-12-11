@@ -1,0 +1,4301 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="User and administrator documentation for Bor, the Linux desktop policy management system.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.getbor.dev/0.10/development/adding-a-policy-type/">
+      
+      
+        <link rel="prev" href="../frontend/">
+      
+      
+        <link rel="next" href="../editions/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Adding a policy type - Bor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#adding-a-policy-type" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  
+    This is the documentation of an older release.
+  
+  <a href="../../..">
+    <strong>Go to the latest release.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Bor Documentation" class="md-header__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Bor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Adding a policy type
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/concepts/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../installation/requirements/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Installation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/server/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../user-guide/web-ui/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  User guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../policy-types/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Policy types
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operations/monitoring/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../security/compliance/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Security
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/files-and-ports/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Bor Documentation" class="md-nav__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Bor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Installation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/upgrade-uninstall/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading and removing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS and certificates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ldap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LDAP and Active Directory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/kerberos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kerberos enrollment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-factor authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/node-groups/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node groups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/bindings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy bindings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance reports (Enterprise)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/users-and-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Users, groups and roles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/audit-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../policy-types/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy types
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Policy types
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/firefox/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firefox
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/thunderbird/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thunderbird
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/chrome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome and Chromium
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/edge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microsoft Edge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/kconfig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KDE Plasma (KConfig)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GNOME (dconf)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/firewalld/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firewalld
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services and timers (systemd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/selinux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SELinux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/apparmor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AppArmor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software updates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/flatpak/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flatpak
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/packages/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packages and repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/session-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policy-types/disk-encryption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disk encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security and compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardening guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/files-and-ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files and ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Permissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building and packaging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol and code generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database and migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding a policy type
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding a policy type
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#before-you-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before you start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-1-the-protobuf-message" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: the protobuf message
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 1: the protobuf message">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ui-annotations-tree-editor-types-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UI annotations (tree-editor types only)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#generate-the-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Generate the code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-2-content-storage-and-server-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: content storage and server validation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-3-server-registration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: server registration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-4-the-web-ui-registry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4: the web UI registry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-5-the-editor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5: the editor
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-6-agent-enforcement-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6: agent enforcement package
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-7-agent-wiring-in-maingo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7: agent wiring in main.go
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 7: agent wiring in main.go">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cleanup-when-a-policy-no-longer-applies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cleanup when a policy no longer applies
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#compliance-reporting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance reporting
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#user-notifications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        User notifications
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-8-tamper-protection-file-based-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 8: tamper protection (file-based types)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-9-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 9: tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-10-user-documentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 10: user documentation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 10: user documentation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#demo-data-and-screenshots" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Demo data and screenshots
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#summary-file-what-to-add" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Summary: file -&gt; what to add
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../editions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Editions and extensions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and linting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_13" id="__nav_10_13_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_13">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../internals/dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dconf
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../internals/polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ai-assisted-contributions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI-assisted contributions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#before-you-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before you start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-1-the-protobuf-message" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: the protobuf message
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 1: the protobuf message">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ui-annotations-tree-editor-types-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UI annotations (tree-editor types only)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#generate-the-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Generate the code
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-2-content-storage-and-server-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: content storage and server validation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-3-server-registration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: server registration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-4-the-web-ui-registry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4: the web UI registry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-5-the-editor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5: the editor
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-6-agent-enforcement-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6: agent enforcement package
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-7-agent-wiring-in-maingo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7: agent wiring in main.go
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 7: agent wiring in main.go">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cleanup-when-a-policy-no-longer-applies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cleanup when a policy no longer applies
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#compliance-reporting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance reporting
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#user-notifications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        User notifications
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-8-tamper-protection-file-based-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 8: tamper protection (file-based types)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-9-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 9: tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-10-user-documentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 10: user documentation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 10: user documentation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#demo-data-and-screenshots" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Demo data and screenshots
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#summary-file-what-to-add" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Summary: file -&gt; what to add
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="adding-a-policy-type">Adding a policy type<a class="headerlink" href="#adding-a-policy-type" title="Permanent link">&para;</a></h1>
+<p>A policy type touches every layer of Bor: the protobuf schema, the server's
+validation and gRPC conversion, the web UI's registry and editor, the
+agent's cache and enforcement code, tamper protection, tests and the user
+documentation. There is no plugin mechanism; each layer has a <code>switch</code> or a
+map keyed by the type's wire name, and a new type adds one entry to each.</p>
+<p>This page is the checklist. It follows how the existing types are wired,
+using <strong>Session Access</strong> (<code>SessionAccess</code>, one rule set compiled on the
+node) and <strong>Flatpak</strong> (<code>Flatpak</code>, file-based with a long-running sync) as
+the reference implementations. The placeholder type in the examples is
+<code>Widget</code>.</p>
+<pre class="mermaid"><code>flowchart LR
+    P["proto/policy/TYPE.proto"] --&gt;|make proto| G1["server/pkg/grpc/policy (Go)"]
+    P --&gt;|make proto| G2["frontend src/generated/proto (TS)"]
+    G2 --&gt; R["policyTypes/registry.tsx"]
+    G2 --&gt; E["PolicyContentEditor + editor"]
+    E --&gt;|content JSON| API["REST: Policy.content"]
+    API --&gt; V["services: validatePolicyContent"]
+    V --&gt; DB[("policies table")]
+    DB --&gt; M["grpc/server.go modelToProto: typed_content"]
+    M --&gt;|policy stream| A["agent main.go: cache + syncAll*"]
+    A --&gt; EN["agent/internal/policy: enforce"]
+    EN --&gt; CR["ReportComplianceWithStatus"]
+    A --&gt; FW["filewatcher hooks"]
+</code></pre>
+<h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
+<p>Decide three things, because they shape the rest of the work:</p>
+<dl>
+<dt>The wire name</dt>
+<dd>The string stored in <code>Policy.type</code>, in PascalCase without spaces
+(<code>SessionAccess</code>, <code>DiskEncryption</code>). It is the key in every <code>switch</code>
+below and it never changes once released.</dd>
+<dt>How several policies combine</dt>
+<dd>Every type receives all bound policies of that type at once and must
+produce one result. The existing types either merge by binding priority
+(Dconf, Flatpak), write one file per policy (Polkit, Firewalld), or
+compile a union (Session Access). The agent receives each policy's
+effective binding priority in <code>Policy.priority</code> (the highest priority
+among the enabled bindings that reach the node).</dd>
+<dt>Whether it writes files</dt>
+<dd>A type that writes files to disk <strong>must</strong> integrate with the file
+watcher (see <a href="#step-8-tamper-protection-file-based-types">Step 8</a>).
+That is not optional.</dd>
+</dl>
+<h2 id="step-1-the-protobuf-message">Step 1: the protobuf message<a class="headerlink" href="#step-1-the-protobuf-message" title="Permanent link">&para;</a></h2>
+<p>Create <code>proto/policy/widget.proto</code> in package <code>bor.policy.v1</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">syntax</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"proto3"</span><span class="p">;</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">package</span><span class="w"> </span><span class="nn">bor.policy.v1</span><span class="p">;</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="k">option</span><span class="w"> </span><span class="na">go_package</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"github.com/VuteTech/Bor/server/pkg/grpc/policy;policy"</span><span class="p">;</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1">// WidgetPolicy ... (document every field: the comments become editor help)</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="kd">message</span><span class="w"> </span><span class="nc">WidgetPolicy</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="k">repeated</span><span class="w"> </span><span class="n">WidgetRule</span><span class="w"> </span><span class="na">rules</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">}</span>
+</code></pre></div>
+<p>Then add it to <code>proto/policy/policy.proto</code>:</p>
+<ol>
+<li><code>import "widget.proto";</code> next to the other imports.</li>
+<li>
+<p>A new member of the <code>typed_content</code> oneof in <code>message Policy</code>, with the
+   next free field number (the last one in use is
+   <code>SystemdPolicy systemd_policy = 23</code>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">oneof</span><span class="w"> </span><span class="n">typed_content</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="o">...</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="n">SystemdPolicy</span><span class="w">        </span><span class="na">systemd_policy</span><span class="w">         </span><span class="o">=</span><span class="w"> </span><span class="mi">23</span><span class="p">;</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="n">WidgetPolicy</span><span class="w">         </span><span class="na">widget_policy</span><span class="w">          </span><span class="o">=</span><span class="w"> </span><span class="mi">24</span><span class="p">;</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="p">}</span>
+</code></pre></div>
+</li>
+</ol>
+<p>Field numbers are permanent. If you reserve numbers for later, say so in a
+comment, as <code>SessionAccessRule</code> does for fields 7 to 15.</p>
+<h3 id="ui-annotations-tree-editor-types-only">UI annotations (tree-editor types only)<a class="headerlink" href="#ui-annotations-tree-editor-types-only" title="Permanent link">&para;</a></h3>
+<p>Types whose settings are a long, flat list of keys (Firefox, Thunderbird,
+Chrome, Edge) annotate each field with <code>(bor.ui.field)</code> from
+<code>proto/bor/ui.proto</code>, and the generic tree editor renders them:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">import</span><span class="w"> </span><span class="s">"ui.proto"</span><span class="p">;</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kd">message</span><span class="w"> </span><span class="nc">WidgetPolicy</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="k">optional</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="na">DisableThing</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">[</span><span class="na">json_name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"DisableThing"</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="n">bor.ui.field</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="n">group</span><span class="o">:</span><span class="w"> </span><span class="s">"General"</span><span class="p">}];</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="p">}</span>
+</code></pre></div>
+<p><code>FieldUi</code> carries <code>group</code> (the tree section, required on top-level fields),
+<code>label</code> (otherwise derived from the field name), <code>description</code> (otherwise
+the field's leading comment), <code>int_options</code> or <code>string_options</code> for enums,
+and <code>chrome_only</code>. Rule- or entry-based types do not need annotations.</p>
+<h3 id="generate-the-code">Generate the code<a class="headerlink" href="#generate-the-code" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>make<span class="w"> </span>install-deps<span class="w">   </span><span class="c1"># once: protoc-gen-go, protoc-gen-go-grpc, protoc-gen-bor-ui</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nb">cd</span><span class="w"> </span>server/web/frontend<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>npm<span class="w"> </span>install<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>-<span class="w">   </span><span class="c1"># ts-proto for proto-ts</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>make<span class="w"> </span>proto
+</code></pre></div>
+<p><code>make proto</code> runs three targets and the output of all three is committed:</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>proto-go</code></td>
+<td><code>server/pkg/grpc/policy/widget.pb.go</code> and the updated <code>policy.pb.go</code></td>
+</tr>
+<tr>
+<td><code>proto-ts</code></td>
+<td><code>server/web/frontend/src/generated/proto/widget.ts</code> (message types, <code>ts-proto</code> with <code>onlyTypes=true</code>)</td>
+</tr>
+<tr>
+<td><code>proto-ui</code></td>
+<td><code>server/web/frontend/src/generated/proto/widget_ui.ts</code> (<code>WIDGET_ALL_POLICIES</code>, empty unless annotated)</td>
+</tr>
+</tbody>
+</table>
+<p>The agent module imports the server module through a <code>replace</code> directive
+(<code>github.com/VuteTech/Bor/server =&gt; ../server</code>), so the agent sees the new
+Go types without further steps.</p>
+<h2 id="step-2-content-storage-and-server-validation">Step 2: content storage and server validation<a class="headerlink" href="#step-2-content-storage-and-server-validation" title="Permanent link">&para;</a></h2>
+<p>Policy content is stored as a JSON string in <code>Policy.content</code> (the
+<code>policies.content</code> column) and is the protojson encoding of the type's
+message. The web UI writes it, the REST API stores it, and the server
+parses it into the typed message for the agent.</p>
+<p>Add <code>server/internal/services/widget.go</code> with the validator:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// ValidateWidgetContent validates widget policy JSON content.</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kd">func</span><span class="w"> </span><span class="nx">ValidateWidgetContent</span><span class="p">(</span><span class="nx">content</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="kt">error</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nx">strings</span><span class="p">.</span><span class="nx">TrimSpace</span><span class="p">(</span><span class="nx">content</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">""</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">content</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"{}"</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Errorf</span><span class="p">(</span><span class="s">"widget policy content is empty"</span><span class="p">)</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nx">pol</span><span class="w"> </span><span class="nx">pb</span><span class="p">.</span><span class="nx">WidgetPolicy</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">protojson</span><span class="p">.</span><span class="nx">Unmarshal</span><span class="p">([]</span><span class="kt">byte</span><span class="p">(</span><span class="nx">content</span><span class="p">),</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">pol</span><span class="p">);</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Errorf</span><span class="p">(</span><span class="s">"invalid widget policy: %w"</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="p">)</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">pol</span><span class="p">.</span><span class="nx">GetRules</span><span class="p">())</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Errorf</span><span class="p">(</span><span class="s">"widget policy needs at least one rule"</span><span class="p">)</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">    </span><span class="c1">// Check every value the agent will use: lengths, ranges, names that</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">    </span><span class="c1">// become file names or command arguments, duplicates, limits.</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="kc">nil</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="p">}</span>
+</code></pre></div>
+<p>and register it in <code>validatePolicyContent()</code> in
+<code>server/internal/services/policy.go</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">case</span><span class="w"> </span><span class="s">"Widget"</span><span class="p">:</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">ValidateWidgetContent</span><span class="p">(</span><span class="nx">content</span><span class="p">)</span>
+</code></pre></div>
+<p>Rules for the validator:</p>
+<ul>
+<li>The server never accepts an empty policy; require at least one setting.</li>
+<li>Validate everything that reaches the endpoint. Values that end up in a
+  path, a file name, a shell-free command argument or a generated script
+  must be checked here <strong>and</strong> again on the agent (the agent treats server
+  data as untrusted too, see <code>isValidPathIdentifier</code> in the dconf code).</li>
+<li>Return errors with context; the message is shown to the administrator.</li>
+</ul>
+<p><code>validatePolicyContent()</code> is also used by policy import
+(<code>ValidatePolicyContentByType</code>), so the same rules apply to imported
+policies. Unknown types are accepted for forward compatibility, which is
+why forgetting this step silently disables validation.</p>
+<h2 id="step-3-server-registration">Step 3: server registration<a class="headerlink" href="#step-3-server-registration" title="Permanent link">&para;</a></h2>
+<p>Two more <code>switch</code> statements on the server know the types:</p>
+<dl>
+<dt><code>server/internal/grpc/server.go</code>, <code>modelToProto()</code></dt>
+<dd>
+<p>Converts the stored JSON into <code>typed_content</code> for the policy stream.
+Without this case the agent receives the policy with no typed content.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">case</span><span class="w"> </span><span class="s">"Widget"</span><span class="p">:</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nx">wPol</span><span class="w"> </span><span class="nx">pb</span><span class="p">.</span><span class="nx">WidgetPolicy</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="p">(</span><span class="nx">protojson</span><span class="p">.</span><span class="nx">UnmarshalOptions</span><span class="p">{</span><span class="nx">DiscardUnknown</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">}).</span><span class="nx">Unmarshal</span><span class="p">([]</span><span class="kt">byte</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">Content</span><span class="p">),</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">wPol</span><span class="p">);</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">        </span><span class="nx">log</span><span class="p">.</span><span class="nx">Printf</span><span class="p">(</span><span class="s">"WARNING: failed to unmarshal Widget typed_content for policy %s: %v"</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">ID</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="p">)</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">        </span><span class="nx">pol</span><span class="p">.</span><span class="nx">TypedContent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">pb</span><span class="p">.</span><span class="nx">Policy_WidgetPolicy</span><span class="p">{</span><span class="nx">WidgetPolicy</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">wPol</span><span class="p">}</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+</dd>
+<dt><code>server/internal/export/export.go</code>, <code>newContentMessage()</code></dt>
+<dd>
+<p>Export and import round-trip content through the message; import
+rejects types this function does not know.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">case</span><span class="w"> </span><span class="s">"Widget"</span><span class="p">:</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">pb</span><span class="p">.</span><span class="nx">WidgetPolicy</span><span class="p">{}</span>
+</code></pre></div>
+<p>If the editor stores original snake_case field names instead of the
+protojson default (camelCase or <code>json_name</code>), also add the type to
+<code>protoNameTypes</code> in the same file, as Polkit and Dconf do. Both
+spellings parse; the map only keeps exported documents identical to
+what the editor writes.</p>
+</dd>
+</dl>
+<p>Permissions need no change: all policy types share the <code>policy</code> resource.</p>
+<h2 id="step-4-the-web-ui-registry">Step 4: the web UI registry<a class="headerlink" href="#step-4-the-web-ui-registry" title="Permanent link">&para;</a></h2>
+<p>Add the type to <code>server/web/frontend/src/policyTypes/registry.tsx</code>:</p>
+<ol>
+<li>Add <code>"Widget"</code> to the <code>PolicyTypeId</code> union.</li>
+<li>
+<p>Add an entry to <code>POLICY_TYPES</code>. Every field is used somewhere:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nx">Widget</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s2">"Widget"</span><span class="p">,</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Widgets"</span><span class="p">,</span><span class="w">                 </span><span class="c1">// shown everywhere instead of the id</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">  </span><span class="nx">technicalName</span><span class="o">:</span><span class="w"> </span><span class="s2">"widget"</span><span class="p">,</span><span class="w">          </span><span class="c1">// optional subtitle when it differs from the label</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">  </span><span class="nx">category</span><span class="o">:</span><span class="w"> </span><span class="s2">"system"</span><span class="p">,</span><span class="w">               </span><span class="c1">// "browsers" | "desktop" | "system"</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">  </span><span class="nx">tagline</span><span class="o">:</span><span class="w"> </span><span class="s2">"One line for the wizard tile"</span><span class="p">,</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="w">  </span><span class="nx">description</span><span class="o">:</span><span class="w"> </span><span class="s2">"Two or three sentences for the wizard description panel."</span><span class="p">,</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="w">  </span><span class="nx">manages</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"/etc/widget/bor.conf"</span><span class="p">],</span><span class="w"> </span><span class="c1">// what the agent writes or controls</span>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="w">  </span><span class="nx">appliesTo</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Nodes with widgetd installed"</span><span class="p">],</span>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="w">  </span><span class="nx">examples</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"..."</span><span class="p">,</span><span class="w"> </span><span class="s2">"..."</span><span class="p">,</span><span class="w"> </span><span class="s2">"..."</span><span class="p">],</span>
+<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="w">  </span><span class="nx">docsHref</span><span class="o">:</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">DOCS_BASE</span><span class="si">}</span><span class="sb">/widget.md`</span><span class="p">,</span>
+<a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="w">  </span><span class="nx">Icon</span><span class="o">:</span><span class="w"> </span><span class="kt">CubesIcon</span><span class="p">,</span>
+<a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="w">  </span><span class="nx">defaultContent</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">pretty</span><span class="p">({</span><span class="w"> </span><span class="nx">rules</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="w"> </span><span class="p">}),</span>
+<a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a><span class="w">  </span><span class="nx">validateContent</span><span class="o">:</span><span class="w"> </span><span class="kt">requireNonEmptyList</span><span class="p">(</span><span class="s2">"Widget"</span><span class="p">,</span><span class="w"> </span><span class="s2">"rules"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Add at least one rule before saving"</span><span class="p">),</span>
+<a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="p">},</span>
+</code></pre></div>
+</li>
+<li>
+<p>Add <code>"Widget"</code> to <code>POLICY_TYPE_ORDER</code> at the place it should appear
+   within its category.</p>
+</li>
+</ol>
+<p>The wizard tile and description panel, the policies list <strong>Type</strong> column
+and filter, the dashboard and the editor all read the registry, so these
+steps cover the create wizard's tile and description. <code>docsHref</code> points to
+<code>doc/policy-types/widget.md</code> on GitHub through <code>DOCS_BASE</code>; the description
+panel shows a documentation link only when it is set, so set it once the
+page from <a href="#step-10-user-documentation">Step 10</a> exists.</p>
+<p><code>validateContent</code> mirrors the server's structural checks so the user sees
+the problem before a round trip; the helpers <code>requireAnyKey</code> and
+<code>requireNonEmptyList</code> cover the common cases, and <code>validateSessionAccess</code>
+shows a type-specific one. The server stays authoritative.</p>
+<p>For the icon, use a PatternFly icon or add a flat single-color mark under
+<code>src/icons/policyTypes/</code> and record its source and licence in that
+directory's <code>README.md</code>.</p>
+<h2 id="step-5-the-editor">Step 5: the editor<a class="headerlink" href="#step-5-the-editor" title="Permanent link">&para;</a></h2>
+<p>Add a <code>case</code> to <code>PolicyContentEditor</code>
+(<code>server/web/frontend/src/views/Policies/editors/PolicyContentEditor.tsx</code>).
+That component is used by both the policy editor page and the create
+wizard, so one case covers both.</p>
+<dl>
+<dt>Generic tree editor</dt>
+<dd>
+<p>For an annotated, flat key list, reuse <code>TreePolicyEditor</code> with the
+generated field list:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="k">case</span><span class="w"> </span><span class="s2">"Widget"</span><span class="o">:</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">    </span><span class="p">&lt;</span><span class="nt">TreePolicyEditor</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">      </span><span class="na">fields</span><span class="o">=</span><span class="p">{</span><span class="nx">WIDGET_ALL_POLICIES</span><span class="p">}</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">      </span><span class="na">productLabel</span><span class="o">=</span><span class="s">"Widget"</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">      </span><span class="na">idPrefix</span><span class="o">=</span><span class="s">"wg"</span>
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">      </span><span class="na">ariaLabel</span><span class="o">=</span><span class="s">"Widget policy settings"</span>
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">      </span><span class="p">{</span><span class="na">...rest</span><span class="p">}</span>
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="w">    </span><span class="p">/&gt;</span>
+<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="w">  </span><span class="p">);</span>
+</code></pre></div>
+<p>Also add the type to <code>TREE_TYPES</code> in
+<code>views/Policies/wizard/WizardHelpDrawer.tsx</code> so the wizard shows the
+tree-specific hint.</p>
+</dd>
+<dt>Custom editor</dt>
+<dd>
+<p>For rules, entries or anything with structure, write
+<code>views/Policies/WidgetPolicyEditor.tsx</code> (see
+<code>SessionAccessPolicyEditor.tsx</code> or <code>FlatpakPolicyEditor.tsx</code>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">case</span><span class="w"> </span><span class="s2">"Widget"</span><span class="o">:</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">WidgetPolicyEditor</span><span class="w"> </span><span class="na">contentRaw</span><span class="o">=</span><span class="p">{</span><span class="nx">rest</span><span class="p">.</span><span class="nx">contentRaw</span><span class="p">}</span><span class="w"> </span><span class="na">onChange</span><span class="o">=</span><span class="p">{</span><span class="nx">rest</span><span class="p">.</span><span class="nx">onChange</span><span class="p">}</span><span class="w"> </span><span class="na">isDisabled</span><span class="o">=</span><span class="p">{</span><span class="nx">rest</span><span class="p">.</span><span class="nx">isDisabled</span><span class="p">}</span><span class="w"> </span><span class="p">/&gt;;</span>
+</code></pre></div>
+<p>The editor parses <code>contentRaw</code>, pushes every change up through
+<code>onChange</code> as a JSON string, honors <code>isDisabled</code> (only draft policies are
+editable), and reports unsaveable intermediate states through
+<code>onValidityChange</code> if it has any. Build it from the shared primitives:
+<code>ListEditor</code> for repeatable rows, <code>PolicyTreePanel</code> for a tree,
+<code>LiveAlert</code> for errors, and follow the accessibility rules in
+<a href="../frontend/#accessibility">Frontend</a>.</p>
+</dd>
+</dl>
+<p>Then add a branch to <code>buildSettingsRows()</code> in
+<code>views/Policies/policySummary.ts</code>. It renders the read-only settings table
+on the policy editor and on the wizard's <strong>Review</strong> step; without it the
+type shows no summary.</p>
+<p>Rebuild and typecheck the frontend, and commit the rebuilt bundle in
+<code>server/web/static/</code> with the source (see <a href="../frontend/#building">Frontend</a>).</p>
+<h2 id="step-6-agent-enforcement-package">Step 6: agent enforcement package<a class="headerlink" href="#step-6-agent-enforcement-package" title="Permanent link">&para;</a></h2>
+<p>Put the enforcement logic in <code>agent/internal/policy/widget.go</code>, separate
+from the streaming code so it can be unit tested. Most types expose the
+same shape of API (compare <code>polkit.go</code>, <code>dconf.go</code>, <code>flatpak.go</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MergeWidgetPolicies(...)</code> or a compile step</td>
+<td>combine all bound policies, honoring priority</td>
+</tr>
+<tr>
+<td><code>WidgetToFiles(...)</code> / render</td>
+<td>produce the bytes to write, deterministically</td>
+</tr>
+<tr>
+<td><code>SyncWidgetFiles(...)</code></td>
+<td>write atomically (<code>WriteFileAtomically</code>), back up unmanaged originals (<code>BackupOriginal</code>), run any reload command</td>
+</tr>
+<tr>
+<td><code>ListBorManagedWidgetFiles()</code></td>
+<td>find files Bor wrote, so stale ones can be removed</td>
+</tr>
+<tr>
+<td><code>CheckWidgetCompliance(...)</code></td>
+<td>read back the real state and compare it with the policy</td>
+</tr>
+<tr>
+<td><code>RollupWidgetCompliance(...)</code></td>
+<td>derive one status and message from the per-item results</td>
+</tr>
+</tbody>
+</table>
+<p>Conventions the existing types follow:</p>
+<ul>
+<li>Write a "managed by Bor" header into generated files where the format
+  allows comments, and use it (or a <code>bor-</code> file name prefix) to recognize
+  Bor's files.</li>
+<li>Never trust server values as path components; validate them again.</li>
+<li>If the software the type manages is missing on the node, report
+  <code>COMPLIANCE_STATUS_INAPPLICABLE</code> instead of failing.</li>
+<li>If the agent needs configurable paths, add them to
+  <code>agent/internal/config/config.go</code> with defaults and document them in
+  <code>agent/config.yaml.example</code>.</li>
+</ul>
+<h2 id="step-7-agent-wiring-in-maingo">Step 7: agent wiring in <code>main.go</code><a class="headerlink" href="#step-7-agent-wiring-in-maingo" title="Permanent link">&para;</a></h2>
+<p><code>agent/cmd/agent/main.go</code> holds the per-type caches and the stream
+handler. Add, following the Session Access and Flatpak code:</p>
+<ol>
+<li>
+<p><strong>Typed field on <code>PolicyInfo</code></strong> in
+   <code>agent/internal/policyclient/client.go</code>, filled from the oneof:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nx">WidgetPolicy</span><span class="w"> </span><span class="o">*</span><span class="nx">pb</span><span class="p">.</span><span class="nx">WidgetPolicy</span><span class="w"> </span><span class="c1">// populated from typed_content for Widget type</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="p">...</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="k">if</span><span class="w"> </span><span class="nx">wp</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">GetWidgetPolicy</span><span class="p">();</span><span class="w"> </span><span class="nx">wp</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">    </span><span class="nx">pi</span><span class="p">.</span><span class="nx">WidgetPolicy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">wp</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="p">}</span>
+</code></pre></div>
+</li>
+<li>
+<p><strong>Cache and snapshot staging</strong> variables:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="kd">type</span><span class="w"> </span><span class="nx">widgetCacheEntry</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">    </span><span class="nx">id</span><span class="w">       </span><span class="kt">string</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">    </span><span class="nx">name</span><span class="w">     </span><span class="kt">string</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="w">    </span><span class="nx">priority</span><span class="w"> </span><span class="kt">int32</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">    </span><span class="nx">policy</span><span class="w">   </span><span class="o">*</span><span class="nx">pb</span><span class="p">.</span><span class="nx">WidgetPolicy</span>
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="p">}</span>
+<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a>
+<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="kd">var</span><span class="w"> </span><span class="nx">widgetCache</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">make</span><span class="p">(</span><span class="kt">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="nx">widgetCacheEntry</span><span class="p">)</span>
+<a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a><span class="kd">var</span><span class="w"> </span><span class="nx">widgetSnapshotStaging</span><span class="w"> </span><span class="kt">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="nx">widgetCacheEntry</span>
+</code></pre></div>
+<p>If the cache is touched from more than one goroutine (a timer, a
+watchdog, an async sync), guard it with a mutex as
+<code>sessionAccessMu</code> does.</p>
+</li>
+<li>
+<p><strong><code>handlePolicyUpdate()</code></strong>, in four places:</p>
+<ul>
+<li>the empty-snapshot branch: reset the cache and staging and call the
+  sync, so a node with no policies left cleans up;</li>
+<li>the snapshot accumulation <code>switch</code>: add the policy to the staging map;</li>
+<li>the snapshot-complete block: swap staging into the cache and call
+  the sync;</li>
+<li>the <code>CREATED</code>/<code>UPDATED</code> <code>switch</code> and the <code>DELETED</code> <code>else if</code> chain:
+  update or delete the cache entry and call the sync.</li>
+</ul>
+<p>A type missing from the accumulation <code>switch</code> falls into <code>default</code>,
+which reports "unsupported policy type" as non-compliant.</p>
+</li>
+<li>
+<p><strong>The sync function</strong>, <code>syncAllWidget(ctx, client, cfg)</code>. It always
+   recomputes the result from the whole cache, never from the single
+   policy that changed, so the outcome does not depend on event order:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="kd">func</span><span class="w"> </span><span class="nx">syncAllWidget</span><span class="p">(</span><span class="nx">ctx</span><span class="w"> </span><span class="nx">context</span><span class="p">.</span><span class="nx">Context</span><span class="p">,</span><span class="w"> </span><span class="nx">client</span><span class="w"> </span><span class="o">*</span><span class="nx">policyclient</span><span class="p">.</span><span class="nx">Client</span><span class="p">,</span><span class="w"> </span><span class="nx">cfg</span><span class="w"> </span><span class="o">*</span><span class="nx">config</span><span class="p">.</span><span class="nx">Config</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">    </span><span class="c1">// 1. Compute desired paths and discover existing managed files.</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="w">    </span><span class="nx">desired</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="p">...</span>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="w">    </span><span class="nx">existing</span><span class="p">,</span><span class="w"> </span><span class="nx">_</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">policy</span><span class="p">.</span><span class="nx">ListBorManagedWidgetFiles</span><span class="p">()</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="w">    </span><span class="c1">// 2. Suppress the watcher for everything this sync touches.</span>
+<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="w">    </span><span class="nx">suppressManagedWrites</span><span class="p">(</span><span class="nx">cfg</span><span class="p">,</span><span class="w"> </span><span class="nb">append</span><span class="p">(</span><span class="nx">desired</span><span class="p">,</span><span class="w"> </span><span class="nx">existing</span><span class="p">...)...)</span>
+<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="nx">updateWatcher</span><span class="p">(</span><span class="nx">cfg</span><span class="p">)</span>
+<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>
+<a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a><span class="w">    </span><span class="c1">// 3. Remove stale files. With an empty cache this removes everything:</span>
+<a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a><span class="w">    </span><span class="c1">//    that is how unbinding cleans up.</span>
+<a id="__codelineno-13-12" name="__codelineno-13-12" href="#__codelineno-13-12"></a><span class="w">    </span><span class="c1">// 4. Write new or changed files.</span>
+<a id="__codelineno-13-13" name="__codelineno-13-13" href="#__codelineno-13-13"></a><span class="w">    </span><span class="c1">// 5. Check compliance and report it for every policy in the cache.</span>
+<a id="__codelineno-13-14" name="__codelineno-13-14" href="#__codelineno-13-14"></a><span class="p">}</span>
+</code></pre></div>
+<p>If the work can take long (package installs, downloads, disk
+operations), do not block the stream goroutine: wrap it as
+<code>triggerFlatpakSync()</code> and <code>triggerPackageSync()</code> do, with a mutex that
+serializes runs and a <code>go trigger...()</code> call at every call site.</p>
+</li>
+</ol>
+<h3 id="cleanup-when-a-policy-no-longer-applies">Cleanup when a policy no longer applies<a class="headerlink" href="#cleanup-when-a-policy-no-longer-applies" title="Permanent link">&para;</a></h3>
+<p>Policy changes (edits, state changes such as release or archive,
+deprecation) and binding changes (enabling, disabling, a new priority,
+deleting an enabled binding) reach the agent as a resync: the
+server publishes a resync signal (<code>PolicyHub.PublishResync</code>, wired in
+<code>server/pkg/app/app.go</code>) and sends the agents of the affected node groups a
+fresh snapshot. A full snapshot is also sent when an agent reconnects too
+far behind.
+A policy that no longer applies is simply absent from the snapshot, so the
+snapshot-complete swap leaves it out of the cache and <code>syncAllWidget</code> must
+undo its effects. Test the empty-cache path explicitly: it must remove
+every managed file and revert any other change (services, PAM, remotes)
+the type made.</p>
+<h3 id="compliance-reporting">Compliance reporting<a class="headerlink" href="#compliance-reporting" title="Permanent link">&para;</a></h3>
+<p>Report through <code>client.ReportComplianceWithStatus(ctx, policyID, status,
+message, items)</code> once per policy after every sync, including after a
+tamper restore. <code>status</code> is one of <code>COMPLIANCE_STATUS_COMPLIANT</code>,
+<code>NON_COMPLIANT</code>, <code>INAPPLICABLE</code>, <code>ERROR</code> (or <code>UNKNOWN</code>). <code>items</code> is an
+optional list of <code>ComplianceItemResult{SchemaId, Key, Status, Message}</code>
+shown as expandable per-item rows on the <strong>Compliance</strong> page. When several
+policies are merged, report each policy against its own intended values;
+Dconf marks keys overridden by a higher-priority policy as inapplicable
+with an explanatory message. The helper <code>rollupProtoItems()</code> derives a
+policy's overall status from its items.</p>
+<h3 id="user-notifications">User notifications<a class="headerlink" href="#user-notifications" title="Permanent link">&para;</a></h3>
+<p>If users must restart an application or log in again for the change to
+take effect, schedule a desktop notification after a sync that changed
+something. The browser and KDE types use a <code>notify.Notifier</code> with a
+<code>notify.Config</code>, filled from <code>GetAgentConfig</code> on every connect:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">if</span><span class="w"> </span><span class="nx">syncAllFirefox</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="nx">client</span><span class="p">,</span><span class="w"> </span><span class="nx">cfg</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">    </span><span class="nx">firefoxNotifier</span><span class="p">.</span><span class="nx">ScheduleNotification</span><span class="p">(</span><span class="nx">firefoxNotifyConfig</span><span class="p">,</span><span class="w"> </span><span class="kt">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kt">bool</span><span class="p">{</span><span class="s">"policies.json"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">})</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="p">}</span>
+</code></pre></div>
+<p>A per-type message needs a new field in <code>AgentConfig</code>
+(<code>proto/policy/policy.proto</code>), a new key in the agent settings
+(<code>server/internal/database/settings.go</code>, <code>server/internal/services/settings.go</code>,
+<code>server/internal/models/models.go</code>), <code>GetAgentConfig</code> in
+<code>server/internal/grpc/server.go</code>, and a field on the <strong>Agent
+Notifications</strong> settings tab (<code>views/Settings/AgentNotificationsTab.tsx</code>).
+Types that apply without user action need none of this.</p>
+<h2 id="step-8-tamper-protection-file-based-types">Step 8: tamper protection (file-based types)<a class="headerlink" href="#step-8-tamper-protection-file-based-types" title="Permanent link">&para;</a></h2>
+<p>Every type that writes files must let the file watcher detect and undo
+external changes; otherwise a local administrator can override the policy
+by editing the file. Wire four hooks in <code>agent/cmd/agent/main.go</code>:</p>
+<dl>
+<dt><code>getManagedPaths(cfg)</code></dt>
+<dd>
+<p>Return the absolute paths this type currently manages. Return paths
+only while the cache is non-empty or the files exist, so nothing is
+watched after cleanup:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">if</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">widgetCache</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nx">files</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">policy</span><span class="p">.</span><span class="nx">ListBorManagedWidgetFiles</span><span class="p">();</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="w">        </span><span class="nx">paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">append</span><span class="p">(</span><span class="nx">paths</span><span class="p">,</span><span class="w"> </span><span class="nx">files</span><span class="p">...)</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="p">}</span>
+</code></pre></div>
+</dd>
+<dt><code>suppressManagedWrites(cfg, extraPaths...)</code></dt>
+<dd>Call at the top of <code>syncAllWidget</code> with every path about to be written
+or removed (desired and stale). It silences watcher events on those
+paths for two seconds so the agent's own writes do not start a restore
+loop.</dd>
+<dt><code>defer updateWatcher(cfg)</code></dt>
+<dd>Call right after <code>suppressManagedWrites</code>. It refreshes the watched set
+from <code>getManagedPaths</code> after the sync, so new files are watched and
+removed files are not.</dd>
+<dt><code>onTamperedFile</code></dt>
+<dd>
+<p>Add a <code>case</code> that recognizes this type's paths and re-runs the sync:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="k">case</span><span class="w"> </span><span class="nx">strings</span><span class="p">.</span><span class="nx">HasPrefix</span><span class="p">(</span><span class="nx">path</span><span class="p">,</span><span class="w"> </span><span class="nx">policy</span><span class="p">.</span><span class="nx">WidgetDir</span><span class="o">+</span><span class="kt">string</span><span class="p">(</span><span class="nx">filepath</span><span class="p">.</span><span class="nx">Separator</span><span class="p">)):</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="w">    </span><span class="nx">syncAllWidget</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="nx">client</span><span class="p">,</span><span class="w"> </span><span class="nx">cfg</span><span class="p">)</span>
+</code></pre></div>
+<p><code>onTamperedFile</code> then reports the event to the server with the
+processes holding the file. The re-run sync reports compliance again.</p>
+</dd>
+</dl>
+<p>Watch only the files Bor renders. Flatpak, for example, watches its
+<code>/etc/bor/flatpak/</code> definitions but deliberately not
+<code>/var/lib/flatpak/repo/config</code>, which Flatpak itself rewrites.</p>
+<h2 id="step-9-tests">Step 9: tests<a class="headerlink" href="#step-9-tests" title="Permanent link">&para;</a></h2>
+<dl>
+<dt>Server</dt>
+<dd><code>server/internal/services/widget_test.go</code>: table-driven tests for
+<code>ValidateWidgetContent</code> with named valid and invalid cases, as in
+<code>session_access_test.go</code>. Cover empty content, malformed JSON, every
+limit and every value the agent will use as a path or argument.</dd>
+<dt>Agent</dt>
+<dd><code>agent/internal/policy/widget_test.go</code>: table-driven tests for merge
+(priority order, overrides), rendering (exact bytes), stale-file
+detection, compliance checks and rollup. Make paths injectable (a
+directory argument or a <code>...From(dir)</code> variant, as
+<code>ScanGSettingsSchemasFrom</code> does) so tests run in <code>t.TempDir()</code> without
+root.</dd>
+</dl>
+<p>Run <code>make test</code> and <code>make lint</code>; both must pass with no issues. See
+<a href="../testing/">Testing and linting</a>.</p>
+<h2 id="step-10-user-documentation">Step 10: user documentation<a class="headerlink" href="#step-10-user-documentation" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Write <code>doc/policy-types/widget.md</code>: what the type manages, the editor,
+   what the agent writes on the node, prerequisites, how merging works,
+   how to verify and troubleshoot. Follow
+   <a href="../documentation/">Writing documentation</a>.</li>
+<li>Add the page to the <strong>Policy types</strong> section of the <code>nav</code> in
+   <code>mkdocs.yml</code> and a row to the overview table in
+   <code>doc/policy-types/index.md</code> (including the "Where it writes on the
+   endpoint" and "Endpoint prerequisites" columns).</li>
+<li>Set <code>docsHref</code> in the registry (Step 4).</li>
+<li>Add the new paths to <code>doc/reference/files-and-ports.md</code> if the type
+   writes files.</li>
+</ol>
+<h3 id="demo-data-and-screenshots">Demo data and screenshots<a class="headerlink" href="#demo-data-and-screenshots" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Add a realistic example policy to the demo kit in <code>demo/seed/</code> as
+  <code>policy-NN-&lt;name&gt;.json</code> (<code>name</code>, <code>type</code>, <code>state</code>, <code>description</code> and
+  <code>content</code> as a JSON object), and bind it in <code>bindings.json</code> if it should
+  be active. The documentation screenshots are taken from this data.</li>
+<li>
+<p>Add the type to <code>EDITOR_SHOTS</code> in <code>doc/tools/screenshots/doc-shoot.js</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="kd">const</span><span class="w"> </span><span class="nx">EDITOR_SHOTS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w">  </span><span class="p">...</span>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="w">  </span><span class="nx">Widget</span><span class="o">:</span><span class="w"> </span><span class="s2">"policy-editor-widget"</span><span class="p">,</span>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="p">};</span>
+</code></pre></div>
+<p>The script copies a released policy of the type into a temporary draft
+so the editor renders editable; if the demo kit has none, add a
+built-in example the way <code>flatpakExample()</code> does. Then capture only the
+new image and embed it in the type's page:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="nb">cd</span><span class="w"> </span>doc/tools/screenshots
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="nv">SHOTS</span><span class="o">=</span>policy-editor-widget<span class="w"> </span>node<span class="w"> </span>doc-shoot.js<span class="w"> </span>admin<span class="w"> </span><span class="s1">'&lt;password&gt;'</span>
+</code></pre></div>
+</li>
+</ul>
+<h2 id="summary-file-what-to-add">Summary: file -&gt; what to add<a class="headerlink" href="#summary-file-what-to-add" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What to add</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>proto/policy/widget.proto</code></td>
+<td><code>WidgetPolicy</code> and sub-messages; <code>(bor.ui.field)</code> annotations for tree types</td>
+</tr>
+<tr>
+<td><code>proto/policy/policy.proto</code></td>
+<td><code>import "widget.proto"</code>; <code>widget_policy</code> in the <code>typed_content</code> oneof; <code>AgentConfig</code> field if it notifies users</td>
+</tr>
+<tr>
+<td><code>server/pkg/grpc/policy/</code>, <code>server/web/frontend/src/generated/proto/</code></td>
+<td>regenerated by <code>make proto</code> (committed)</td>
+</tr>
+<tr>
+<td><code>server/internal/services/widget.go</code></td>
+<td><code>ValidateWidgetContent</code></td>
+</tr>
+<tr>
+<td><code>server/internal/services/policy.go</code></td>
+<td><code>case "Widget"</code> in <code>validatePolicyContent()</code></td>
+</tr>
+<tr>
+<td><code>server/internal/grpc/server.go</code></td>
+<td><code>case "Widget"</code> in <code>modelToProto()</code></td>
+</tr>
+<tr>
+<td><code>server/internal/export/export.go</code></td>
+<td><code>case "Widget"</code> in <code>newContentMessage()</code>; <code>protoNameTypes</code> if snake_case</td>
+</tr>
+<tr>
+<td><code>server/internal/services/widget_test.go</code></td>
+<td>table-driven validator tests</td>
+</tr>
+<tr>
+<td><code>server/web/frontend/src/policyTypes/registry.tsx</code></td>
+<td><code>PolicyTypeId</code>, <code>POLICY_TYPES</code> entry (wizard copy, <code>docsHref</code>, icon, default content, validation), <code>POLICY_TYPE_ORDER</code></td>
+</tr>
+<tr>
+<td><code>server/web/frontend/src/views/Policies/editors/PolicyContentEditor.tsx</code></td>
+<td><code>case "Widget"</code> (tree editor or custom editor)</td>
+</tr>
+<tr>
+<td><code>server/web/frontend/src/views/Policies/WidgetPolicyEditor.tsx</code></td>
+<td>custom editor, if not tree-based</td>
+</tr>
+<tr>
+<td><code>server/web/frontend/src/views/Policies/wizard/WizardHelpDrawer.tsx</code></td>
+<td><code>TREE_TYPES</code> entry, tree editors only</td>
+</tr>
+<tr>
+<td><code>server/web/frontend/src/views/Policies/policySummary.ts</code></td>
+<td><code>buildSettingsRows()</code> branch</td>
+</tr>
+<tr>
+<td><code>server/web/static/</code></td>
+<td>rebuilt bundle (committed)</td>
+</tr>
+<tr>
+<td><code>agent/internal/policy/widget.go</code></td>
+<td>merge, render, sync, list managed files, compliance check, rollup</td>
+</tr>
+<tr>
+<td><code>agent/internal/policy/widget_test.go</code></td>
+<td>table-driven enforcement tests</td>
+</tr>
+<tr>
+<td><code>agent/internal/policyclient/client.go</code></td>
+<td><code>PolicyInfo.WidgetPolicy</code> and the oneof extraction</td>
+</tr>
+<tr>
+<td><code>agent/internal/config/config.go</code>, <code>agent/config.yaml.example</code></td>
+<td>configurable paths, if any</td>
+</tr>
+<tr>
+<td><code>agent/cmd/agent/main.go</code></td>
+<td>cache and staging, <code>handlePolicyUpdate</code> cases (empty snapshot, accumulate, swap, update, delete), <code>syncAllWidget</code>, the four file watcher hooks, notifications if needed</td>
+</tr>
+<tr>
+<td><code>doc/policy-types/widget.md</code>, <code>doc/policy-types/index.md</code>, <code>mkdocs.yml</code></td>
+<td>user documentation page, overview row, nav entry</td>
+</tr>
+<tr>
+<td><code>demo/seed/policy-NN-*.json</code></td>
+<td>demo example policy</td>
+</tr>
+<tr>
+<td><code>doc/tools/screenshots/doc-shoot.js</code></td>
+<td><code>EDITOR_SHOTS</code> entry</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../frontend/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Frontend">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Frontend
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../editions/" class="md-footer__link md-footer__link--next" aria-label="Next: Editions and extensions">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Editions and extensions
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Vute Tech LTD and Bor contributors - AGPL-3.0-only
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

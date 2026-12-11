@@ -1,0 +1,5058 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="User and administrator documentation for Bor, the Linux desktop policy management system.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.getbor.dev/0.10/policy-types/systemd/">
+      
+      
+        <link rel="prev" href="../firewalld/">
+      
+      
+        <link rel="next" href="../selinux/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Services and timers (systemd) - Bor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#services-timers-systemd" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  
+    This is the documentation of an older release.
+  
+  <a href="../../..">
+    <strong>Go to the latest release.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Bor Documentation" class="md-header__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Bor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Services and timers (systemd)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/concepts/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../installation/requirements/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Installation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/server/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../user-guide/web-ui/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  User guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Policy types
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operations/monitoring/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../security/compliance/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Security
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/files-and-ports/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Bor Documentation" class="md-nav__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Bor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Installation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/upgrade-uninstall/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading and removing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS and certificates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ldap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LDAP and Active Directory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/kerberos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kerberos enrollment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-factor authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/node-groups/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node groups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/bindings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy bindings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance reports (Enterprise)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/users-and-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Users, groups and roles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/audit-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy types
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Policy types
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firefox/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firefox
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../thunderbird/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thunderbird
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chrome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome and Chromium
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../edge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microsoft Edge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kconfig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KDE Plasma (KConfig)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GNOME (dconf)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firewalld/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firewalld
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services and timers (systemd)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services and timers (systemd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-controls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it controls
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#endpoint-prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Endpoint prerequisites
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-a-services-timers-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create a services &amp; timers policy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Create a services &amp; timers policy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#editor-sections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Editor sections
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setting reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Setting reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#example-desktop-hardening-baseline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: desktop hardening baseline
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-maintenance-window" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: maintenance window
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-service-hardening" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: service hardening
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-scheduled-task" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: scheduled task
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#merge-behavior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Merge behavior
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-agent-changes-on-the-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the agent changes on the node
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#drift-handling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Drift handling
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#units-of-all-users" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Units of all users
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-demand-actions-from-the-node-details" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        On-demand actions from the node details
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#removal-and-restore" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Removal and restore
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compliance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verify-on-the-endpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify on the endpoint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-considerations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security considerations
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../selinux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SELinux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../apparmor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AppArmor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software updates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../flatpak/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flatpak
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../packages/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packages and repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../session-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../disk-encryption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disk encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security and compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardening guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/files-and-ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files and ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Permissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../development/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building and packaging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol and code generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database and migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/adding-a-policy-type/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding a policy type
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/editions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Editions and extensions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and linting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_13" id="__nav_10_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_13">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dconf
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/ai-assisted-contributions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI-assisted contributions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-controls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it controls
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#endpoint-prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Endpoint prerequisites
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-a-services-timers-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create a services &amp; timers policy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Create a services &amp; timers policy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#editor-sections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Editor sections
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setting reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Setting reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#example-desktop-hardening-baseline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: desktop hardening baseline
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-maintenance-window" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: maintenance window
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-service-hardening" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: service hardening
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-scheduled-task" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: scheduled task
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#merge-behavior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Merge behavior
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-agent-changes-on-the-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the agent changes on the node
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#drift-handling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Drift handling
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#units-of-all-users" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Units of all users
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-demand-actions-from-the-node-details" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        On-demand actions from the node details
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#removal-and-restore" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Removal and restore
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compliance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verify-on-the-endpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify on the endpoint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-considerations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security considerations
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="services-timers-systemd">Services &amp; timers (systemd)<a class="headerlink" href="#services-timers-systemd" title="Permanent link">&para;</a></h1>
+<p>The <strong>Services &amp; timers</strong> policy type (technical name <code>Systemd</code>) manages
+systemd units on your nodes: whether a service, timer, socket, target or
+path unit is enabled, disabled or masked, whether it is running or stopped,
+overrides for a timer's schedule or a service's restart, resource and
+sandboxing settings, raw directives for everything else, <strong>scheduled
+tasks</strong> that Bor deploys as its own units, and an optional preset file
+that extends enablement decisions to units installed later. This page
+explains what the agent changes on the endpoint, how to build a policy in
+the editor, how several policies are merged, and how to verify and
+troubleshoot the result.</p>
+<div class="admonition note">
+<p class="admonition-title">Commands need a separate permission</p>
+<p>A policy that deploys tasks or sets raw <code>Exec*</code> directives runs
+commands as root on every node it applies to. Creating, saving,
+importing or releasing such a policy requires the
+<a href="../../reference/permissions/"><code>systemd:exec</code></a> permission on top of the
+usual policy permissions, and is recorded in the audit log with a hash
+of every script. Per-user units (<code>systemctl --user</code>) are not managed.</p>
+</div>
+<h2 id="what-it-controls">What it controls<a class="headerlink" href="#what-it-controls" title="Permanent link">&para;</a></h2>
+<p>For every unit listed in a bound policy, the agent talks to systemd over
+the D-Bus system bus (<code>org.freedesktop.systemd1</code>), the same interface
+<code>systemctl</code> uses, and brings three things in line with the policy:</p>
+<ul>
+<li><strong>Enablement</strong> - the unit-file state: <strong>Enabled</strong>, <strong>Disabled</strong> or
+  <strong>Masked</strong>. Enabling and disabling create or remove the symlinks the
+  unit's <code>[Install]</code> section describes; masking links the unit to
+  <code>/dev/null</code> so it cannot start at all, not even as a dependency of
+  another unit.</li>
+<li><strong>Activity</strong> - whether the unit is <strong>Running</strong> or <strong>Stopped</strong> right now.
+  The agent re-asserts this on every sync and on every reconcile pass, so a
+  service that is stopped by hand comes back.</li>
+<li><strong>Overrides</strong> - a drop-in file
+  <code>/etc/systemd/system/&lt;unit&gt;.d/90-bor.conf</code> with <code>[Timer]</code> settings for a
+  timer (schedule, randomized delay, persistence) or <code>[Service]</code> settings
+  for a service (restart policy, timeouts, environment, memory and CPU
+  limits, sandboxing). The vendor unit file is never edited.</li>
+</ul>
+<p>Each of the three is optional. A unit entry that sets only an enablement
+leaves the activity alone, and the other way round. An entry can also
+require that the <strong>last run</strong> of a timer or service succeeded. The drop-in
+can carry <strong>raw directives</strong> for any <code>[Unit]</code>, <code>[Service]</code>, <code>[Timer]</code>,
+<code>[Socket]</code>, <code>[Path]</code> or <code>[Install]</code> setting the typed fields do not cover.</p>
+<p>Beyond existing units, a policy can carry:</p>
+<ul>
+<li><strong>Scheduled tasks</strong> - a script (or a program with arguments) that Bor
+  deploys as <code>bor-&lt;name&gt;.service</code>, with <code>bor-&lt;name&gt;.timer</code> for a schedule
+  or a boot trigger instead. The <code>bor-</code> prefix is mandatory and added by
+  the agent, so a task can never replace a vendor unit. Tasks run as root
+  unless a user is set, are sandboxed by default, and report their last
+  result (with the tail of their journal when it failed) on the compliance
+  page.</li>
+<li><strong>A preset file</strong> - <code>/etc/systemd/system-preset/10-bor.preset</code> with
+  <code>enable</code> and <code>disable</code> lines for the units of the policy, so that a
+  package installed next month comes up in the state the policy wants.</li>
+</ul>
+<p>Every unit entry and every task has a <strong>scope</strong>: <strong>System</strong> (the default)
+manages the system manager, the units of <code>/etc/systemd/system</code>; <strong>All
+users</strong> manages the user managers, the units every user's <code>systemd
+--user</code> instance runs from <code>/etc/systemd/user</code> (<code>pipewire.service</code>,
+<code>xdg-desktop-portal.service</code>, a per-user sync client, a login-time
+script). In the user scope, enablement is applied the way <code>systemctl
+--global</code> does it, activity in the manager of every logged-in user, and a
+task runs as that user. See <a href="#units-of-all-users">Units of all users</a>.</p>
+<p>Beyond policies, the <a href="../../user-guide/nodes/#node-details">node details</a>
+show the units a node reported, with the sandboxing exposure of every
+service, and let holders of <code>systemd:operate</code> start, stop or restart a
+unit on that node at once (see <a href="#on-demand-actions-from-the-node-details">On-demand actions from the node
+details</a>).</p>
+<p>Typical uses: the systemd half of a hardening baseline (mask <code>avahi-daemon</code>
+and <code>cups-browsed</code>, disable Bluetooth, mask <code>ctrl-alt-del.target</code>), moving a
+distribution's maintenance timers into a maintenance window with a
+randomized delay so a fleet does not wake up at once, and keeping an agent
+or monitoring service running with a restart policy and a memory limit.</p>
+<p>Every drop-in Bor writes starts with the line
+<code># Managed by Bor - changes are overwritten</code>.</p>
+<h2 id="endpoint-prerequisites">Endpoint prerequisites<a class="headerlink" href="#endpoint-prerequisites" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>systemd as the init system.</strong> The agent checks for
+  <code>/run/systemd/system</code>; without it (a container, or a distribution that
+  does not boot with systemd) every policy of this type is reported as
+  <strong>inapplicable</strong> with the message
+  <code>systemd is not the init system on this node</code>.</li>
+<li><strong>The D-Bus system bus.</strong> The agent runs as root and needs to reach
+  <code>org.freedesktop.systemd1</code>. If the bus cannot be reached the policies are
+  reported as <strong>error</strong> (<code>cannot reach systemd on the system bus</code>).</li>
+<li><strong><code>systemd-analyze</code></strong> (part of the systemd package on every supported
+  distribution). The agent uses it to check calendar expressions before it
+  writes a timer drop-in and to verify the unit files of a task before
+  systemd loads them. Without it the server-side syntax check is the
+  only check. The server also uses it, when installed on the server host,
+  to validate expressions on release and to show the next runs in the
+  editor.</li>
+<li><strong><code>journalctl</code></strong> for the journal excerpt in the message of a failed
+  task and for the attribution of a unit changed by hand; without it the
+  message carries the result and exit status only and drift events name
+  no actor.</li>
+<li><strong><code>systemd-stdio-bridge</code></strong> (part of systemd) for entries scoped to
+  <strong>All users</strong>: a user's bus admits only that user, so the agent reaches
+  each logged-in user's manager through the bridge running as that user,
+  the way <code>systemctl --user -M user@</code> does. Without it the enablement of
+  user units is still applied on the file system, but their activity is
+  neither applied nor checked and the compliance item says which user's
+  manager could not be reached.</li>
+<li>systemd <strong>249 or newer</strong> (Ubuntu 22.04, SLES 15 SP4, Debian 12, RHEL 9
+  and current Fedora all qualify). The timer settings <strong>FixedRandomDelay</strong>,
+  <strong>OnClockChange</strong> and <strong>OnTimezoneChange</strong> exist in the schema and need
+  systemd 247 and 242 respectively; the editor does not offer them.</li>
+</ul>
+<p>No extra packages are needed.</p>
+<h2 id="agent-configuration">Agent configuration<a class="headerlink" href="#agent-configuration" title="Permanent link">&para;</a></h2>
+<p>The agent reads these keys from <code>/etc/bor/config.yaml</code>. All are optional.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>systemd.system_dir</code></td>
+<td><code>/etc/systemd/system</code></td>
+<td>Directory where the agent writes the <code>&lt;unit&gt;.d/90-bor.conf</code> drop-ins and the <code>bor-&lt;task&gt;.service</code> and <code>.timer</code> units of tasks.</td>
+</tr>
+<tr>
+<td><code>systemd.preset_dir</code></td>
+<td><code>/etc/systemd/system-preset</code></td>
+<td>Directory of the <code>10-bor.preset</code> file.</td>
+</tr>
+<tr>
+<td><code>systemd.scripts_dir</code></td>
+<td><code>/etc/bor/systemd</code></td>
+<td>Directory of task scripts (<code>&lt;task&gt;.sh</code>). The directory belongs to Bor: every file in it is managed.</td>
+</tr>
+<tr>
+<td><code>systemd.state_path</code></td>
+<td><code>/var/lib/bor/agent/systemd-state.json</code></td>
+<td>Record of each managed unit's original state, used to restore it when the unit leaves every policy.</td>
+</tr>
+<tr>
+<td><code>systemd.job_timeout</code></td>
+<td><code>90s</code></td>
+<td>How long the agent waits for a start, stop or restart job to finish.</td>
+</tr>
+<tr>
+<td><code>systemd.reconcile_interval</code></td>
+<td><code>10m</code></td>
+<td>How often the agent re-checks and re-asserts the enablement and activity of every managed unit while a policy applies. <code>0</code> disables the periodic pass.</td>
+</tr>
+<tr>
+<td><code>systemd.watch_signals</code></td>
+<td><code>true</code></td>
+<td>React within seconds to a managed unit that is started, stopped, enabled or disabled by hand, through systemd's D-Bus signals. The periodic pass remains the backstop.</td>
+</tr>
+<tr>
+<td><code>systemd.allow_tasks</code></td>
+<td><code>true</code></td>
+<td>Deploy the tasks of bound policies. With <code>false</code> the agent reports every task as an error, writes nothing for it and removes task files it deployed earlier. Defence in depth for sites that want unit management without remote code execution.</td>
+</tr>
+<tr>
+<td><code>systemd.analyze_binary</code></td>
+<td><code>systemd-analyze</code></td>
+<td>The executable used to validate calendar expressions and task unit files, resolved through <code>PATH</code> unless absolute. Also computes the sandboxing exposure of every loaded service for the unit inventory.</td>
+</tr>
+<tr>
+<td><code>systemd.user_dir</code></td>
+<td><code>/etc/systemd/user</code></td>
+<td>Directory where the agent writes the drop-ins and task units of entries scoped to <strong>All users</strong> and creates their enablement symlinks and masks.</td>
+</tr>
+<tr>
+<td><code>systemd.user_preset_dir</code></td>
+<td><code>/etc/systemd/user-preset</code></td>
+<td>Directory of the <code>10-bor.preset</code> file for user managers.</td>
+</tr>
+<tr>
+<td><code>systemd.allow_actions</code></td>
+<td><code>true</code></td>
+<td>Run the start, stop and restart actions requested from the node details of the console. With <code>false</code> every action is answered with an error; policies are unaffected.</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">systemd</span><span class="p">:</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">reconcile_interval</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5m</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">allow_tasks</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</code></pre></div>
+<h2 id="create-a-services-timers-policy">Create a services &amp; timers policy<a class="headerlink" href="#create-a-services-timers-policy" title="Permanent link">&para;</a></h2>
+<p><img alt="Services &amp; timers policy editor with the node state picker, a unit card for avahi-daemon.service in the System scope set to Masked, and the collapsed overrides section" loading="lazy" src="../../images/screenshots/policy-editor-systemd.webp" /></p>
+<ol>
+<li>Open <strong>Policies</strong> and click <strong>Create a policy</strong>.</li>
+<li>Choose the <strong>Services &amp; timers</strong> tile and enter a name and description.</li>
+<li>Fill in the editor (see below) and save the policy.</li>
+<li>Click <strong>Release</strong>. Only released policies are delivered to agents.</li>
+<li>Bind the policy to one or more node groups on the
+   <a href="../../user-guide/bindings/">bindings</a> page.</li>
+</ol>
+<p>See <a href="../../user-guide/policies/">Policies</a> for the general policy lifecycle.</p>
+<p>The editor rejects an empty policy: add at least one unit or task, and
+give each unit at least one setting (an enablement, an activity, an
+override or the last-run check). <strong>Add template</strong> appends the units of a
+ready-made set: <strong>Desktop hardening</strong> (avahi, cups-browsed and
+Ctrl+Alt+Del masked, Bluetooth and rpcbind disabled) or <strong>Maintenance
+window</strong> (fstrim, man-db and the package metadata timers moved to Saturday
+03:00 with a one-hour random spread); edit or remove what does not fit.</p>
+<p>The editor states when a policy runs commands (tasks or raw <code>Exec*</code>
+directives) and blocks saving when your account lacks <code>systemd:exec</code>.</p>
+<div class="admonition tip">
+<p class="admonition-title">Pilot group first</p>
+<p>Stopping a display manager or masking the network stack on a whole
+node group is one release away. Bind a new policy to a small pilot
+group first, check the <a href="../../user-guide/compliance/">compliance page</a>,
+then widen the binding.</p>
+</div>
+<h3 id="editor-sections">Editor sections<a class="headerlink" href="#editor-sections" title="Permanent link">&para;</a></h3>
+<p><strong>Units</strong></p>
+<p>The editor shows one card per unit. <strong>Add unit</strong> appends a card; the trash
+button removes one.</p>
+<ul>
+<li><strong>Show the state on node</strong> - pick a node to see, under every unit name,
+  what that node reports right now (<strong>Now on lab-01: enabled, active
+  (running)</strong>), its schedule for timers and the unit's description. Nodes
+  report their installed units to the server when the agent connects and
+  after every sync that changed something, so the states are a few seconds
+  old at most. With <strong>Units reported by any node</strong> the picker lists the
+  union of all nodes' units instead.</li>
+<li><strong>Unit</strong> - the full unit name with its suffix: <code>bluetooth.service</code>,
+  <code>fstrim.timer</code>, <code>cups.socket</code>, <code>ctrl-alt-del.target</code>, <code>cups.path</code>.
+  Typing filters the units nodes have reported (each suggestion shows the
+  type and how many nodes reported it); a name no node has reported is
+  accepted as typed, so you can write a policy before the package is
+  installed. Names may contain letters, digits, <code>:</code>, <code>_</code>, <code>.</code>, <code>\</code>, <code>@</code>
+  and <code>-</code>, must end in <code>.service</code>, <code>.timer</code>, <code>.socket</code>, <code>.target</code> or
+  <code>.path</code>, and are at most 255 characters long. Template units such as
+  <code>getty@.service</code> are refused; name an instance (<code>getty@tty2.service</code>)
+  instead.</li>
+<li><strong>Scope</strong> - <strong>System</strong> (the system manager) or <strong>All users</strong> (every
+  user's manager). The state on a node is shown for system units only;
+  a unit of all users is checked in each logged-in session. See
+  <a href="#units-of-all-users">Units of all users</a>.</li>
+<li><strong>Enablement</strong> - <strong>Keep</strong>, <strong>Enabled</strong>, <strong>Disabled</strong> or <strong>Masked</strong>.
+  <strong>Keep</strong> leaves the unit-file state as it is.</li>
+<li><strong>Activity</strong> - <strong>Keep</strong>, <strong>Running</strong> or <strong>Stopped</strong>. Hidden for targets,
+  which are only enabled, disabled or masked. A masked unit cannot be
+  running; the editor refuses the combination.</li>
+<li><strong>Restart after override changes</strong> (services only) - restart a running
+  service when its drop-in changes, so new settings take effect at once.
+  Off by default, because restarting a service such as <code>cups.service</code>
+  interrupts its users. Timers are always restarted after a schedule
+  change; that only reschedules them.</li>
+<li><strong>Last run must have succeeded</strong> (timers and services) - the unit's last
+  run must have ended with <code>success</code> for the unit to be compliant. For a
+  timer the agent looks at the service the timer activates.</li>
+<li><strong>Description</strong> - free text shown in the policy summary.</li>
+</ul>
+<p>When a unit is on the risky list (network, SSH, display managers, the
+firewall, time synchronization, audit, cron; see
+<a href="#security-considerations">Security considerations</a>), the card shows a
+warning (<strong><unit> can cut users or administrators off from the node</strong>) and
+the policy cannot be saved until you tick <strong>I understand; manage <unit>
+anyway</strong>. Units on the protected list are refused outright.</p>
+<p>If the chosen node reports a unit as <code>static</code> (no <code>[Install]</code> section), the
+editor reminds you that it cannot be enabled or disabled and that you
+should set an activity instead. For a service the state line also shows
+the <strong>sandboxing exposure</strong> the node computed with <code>systemd-analyze
+security</code> (<code>sandboxing exposure 9.6 UNSAFE</code>): 0 is fully sandboxed, 10 is
+unrestricted, and the predicate is one of <code>SAFE</code>, <code>OK</code>, <code>MEDIUM</code>,
+<code>EXPOSED</code> and <code>UNSAFE</code>. It is a hint for the service settings below, not
+a compliance check.</p>
+<p><strong>Overrides</strong></p>
+<p>An expandable section under each unit. For a <code>.timer</code> unit it offers the
+timer settings, for a <code>.service</code> unit the service settings, and for every
+type the raw directives described below. Each field maps to one systemd
+directive and takes the same value syntax as the unit file would.</p>
+<p>Timer settings:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Directive</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Schedule preset</strong></td>
+<td></td>
+<td>Fills <strong>OnCalendar</strong> with one of: <strong>Hourly</strong> (<code>hourly</code>), <strong>Daily at 03:00</strong> (<code>*-*-* 03:00:00</code>), <strong>Weekdays at 07:00</strong> (<code>Mon..Fri *-*-* 07:00:00</code>), <strong>Weekly, Saturday 03:00</strong> (<code>Sat *-*-* 03:00:00</code>), <strong>Monthly, first day 03:00</strong> (<code>*-*-01 03:00:00</code>) or <strong>Custom expression</strong>.</td>
+</tr>
+<tr>
+<td><strong>OnCalendar</strong></td>
+<td><code>OnCalendar=</code></td>
+<td>One or more calendar expressions (<code>systemd.time(7)</code>), at most 16. They replace the vendor schedule.</td>
+</tr>
+<tr>
+<td><strong>OnBootSec</strong></td>
+<td><code>OnBootSec=</code></td>
+<td>Time span after boot.</td>
+</tr>
+<tr>
+<td><strong>OnUnitActiveSec</strong></td>
+<td><code>OnUnitActiveSec=</code></td>
+<td>Time span after the last activation (a repeating interval).</td>
+</tr>
+<tr>
+<td><strong>RandomizedDelaySec</strong></td>
+<td><code>RandomizedDelaySec=</code></td>
+<td>Random delay added to every trigger, to spread a fleet over a window.</td>
+</tr>
+<tr>
+<td><strong>AccuracySec</strong></td>
+<td><code>AccuracySec=</code></td>
+<td>How much the trigger may be delayed to coalesce wake-ups (systemd's default is 1 minute).</td>
+</tr>
+<tr>
+<td><strong>Persistent</strong></td>
+<td><code>Persistent=</code></td>
+<td><strong>Yes</strong> catches up a run that was missed while the node was off; essential for laptops.</td>
+</tr>
+<tr>
+<td><strong>WakeSystem</strong></td>
+<td><code>WakeSystem=</code></td>
+<td><strong>Yes</strong> wakes a suspended node for the run.</td>
+</tr>
+</tbody>
+</table>
+<p>Service settings:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Directive</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Restart</strong></td>
+<td><code>Restart=</code></td>
+<td><code>no</code>, <code>on-success</code>, <code>on-failure</code>, <code>on-abnormal</code>, <code>on-abort</code>, <code>on-watchdog</code> or <code>always</code>.</td>
+</tr>
+<tr>
+<td><strong>RestartSec</strong></td>
+<td><code>RestartSec=</code></td>
+<td>Time span.</td>
+</tr>
+<tr>
+<td><strong>TimeoutStartSec</strong>, <strong>TimeoutStopSec</strong></td>
+<td><code>TimeoutStartSec=</code>, <code>TimeoutStopSec=</code></td>
+<td>Time spans.</td>
+</tr>
+<tr>
+<td><strong>Environment</strong></td>
+<td><code>Environment=</code></td>
+<td><code>KEY=value</code> entries, at most 64, added to the vendor environment. Values are stored in the policy and visible to everyone who can read it; keep secrets out.</td>
+</tr>
+<tr>
+<td><strong>MemoryMax</strong></td>
+<td><code>MemoryMax=</code></td>
+<td>A size such as <code>512M</code>, a percentage of physical memory such as <code>20%</code>, or <code>infinity</code>.</td>
+</tr>
+<tr>
+<td><strong>CPUQuota</strong></td>
+<td><code>CPUQuota=</code></td>
+<td>A percentage such as <code>50%</code> (more than <code>100%</code> uses several cores).</td>
+</tr>
+<tr>
+<td><strong>TasksMax</strong></td>
+<td><code>TasksMax=</code></td>
+<td>A number, a percentage or <code>infinity</code>.</td>
+</tr>
+<tr>
+<td><strong>Nice</strong></td>
+<td><code>Nice=</code></td>
+<td>An integer from -20 to 19.</td>
+</tr>
+<tr>
+<td><strong>NoNewPrivileges</strong></td>
+<td><code>NoNewPrivileges=</code></td>
+<td><strong>Yes</strong> or <strong>No</strong>.</td>
+</tr>
+<tr>
+<td><strong>ProtectSystem</strong></td>
+<td><code>ProtectSystem=</code></td>
+<td><code>no</code>, <code>yes</code> (read-only <code>/usr</code> and <code>/boot</code>), <code>full</code> (also <code>/etc</code>) or <code>strict</code> (whole file system).</td>
+</tr>
+<tr>
+<td><strong>ProtectHome</strong></td>
+<td><code>ProtectHome=</code></td>
+<td><code>no</code>, <code>yes</code> (inaccessible), <code>read-only</code> or <code>tmpfs</code>.</td>
+</tr>
+<tr>
+<td><strong>PrivateTmp</strong></td>
+<td><code>PrivateTmp=</code></td>
+<td><strong>Yes</strong> or <strong>No</strong>.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Keep</strong> (or an empty field) leaves the directive untouched.</p>
+<p>Time spans use systemd syntax: <code>90s</code>, <code>15min</code>, <code>1h 30min</code>, <code>1.5h</code>, a bare
+number of seconds, or <code>infinity</code>. Calendar expressions use systemd syntax:
+<code>daily</code>, <code>Sat *-*-* 03:00:00</code>, <code>Mon..Fri 07:00</code>, <code>*-*-01 00:00:00</code>. The
+server checks the syntax of both when you release (and runs
+<code>systemd-analyze calendar</code> when it runs on a systemd host); the agent runs
+<code>systemd-analyze calendar</code> on the node before it writes the drop-in. Under
+every calendar expression the editor shows the <strong>next runs</strong> as the
+server's <code>systemd-analyze</code> computes them (in the server's time zone), or
+the parser's message for an expression systemd does not accept; a server
+without <code>systemd-analyze</code> says so and leaves the check to the node.</p>
+<p>Raw directives:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Section</strong></td>
+<td><code>[Unit]</code>, <code>[Install]</code>, or the section of the unit's own type (<code>[Service]</code>, <code>[Timer]</code>, <code>[Socket]</code>, <code>[Path]</code>).</td>
+</tr>
+<tr>
+<td><strong>Directive</strong></td>
+<td>The systemd directive name in CamelCase, such as <code>IPAddressDeny</code>, <code>ReadWritePaths</code>, <code>StartLimitBurst</code> or <code>ExecStartPre</code>.</td>
+</tr>
+<tr>
+<td><strong>Values</strong></td>
+<td>One value per line, at most 16. The agent writes <code>Directive=</code> (a reset) followed by one line per value, so the values <strong>replace</strong> the vendor's rather than extending them. Leave the values empty to only reset the directive.</td>
+</tr>
+</tbody>
+</table>
+<p>Raw directives are written verbatim; the server and the agent check only
+that the section, the name and the single-line values are well formed.
+An <code>Exec*</code> directive runs a command as root and makes the policy
+command-running (see the note at the top of this page).</p>
+<p><strong>Scheduled tasks</strong></p>
+<p>One card per task. Bor deploys each task as its own units, so a task
+never competes with a vendor unit:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Name</strong></td>
+<td>1-48 lower-case letters, digits or dashes. The units are <code>bor-&lt;name&gt;.service</code> and, for a timer trigger, <code>bor-&lt;name&gt;.timer</code>; the script is <code>/etc/bor/systemd/&lt;name&gt;.sh</code>. Do not type the <code>bor-</code> prefix. With a node picked, the line under the name shows the sandboxing exposure the node computed for a deployed task's service.</td>
+</tr>
+<tr>
+<td><strong>Description</strong></td>
+<td>Becomes the units' <code>Description=</code>.</td>
+</tr>
+<tr>
+<td><strong>Scope</strong></td>
+<td><strong>System</strong>: the units go to <code>/etc/systemd/system</code> and the task runs as root (or the user set below). <strong>All users</strong>: the units go to <code>/etc/systemd/user</code>, the timer is started in the manager of every logged-in user, the task runs as that user with that user's permissions, <strong>User</strong> and <strong>Group</strong> must stay empty, and the boot trigger becomes <strong>At login</strong> (<code>default.target</code> of the user manager).</td>
+</tr>
+<tr>
+<td><strong>Trigger</strong></td>
+<td><strong>On a schedule (timer)</strong>: the schedule fields of a timer (presets, OnCalendar with the next-run preview, monotonic triggers, Persistent, RandomizedDelaySec, AccuracySec, WakeSystem). <strong>At boot</strong>: the service is wanted by <code>multi-user.target</code> and runs once per boot.</td>
+</tr>
+<tr>
+<td><strong>What runs</strong></td>
+<td><strong>A script</strong>: written verbatim to the node, must start with an interpreter line (<code>#!/bin/sh</code>, <code>#!/usr/bin/python3</code>), at most 64 KiB. <strong>A program with arguments</strong>: an absolute path plus arguments, passed literally (no shell, no variable or specifier expansion).</td>
+</tr>
+<tr>
+<td><strong>User</strong>, <strong>Group</strong></td>
+<td>The account the task runs as; root when empty.</td>
+</tr>
+<tr>
+<td><strong>Working directory</strong></td>
+<td>Absolute path; <code>/</code> when empty.</td>
+</tr>
+<tr>
+<td><strong>TimeoutStartSec</strong></td>
+<td>The run is killed after this long; <code>1h</code> when empty.</td>
+</tr>
+<tr>
+<td><strong>Environment</strong></td>
+<td><code>KEY=value</code> entries, stored in the policy and visible to everyone who can read it.</td>
+</tr>
+<tr>
+<td><strong>Sandboxed</strong></td>
+<td>On by default: <code>NoNewPrivileges=yes</code>, <code>PrivateTmp=yes</code>, <code>ProtectKernelTunables=yes</code>, <code>ProtectControlGroups=yes</code>, <code>RestrictSUIDSGID=yes</code>, <code>ProtectClock=yes</code>, <code>ProtectHostname=yes</code>. <code>ProtectSystem=</code> and <code>ProtectHome=</code> are left out because maintenance scripts commonly write under <code>/etc</code>, <code>/var</code> and <code>/home</code>. In the <strong>All users</strong> scope only <code>NoNewPrivileges=yes</code> and <code>RestrictSUIDSGID=yes</code> are set, because the namespace-based protections need privileges a user manager does not have.</td>
+</tr>
+<tr>
+<td><strong>Last run must have succeeded</strong></td>
+<td>The task is non-compliant after a run that did not end with <code>success</code>; the message carries the exit status and the last lines of the task's journal.</td>
+</tr>
+<tr>
+<td><strong>Enabled</strong></td>
+<td>On by default. Off deploys the files but leaves the timer or boot trigger disabled, for staging a task before it runs.</td>
+</tr>
+</tbody>
+</table>
+<p>Every task runs as <code>Type=oneshot</code> with <code>SyslogIdentifier=bor-task-&lt;name&gt;</code>,
+so <code>journalctl -t bor-task-&lt;name&gt;</code> on the node shows its output.</p>
+<p><strong>Preset file</strong></p>
+<p>The switch <strong>Also write a preset file</strong> makes the agent write
+<code>/etc/systemd/system-preset/10-bor.preset</code> with an <code>enable</code> line for every
+unit the policy enables and a <code>disable</code> line for every unit it disables or
+masks. Presets decide a unit's enablement when its package is installed,
+so the decision holds for software installed after the policy was bound.
+The <code>10-</code> prefix sorts before the distribution's own <code>90-</code> or
+<code>99-default.preset</code>, and the first matching line wins. The switch needs at
+least one unit with an enablement. Units scoped to <strong>All users</strong> go to a
+second file, <code>/etc/systemd/user-preset/10-bor.preset</code>, which user managers
+consult. Package scripts that call
+<code>systemctl enable</code> directly instead of <code>systemctl preset</code> bypass presets;
+that is common on Debian and Ubuntu, where <code>deb-systemd-helper</code> honours
+them but not every maintainer script goes through it.</p>
+<h2 id="setting-reference">Setting reference<a class="headerlink" href="#setting-reference" title="Permanent link">&para;</a></h2>
+<p>Policy content is stored as JSON (the <code>SystemdPolicy</code> message). Field names
+use camelCase; enumerations are stored by name.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>units</code></td>
+<td>list of unit entries</td>
+<td>At most 200. A unit name appears once per policy. A policy needs at least one unit or task.</td>
+</tr>
+<tr>
+<td><code>tasks</code></td>
+<td>list of task entries</td>
+<td>At most 50. A task name appears once per policy. Requires <code>systemd:exec</code>.</td>
+</tr>
+<tr>
+<td><code>writePresets</code></td>
+<td>boolean</td>
+<td>Write <code>10-bor.preset</code> from the enablement decisions of <code>units</code>; needs at least one unit with an enablement.</td>
+</tr>
+</tbody>
+</table>
+<p>Unit entry:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>string</td>
+<td>Full unit name with suffix.</td>
+</tr>
+<tr>
+<td><code>enablement</code></td>
+<td>string</td>
+<td><code>SYSTEMD_ENABLEMENT_ENABLED</code>, <code>SYSTEMD_ENABLEMENT_DISABLED</code> or <code>SYSTEMD_ENABLEMENT_MASKED</code>. Omitted = keep.</td>
+</tr>
+<tr>
+<td><code>activity</code></td>
+<td>string</td>
+<td><code>SYSTEMD_ACTIVITY_RUNNING</code> or <code>SYSTEMD_ACTIVITY_STOPPED</code>. Omitted = keep. Not allowed for targets; not allowed with <code>MASKED</code> and <code>RUNNING</code> together.</td>
+</tr>
+<tr>
+<td><code>restartOnChange</code></td>
+<td>boolean</td>
+<td>Services only. Restart a running service after its drop-in changed.</td>
+</tr>
+<tr>
+<td><code>requireLastRunSuccess</code></td>
+<td>boolean</td>
+<td>Timers and services only. The last run must have succeeded.</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>string</td>
+<td>Free text, at most 512 characters.</td>
+</tr>
+<tr>
+<td><code>dropIn.timer</code></td>
+<td>object</td>
+<td>Timer settings (<code>.timer</code> units only): <code>onCalendar</code> (list), <code>onBootSec</code>, <code>onStartupSec</code>, <code>onActiveSec</code>, <code>onUnitActiveSec</code>, <code>onUnitInactiveSec</code>, <code>persistent</code>, <code>randomizedDelaySec</code>, <code>accuracySec</code>, <code>wakeSystem</code>, <code>fixedRandomDelay</code>, <code>onClockChange</code>, <code>onTimezoneChange</code>.</td>
+</tr>
+<tr>
+<td><code>dropIn.service</code></td>
+<td>object</td>
+<td>Service settings (<code>.service</code> units only): <code>restart</code>, <code>restartSec</code>, <code>timeoutStartSec</code>, <code>timeoutStopSec</code>, <code>environment</code> (list), <code>memoryMax</code>, <code>cpuQuota</code>, <code>tasksMax</code>, <code>nice</code>, <code>noNewPrivileges</code>, <code>protectSystem</code>, <code>protectHome</code>, <code>privateTmp</code>.</td>
+</tr>
+<tr>
+<td><code>dropIn.raw</code></td>
+<td>list of directives</td>
+<td>At most 32 per unit. Each has <code>section</code> (<code>Unit</code>, <code>Service</code>, <code>Timer</code>, <code>Socket</code>, <code>Path</code>, <code>Install</code>; the typed sections only for the matching unit type), <code>key</code> (CamelCase) and <code>values</code> (list of single-line strings, at most 16; empty resets the directive). An <code>Exec*</code> key requires <code>systemd:exec</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Task entry:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>string</td>
+<td><code>^[a-z0-9][a-z0-9-]{0,47}$</code>, without the <code>bor-</code> prefix.</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>string</td>
+<td>At most 512 characters; one line in the unit.</td>
+</tr>
+<tr>
+<td><code>trigger</code></td>
+<td>string</td>
+<td><code>SYSTEMD_TASK_TRIGGER_TIMER</code> (needs <code>schedule</code>) or <code>SYSTEMD_TASK_TRIGGER_BOOT</code> (no <code>schedule</code>).</td>
+</tr>
+<tr>
+<td><code>schedule</code></td>
+<td>object</td>
+<td>The timer settings object (same fields as <code>dropIn.timer</code>); at least one trigger directive.</td>
+</tr>
+<tr>
+<td><code>script</code></td>
+<td>string</td>
+<td>The script, starting with <code>#!</code>, at most 64 KiB. Exactly one of <code>script</code> and <code>execStart</code>.</td>
+</tr>
+<tr>
+<td><code>execStart</code></td>
+<td>list of strings</td>
+<td>Program (absolute path) and arguments, passed literally.</td>
+</tr>
+<tr>
+<td><code>user</code>, <code>group</code></td>
+<td>string</td>
+<td><code>^[a-z_][a-z0-9_-]{0,31}$</code>.</td>
+</tr>
+<tr>
+<td><code>workingDirectory</code></td>
+<td>string</td>
+<td>Absolute path.</td>
+</tr>
+<tr>
+<td><code>environment</code></td>
+<td>list of strings</td>
+<td><code>KEY=value</code> entries, at most 64.</td>
+</tr>
+<tr>
+<td><code>timeoutStartSec</code></td>
+<td>string</td>
+<td>Time span; <code>1h</code> when omitted.</td>
+</tr>
+<tr>
+<td><code>hardened</code></td>
+<td>boolean</td>
+<td>Omitted = on.</td>
+</tr>
+<tr>
+<td><code>apparmorProfile</code></td>
+<td>string</td>
+<td><code>AppArmorProfile=</code> of the service: the profile the task runs under, by the name it is loaded with on the node (a custom profile of an <a href="../apparmor/">AppArmor</a> policy is <code>bor-&lt;name&gt;</code>). A leading <code>-</code> lets the task start when the profile is missing.</td>
+</tr>
+<tr>
+<td><code>selinuxContext</code></td>
+<td>string</td>
+<td><code>SELinuxContext=</code> of the service: the <code>user:role:type[:level]</code> the task runs as; the type can come from a custom module of an <a href="../selinux/">SELinux</a> policy. A leading <code>-</code> lets the task start when the transition fails.</td>
+</tr>
+<tr>
+<td><code>requireLastRunSuccess</code></td>
+<td>boolean</td>
+<td></td>
+</tr>
+<tr>
+<td><code>enabled</code></td>
+<td>boolean</td>
+<td>Omitted = on.</td>
+</tr>
+</tbody>
+</table>
+<p>What <strong>Running</strong> means depends on the unit:</p>
+<ul>
+<li>For a service with a long-running main process, for a timer, a socket or
+  a path: the unit is <code>active</code> (or on its way to it: <code>activating</code>,
+  <code>reloading</code>).</li>
+<li>For a <code>Type=oneshot</code> service without <code>RemainAfterExit=</code>, which is never
+  <code>active</code> after it ran: the service ran successfully since boot (its
+  result is <code>success</code> and it has a start timestamp). The agent starts it
+  when that is not the case. Prefer managing the timer that triggers such
+  a service.</li>
+</ul>
+<p><strong>Stopped</strong> means the unit is not active (<code>inactive</code>, <code>failed</code> or
+<code>deactivating</code>).</p>
+<h3 id="example-desktop-hardening-baseline">Example: desktop hardening baseline<a class="headerlink" href="#example-desktop-hardening-baseline" title="Permanent link">&para;</a></h3>
+<p>Mask the services a managed desktop does not need, disable Bluetooth, and
+make Ctrl+Alt+Del do nothing:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">"units"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"avahi-daemon.service"</span><span class="p">,</span><span class="w"> </span><span class="nt">"enablement"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SYSTEMD_ENABLEMENT_MASKED"</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"avahi-daemon.socket"</span><span class="p">,</span><span class="w"> </span><span class="nt">"enablement"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SYSTEMD_ENABLEMENT_MASKED"</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cups-browsed.service"</span><span class="p">,</span><span class="w"> </span><span class="nt">"enablement"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SYSTEMD_ENABLEMENT_MASKED"</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">      </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"bluetooth.service"</span><span class="p">,</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">      </span><span class="nt">"enablement"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SYSTEMD_ENABLEMENT_DISABLED"</span><span class="p">,</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">      </span><span class="nt">"activity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SYSTEMD_ACTIVITY_STOPPED"</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="p">},</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ctrl-alt-del.target"</span><span class="p">,</span><span class="w"> </span><span class="nt">"enablement"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SYSTEMD_ENABLEMENT_MASKED"</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">  </span><span class="p">]</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="p">}</span>
+</code></pre></div>
+<p>Masking implies stopping: a masked unit that is active is stopped before
+the mask is applied.</p>
+<h3 id="example-maintenance-window">Example: maintenance window<a class="headerlink" href="#example-maintenance-window" title="Permanent link">&para;</a></h3>
+<p>Keep the weekly TRIM job enabled and waiting, move it to Saturday 03:00 with
+up to one hour of random delay so the fleet does not run it at once, catch
+up a run missed while a laptop was off, and flag a node whose last run
+failed:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"units"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">      </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"fstrim.timer"</span><span class="p">,</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">      </span><span class="nt">"enablement"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SYSTEMD_ENABLEMENT_ENABLED"</span><span class="p">,</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">      </span><span class="nt">"activity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SYSTEMD_ACTIVITY_RUNNING"</span><span class="p">,</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">      </span><span class="nt">"requireLastRunSuccess"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">      </span><span class="nt">"dropIn"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">        </span><span class="nt">"timer"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">          </span><span class="nt">"onCalendar"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Sat *-*-* 03:00:00"</span><span class="p">],</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">          </span><span class="nt">"persistent"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">          </span><span class="nt">"randomizedDelaySec"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1h"</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">        </span><span class="p">}</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">      </span><span class="p">}</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">  </span><span class="p">]</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="p">}</span>
+</code></pre></div>
+<p>The agent writes <code>/etc/systemd/system/fstrim.timer.d/90-bor.conf</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># Managed by Bor - changes are overwritten</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="c1"># Unit: fstrim.timer</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="k">[Timer]</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="na">OnCalendar</span><span class="o">=</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="na">OnCalendar</span><span class="o">=</span><span class="s">Sat *-*-* 03:00:00</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="na">Persistent</span><span class="o">=</span><span class="s">yes</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="na">RandomizedDelaySec</span><span class="o">=</span><span class="s">1h</span>
+</code></pre></div>
+<p>The empty <code>OnCalendar=</code> line resets the vendor schedule, so the Bor schedule
+replaces it instead of adding a second trigger. The agent restarts the timer
+after the reload so the new schedule applies.</p>
+<h3 id="example-service-hardening">Example: service hardening<a class="headerlink" href="#example-service-hardening" title="Permanent link">&para;</a></h3>
+<p>Keep a monitoring agent running, restart it when it fails, cap its memory
+and sandbox it:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">"units"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">      </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"node-exporter.service"</span><span class="p">,</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">      </span><span class="nt">"enablement"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SYSTEMD_ENABLEMENT_ENABLED"</span><span class="p">,</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">      </span><span class="nt">"activity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SYSTEMD_ACTIVITY_RUNNING"</span><span class="p">,</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">      </span><span class="nt">"restartOnChange"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">      </span><span class="nt">"dropIn"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">        </span><span class="nt">"service"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">          </span><span class="nt">"restart"</span><span class="p">:</span><span class="w"> </span><span class="s2">"on-failure"</span><span class="p">,</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">          </span><span class="nt">"restartSec"</span><span class="p">:</span><span class="w"> </span><span class="s2">"5s"</span><span class="p">,</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">          </span><span class="nt">"memoryMax"</span><span class="p">:</span><span class="w"> </span><span class="s2">"256M"</span><span class="p">,</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">          </span><span class="nt">"noNewPrivileges"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">          </span><span class="nt">"protectSystem"</span><span class="p">:</span><span class="w"> </span><span class="s2">"strict"</span><span class="p">,</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">          </span><span class="nt">"protectHome"</span><span class="p">:</span><span class="w"> </span><span class="s2">"yes"</span><span class="p">,</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">          </span><span class="nt">"privateTmp"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">        </span><span class="p">}</span>
+<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="w">      </span><span class="p">}</span>
+<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="w">  </span><span class="p">]</span>
+<a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="p">}</span>
+</code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">Sandboxing can break a service</p>
+<p><code>ProtectSystem=strict</code> and <code>ProtectHome=yes</code> make most of the file
+system read-only or invisible to the service. A service that writes
+outside <code>/var</code> or <code>/run</code> fails to start under these settings. The
+agent reports such a unit as <strong>error</strong> with systemd's job result; the
+drop-in stays, so fix the policy rather than the node.</p>
+</div>
+<h3 id="example-scheduled-task">Example: scheduled task<a class="headerlink" href="#example-scheduled-task" title="Permanent link">&para;</a></h3>
+<p>A nightly cleanup on lab desktops, caught up after a night the machines
+were off, spread over half an hour, non-compliant when it fails:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p">{</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">"tasks"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">      </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"lab-cache-cleanup"</span><span class="p">,</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Clear stale browser caches on lab desktops"</span><span class="p">,</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">      </span><span class="nt">"trigger"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SYSTEMD_TASK_TRIGGER_TIMER"</span><span class="p">,</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">      </span><span class="nt">"schedule"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">        </span><span class="nt">"onCalendar"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"*-*-* 02:00:00"</span><span class="p">],</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">        </span><span class="nt">"persistent"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">        </span><span class="nt">"randomizedDelaySec"</span><span class="p">:</span><span class="w"> </span><span class="s2">"30min"</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">      </span><span class="p">},</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">      </span><span class="nt">"script"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#!/bin/sh\nset -eu\nfind /home/*/.cache/mozilla -mindepth 1 -mtime +7 -delete\n"</span><span class="p">,</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">      </span><span class="nt">"timeoutStartSec"</span><span class="p">:</span><span class="w"> </span><span class="s2">"30min"</span><span class="p">,</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">      </span><span class="nt">"requireLastRunSuccess"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">  </span><span class="p">]</span>
+<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="p">}</span>
+</code></pre></div>
+<p>Releasing it needs <code>systemd:exec</code>; the audit log then shows who released
+it and the SHA-256 of the script.</p>
+<p>Both <code>units[]</code> entries and <code>tasks[]</code> carry an optional <code>scope</code>:
+<code>SYSTEMD_SCOPE_SYSTEM</code> (the default when absent) or <code>SYSTEMD_SCOPE_GLOBAL</code>
+for the user managers. The same unit name may appear once per scope.</p>
+<h2 id="merge-behavior">Merge behavior<a class="headerlink" href="#merge-behavior" title="Permanent link">&para;</a></h2>
+<p>When several services &amp; timers policies apply to the same node, the agent
+merges them into one desired state per unit. Each part of a unit entry is
+merged on its own:</p>
+<ul>
+<li><strong>Enablement</strong> and <strong>activity</strong>: the policy with the <strong>higher</strong> binding
+  priority wins. On equal priority the more restrictive value wins:
+  masked over disabled over enabled, stopped over running. A unit that
+  ends up <strong>masked</strong> is always <strong>stopped</strong>, whatever another policy says
+  about its activity.</li>
+<li><strong>Timer settings</strong> are one block: the highest-priority policy that sets
+  any timer setting provides the whole block; other policies' timer
+  settings for that unit are ignored.</li>
+<li><strong>Service settings</strong> are merged <strong>directive by directive</strong>: for each
+  directive the highest-priority policy that sets it wins. <strong>Environment</strong>
+  entries are a union keyed by variable name, the higher priority winning
+  a duplicate.</li>
+<li><strong>Raw directives</strong> are merged <strong>per section and directive</strong>: for each
+  <code>[Section] Key</code> the highest-priority policy that sets it wins.</li>
+<li><strong>Restart after override changes</strong> and <strong>Last run must have succeeded</strong>
+  are on if any policy turns them on.</li>
+<li><strong>Tasks</strong> are merged by name: the highest-priority policy that defines
+  a task name provides the whole task; the other policies report that
+  task as overridden. Two policies defining the identical task are both
+  compliant.</li>
+<li><strong>The preset file</strong> is written when any policy asks for it, from the
+  merged enablement of every unit.</li>
+</ul>
+<p>Every policy reports its own result for every unit it lists. A policy whose
+value for a unit lost reports that unit as <strong>inapplicable</strong> with the
+message <code>overridden: enablement by &lt;policy&gt; (priority N)</code> (or <code>activity</code>,
+<code>timer settings</code>, <code>service settings &lt;directive&gt;</code>), followed by the unit's
+current state. Two policies that ask for the same value are both compliant.</p>
+<p>Units are merged per scope: <code>syncthing.service</code> of all users and
+<code>syncthing.service</code> of the system are two different units.</p>
+<h2 id="what-the-agent-changes-on-the-node">What the agent changes on the node<a class="headerlink" href="#what-the-agent-changes-on-the-node" title="Permanent link">&para;</a></h2>
+<p>Files, written atomically and recognized by their first line:</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/etc/systemd/system/&lt;unit&gt;.d/90-bor.conf</code></td>
+<td>The unit's overrides, one file per unit, only when the unit has timer or service settings or raw directives. The <code>90-</code> prefix sorts after the usual distribution drop-ins (<code>10-</code>, <code>50-</code>), so Bor's values win.</td>
+</tr>
+<tr>
+<td><code>/etc/systemd/system/bor-&lt;task&gt;.service</code>, <code>bor-&lt;task&gt;.timer</code></td>
+<td>The units of a task: a <code>Type=oneshot</code> service with the script or program as <code>ExecStart=</code>, the sandboxing directives, <code>SyslogIdentifier=bor-task-&lt;task&gt;</code>, and <code>WantedBy=multi-user.target</code> for a boot trigger; a timer with the schedule and <code>WantedBy=timers.target</code>. Verified with <code>systemd-analyze verify</code> before the reload; a file systemd rejects is removed again.</td>
+</tr>
+<tr>
+<td><code>/etc/bor/systemd/&lt;task&gt;.sh</code></td>
+<td>The task script, mode <code>0755</code>. The directory belongs to Bor; files in it that no task owns are removed.</td>
+</tr>
+<tr>
+<td><code>/etc/systemd/system-preset/10-bor.preset</code></td>
+<td><code>enable</code> and <code>disable</code> lines, only for policies with the preset switch.</td>
+</tr>
+<tr>
+<td><code>/var/lib/bor/agent/systemd-state.json</code></td>
+<td>The unit-file state and activity each managed unit had the first time Bor touched it (<code>unit_file_state</code>, <code>active</code>, <code>recorded_at</code>), used for the restore described below. Task units are not recorded: they are Bor's own. Removed when no unit is recorded.</td>
+</tr>
+</tbody>
+</table>
+<p>Through systemd (nothing else on disk is touched by Bor itself):</p>
+<ul>
+<li><code>EnableUnitFiles</code> and <code>DisableUnitFiles</code> create and remove the
+  <code>[Install]</code> symlinks under <code>/etc/systemd/system/</code>; <code>MaskUnitFiles</code> and
+  <code>UnmaskUnitFiles</code> create and remove the <code>/dev/null</code> link. The agent never
+  uses systemd's force option, so a unit whose own file lives in
+  <code>/etc/systemd/system/</code> is not replaced by a mask (see
+  <a href="#troubleshooting">Troubleshooting</a>).</li>
+<li><code>StartUnit</code>, <code>StopUnit</code> and <code>RestartUnit</code> queue a job in <code>replace</code> mode
+  and the agent waits for its completion (<code>systemd.job_timeout</code>), so a
+  failed start is reported with systemd's job result.</li>
+<li>
+<p>A daemon reload (<code>Reload</code>) after any drop-in or enablement change. After
+  the reload the agent reads every unit whose drop-in changed back; a unit
+  that systemd now reports as <code>bad-setting</code> or <code>error</code> has its drop-in
+  removed again, systemd is reloaded once more and the unit is reported
+  as <strong>error</strong> (<code>systemd rejected the drop-in (load state bad-setting); it
+  was removed</code>).</p>
+</li>
+<li>
+<p>For a task: <code>bor-&lt;task&gt;.timer</code> is enabled and started (restarted when
+  its schedule changed), or the boot-triggered service is enabled. A task
+  with <strong>Enabled</strong> off is stopped and disabled instead. A task that leaves
+  every policy has its units stopped and disabled before its files go.</p>
+</li>
+</ul>
+<p>A sync runs these steps in order: drop-ins, task files and the preset
+file, reload, restore of units that left every policy, enablement (with
+one reload), activity, tasks, state file, then one more read of every unit
+for the compliance report. Syncs run in the background, one at a time, so
+a slow stop never blocks the policy stream.</p>
+<p>With <code>systemd.allow_tasks: false</code> the agent writes nothing for tasks,
+removes task files it deployed earlier (stopping their units first) and
+reports every task as an error, while the rest of the policy applies.</p>
+<h2 id="drift-handling">Drift handling<a class="headerlink" href="#drift-handling" title="Permanent link">&para;</a></h2>
+<p>Three mechanisms keep a node in line between policy changes:</p>
+<ul>
+<li><strong>File watcher.</strong> Every <code>90-bor.conf</code> the agent wrote, the task units
+  and scripts, the preset file and the state file are watched. Editing or
+  deleting one re-runs the sync, which rewrites the file, reloads systemd
+  and records a <code>tamper_detected</code> event in the
+  <a href="../../user-guide/audit-log/">audit log</a>.</li>
+<li><strong>Signal watcher.</strong> While <code>systemd.watch_signals</code> is on (the default),
+  the agent follows systemd's D-Bus signals for the managed units and for
+  unit-file changes. A managed service stopped by hand, a timer disabled
+  by hand or a unit re-enabled by hand is reconciled about two seconds
+  later. The watcher ignores the changes the agent's own sync causes and
+  reconnects with backoff if the bus goes away; the node then relies on
+  the periodic pass.</li>
+<li><strong>Reconcile pass.</strong> Every <code>systemd.reconcile_interval</code> (default 10
+  minutes) while at least one policy applies, the agent re-reads every
+  managed unit and re-asserts its enablement and activity: a service
+  stopped by hand is started again, a unit re-enabled by hand is disabled
+  again, a task timer stopped by hand is started again, and the compliance
+  report is refreshed. The action is noted in the compliance message
+  (<code>; started</code>, <code>; disabled</code>, <code>; timer started</code>).</li>
+<li><strong>Catalogue refresh.</strong> After a sync that changed a file or a unit state,
+  the agent reports its unit inventory to the server again, so the editor's
+  <strong>Show the state on node</strong> view stays current.</li>
+</ul>
+<p>A manual change to the state of a managed system unit is reported as a
+tamper event when a pass undoes it: the reconcile pass (periodic, or
+triggered by the signal watcher) records every correction it had to make
+to a unit that was already under management (<code>bluetooth.service</code> found
+<code>active (running)</code>, stopped; <code>cups.service</code> found <code>inactive (dead)</code>,
+started; a unit found re-enabled, disabled again) and the agent reports
+each as a <code>tamper_detected</code> event on resource <code>unit:&lt;name&gt;</code> with the
+account of what was found and done. The agent then looks two minutes back
+in the journal for who did it: a <code>sudo</code> record whose command names the
+unit, or a polkit authorization for <code>org.freedesktop.systemd1.manage-units</code>
+that names it, and attaches the user and process. A root shell leaves no
+such record, so an event without an actor means "not attributable", not
+"nobody". The first application of a policy, a policy change and a unit
+newly added to a policy are not drift. Corrections to units of all users
+are not reported as events; they show in the compliance message
+(<code>started for alice</code>).</p>
+<h2 id="units-of-all-users">Units of all users<a class="headerlink" href="#units-of-all-users" title="Permanent link">&para;</a></h2>
+<p>An entry scoped to <strong>All users</strong> manages the unit in every user's
+manager, the <code>systemd --user</code> instance each login session runs. The
+agent, which runs as root, works at two levels:</p>
+<ul>
+<li><strong>Enablement</strong> is applied on the file system, exactly as <code>systemctl
+  --global</code> does: enabling creates the symlinks the unit's <code>[Install]</code>
+  section names under <code>/etc/systemd/user</code> (<code>default.target.wants/</code>,
+  <code>timers.target.wants/</code>, aliases), disabling removes them, masking links
+  <code>/etc/systemd/user/&lt;unit&gt;</code> to <code>/dev/null</code>. The unit file itself is
+  looked up in <code>/etc/systemd/user</code>, <code>/run/systemd/user</code>,
+  <code>/usr/local/lib/systemd/user</code>, <code>/usr/lib/systemd/user</code> and
+  <code>/lib/systemd/user</code>; a unit with no <code>[Install]</code> section is <code>static</code>
+  and reports an error when the entry asks to enable or disable it. The
+  decisions apply to every user, including those not logged in, at their
+  next login.</li>
+<li><strong>Activity</strong>, overrides and tasks are applied in the manager of every
+  user with a running session. A user's bus admits only that user, so the
+  agent connects through <code>systemd-stdio-bridge</code> running as that user (the
+  mechanism behind <code>systemctl --user -M user@</code>), reloads the manager after
+  it wrote a file, and starts, stops or restarts the unit there. Users
+  are discovered from <code>/run/user/&lt;uid&gt;/bus</code>; a user who logs in later
+  gets the enablement from the file system and the activity on the next
+  reconcile pass.</li>
+</ul>
+<p>Drop-ins of user units are written to
+<code>/etc/systemd/user/&lt;unit&gt;.d/90-bor.conf</code>, task units to
+<code>/etc/systemd/user/bor-&lt;name&gt;.service</code> and <code>.timer</code> (the script stays in
+<code>/etc/bor/systemd</code>, world-readable and executable), a login-triggered
+task is wanted by the user manager's <code>default.target</code>, and a task runs as
+the user with that user's permissions and environment; <strong>User</strong> and
+<strong>Group</strong> must be empty. The compliance item of a user unit is keyed
+<code>global/&lt;unit&gt;</code> and reports the global enablement plus the activity per
+user: <code>enabled for all users; active (running) for alice, bob</code>. With no
+user logged in, the activity is not checked (<code>no user session</code>). The
+signal watcher follows the system bus only; user units rely on the
+reconcile pass.</p>
+<p>The protected list of the system scope applies, plus the user session's
+own targets (<code>exit.target</code>, <code>sockets.target</code>, <code>timers.target</code>,
+<code>paths.target</code>, <code>graphical-session.target</code>,
+<code>graphical-session-pre.target</code>, <code>xdg-desktop-autostart.target</code>) and
+<code>systemd-exit.service</code>; the editor asks for a confirmation before a policy
+touches the audio stack (<code>pipewire*</code>, <code>wireplumber*</code>, <code>pulseaudio*</code>), the
+desktop portals (<code>xdg-desktop-portal*</code>), <code>plasma-*</code>, <code>gnome-session*</code>,
+<code>gnome-shell*</code> and <code>dbus-*</code> in the user scope.</p>
+<p>When a user unit leaves every policy, its enablement is restored from the
+record (unmasked, enabled or disabled as it was) and its drop-in and task
+files are removed; its activity in the sessions of logged-in users is
+left as it is.</p>
+<h2 id="on-demand-actions-from-the-node-details">On-demand actions from the node details<a class="headerlink" href="#on-demand-actions-from-the-node-details" title="Permanent link">&para;</a></h2>
+<p>The <strong>Services &amp; timers</strong> section of the <a href="../../user-guide/nodes/#node-details">node
+details</a> lists the units a node
+reported and, for holders of <code>systemd:operate</code>, offers <strong>Start</strong>, <strong>Stop</strong>
+and <strong>Restart</strong> on each service, timer, socket or path. The request goes
+to the agent over its policy stream and waits for the answer; the agent
+runs the job on the system manager, reports the job result and the unit's
+state afterwards (the row updates), and the server records a
+<code>systemd.unit_action</code> audit event with the outcome. Nothing is queued: a
+node that is not connected answers <code>agent not connected</code>, and an agent
+that does not answer within the job timeout answers <code>the agent did not
+answer</code>, in which case the action may still complete on the node and the
+unit list shows its state. Protected units and targets are refused, a
+risky unit asks for a confirmation, and a unit that a bound policy keeps
+in another state is put back by the policy's next pass; the result says
+so (<code>policy "Desktop baseline" keeps this unit stopped; the next
+reconcile pass stops it again</code>). Each node can refuse actions with
+<code>systemd.allow_actions: false</code>.</p>
+<p>Nodes report their unit inventory when the agent connects, after every
+sync that changed a unit, after an action, and on <strong>Update metadata</strong>.
+The inventory includes, for every loaded service, the <strong>sandboxing
+exposure</strong> <code>systemd-analyze security</code> computes on the node, shown in the
+node details and in the editor's state line.</p>
+<h2 id="removal-and-restore">Removal and restore<a class="headerlink" href="#removal-and-restore" title="Permanent link">&para;</a></h2>
+<p>The first time a sync touches a unit, the agent records the unit's
+unit-file state and whether it was active in the state file. When the unit
+leaves every policy (the policy was unbound, deleted, unpublished, or the
+unit was removed from it), the next sync:</p>
+<ol>
+<li>removes the unit's <code>90-bor.conf</code> and reloads systemd;</li>
+<li>restores the recorded enablement: unmasks a unit Bor masked (and
+   recreates the symlink in <code>/etc/systemd/system</code> that the mask replaced,
+   when there was one), masks a unit that was masked before, enables or
+   disables it as it was;</li>
+<li>restores the recorded activity: starts a service Bor stopped if it was
+   running before, stops one Bor started if it was not;</li>
+<li>drops the record. The state file is deleted when it is empty.</li>
+</ol>
+<div class="admonition warning">
+<p class="admonition-title">Restore brings services back</p>
+<p>Restore is deliberate: a unit returns to what it was before Bor touched
+it. If Bluetooth was enabled and running on a node when the baseline
+arrived, unbinding the baseline enables and starts it again. To keep a
+hardening decision after a policy is retired, replace the policy
+rather than unbinding it.</p>
+</div>
+<p>A task that leaves every policy is retired the same way: its timer and
+service are stopped and disabled, then its unit files and script are
+removed and systemd reloaded. The preset file is removed when no policy
+asks for it any more.</p>
+<p>When no services &amp; timers policy applies to the node any more, every
+drop-in, task file and the preset file are removed and every recorded
+unit is restored this way.</p>
+<h2 id="compliance">Compliance<a class="headerlink" href="#compliance" title="Permanent link">&para;</a></h2>
+<p>The agent reports one item per unit, under the policy, on the
+<a href="../../user-guide/compliance/">compliance page</a>. The item's message always
+ends with the unit's current state in the form
+<code>enabled, active (running)</code>; for timers it adds the next and last run,
+<code>next Sat 2026-10-24 03:00, last Sat 2026-10-17 03:12 (success)</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Item state</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compliant</td>
+<td>The parts of the entry that won the merge match the live state and the drop-in on disk matches the policy. The message may add what the sync did (<code>; stopped</code>, <code>; masked</code>, <code>; unmasked</code>, <code>; enabled</code>, <code>; restarted</code>).</td>
+</tr>
+<tr>
+<td>Non-compliant</td>
+<td>A state differs (<code>expected masked, unit file is enabled</code>, <code>expected running, unit is inactive (dead)</code>), the drop-in is missing or differs from the policy, systemd has not reloaded it yet, or the last run failed (<code>last run of fstrim.service failed (exit-code, exit status 1)</code>).</td>
+</tr>
+<tr>
+<td>Inapplicable</td>
+<td>The unit is not installed on the node (<code>unit is not installed on this node</code>), every part of the entry was overridden by a higher-priority policy, or a start was skipped because a condition of the unit is not met.</td>
+</tr>
+<tr>
+<td>Error</td>
+<td>The unit is protected, its name is invalid, systemd could not be queried, a job failed (<code>start failed (job result failed)</code>), the unit is <code>static</code>, <code>generated</code> or <code>transient</code> and the entry asks to enable or disable it, a mask was refused, or the drop-in was rejected.</td>
+</tr>
+</tbody>
+</table>
+<p>A unit of all users is keyed <code>global/&lt;unit&gt;</code>; its message gives the
+global enablement and the activity per logged-in user (<code>enabled for all
+users; active (running) for alice, bob; started for bob</code>) and is
+<strong>non-compliant</strong> when any user's manager has the unit in another state
+(<code>bob: expected running, unit is inactive (dead)</code>). A user whose manager
+cannot be reached makes the item an <strong>error</strong> naming the user.</p>
+<p>Tasks are reported as <strong>Scheduled task</strong> items, keyed by the task name;
+the message starts with the state of the trigger unit (<code>timer enabled,
+active (waiting), next Sun 2026-10-19 02:17, last Sat 2026-10-18 02:09
+(success)</code>) followed by the last result of the service (<code>last result
+success</code>). A task is <strong>non-compliant</strong> when a unit file or the script
+differs from the policy, when the timer is not enabled and active (or,
+for a boot trigger, the service is not enabled), or when <strong>Last run must
+have succeeded</strong> is on and the last run failed: <code>last run failed
+(exit-code, exit status 1); journal: ...</code> with the last lines the task
+logged (at most 2 KiB). It is <strong>error</strong> when the node does not allow
+tasks, when <code>systemd-analyze</code> or systemd rejected a unit file (<code>the task
+files were removed</code>), or when a job failed; <strong>inapplicable</strong> when a
+higher-priority policy defines the same task name.</p>
+<p>A task of all users reports its trigger's global enablement and, per
+logged-in user, the timer's activity and the service's last result
+(<code>bor-cache-clean.timer enabled for all users; alice: timer active
+(waiting), next ..., last result success</code>).</p>
+<p>The preset file is one <strong>Preset file</strong> item (<code>10-bor.preset</code>; a second
+item <code>user/10-bor.preset</code> covers the user managers' file when the policy
+has user units with an enablement):
+<strong>compliant</strong> when the file matches (<code>3 preset lines in
+/etc/systemd/system-preset/10-bor.preset</code>), <strong>non-compliant</strong> when it is
+missing or differs, <strong>inapplicable</strong> when no unit carries an enablement.</p>
+<p>The policy's status is the roll-up of its items: any error gives
+<strong>Error</strong>, otherwise any non-compliant item gives <strong>Non-compliant</strong>,
+otherwise <strong>Inapplicable</strong> when no unit applies, otherwise <strong>Compliant</strong>
+with the message <code>Deployed</code>.</p>
+<h2 id="verify-on-the-endpoint">Verify on the endpoint<a class="headerlink" href="#verify-on-the-endpoint" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># Unit-file state and activity as systemd sees them</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>systemctl<span class="w"> </span>is-enabled<span class="w"> </span>bluetooth.service
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>systemctl<span class="w"> </span>is-active<span class="w"> </span>bluetooth.service
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>systemctl<span class="w"> </span>status<span class="w"> </span>fstrim.timer
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="c1"># The vendor unit with Bor's drop-in appended</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>systemctl<span class="w"> </span>cat<span class="w"> </span>fstrim.timer
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="c1"># Next and last run of every timer</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>systemctl<span class="w"> </span>list-timers<span class="w"> </span>--all
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="c1"># What a timer's service did on its last run</span>
+<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a>journalctl<span class="w"> </span>-u<span class="w"> </span>fstrim.service<span class="w"> </span>-n<span class="w"> </span><span class="m">20</span>
+<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a>
+<a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="c1"># Drop-ins Bor manages and the recorded original states</span>
+<a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a>ls<span class="w"> </span>-l<span class="w"> </span>/etc/systemd/system/*.d/90-bor.conf
+<a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a>sudo<span class="w"> </span>cat<span class="w"> </span>/var/lib/bor/agent/systemd-state.json
+<a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a>
+<a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="c1"># A Bor task: its units, its script, its last runs</span>
+<a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a>systemctl<span class="w"> </span>cat<span class="w"> </span>bor-lab-cache-cleanup.timer<span class="w"> </span>bor-lab-cache-cleanup.service
+<a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a>cat<span class="w"> </span>/etc/bor/systemd/lab-cache-cleanup.sh
+<a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a>systemctl<span class="w"> </span>status<span class="w"> </span>bor-lab-cache-cleanup.service
+<a id="__codelineno-6-23" name="__codelineno-6-23" href="#__codelineno-6-23"></a>journalctl<span class="w"> </span>-t<span class="w"> </span>bor-task-lab-cache-cleanup<span class="w"> </span>-n<span class="w"> </span><span class="m">20</span>
+<a id="__codelineno-6-24" name="__codelineno-6-24" href="#__codelineno-6-24"></a>
+<a id="__codelineno-6-25" name="__codelineno-6-25" href="#__codelineno-6-25"></a><span class="c1"># The preset file</span>
+<a id="__codelineno-6-26" name="__codelineno-6-26" href="#__codelineno-6-26"></a>cat<span class="w"> </span>/etc/systemd/system-preset/10-bor.preset
+<a id="__codelineno-6-27" name="__codelineno-6-27" href="#__codelineno-6-27"></a>
+<a id="__codelineno-6-28" name="__codelineno-6-28" href="#__codelineno-6-28"></a><span class="c1"># Units of all users: the global enablement, and the state in one user's manager</span>
+<a id="__codelineno-6-29" name="__codelineno-6-29" href="#__codelineno-6-29"></a>systemctl<span class="w"> </span>--global<span class="w"> </span>is-enabled<span class="w"> </span>syncthing.service
+<a id="__codelineno-6-30" name="__codelineno-6-30" href="#__codelineno-6-30"></a>ls<span class="w"> </span>-l<span class="w"> </span>/etc/systemd/user/default.target.wants/
+<a id="__codelineno-6-31" name="__codelineno-6-31" href="#__codelineno-6-31"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span>--user<span class="w"> </span>-M<span class="w"> </span>alice@<span class="w"> </span>status<span class="w"> </span>syncthing.service
+<a id="__codelineno-6-32" name="__codelineno-6-32" href="#__codelineno-6-32"></a>
+<a id="__codelineno-6-33" name="__codelineno-6-33" href="#__codelineno-6-33"></a><span class="c1"># Who touched a managed unit (what the agent attaches to a drift event)</span>
+<a id="__codelineno-6-34" name="__codelineno-6-34" href="#__codelineno-6-34"></a>journalctl<span class="w"> </span>--since<span class="o">=</span>-10min<span class="w"> </span><span class="nv">_COMM</span><span class="o">=</span>sudo<span class="w"> </span>+<span class="w"> </span><span class="nv">_COMM</span><span class="o">=</span>polkitd<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>bluetooth.service
+<a id="__codelineno-6-35" name="__codelineno-6-35" href="#__codelineno-6-35"></a>
+<a id="__codelineno-6-36" name="__codelineno-6-36" href="#__codelineno-6-36"></a><span class="c1"># Sandboxing exposure of every loaded service</span>
+<a id="__codelineno-6-37" name="__codelineno-6-37" href="#__codelineno-6-37"></a>systemd-analyze<span class="w"> </span>security<span class="w"> </span>--no-pager
+<a id="__codelineno-6-38" name="__codelineno-6-38" href="#__codelineno-6-38"></a>
+<a id="__codelineno-6-39" name="__codelineno-6-39" href="#__codelineno-6-39"></a><span class="c1"># The agent's log</span>
+<a id="__codelineno-6-40" name="__codelineno-6-40" href="#__codelineno-6-40"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-agent<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span>systemd
+</code></pre></div>
+<p>The agent logs every start, stop, restart and restore it performs with the
+job result (<code>systemd: stop bluetooth.service: done</code>,
+<code>systemd: restored bluetooth.service to its original state (enabled,
+active=true)</code>), and each sync's resulting compliance status.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause and fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Inapplicable: <code>systemd is not the init system on this node</code></td>
+<td>The node does not run systemd as PID 1 (a container, or another init). The policy type cannot apply there.</td>
+</tr>
+<tr>
+<td>Error: <code>cannot reach systemd on the system bus</code></td>
+<td>The D-Bus system bus is down or the agent cannot connect to it. Check <code>systemctl status dbus</code> on the node and restart the agent.</td>
+</tr>
+<tr>
+<td>Inapplicable: <code>unit is not installed on this node</code></td>
+<td>No unit file of that name exists on the node. Install the package, or remove the unit from the policy. Compare with the state another node reports in the editor.</td>
+</tr>
+<tr>
+<td>Error: <code>unit is static and has no [Install] section; manage its activity instead</code></td>
+<td>Static units (and <code>generated</code> or <code>transient</code> ones) cannot be enabled or disabled. Set <strong>Enablement</strong> to <strong>Keep</strong> and use <strong>Activity</strong>.</td>
+</tr>
+<tr>
+<td>Error: <code>mask: ... File /etc/systemd/system/&lt;unit&gt; already exists</code></td>
+<td>The unit's own file lives in <code>/etc/systemd/system/</code> as a regular file (an administrator-written unit). Masking would replace that file, which systemd refuses. Move the unit file elsewhere or manage it differently. A symlink of that name (a distribution's redirect, such as Fedora's <code>ctrl-alt-del.target</code> pointing at <code>reboot.target</code>) is replaced by the mask and put back when the unit leaves every policy.</td>
+</tr>
+<tr>
+<td>Error: <code>systemd rejected the drop-in (load state bad-setting); it was removed</code></td>
+<td>systemd could not load the unit with the override, usually because a directive does not apply to the unit's type on this systemd version. The agent removed the drop-in and reloaded; fix the override.</td>
+</tr>
+<tr>
+<td>Error: <code>start failed (job result failed)</code> or <code>(job result dependency)</code></td>
+<td>The unit could not start. Run <code>systemctl status &lt;unit&gt;</code> and <code>journalctl -u &lt;unit&gt;</code> on the node; a sandboxing override is a common cause. <code>dependency</code> means a unit it requires failed.</td>
+</tr>
+<tr>
+<td>Error: <code>start failed (job result timeout)</code></td>
+<td>The job did not finish within <code>systemd.job_timeout</code>. Raise it for services with long start-up, or fix the service.</td>
+</tr>
+<tr>
+<td>Inapplicable: <code>start skipped: a condition of the unit is not met</code></td>
+<td>The unit has a <code>Condition*=</code> or <code>Assert*=</code> that is false on this node, so systemd skipped it. Nothing to fix unless the condition is wrong.</td>
+</tr>
+<tr>
+<td>Non-compliant: <code>systemd has not reloaded the drop-in yet</code></td>
+<td>Another process changed unit files without a daemon reload. The next sync or reconcile pass reloads; or run <code>sudo systemctl daemon-reload</code>.</td>
+</tr>
+<tr>
+<td>Non-compliant: <code>last run of &lt;service&gt; failed (...)</code></td>
+<td>The timer's service failed on its last run. Read <code>journalctl -u &lt;service&gt;</code> on the node.</td>
+</tr>
+<tr>
+<td>Saving fails with <code>invalid time span</code> or <code>invalid calendar expression</code></td>
+<td>Use systemd syntax (<code>15min</code>, <code>1h 30min</code>, <code>Sat *-*-* 03:00:00</code>). The message names the field.</td>
+</tr>
+<tr>
+<td>Saving fails with <code>this unit is protected</code></td>
+<td>The unit is on the protected list below and cannot be managed by a policy.</td>
+</tr>
+<tr>
+<td>Saving or releasing answers <code>this policy runs commands on nodes; the systemd:exec permission is required</code></td>
+<td>The policy has tasks or raw <code>Exec*</code> directives. Ask for the <code>systemd:exec</code> permission (Super Admin holds it by default) or remove the command-running parts. The refusal is recorded as an <code>access_denied</code> audit event.</td>
+</tr>
+<tr>
+<td>Error: <code>Bor tasks are disabled on this node (systemd.allow_tasks is off)</code></td>
+<td>The node's agent configuration refuses tasks. Enable <code>systemd.allow_tasks</code> on the node or keep tasks out of the policies bound to it.</td>
+</tr>
+<tr>
+<td>Error: <code>systemd-analyze rejected bor-&lt;task&gt;.timer: ...</code> or <code>systemd rejected bor-&lt;task&gt;.service (load state bad-setting)</code></td>
+<td>A unit file Bor rendered is not accepted by this systemd version, usually a directive from the raw or sandboxing set. The agent removed the task's files; fix the task.</td>
+</tr>
+<tr>
+<td>Non-compliant: <code>last run failed (exit-code, exit status N); journal: ...</code></td>
+<td>The task's script or program failed. The excerpt is the tail of its journal; run <code>journalctl -t bor-task-&lt;task&gt;</code> on the node for the whole run.</td>
+</tr>
+<tr>
+<td>The editor shows <code>Preview unavailable on this server</code> under a calendar expression</td>
+<td>The server host has no <code>systemd-analyze</code> (for example the container image). The expression is still validated on the node before it is used.</td>
+</tr>
+<tr>
+<td>Error: <code>user manager of alice: ... systemd-stdio-bridge: executable file not found</code></td>
+<td>The node lacks <code>systemd-stdio-bridge</code>, which the agent needs to reach a user's manager. Install the systemd package that ships it (on every supported distribution it is part of <code>systemd</code>).</td>
+</tr>
+<tr>
+<td>Inapplicable: <code>no user unit of that name is installed on this node</code></td>
+<td>No unit file of that name exists in the user unit directories. Check <code>systemctl --global list-unit-files</code> on the node; a user unit of a Flatpak or a package is often named differently from the system one.</td>
+</tr>
+<tr>
+<td>A unit of all users reports <code>no user session</code></td>
+<td>Nobody is logged in, so there is no user manager to check. The enablement is applied on the file system and takes effect at the next login.</td>
+</tr>
+<tr>
+<td>The node details show no units, or stale states</td>
+<td>The node has not reported since it connected, or the agent predates the inventory. Select <strong>Update metadata</strong> on an online node; the agent reports its inventory again.</td>
+</tr>
+<tr>
+<td>An action answers <code>agent not connected</code></td>
+<td>The node's policy stream is down. Actions are never queued; retry when the node is online.</td>
+</tr>
+<tr>
+<td>An action answers <code>the agent did not answer within ...</code></td>
+<td>The job ran longer than the request waits for (the agent's <code>systemd.job_timeout</code> plus slack), or the agent lost the stream mid-way. The action may still complete on the node; reload the unit list.</td>
+</tr>
+<tr>
+<td>An action answers <code>on-demand unit actions are disabled on this node</code></td>
+<td>The node's agent configuration sets <code>systemd.allow_actions: false</code>.</td>
+</tr>
+<tr>
+<td>A drift event in the audit log names no actor</td>
+<td>The change was made from a root shell or by a process that is not <code>sudo</code> or polkit-authenticated; the journal has nothing to attribute it to.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="security-considerations">Security considerations<a class="headerlink" href="#security-considerations" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Lockouts.</strong> A policy that stops <code>gdm.service</code> or masks
+  <code>NetworkManager.service</code> applies to every node of the group within
+  seconds of its release. The editor asks for a confirmation for these
+  <strong>risky</strong> units: <code>NetworkManager.service</code>, <code>systemd-networkd*</code>,
+  <code>systemd-resolved.service</code>, <code>sshd.service</code> and <code>ssh.service</code> (and their
+  sockets), <code>gdm.service</code>, <code>sddm.service</code>, <code>lightdm.service</code>,
+  <code>display-manager.service</code>, <code>firewalld.service</code>, <code>chronyd.service</code>,
+  <code>chrony.service</code>, <code>systemd-timesyncd.service</code>, <code>auditd.service</code>,
+  <code>cron.service</code>, <code>crond.service</code>, <code>cronie.service</code>,
+  <code>wpa_supplicant.service</code> and <code>iwd.service</code>. Use a pilot group.</li>
+<li><strong>Protected units</strong> are refused by the server and ignored by the agent:
+  <code>bor-agent.service</code>, D-Bus (<code>dbus.service</code>, <code>dbus.socket</code>,
+  <code>dbus-broker.service</code>), <code>systemd-journald*</code>, <code>systemd-logind.service</code>,
+  <code>systemd-udevd*</code>, <code>polkit.service</code>, <code>user@*.service</code>,
+  <code>user-runtime-dir@*.service</code>, <code>systemd-user-sessions.service</code>,
+  <code>init.scope</code>, <code>-.slice</code>, <code>-.mount</code> and the boot targets (<code>basic</code>,
+  <code>sysinit</code>, <code>multi-user</code>, <code>graphical</code>, <code>default</code>, <code>getty</code>, <code>rescue</code>,
+  <code>emergency</code>, <code>shutdown</code>, <code>final</code>, <code>umount</code>, <code>reboot</code>, <code>poweroff</code>,
+  <code>halt</code>, <code>kexec</code>). <code>ctrl-alt-del.target</code> is allowed on purpose.</li>
+<li><strong>On-demand actions are gated and audited.</strong> Starting, stopping or
+  restarting a unit from the node details needs <code>systemd:operate</code>, which
+  can be delegated per node group and is separate from <code>systemd:exec</code>, so
+  an operator can restart services without being able to deploy scripts.
+  The action applies to one node, the unit name is validated on the
+  server and again on the agent, protected units and targets are refused,
+  and every request is recorded as a <code>systemd.unit_action</code> audit event
+  with the outcome the agent reported. A node can refuse actions with
+  <code>systemd.allow_actions: false</code>.</li>
+<li><strong>Drift is evidence.</strong> A managed system unit found changed by hand is
+  put back and reported as a <code>tamper_detected</code> event on
+  <code>unit:&lt;name&gt;</code>, with the <code>sudo</code> or polkit record naming the unit when
+  the journal has one.</li>
+<li><strong>User managers are reached as the user.</strong> The agent never joins
+  another user's bus with root's identity; it runs
+  <code>systemd-stdio-bridge</code> as that user with a constant argument list,
+  the mechanism <code>systemctl --user -M user@</code> relies on. A task of all
+  users runs with the user's own permissions, so it cannot do more than
+  the user could.</li>
+<li><strong>Code execution is explicit and gated.</strong> Tasks and raw <code>Exec*</code>
+  directives run commands as root on every node of the bound groups. The
+  server lets only holders of <code>systemd:exec</code> create, save, import or
+  release such a policy (the check is in the policy handler, because a
+  route-level gate cannot see the content, and covers a draft released by
+  someone other than its author), and writes a <code>policy.systemd_exec</code>
+  audit event with the task names and a SHA-256 of every script. A
+  refusal is an <code>access_denied</code> audit event. Each node can additionally
+  refuse tasks with <code>systemd.allow_tasks: false</code>.</li>
+<li><strong>No shell.</strong> A script runs through its own interpreter line; a program
+  runs as an argument vector with every argument taken literally (systemd
+  specifiers and variables are escaped). Unit, task and directive names
+  are validated on the server and again on the agent before they become a
+  path component, a unit-file line or a D-Bus argument; the agent's only
+  external commands are <code>systemd-analyze</code>, <code>journalctl</code> and
+  <code>systemd-stdio-bridge</code> with constant argument lists.</li>
+<li><strong>Namespaced units.</strong> A task's units always start with <code>bor-</code>, so a
+  policy cannot replace <code>sshd.service</code> or any other vendor unit by writing
+  a file of the same name.</li>
+<li><strong>Sandboxed by default.</strong> A task runs with <code>NoNewPrivileges=</code>,
+  <code>PrivateTmp=</code>, <code>ProtectKernelTunables=</code>, <code>ProtectControlGroups=</code>,
+  <code>RestrictSUIDSGID=</code>, <code>ProtectClock=</code> and <code>ProtectHostname=</code> unless the
+  policy turns the switch off; set a user to run it unprivileged.</li>
+<li><strong>Environment values</strong> set through a service override are stored in the
+  policy and visible to everyone who can read policies. Keep credentials
+  out of them; point the service at a file provisioned another way
+  instead.</li>
+<li><strong>Validation before activation.</strong> Calendar expressions are checked with
+  <code>systemd-analyze</code> before a drop-in is written, task unit files are
+  verified with <code>systemd-analyze verify</code> before the reload, and a drop-in
+  or task unit systemd cannot load is removed again after the reload, so
+  a bad override does not leave a unit unloadable.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../firewalld/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Firewalld">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Firewalld
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../selinux/" class="md-footer__link md-footer__link--next" aria-label="Next: SELinux">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                SELinux
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Vute Tech LTD and Bor contributors - AGPL-3.0-only
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
