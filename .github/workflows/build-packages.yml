@@ -200,7 +200,8 @@ jobs:
       - name: Frontend vulnerabilities (npm audit)
         run: make security-frontend
 
-      # The whole history, all branches the checkout fetched. Findings
+      # The whole history, all branches the checkout fetched except the
+      # built documentation on gh-pages. Findings
       # that were checked and are not secrets are listed in .gitleaksignore.
       - name: Leaked secrets (gitleaks)
         run: make security-secrets

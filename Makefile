@@ -223,9 +223,14 @@ security-frontend:
 	@echo "Checking shipped npm dependencies for known vulnerabilities..."
 	cd server/web/frontend && npm audit --omit=dev --audit-level=high
 
+# Every branch and tag plus the checked-out commit, without gh-pages: that
+# branch holds only the built documentation, whose sources are scanned on
+# the branches they come from.
+GITLEAKS_LOG_OPTS ?= --full-history HEAD --tags --exclude=gh-pages --branches --exclude=*/gh-pages --remotes
+
 security-secrets:
 	@echo "Checking the git history for secrets..."
-	gitleaks git --redact --no-banner .
+	gitleaks git --redact --no-banner --log-opts="$(GITLEAKS_LOG_OPTS)" .
 
 install-security-tools:
 	go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
