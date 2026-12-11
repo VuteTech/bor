@@ -1,9 +1,14 @@
 {% extends "base.html" %}
 
-{#- Banner on every version except the default ("latest"), including the
-    unreleased "dev" docs built from master. -#}
+{#- Banner on every version except the default ("latest"). The publishing
+    workflow sets extra.docs_version_kind: "dev" for the documentation
+    built from master, "release" for a release. -#}
 {% block outdated %}
-  This is not the documentation of the latest release.
+  {% if config.extra.docs_version_kind == "dev" %}
+    This describes the development version of Bor, which is not released yet.
+  {% else %}
+    This is the documentation of an older release.
+  {% endif %}
   <a href="{{ '../' ~ base_url }}">
     <strong>Go to the latest release.</strong>
   </a>
