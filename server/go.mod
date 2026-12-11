@@ -5,7 +5,7 @@ go 1.27.0
 toolchain go1.27.5
 
 require (
-	github.com/boombuler/barcode v1.1.0
+	github.com/boombuler/barcode v1.1.1
 	github.com/coder/websocket v1.8.16
 	github.com/eclipse-keypont/crypto11 v1.6.8
 	github.com/go-ldap/ldap/v3 v3.4.15
