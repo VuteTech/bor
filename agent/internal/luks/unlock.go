@@ -8,7 +8,9 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -45,6 +47,7 @@ type journalEntry struct {
 	Cmdline    journalText `json:"_CMDLINE"`
 	Unit       string      `json:"UNIT"`
 	JobType    string      `json:"JOB_TYPE"`
+	JobResult  string      `json:"JOB_RESULT"`
 }
 
 // journalText is a journal field that journalctl prints as a string, or as
@@ -64,9 +67,15 @@ func (t *journalText) UnmarshalJSON(b []byte) error {
 // journal runs (initramfs-tools) every volume stays unspecified.
 //
 // systemd-cryptsetup logs its "Set cipher" line only after the LUKS2 token
-// plugins failed to open the volume, and then asks for a passphrase. The
-// prompt is answered by Clevis, which logs the unlock, or by a person
+// plugins failed to open the volume. It then tries the TPM2 named in
+// crypttab (tpm2-device=) and, when that fails too, asks for a passphrase.
+// The prompt is answered by Clevis, which logs the unlock, or by a person
 // through a password agent.
+//
+// A TPM2 unlock, through a token plugin or through crypttab, logs nothing
+// of its own. It is recognised by what is missing: the journal holds the
+// whole start of the volume's systemd-cryptsetup unit, and no password
+// agent was started in the boot, so nobody was asked for anything.
 func DetectUnlocks(ctx context.Context, volumes []*Volume) *Unlocks {
 	// The boot journal of a volume does not change once it is unlocked, and
 	// the inventory is built several times per sync: read it once per set
@@ -104,7 +113,7 @@ func detectUnlocks(ctx context.Context, volumes []*Volume) *Unlocks {
 		return u
 	}
 
-	fields := "--output-fields=MESSAGE,SYSLOG_IDENTIFIER,_CMDLINE,UNIT,JOB_TYPE"
+	fields := "--output-fields=MESSAGE,SYSLOG_IDENTIFIER,_CMDLINE,UNIT,JOB_TYPE,JOB_RESULT"
 	crypt, err := runCommand(ctx, &runRequest{
 		Name:    "journalctl",
 		Args:    []string{"-b", "-o", "json", "--no-pager", fields, "-t", "systemd-cryptsetup", "-t", "clevis-luks-askpass"},
@@ -113,22 +122,42 @@ func detectUnlocks(ctx context.Context, volumes []*Volume) *Unlocks {
 	if err != nil {
 		return u
 	}
-	agentArgs := []string{"-b", "-o", "json", "--no-pager", fields}
-	for i, unit := range passwordAgentUnits {
-		if i > 0 {
-			agentArgs = append(agentArgs, "+")
+	// What the service manager logged about the password agents and about
+	// the unit of every volume.
+	units := append([]string{}, passwordAgentUnits...)
+	for _, v := range volumes {
+		if v.LuksUUID != "" && v.MappingName != "" {
+			units = append(units, cryptsetupUnit(v.MappingName))
 		}
-		agentArgs = append(agentArgs, "_PID=1", "UNIT="+unit)
 	}
-	agents, err := runCommand(ctx, &runRequest{Name: "journalctl", Args: agentArgs, Timeout: 30 * time.Second})
+	unitArgs := []string{"-b", "-o", "json", "--no-pager", fields}
+	for i, unit := range units {
+		if i > 0 {
+			unitArgs = append(unitArgs, "+")
+		}
+		unitArgs = append(unitArgs, "_PID=1", "UNIT="+unit)
+	}
+	jobs, err := runCommand(ctx, &runRequest{Name: "journalctl", Args: unitArgs, Timeout: 30 * time.Second})
 	if err != nil {
 		return u
 	}
 
 	prompted := false
-	for _, e := range parseJournal(agents.Stdout) {
-		if e.JobType == "start" {
+	// The start of a unit is logged twice: when the job begins (no result
+	// yet) and when it ends. Both have to be there: the journal drops its
+	// oldest entries first, so everything in between is there as well.
+	began, done := map[string]bool{}, map[string]bool{}
+	for _, e := range parseJournal(jobs.Stdout) {
+		if e.JobType != "start" {
+			continue
+		}
+		switch {
+		case slices.Contains(passwordAgentUnits, e.Unit):
 			prompted = true
+		case e.JobResult == "":
+			began[e.Unit] = true
+		case e.JobResult == "done":
+			done[e.Unit] = true
 		}
 	}
 	entries := parseJournal(crypt.Stdout)
@@ -151,14 +180,38 @@ func detectUnlocks(ctx context.Context, volumes []*Volume) *Unlocks {
 				}
 			}
 		}
+		unit := cryptsetupUnit(v.MappingName)
+		startRecorded := v.MappingName != "" && began[unit] && done[unit]
 		switch {
 		case clevis:
 			u.Methods[uuid] = pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_AUTOMATIC
 		case fellBack && prompted:
 			u.Methods[uuid] = pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_MANUAL
+		case startRecorded && !prompted:
+			// Opened by the TPM2 (or a key file): nobody was asked.
+			u.Methods[uuid] = pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_AUTOMATIC
 		}
 	}
 	return u
+}
+
+// cryptsetupUnit returns the unit that unlocks a mapping at boot,
+// systemd-cryptsetup@NAME.service with the name escaped the way systemd
+// does it.
+func cryptsetupUnit(mapping string) string {
+	var b strings.Builder
+	for i := 0; i < len(mapping); i++ {
+		c := mapping[i]
+		switch {
+		case c == '/':
+			b.WriteByte('-')
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == ':', c == '_', c == '.' && i > 0:
+			b.WriteByte(c)
+		default:
+			fmt.Fprintf(&b, `\x%02x`, c)
+		}
+	}
+	return "systemd-cryptsetup@" + b.String() + ".service"
 }
 
 // cmdlineNamesVolume reports whether a systemd-cryptsetup command line

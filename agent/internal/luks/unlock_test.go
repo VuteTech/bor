@@ -23,6 +23,11 @@ func TestDetectUnlocks(t *testing.T) {
 	clevisOK := `{"SYSLOG_IDENTIFIER":"clevis-luks-askpass","MESSAGE":"Unlocked /dev/disk/by-uuid/` + uuid + ` (UUID=` + uuid + `) successfully","_CMDLINE":[47,117]}`
 	agentStarted := `{"MESSAGE":"Started systemd-ask-password-plymouth.service - Forward Password Requests to Plymouth.","JOB_TYPE":"start","UNIT":"systemd-ask-password-plymouth.service"}`
 
+	unit := `"UNIT":"systemd-cryptsetup@luks\\x2d` + strings.ReplaceAll(uuid, "-", `\\x2d`) + `.service"`
+	unitBegan := `{"MESSAGE":"Starting Cryptography Setup for luks-` + uuid + `...","JOB_TYPE":"start",` + unit + `}`
+	unitDone := `{"MESSAGE":"Finished Cryptography Setup for luks-` + uuid + `.","JOB_TYPE":"start","JOB_RESULT":"done",` + unit + `}`
+	unitFailed := `{"MESSAGE":"Failed to start Cryptography Setup for luks-` + uuid + `.","JOB_TYPE":"start","JOB_RESULT":"failed",` + unit + `}`
+
 	tests := []struct {
 		name   string
 		crypt  []string
@@ -31,10 +36,22 @@ func TestDetectUnlocks(t *testing.T) {
 	}{
 		{"typed at the prompt", []string{setCipher, tangError, tangError}, []string{agentStarted},
 			pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_MANUAL},
+		{"typed at the prompt, unit recorded", []string{setCipher}, []string{unitBegan, agentStarted, unitDone},
+			pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_MANUAL},
+		{"TPM2 named in crypttab, nobody asked", []string{setCipher}, []string{unitBegan, unitDone},
+			pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_AUTOMATIC},
+		{"token plugin, nobody asked", nil, []string{unitBegan, unitDone},
+			pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_AUTOMATIC},
+		{"token plugin, but somebody was asked in this boot", nil, []string{unitBegan, agentStarted, unitDone},
+			pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_UNSPECIFIED},
+		{"beginning of the unit start no longer in the journal", []string{setCipher}, []string{unitDone},
+			pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_UNSPECIFIED},
+		{"unit failed", []string{setCipher}, []string{unitBegan, unitFailed},
+			pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_UNSPECIFIED},
 		{"Clevis answered the prompt", []string{setCipher, tangError, clevisOK, setCipher}, []string{agentStarted},
 			pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_AUTOMATIC},
-		{"token plugin, nothing logged", nil, nil, pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_UNSPECIFIED},
-		{"fallback without a prompt", []string{setCipher}, nil, pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_UNSPECIFIED},
+		{"nothing in the journal", nil, nil, pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_UNSPECIFIED},
+		{"fallback without a prompt, unit not recorded", []string{setCipher}, nil, pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_UNSPECIFIED},
 		{"prompt for another volume only", []string{strings.ReplaceAll(setCipher, uuid, other)}, []string{agentStarted},
 			pb.LuksUnlockMethod_LUKS_UNLOCK_METHOD_UNSPECIFIED},
 	}
@@ -68,5 +85,20 @@ func TestDetectUnlocks(t *testing.T) {
 				t.Errorf("method = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestCryptsetupUnit(t *testing.T) {
+	tests := map[string]string{
+		"luks-6c130197-4106": `systemd-cryptsetup@luks\x2d6c130197\x2d4106.service`,
+		"cryptroot":          "systemd-cryptsetup@cryptroot.service",
+		"vg/home_crypt":      "systemd-cryptsetup@vg-home_crypt.service",
+		".hidden":            `systemd-cryptsetup@\x2ehidden.service`,
+		"data 1":             `systemd-cryptsetup@data\x201.service`,
+	}
+	for mapping, want := range tests {
+		if got := cryptsetupUnit(mapping); got != want {
+			t.Errorf("cryptsetupUnit(%q) = %q, want %q", mapping, got, want)
+		}
 	}
 }

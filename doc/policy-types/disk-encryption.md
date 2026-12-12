@@ -464,6 +464,13 @@ as `luks.passphrase_removed`.
     bring a passphrase back; add one with `cryptsetup luksAddKey` and the
     recovery key if you need to.
 
+A boot counts as unlocked without a typed passphrase when Clevis logged
+that it opened the volume (Tang, or the TPM and Tang together), or when the
+journal holds the start of the volume's `systemd-cryptsetup@` unit and no
+password prompt was shown during that boot (TPM2 through
+`systemd-cryptenroll`). A prompt for any volume, also for another one,
+leaves the passphrases in place until a boot without one.
+
 The boot journal can tell how a volume was unlocked only on systems with
 systemd in the initramfs (dracut). On initramfs-tools systems (Debian,
 Ubuntu) the condition is never met and the passphrases stay.
