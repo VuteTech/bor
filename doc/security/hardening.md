@@ -76,8 +76,10 @@ For certificate options (your own certificate, ACME, extra host names) see
 ## FIPS 140-3
 
 All release packages of `bor-server` and `bor-agent` are built with
-`GOFIPS140=v1.0.0`, which embeds the Go Cryptographic Module v1.0.0 (the Go
-FIPS 140-3 module) into the binaries. By default the binaries use that module
+`GOFIPS140=v1.26.0`, which embeds the Go Cryptographic Module v1.26.0 (a Go
+FIPS 140-3 module that is in the CMVP process and not certified yet; see
+[Compliance](compliance.md#fips-140-3) for the certified alternative) into
+the binaries. By default the binaries use that module
 but do not restrict algorithm choice. To enforce FIPS mode at runtime, set
 `GODEBUG=fips140=on` with a systemd drop-in.
 

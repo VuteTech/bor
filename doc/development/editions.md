@@ -356,5 +356,5 @@ Points to keep in mind:
   settings panels and login methods.
 - Build with the same flags as the community server (see
   [Building and packaging](building.md)), in particular
-  `GOFIPS140=v1.0.0`, and set the version with
+  `GOFIPS140=v1.26.0`, and set the version with
   `-ldflags "-X main.Version=..."`.

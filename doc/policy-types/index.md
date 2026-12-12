@@ -2,7 +2,7 @@
 
 A Bor policy always has exactly one **type**. The type decides which editor
 the web UI shows, which settings you can configure and what the agent
-changes on the endpoint. This page lists all sixteen types, explains where
+changes on the endpoint. This page lists all twenty types, explains where
 each one writes on a node and what the node needs, and then describes the
 behavior that all types share: how several policies of the same type are
 combined, tamper protection, compliance reporting and what happens when a

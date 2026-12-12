@@ -13,7 +13,7 @@ All commands run from the repository root.
 
 | Target | What it does | Output |
 |---|---|---|
-| `make server` | Builds the server with `GOFIPS140=v1.0.0`, `GOARCH=$(ARCH)` and `-ldflags "-X main.Version=$(VERSION)"` | `server/server` |
+| `make server` | Builds the server with `GOFIPS140=$(FIPS_MODULE)` (v1.26.0 by default), `GOARCH=$(ARCH)` and `-ldflags "-X main.Version=$(VERSION)"` | `server/server` |
 | `make server-pkcs11` | Same as `server`, plus `CGO_ENABLED=1` and `-tags pkcs11` for a CA key and a key-encryption key on a PKCS#11 HSM. Needs a C compiler | `server/server` |
 | `make agent` | Builds the agent with the same FIPS and version flags | `agent/bor-agent` |
 | `make frontend` | `npm install && npm run build` in `server/web/frontend` | `server/web/static/` |
@@ -81,11 +81,16 @@ architecture also needs a C cross-compiler for that target.
 
 ## FIPS 140-3 builds
 
-Every Makefile Go build sets `GOFIPS140=v1.0.0`. This selects the frozen,
-validated snapshot of the Go Cryptographic Module (CAVP certificate A6650)
+Every Makefile Go build sets `GOFIPS140=$(FIPS_MODULE)`, which is `v1.26.0`
+by default. This selects a frozen snapshot of the Go Cryptographic Module
 instead of the toolchain's current crypto code, so the binary carries the
-validated implementation regardless of the host Go version. `make run-server`
+same implementation regardless of the host Go version. `make run-server`
 uses the same setting.
+
+Module v1.26.0 implements ML-DSA, which post-quantum certificates need,
+and is in the CMVP process but not certified yet. `make FIPS_MODULE=v1.0.0`
+builds with the certified module (CAVP certificate A6650) instead; such a
+binary has no post-quantum certificates.
 
 The setting does not restrict algorithms by itself. Approved-only mode is
 enabled at runtime:

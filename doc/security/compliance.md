@@ -194,12 +194,19 @@ Details: [Disk encryption](../policy-types/disk-encryption.md).
 ### How the binaries are built
 
 All release packages of `bor-server` and `bor-agent` are built by the
-`make server` and `make agent` targets with `GOFIPS140=v1.0.0`. This tells the
-Go toolchain to compile in the frozen **Go Cryptographic Module v1.0.0**
-instead of the toolchain's current crypto code. The project's Makefile
-references CAVP algorithm certificate **A6650** for this module. The CMVP
-module validation status is maintained by NIST; check the NIST CMVP database
-for the current module certificate before you rely on it in an audit.
+`make server` and `make agent` targets with `GOFIPS140=v1.26.0`. This tells
+the Go toolchain to compile in the frozen **Go Cryptographic Module
+v1.26.0** instead of the toolchain's current crypto code. That module
+implements ML-DSA, which post-quantum certificates need, and is in the
+CMVP process but **not certified yet**.
+
+The earlier module **v1.0.0** holds a CMVP certificate (the project's
+Makefile references CAVP algorithm certificate **A6650** for it) but has no
+ML-DSA. Where a certified module is mandatory, build Bor with
+`make FIPS_MODULE=v1.0.0`: everything except post-quantum certificates
+works the same. The CMVP module validation status is maintained by NIST;
+check the NIST CMVP database for the current state of either module before
+you rely on it in an audit.
 
 ### Validated module versus approved mode
 
@@ -249,7 +256,7 @@ Bor does not do or only partly does.
 
 | Requirement | How Bor meets it | Operator action | Gaps and limitations |
 |---|---|---|---|
-| Use a validated cryptographic module | All binaries embed the Go Cryptographic Module v1.0.0 (`GOFIPS140=v1.0.0`) | Verify the module's CMVP status for your audit | Bor is not itself a validated module |
+| Use a validated cryptographic module | Release binaries embed the Go Cryptographic Module v1.26.0, which is in the CMVP process; the certified v1.0.0 is a build option (`make FIPS_MODULE=v1.0.0`) | Build with v1.0.0 where a certified module is mandatory, and verify the module's CMVP status for your audit | The module of the release packages is not certified yet; post-quantum certificates need it; Bor is not itself a validated module |
 | Use only approved algorithms | Generated keys (ECDSA P-256/P-384), AES-GCM, SHA-256/384, HMAC-SHA256/512, PBKDF2, HKDF are approved | Set `GODEBUG=fips140=on` on server and agents | bcrypt backup codes, Kerberos (`gokrb5`) and WebAuthn credential algorithms are outside the module |
 | Approved TLS configuration | ECDHE + AES-GCM only on TLS 1.2; approved mode removes X25519 and ChaCha20 | As above | Without approved mode X25519 is preferred |
 | Key management | Keys generated with `crypto/rand`; private keys written with mode `0600` | Protect `/var/lib/bor/pki`; back up the CA ([Backup and restore](../operations/backup.md)) | No HSM in packaged builds; escrow KEK only file-based |
