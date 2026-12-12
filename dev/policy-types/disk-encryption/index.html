@@ -5112,6 +5112,12 @@ and roll it out to a pilot group first. Removing the policy does not
 bring a passphrase back; add one with <code>cryptsetup luksAddKey</code> and the
 recovery key if you need to.</p>
 </div>
+<p>A boot counts as unlocked without a typed passphrase when Clevis logged
+that it opened the volume (Tang, or the TPM and Tang together), or when the
+journal holds the start of the volume's <code>systemd-cryptsetup@</code> unit and no
+password prompt was shown during that boot (TPM2 through
+<code>systemd-cryptenroll</code>). A prompt for any volume, also for another one,
+leaves the passphrases in place until a boot without one.</p>
 <p>The boot journal can tell how a volume was unlocked only on systems with
 systemd in the initramfs (dracut). On initramfs-tools systems (Debian,
 Ubuntu) the condition is never met and the passphrases stay.</p>
