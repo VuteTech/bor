@@ -101,7 +101,7 @@ applied in order when the server starts.
 ## Run the server
 
 `make run-server` runs `go run ./cmd/server` in `server/` with
-`GOFIPS140=v1.0.0`. It does **not** load `.env`, and neither does the
+`GOFIPS140=v1.26.0`. It does **not** load `.env`, and neither does the
 server binary. Export the file into your shell first:
 
 ```bash

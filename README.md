@@ -19,9 +19,10 @@ place and reports back whether each machine is compliant.
 | Area | Policy types |
 |---|---|
 | Browsers and mail | Firefox, Chrome and Chromium, Microsoft Edge, Thunderbird |
-| Desktop environments | KDE Plasma (KConfig and Kiosk), GNOME (dconf) |
-| System | Polkit rules, firewalld zones, session access times, disk encryption (LUKS2 with TPM 2.0, Tang and escrowed recovery keys) |
-| Software | Packages and repositories (APT, DNF, Zypper), Flatpak remotes and applications |
+| Desktop environments | KDE Plasma (KConfig and Kiosk), GNOME (dconf), desktop portals and Flatpak permissions |
+| System and security | Polkit rules, firewalld zones, session access times, systemd units and timers, SELinux, AppArmor, the SSH server, the system crypto policy, disk encryption (LUKS2 with TPM 2.0, Tang and escrowed recovery keys) |
+| Network | NetworkManager profiles: Wi-Fi and wired with 802.1X, WireGuard, VPN, MACsec and device certificates |
+| Software | Packages and repositories (APT, DNF, Zypper), Flatpak remotes and applications, software updates |
 
 See [Policy types](https://docs.getbor.dev/policy-types/) for what each one
 can do.
@@ -39,10 +40,15 @@ can do.
 - **Simple rollout.** Each server hosts signed agent package repositories
   and a deploy wizard, so agents install and enroll with one script and
   managed desktops need no internet access.
-- **Built for regulated environments.** FIPS 140-3 validated cryptography,
-  role-based access control, multi-factor authentication (TOTP and
-  WebAuthn), LDAP and Active Directory, Kerberos enrollment, optional HSM
-  storage for the CA key and a complete audit log.
+- **Remote support.** A terminal on a node and a view of its user's
+  screen, from the web interface. Both are off until an administrator
+  switches them on, ask the person at the machine, can require approval
+  by a second administrator and leave an audit trail.
+- **Built for regulated environments.** FIPS 140-3 approved algorithms
+  from the Go FIPS 140-3 module, post-quantum key exchange on agent
+  connections, role-based access control, multi-factor authentication
+  (TOTP and WebAuthn), LDAP and Active Directory, Kerberos enrollment,
+  optional HSM storage for the CA key and a complete audit log.
 - **Native packages.** deb, rpm, apk and Arch Linux packages for amd64,
   arm64 and ppc64le.
 
