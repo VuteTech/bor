@@ -1,0 +1,4615 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="User and administrator documentation for Bor, the Linux desktop policy management system.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.getbor.dev/0.11/policy-types/updates/">
+      
+      
+        <link rel="prev" href="../network/">
+      
+      
+        <link rel="next" href="../flatpak/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Software updates - Bor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#software-updates" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  
+    This is the documentation of an older release.
+  
+  <a href="../../..">
+    <strong>Go to the latest release.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Bor Documentation" class="md-header__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Bor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Software updates
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/concepts/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../installation/requirements/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Installation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/server/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../user-guide/web-ui/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  User guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Policy types
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operations/monitoring/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../security/compliance/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Security
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/files-and-ports/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Bor Documentation" class="md-nav__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Bor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Installation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/upgrade-uninstall/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading and removing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS and certificates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ldap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LDAP and Active Directory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/kerberos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kerberos enrollment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-factor authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/remote-shell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote shell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/desktop-assistance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop assistance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/node-groups/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node groups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/bindings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy bindings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance reports (Enterprise)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/cryptography/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quantum readiness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/users-and-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Users, groups and roles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/secrets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secrets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/audit-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy types
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Policy types
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firefox/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firefox
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../thunderbird/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thunderbird
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chrome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome and Chromium
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../edge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microsoft Edge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kconfig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KDE Plasma (KConfig)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GNOME (dconf)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firewalld/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firewalld
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services and timers (systemd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../selinux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SELinux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../apparmor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AppArmor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crypto-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System crypto policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssh-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SSH server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software updates
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software updates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-controls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it controls
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#endpoint-prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Endpoint prerequisites
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-a-software-updates-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create a Software updates policy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Create a Software updates policy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#editor-sections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Editor sections
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setting reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Setting reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#example-workstations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: workstations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-offline-installs-on-fedora-workstations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: offline installs on Fedora workstations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-a-pilot-ring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: a pilot ring
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-servers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: servers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#merge-behavior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Merge behavior
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-agent-changes-on-the-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the agent changes on the node
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-reboot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The reboot
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#drift-handling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Drift handling
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#removal-and-restore" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Removal and restore
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-node-details" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The node details
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compliance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verify-on-the-endpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify on the endpoint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-considerations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security considerations
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../flatpak/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flatpak
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../portals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop portals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../packages/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packages and repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../session-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../disk-encryption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disk encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security and compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardening guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/files-and-ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files and ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Permissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../development/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building and packaging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol and code generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database and migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/adding-a-policy-type/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding a policy type
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/editions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Editions and extensions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and linting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/e2e-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    End-to-end tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_14" id="__nav_10_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dconf
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/ai-assisted-contributions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI-assisted contributions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-controls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it controls
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#endpoint-prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Endpoint prerequisites
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#agent-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-a-software-updates-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create a Software updates policy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Create a Software updates policy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#editor-sections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Editor sections
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setting reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Setting reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#example-workstations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: workstations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-offline-installs-on-fedora-workstations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: offline installs on Fedora workstations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-a-pilot-ring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: a pilot ring
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example-servers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example: servers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#merge-behavior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Merge behavior
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-agent-changes-on-the-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the agent changes on the node
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-reboot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The reboot
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#drift-handling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Drift handling
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#removal-and-restore" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Removal and restore
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-node-details" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The node details
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compliance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verify-on-the-endpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify on the endpoint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-considerations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security considerations
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="software-updates">Software updates<a class="headerlink" href="#software-updates" title="Permanent link">&para;</a></h1>
+<p>The <strong>Software updates</strong> policy type (technical name <code>Updates</code>) manages
+the unattended update mechanism of every supported distribution and the
+reboot that follows updates: what a node installs without a person, on
+which schedule, which packages are held back, and when the node restarts.
+Every node reports the updates it can install, with their advisories, and
+whether it needs a reboot. This page explains what the agent changes on
+the endpoint, how to build a policy in the editor, how several policies
+are merged, and how to verify and troubleshoot the result.</p>
+<div class="admonition note">
+<p class="admonition-title">The Package type is for named packages</p>
+<p>The <a href="../packages/">Package</a> type manages repositories and the state of
+named packages (installed, latest, removed). The Software updates type
+manages everything else: the distribution's own update engine and the
+reboot. The two work together; a package the Package type keeps at
+<em>latest</em> is updated on every sync regardless of the update schedule.</p>
+</div>
+<h2 id="what-it-controls">What it controls<a class="headerlink" href="#what-it-controls" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Mode</strong> - what the node installs on its own: nothing (the engine's
+  timer is off), <strong>check only</strong> (download and report), <strong>security
+  updates</strong> or <strong>all updates</strong>.</li>
+<li><strong>Schedule</strong> - when the engine runs, as a systemd calendar expression
+  with a random delay to spread a fleet, written as a drop-in of the
+  distribution's timer.</li>
+<li><strong>Reboot</strong> - every engine's own reboot is switched off and the agent
+  decides: never, when an update needs it, or after every run; within a
+  daily window; only when nobody is logged in, unless the reboot has been
+  pending for a number of days; with a desktop warning before a reboot
+  that affects users.</li>
+<li><strong>Holds</strong> - packages the engine must not upgrade.</li>
+<li><strong>Engine</strong> - the engine package is installed when missing, and a node
+  without an engine can count as non-compliant.</li>
+<li><strong>Limits</strong> - compliance thresholds in days: a security update pending
+  longer than the limit, a reboot pending longer than the limit, or
+  package metadata older than the limit makes the node non-compliant.</li>
+<li><strong>Firmware</strong> - fwupd's daily metadata refresh, and whether pending
+  firmware updates count against compliance. Firmware is never installed
+  by policy.</li>
+</ul>
+<p>Snap packages are out of scope: Bor does not manage snapd.</p>
+<p>The engine per distribution:</p>
+<table>
+<thead>
+<tr>
+<th>Distribution</th>
+<th>Engine</th>
+<th>Configuration Bor writes</th>
+<th>Timer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fedora 41 and later</td>
+<td><code>dnf5-plugin-automatic</code></td>
+<td><code>/etc/dnf/automatic.conf</code></td>
+<td><code>dnf5-automatic.timer</code></td>
+</tr>
+<tr>
+<td>RHEL 8 to 10, Rocky, AlmaLinux, CentOS Stream</td>
+<td><code>dnf-automatic</code></td>
+<td><code>/etc/dnf/automatic.conf</code></td>
+<td><code>dnf-automatic.timer</code></td>
+</tr>
+<tr>
+<td>Debian, Ubuntu</td>
+<td><code>unattended-upgrades</code></td>
+<td><code>/etc/apt/apt.conf.d/90bor-updates</code></td>
+<td><code>apt-daily-upgrade.timer</code></td>
+</tr>
+<tr>
+<td>openSUSE Leap 15.6 and 16, Tumbleweed, SLES 16</td>
+<td><code>os-update</code></td>
+<td><code>/etc/os-update.conf</code> and zypper locks</td>
+<td><code>os-update.timer</code></td>
+</tr>
+<tr>
+<td>openSUSE MicroOS, Aeon, Kalpa, SLE Micro (read-only root)</td>
+<td><code>transactional-update</code></td>
+<td><code>/etc/transactional-update.conf</code> and zypper locks</td>
+<td><code>transactional-update.timer</code></td>
+</tr>
+<tr>
+<td>Fedora Kinoite, Silverblue, IoT (rpm-ostree)</td>
+<td>rpm-ostree's automatic update policy</td>
+<td><code>/etc/rpm-ostreed.conf</code></td>
+<td><code>rpm-ostreed-automatic.timer</code></td>
+</tr>
+</tbody>
+</table>
+<p>Image systems update as a whole: <strong>security updates</strong> reports as
+inapplicable there and the node stays in check mode, and holds do not
+apply. On transactional systems <strong>security updates</strong> means
+<code>transactional-update patch</code> (every patch) and <strong>all updates</strong> <code>dup</code> on
+rolling systems or <code>up</code> on others; the update lands in a new snapshot
+that the reboot rule boots into.</p>
+<p>The agent picks the engine from the system; <code>updates.engine</code> in the
+agent configuration forces one when the detection is wrong for a node.</p>
+<p>Everything the agent changes is recorded in
+<code>/var/lib/bor/agent/updates-state.json</code> (the original configuration file
+is kept under <code>/var/lib/bor/agent/updates-backups</code>) and restored when the
+node leaves every policy.</p>
+<h2 id="endpoint-prerequisites">Endpoint prerequisites<a class="headerlink" href="#endpoint-prerequisites" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A package manager the agent knows</strong>: dnf, apt, zypper,
+  transactional-update or rpm-ostree. Other nodes report the policy as
+  inapplicable (or non-compliant with <strong>Treat nodes without an engine as
+  non-compliant</strong>).</li>
+<li><strong>The engine package</strong> (<code>dnf5-plugin-automatic</code>, <code>dnf-automatic</code>,
+  <code>unattended-upgrades</code>, <code>os-update</code>): installed through PackageKit when
+  <strong>Install the engine when it is missing</strong> is on, which is the default.</li>
+<li><strong>systemd</strong> reachable on the system bus, for the timer and the drop-in.</li>
+<li><strong>A reboot signal.</strong> The agent compares the running kernel with the
+  newest installed one everywhere, and asks <code>needs-restarting</code> (dnf),
+  <code>needrestart</code> and <code>/run/reboot-required</code> (Debian, Ubuntu), <code>zypper
+  needs-rebooting</code> (SUSE) or the staged deployment (rpm-ostree). The
+  agent's deb package depends on <code>needrestart</code>; the rpm package recommends
+  the dnf plugins.</li>
+<li><strong>loginctl</strong> for the logged-in users rule, and a desktop session with
+  a notification server for the warning.</li>
+</ul>
+<h2 id="agent-configuration">Agent configuration<a class="headerlink" href="#agent-configuration" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>updates.state_path</code></td>
+<td><code>/var/lib/bor/agent/updates-state.json</code></td>
+<td>Record of every original state, restored when the node leaves every policy.</td>
+</tr>
+<tr>
+<td><code>updates.backup_dir</code></td>
+<td><code>/var/lib/bor/agent/updates-backups</code></td>
+<td>Backups of the engine configuration files Bor replaced.</td>
+</tr>
+<tr>
+<td><code>updates.reconcile_interval</code></td>
+<td><code>10m</code></td>
+<td>Interval of the pass that re-asserts the timer and the configuration while a policy applies; <code>0</code> disables it.</td>
+</tr>
+<tr>
+<td><code>updates.inventory_interval</code></td>
+<td><code>1h</code></td>
+<td>How often the node re-sends its update state while connected.</td>
+</tr>
+<tr>
+<td><code>updates.reboot_check_interval</code></td>
+<td><code>1m</code></td>
+<td>How often the reboot rule runs while a policy applies.</td>
+</tr>
+<tr>
+<td><code>updates.tool_timeout</code></td>
+<td><code>10m</code></td>
+<td>Maximum run time of one engine or package manager call.</td>
+</tr>
+<tr>
+<td><code>updates.allow_install</code></td>
+<td><code>true</code></td>
+<td>Let policies install the engine package. With <code>false</code> a missing engine reports inapplicable.</td>
+</tr>
+<tr>
+<td><code>updates.allow_reboot</code></td>
+<td><code>true</code></td>
+<td>Let policies reboot the node. With <code>false</code> reboot rules report inapplicable and the node never reboots on its own.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="create-a-software-updates-policy">Create a Software updates policy<a class="headerlink" href="#create-a-software-updates-policy" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Go to <strong>Policies -&gt; Create a policy</strong> and choose <strong>Software updates</strong>
+   in the <strong>System &amp; security</strong> group.</li>
+<li>Pick a node from <strong>Show the state of</strong> at the top of the editor to see
+   its engine, pending updates and reboot state.</li>
+<li>Fill the tabs described below, or start from a template, review the
+   summary and save. Release the policy and bind it to a node group; a
+   pilot group with a tighter schedule is the usual first step.</li>
+</ol>
+<p><img alt="Software updates policy editor with the Mode tab open" loading="lazy" src="../../images/screenshots/policy-editor-updates.webp" /></p>
+<h3 id="editor-sections">Editor sections<a class="headerlink" href="#editor-sections" title="Permanent link">&para;</a></h3>
+<dl>
+<dt><strong>Mode</strong></dt>
+<dd>The five modes with one sentence each, and three switches: install
+the engine when missing, treat nodes without an engine as
+non-compliant, remove dependencies updates left unused. With the
+security or all mode a fourth switch installs the updates <strong>offline
+at the reboot</strong> (see below).</dd>
+<dt><strong>Schedule</strong></dt>
+<dd>A preset or a calendar expression, the random delay and whether a run
+missed while the node was off is caught up.</dd>
+<dt><strong>Reboot</strong></dt>
+<dd>The reboot rule, the window, the logged-in users switch, the force
+period, the warning minutes and the message. Allowing forced reboots,
+or reboots with users logged in, asks for a confirmation because
+unsaved work is lost.</dd>
+<dt><strong>Holds</strong></dt>
+<dd>Package names or patterns with <code>*</code> and <code>?</code>.</dd>
+<dt><strong>Limits</strong></dt>
+<dd>The three age thresholds, in days; 0 leaves a threshold unchecked.
+The ages are measured on the node: how long each security update has
+been pending there since the agent first saw it, since when a reboot
+is pending, and when the engine last refreshed its metadata.</dd>
+<dt><strong>Firmware</strong></dt>
+<dd>Keep, enable or disable <code>fwupd-refresh.timer</code>, and whether pending
+firmware updates are reported as non-compliant.</dd>
+</dl>
+<p><strong>Templates</strong>: <em>Workstations: security updates nightly, reboot in the
+window</em>, <em>Servers: all updates, no automatic reboot</em>, <em>Check only: report
+pending updates</em>.</p>
+<h2 id="setting-reference">Setting reference<a class="headerlink" href="#setting-reference" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Field</th>
+<th>Values</th>
+<th>What the agent does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mode</td>
+<td><code>mode</code></td>
+<td><code>UPDATES_MODE_OFF</code>, <code>_CHECK</code>, <code>_SECURITY</code>, <code>_ALL</code></td>
+<td>renders the engine configuration and enables or disables its timer</td>
+</tr>
+<tr>
+<td>Schedule</td>
+<td><code>schedule.onCalendar</code>, <code>.randomizedDelay</code>, <code>.persistent</code></td>
+<td>calendar expression, time span, bool</td>
+<td>writes <code>&lt;timer&gt;.d/90-bor-updates.conf</code></td>
+</tr>
+<tr>
+<td>Reboot</td>
+<td><code>reboot.policy</code></td>
+<td><code>UPDATES_REBOOT_NEVER</code>, <code>_WHEN_NEEDED</code>, <code>_ALWAYS</code></td>
+<td>runs the reboot rule every minute</td>
+</tr>
+<tr>
+<td>Reboot window</td>
+<td><code>reboot.window</code></td>
+<td><code>HH:MM-HH:MM</code>, local time, wraps past midnight</td>
+<td>reboots only inside the window</td>
+</tr>
+<tr>
+<td>Logged-in users</td>
+<td><code>reboot.onlyWithoutSessions</code></td>
+<td>bool, default on</td>
+<td>no reboot while a graphical or SSH session exists</td>
+</tr>
+<tr>
+<td>Force</td>
+<td><code>reboot.forceAfterDays</code></td>
+<td>0 to 365</td>
+<td>reboots despite users once the reboot has been pending this long</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td><code>reboot.warnMinutes</code>, <code>reboot.message</code></td>
+<td>0 to 1440, one line</td>
+<td>desktop notification before a reboot that affects users</td>
+</tr>
+<tr>
+<td>Hold</td>
+<td><code>hold[]</code></td>
+<td>name or pattern</td>
+<td><code>excludepkgs</code> (dnf), <code>Package-Blacklist</code> (apt), <code>zypper addlock</code></td>
+</tr>
+<tr>
+<td>Unused dependencies</td>
+<td><code>removeUnusedDependencies</code></td>
+<td>bool</td>
+<td>apt <code>Remove-Unused-Dependencies</code></td>
+</tr>
+<tr>
+<td>Engine</td>
+<td><code>installEngine</code>, <code>requireEngine</code></td>
+<td>bool</td>
+<td>installs the engine package; non-compliant without one</td>
+</tr>
+<tr>
+<td>Offline install</td>
+<td><code>offline</code></td>
+<td>bool, with the security or all mode</td>
+<td>the engine only downloads; the agent stores a dnf5 offline transaction and the reboot installs it</td>
+</tr>
+<tr>
+<td>Limits</td>
+<td><code>limits.securityMaxAgeDays</code>, <code>.rebootMaxAgeDays</code>, <code>.checkMaxAgeDays</code></td>
+<td>0 to 3650 days</td>
+<td>evaluates the age items after every inventory scan</td>
+</tr>
+<tr>
+<td>Firmware</td>
+<td><code>firmware.refreshMetadata</code>, <code>firmware.reportPending</code></td>
+<td>bool</td>
+<td>enables or disables <code>fwupd-refresh.timer</code> (its state is recorded for the restore); reports pending firmware</td>
+</tr>
+</tbody>
+</table>
+<h3 id="example-workstations">Example: workstations<a class="headerlink" href="#example-workstations" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"mode"</span><span class="p">:</span><span class="w"> </span><span class="s2">"UPDATES_MODE_SECURITY"</span><span class="p">,</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">"schedule"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"onCalendar"</span><span class="p">:</span><span class="w"> </span><span class="s2">"*-*-* 02:00"</span><span class="p">,</span><span class="w"> </span><span class="nt">"randomizedDelay"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1h"</span><span class="p">,</span><span class="w"> </span><span class="nt">"persistent"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">},</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">"reboot"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"policy"</span><span class="p">:</span><span class="w"> </span><span class="s2">"UPDATES_REBOOT_WHEN_NEEDED"</span><span class="p">,</span><span class="w"> </span><span class="nt">"window"</span><span class="p">:</span><span class="w"> </span><span class="s2">"03:00-05:00"</span><span class="p">,</span><span class="w"> </span><span class="nt">"forceAfterDays"</span><span class="p">:</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="nt">"warnMinutes"</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span><span class="p">},</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">"hold"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"linux-image-*"</span><span class="p">]</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="p">}</span>
+</code></pre></div>
+<h3 id="example-offline-installs-on-fedora-workstations">Example: offline installs on Fedora workstations<a class="headerlink" href="#example-offline-installs-on-fedora-workstations" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">"mode"</span><span class="p">:</span><span class="w"> </span><span class="s2">"UPDATES_MODE_SECURITY"</span><span class="p">,</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">"offline"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">"schedule"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"onCalendar"</span><span class="p">:</span><span class="w"> </span><span class="s2">"*-*-* 02:00"</span><span class="p">,</span><span class="w"> </span><span class="nt">"randomizedDelay"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1h"</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="nt">"reboot"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"policy"</span><span class="p">:</span><span class="w"> </span><span class="s2">"UPDATES_REBOOT_WHEN_NEEDED"</span><span class="p">,</span><span class="w"> </span><span class="nt">"window"</span><span class="p">:</span><span class="w"> </span><span class="s2">"03:00-05:00"</span><span class="p">,</span><span class="w"> </span><span class="nt">"forceAfterDays"</span><span class="p">:</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="nt">"warnMinutes"</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="p">}</span>
+</code></pre></div>
+<p>On Fedora 41 and later with dnf5 the engine's timer only downloads the
+security updates; the agent stores them as a dnf5 offline transaction
+(<code>dnf5 upgrade --offline --security</code>) and the reboot of the window runs
+<code>dnf5 offline reboot</code>, so the packages are installed before the desktop
+comes up and no running program sees a half-applied update. A stored
+transaction counts as a pending reboot. On every other engine the
+<strong>Offline install</strong> item reports inapplicable and the updates install
+live.</p>
+<h3 id="example-a-pilot-ring">Example: a pilot ring<a class="headerlink" href="#example-a-pilot-ring" title="Permanent link">&para;</a></h3>
+<p>Two policies, two groups. The pilot group gets every update a day after
+release and a tight limit; the fleet follows a week later:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Pilot (group "Pilot workstations")</th>
+<th>Fleet (group "Workstations")</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mode</td>
+<td>all updates</td>
+<td>security updates</td>
+</tr>
+<tr>
+<td>Schedule</td>
+<td><code>*-*-* 02:00</code>, delay <code>1h</code></td>
+<td><code>Mon *-*-* 02:00</code>, delay <code>6h</code></td>
+</tr>
+<tr>
+<td>Reboot</td>
+<td>when needed, window <code>03:00-05:00</code>, force after 3 days</td>
+<td>when needed, window <code>03:00-05:00</code>, force after 7 days</td>
+</tr>
+<tr>
+<td>Limits</td>
+<td>security 3 days, reboot 3 days, check 2 days</td>
+<td>security 14 days, reboot 10 days, check 3 days</td>
+</tr>
+</tbody>
+</table>
+<p>A node in both groups gets the stricter of the two: the higher binding
+priority wins per key, and on equal priority the mode that installs more
+and the reboot rule that reboots more win, while each policy reports its
+own limits. Problems show up on the pilot's Compliance page days before
+the fleet installs.</p>
+<h3 id="example-servers">Example: servers<a class="headerlink" href="#example-servers" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"mode"</span><span class="p">:</span><span class="w"> </span><span class="s2">"UPDATES_MODE_ALL"</span><span class="p">,</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">"schedule"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"onCalendar"</span><span class="p">:</span><span class="w"> </span><span class="s2">"*-*-* 04:00"</span><span class="p">,</span><span class="w"> </span><span class="nt">"randomizedDelay"</span><span class="p">:</span><span class="w"> </span><span class="s2">"30m"</span><span class="p">},</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">"reboot"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"policy"</span><span class="p">:</span><span class="w"> </span><span class="s2">"UPDATES_REBOOT_NEVER"</span><span class="p">}</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="p">}</span>
+</code></pre></div>
+<h2 id="merge-behavior">Merge behavior<a class="headerlink" href="#merge-behavior" title="Permanent link">&para;</a></h2>
+<p>Several Software updates policies bound to one node merge per key by
+binding priority. On equal priority the mode that installs more wins (all
+over security over check over off), the reboot rule that reboots more
+wins as a whole (always over when needed over never, with its window and
+switches), holds are a union, <strong>Remove unused dependencies</strong> and
+<strong>Treat nodes without an engine as non-compliant</strong> are on when any policy
+sets them, and the engine is installed unless a policy switches it off.
+Two different schedules at equal priority are a conflict: neither applies
+and both policies report an error item. The same holds for two reboot
+rules that reboot equally often but differ in their window or switches,
+and for different fwupd refresh settings. Otherwise the fwupd refresh
+setting of the highest priority policy applies; pending firmware is
+reported when any policy asks. Limits are evaluated per policy: each
+policy reports its own thresholds, so two policies with different limits
+both report, each against its own.</p>
+<h2 id="what-the-agent-changes-on-the-node">What the agent changes on the node<a class="headerlink" href="#what-the-agent-changes-on-the-node" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Path or state</th>
+<th>Written by</th>
+<th>Watched</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/etc/dnf/automatic.conf</code>, <code>/etc/os-update.conf</code>, <code>/etc/rpm-ostreed.conf</code> (the original is backed up and restored)</td>
+<td>the mode</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>/etc/apt/apt.conf.d/90bor-updates</code></td>
+<td>the mode (apt lists are cleared and re-declared there)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>/etc/transactional-update.conf</code> (the original is backed up and restored)</td>
+<td>the mode</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>the dnf5 offline transaction under <code>/usr/lib/sysimage/libdnf5/offline</code></td>
+<td>the offline switch (removed when the policy leaves)</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>/etc/systemd/system/&lt;timer&gt;.d/90-bor-updates.conf</code></td>
+<td>the schedule</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>the engine timer's enabled state</td>
+<td>the mode</td>
+<td>reconciled</td>
+</tr>
+<tr>
+<td><code>fwupd-refresh.timer</code>'s enabled state</td>
+<td>the firmware setting</td>
+<td>reconciled</td>
+</tr>
+<tr>
+<td>zypper package locks</td>
+<td>holds on SUSE</td>
+<td>reconciled</td>
+</tr>
+<tr>
+<td><code>/var/lib/bor/agent/updates-state.json</code>, <code>/var/lib/bor/agent/updates-backups/</code></td>
+<td>every original state</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<p>Every file Bor writes starts with the line <code>Managed by Bor - changes are
+overwritten</code> (after the comment marker of its syntax).</p>
+<h2 id="the-reboot">The reboot<a class="headerlink" href="#the-reboot" title="Permanent link">&para;</a></h2>
+<p>A reboot is <strong>pending</strong> when any signal says so: a newer kernel than the
+running one, <code>needs-restarting</code> or <code>needrestart</code>, <code>/run/reboot-required</code>,
+<code>zypper needs-rebooting</code>, transactional-update's <code>/run/reboot-needed</code>, a
+stored dnf5 offline transaction, or a staged rpm-ostree deployment. The agent
+records when it first saw it, shows it on the node page and in the
+<strong>Reboot rule</strong> item, and with <strong>Reboot when an update needs it</strong>:</p>
+<ol>
+<li>waits for the window;</li>
+<li>waits until nobody is logged in, unless the reboot has been pending
+   longer than <strong>Force after days</strong>;</li>
+<li>warns logged-in users through a desktop notification <strong>Warning
+   minutes</strong> before a forced reboot;</li>
+<li>reboots through <code>dnf5 offline reboot</code> when an offline transaction is
+   stored, through <code>rebootmgr</code> when SUSE's reboot manager runs, otherwise
+   <code>systemctl reboot</code>, and records the reboot as a tamper-style event with
+   the resource <code>updates:reboot</code> and the reasons.</li>
+</ol>
+<p><strong>Reboot after every update run</strong> does the same after any run that
+installed something. <strong>Never reboot</strong> only reports.</p>
+<h2 id="drift-handling">Drift handling<a class="headerlink" href="#drift-handling" title="Permanent link">&para;</a></h2>
+<p>Files Bor writes are guarded by the tamper watcher. The timer state is
+re-asserted by the reconcile pass every <code>updates.reconcile_interval</code>;
+each correction is a tamper event with the resource <code>updates:timer:&lt;unit&gt;</code>
+or <code>updates:config:&lt;file&gt;</code>.</p>
+<h2 id="removal-and-restore">Removal and restore<a class="headerlink" href="#removal-and-restore" title="Permanent link">&para;</a></h2>
+<p>When a policy is unbound, archived or deleted, the agent restores the
+engine's configuration from its backup (or removes the file it created),
+removes the schedule drop-in, returns the timer to the enabled state it
+had, and removes the zypper locks it added. The state file keeps only
+the reboot bookkeeping (since when a reboot is pending) and goes away
+with the next reboot. The engine package stays installed.</p>
+<h2 id="the-node-details">The node details<a class="headerlink" href="#the-node-details" title="Permanent link">&para;</a></h2>
+<p>The <strong>Software updates</strong> section of a node shows the engine and its
+effective mode, who configured it (Bor, the vendor defaults or someone
+else), the timer state, the last check and the last run with its outcome,
+the running and newest installed kernel, whether a reboot is pending and
+why, and the pending updates with their advisories, severities and CVE
+ids, searchable and filterable to security updates, with pending
+firmware updates when fwupd knows of any. Other update mechanisms the
+node runs (PackageKit's background refresh, YaST's online update job)
+are named.</p>
+<p>Holders of <code>updates:operate</code> get three actions there:</p>
+<ul>
+<li><strong>Check for updates</strong> refreshes the package metadata (<code>dnf makecache</code>,
+  <code>apt-get update</code>, <code>zypper refresh</code>, <code>rpm-ostree upgrade --check</code>) and
+  reports the inventory again.</li>
+<li><strong>Install updates now</strong> runs the engine once with the policy's mode,
+  the way its timer would (<code>dnf5 automatic</code>, <code>dnf-automatic</code>,
+  <code>unattended-upgrade</code>, <code>os-update</code>, <code>rpm-ostree upgrade</code>), waits for it
+  and shows the tail of its output. Refused when the policy's mode
+  installs nothing. An engine run can take several minutes; the request
+  waits up to fifteen.</li>
+<li><strong>Reboot</strong> restarts the node at once when nobody is logged in. With a
+  user logged in it is refused unless forced: then every graphical
+  session gets a desktop warning and the node restarts after one minute
+  (<code>shutdown -r +1</code>).</li>
+</ul>
+<p>Every action is audit-logged as <code>updates.action</code> with the kind, the
+outcome and the agent's message; a reboot also records a tamper-style
+event with the resource <code>updates:reboot</code>. The agent refuses installs with
+<code>updates.allow_install: false</code> and reboots with <code>updates.allow_reboot:
+false</code>.</p>
+<p>The nodes list has an <strong>Updates</strong> column (security updates pending, a
+reboot pending, no engine, up to date) and a filter with the same values
+plus <em>Not reported</em>. <strong>Export pending updates</strong> and <strong>Security only</strong>
+there download a CSV of every pending update of the listed nodes (one
+row per node and package: node, groups, engine, kind, package, version,
+advisory, severity, security, CVE ids, reported at) for the
+vulnerability-handling record; the node section has the same export for
+one node. The API is <code>GET /api/v1/updates/export?format=csv|json</code>
+with <code>security=1</code>, <code>group=</code>, <code>node=</code> and <code>q=</code> filters, within the
+caller's node scope. The dashboard's fleet overview counts the nodes with
+security updates pending, with a reboot pending and without an engine,
+each linking to the filtered list.</p>
+<h2 id="compliance">Compliance<a class="headerlink" href="#compliance" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Schema id</th>
+<th>Compliant when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>updates:engine</code></td>
+<td>the engine is installed (inapplicable when the policy does not install it, non-compliant when it is required)</td>
+</tr>
+<tr>
+<td><code>updates:mode</code></td>
+<td>the configuration and the timer match the mode</td>
+</tr>
+<tr>
+<td><code>updates:schedule</code></td>
+<td>the drop-in is in place</td>
+</tr>
+<tr>
+<td><code>updates:reboot</code></td>
+<td>the reboot rule is applied; the message says since when a reboot is pending</td>
+</tr>
+<tr>
+<td><code>updates:hold</code></td>
+<td>the hold is in the configuration or the lock exists</td>
+</tr>
+<tr>
+<td><code>updates:last-run</code></td>
+<td>the engine's last run succeeded (error with its message otherwise)</td>
+</tr>
+<tr>
+<td><code>updates:security-age</code></td>
+<td>no security update has been pending on the node longer than the limit; the message names the oldest ones. Inapplicable until the first inventory scan</td>
+</tr>
+<tr>
+<td><code>updates:reboot-age</code></td>
+<td>no reboot has been pending longer than the limit</td>
+</tr>
+<tr>
+<td><code>updates:check-age</code></td>
+<td>the engine refreshed its metadata within the limit; non-compliant when no refresh is found</td>
+</tr>
+<tr>
+<td><code>updates:firmware</code></td>
+<td><code>refresh</code>: the fwupd timer is in the requested state; <code>pending</code>: no firmware update is pending (inapplicable without fwupd)</td>
+</tr>
+<tr>
+<td><code>updates:offline</code></td>
+<td>the offline transaction is stored when updates are pending, or there is nothing to stage (inapplicable without dnf5 or outside the security and all modes)</td>
+</tr>
+</tbody>
+</table>
+<p>The age items read what the inventory scan recorded (every
+<code>updates.inventory_interval</code>, after every sync and after every action),
+so a scan is followed by a compliance report when a policy sets a limit.
+On the Compliance page the mode and the age items carry the CIS control
+<em>Ensure updates, patches, and additional security software are
+installed</em> (1.2.2.1 in CIS Red Hat Enterprise Linux 9 Benchmark v2.0.0
+and CIS Ubuntu Linux 24.04 LTS Benchmark v1.0.0).</p>
+<h2 id="verify-on-the-endpoint">Verify on the endpoint<a class="headerlink" href="#verify-on-the-endpoint" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># The engine's configuration and timer</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>cat<span class="w"> </span>/etc/dnf/automatic.conf<span class="w"> </span>/etc/apt/apt.conf.d/90bor-updates<span class="w"> </span>/etc/os-update.conf<span class="w"> </span><span class="m">2</span>&gt;/dev/null
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>systemctl<span class="w"> </span>list-timers<span class="w"> </span><span class="s1">'dnf*'</span><span class="w"> </span><span class="s1">'apt-daily*'</span><span class="w"> </span><span class="s1">'os-update*'</span><span class="w"> </span><span class="s1">'rpm-ostreed*'</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>cat<span class="w"> </span>/etc/systemd/system/*/90-bor-updates.conf
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="c1"># Pending updates and the reboot signals</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>dnf5<span class="w"> </span>-C<span class="w"> </span>check-upgrade<span class="p">;</span><span class="w"> </span>dnf5<span class="w"> </span>needs-restarting
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>apt<span class="w"> </span>list<span class="w"> </span>--upgradable<span class="p">;</span><span class="w"> </span>needrestart<span class="w"> </span>-b<span class="p">;</span><span class="w"> </span>cat<span class="w"> </span>/run/reboot-required.pkgs
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>zypper<span class="w"> </span>list-patches<span class="p">;</span><span class="w"> </span>zypper<span class="w"> </span>needs-rebooting
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>rpm-ostree<span class="w"> </span>status
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="c1"># What the agent recorded</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>cat<span class="w"> </span>/var/lib/bor/agent/updates-state.json
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-agent<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span><span class="s2">"software updates"</span>
+</code></pre></div>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<p><strong>The engine item says the package is not available.</strong>
+The node's repositories do not carry it, or PackageKit is not running.
+Install it by hand or add the repository with a Package policy.</p>
+<p><strong>The last run item is an error with "Lock could not be acquired".</strong>
+Another package manager held the lock when the engine ran; the next run
+retries. PackageKit keeps the lock for a while after its own transactions.</p>
+<p><strong>A reboot is pending but the node never reboots.</strong>
+Check the <strong>Reboot rule</strong> item and the node page: the policy may say
+never, the window may not have come, or a user is logged in and the force
+period has not passed. The agent also waits ten minutes after a reboot it
+started itself.</p>
+<p><strong>The offline item says "storing the offline transaction" failed.</strong>
+The download failed or the repositories were unreachable; the next
+reconcile pass (every ten minutes) tries again. <code>dnf5 offline status</code> and
+<code>dnf5 offline log</code> on the node show the stored transaction and the
+outcome of the last one.</p>
+<p><strong>A transactional system reports os-update as its engine.</strong>
+The detection needs a read-only root; on a read-write snapshot system
+set <code>updates.engine: transactional-update</code> in the agent configuration.</p>
+<p><strong>Security updates on Kinoite reports inapplicable.</strong>
+Image systems cannot select updates; choose <strong>all updates</strong> for them, in
+a separate policy bound to their group if the rest of the fleet installs
+security updates only.</p>
+<h2 id="security-considerations">Security considerations<a class="headerlink" href="#security-considerations" title="Permanent link">&para;</a></h2>
+<ul>
+<li>A hold keeps a vulnerable package on every node of the group. Creating,
+  saving, releasing or importing a policy with holds is audited as
+  <code>policy.updates_hold</code> with the patterns.</li>
+<li>Unattended reboots can lose users' work. Forced reboots and reboots with
+  users logged in are off by default, need a confirmation in the editor,
+  always warn users first, and can be refused per node with
+  <code>updates.allow_reboot: false</code>.</li>
+<li>The agent never runs administrator-supplied commands for this type; it
+  configures the distribution's engine and runs that engine's own units.</li>
+<li>The inventory carries package names, versions and advisory ids, no user
+  data; the pending list is capped at 200 entries per node.</li>
+<li>The node actions change the node at once and need <code>updates:operate</code>,
+  which only Super Admin holds on a new installation; every request is
+  audited with the actor and the outcome. A forced reboot warns the
+  users first and is refused by nodes with <code>updates.allow_reboot: false</code>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../network/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Network">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Network
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../flatpak/" class="md-footer__link md-footer__link--next" aria-label="Next: Flatpak">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Flatpak
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Vute Tech LTD and Bor contributors - AGPL-3.0-only
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

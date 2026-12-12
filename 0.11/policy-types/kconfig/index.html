@@ -1,0 +1,4795 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="User and administrator documentation for Bor, the Linux desktop policy management system.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.getbor.dev/0.11/policy-types/kconfig/">
+      
+      
+        <link rel="prev" href="../edge/">
+      
+      
+        <link rel="next" href="../dconf/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>KDE Plasma (KConfig) - Bor Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#kde-plasma-kconfig" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  
+    This is the documentation of an older release.
+  
+  <a href="../../..">
+    <strong>Go to the latest release.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Bor Documentation" class="md-header__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Bor Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              KDE Plasma (KConfig)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="light-green"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/concepts/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../installation/requirements/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Installation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/server/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../user-guide/web-ui/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  User guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Policy types
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operations/monitoring/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../security/compliance/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Security
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/files-and-ports/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Bor Documentation" class="md-nav__button md-logo" aria-label="Bor Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Bor Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/VuteTech/Bor" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    VuteTech/Bor
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Installation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installing the agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/upgrade-uninstall/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading and removing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS and certificates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ldap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LDAP and Active Directory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/kerberos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kerberos enrollment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/mfa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-factor authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The web interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nodes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/remote-shell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote shell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/desktop-assistance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop assistance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/node-groups/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node groups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/bindings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy bindings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance reports (Enterprise)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/cryptography/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quantum readiness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/users-and-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Users, groups and roles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/secrets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secrets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/audit-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy types
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Policy types
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firefox/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firefox
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../thunderbird/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thunderbird
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chrome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome and Chromium
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../edge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microsoft Edge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KDE Plasma (KConfig)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KDE Plasma (KConfig)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-controls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it controls
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#files-on-the-endpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files on the endpoint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-a-kde-plasma-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create a KDE Plasma policy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Create a KDE Plasma policy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#settings-reported-by-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings reported by nodes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#desktop-layout-and-wallpaper" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Desktop layout and wallpaper
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#konsole-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Konsole profile
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hiding-applications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hiding applications
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scoping-a-policy-to-user-groups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scoping a policy to user groups
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flatpak-applications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flatpak applications
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Examples
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Examples">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#disable-terminal-access-and-krunner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Disable terminal access and KRunner
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lock-the-desktop-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lock the desktop layout
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lock-the-screen-after-ten-minutes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lock the screen after ten minutes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hide-system-settings-modules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hide System Settings modules
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#deny-browsing-windows-shares" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deny browsing Windows shares
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-custom-entry-with-variable-expansion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A custom entry with variable expansion
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-multiple-kde-plasma-policies-are-merged" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How multiple KDE Plasma policies are merged
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-users-see" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What users see
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compliance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verify-on-the-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify on the node
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GNOME (dconf)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firewalld/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firewalld
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services and timers (systemd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../selinux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SELinux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../apparmor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AppArmor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crypto-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System crypto policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssh-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SSH server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software updates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../flatpak/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flatpak
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../portals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop portals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../packages/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packages and repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../session-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../disk-encryption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disk encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security and compliance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardening guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/files-and-ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files and ports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Permissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../development/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development environment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building and packaging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol and code generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database and migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/adding-a-policy-type/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding a policy type
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/editions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Editions and extensions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and linting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/e2e-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    End-to-end tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_14" id="__nav_10_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/dconf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dconf
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/internals/polkit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polkit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/ai-assisted-contributions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI-assisted contributions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-controls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it controls
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#files-on-the-endpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files on the endpoint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-a-kde-plasma-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create a KDE Plasma policy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Create a KDE Plasma policy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#settings-reported-by-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings reported by nodes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#desktop-layout-and-wallpaper" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Desktop layout and wallpaper
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#konsole-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Konsole profile
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hiding-applications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hiding applications
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scoping-a-policy-to-user-groups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scoping a policy to user groups
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flatpak-applications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flatpak applications
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Examples
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Examples">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#disable-terminal-access-and-krunner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Disable terminal access and KRunner
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lock-the-desktop-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lock the desktop layout
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lock-the-screen-after-ten-minutes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lock the screen after ten minutes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hide-system-settings-modules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hide System Settings modules
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#deny-browsing-windows-shares" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deny browsing Windows shares
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-custom-entry-with-variable-expansion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A custom entry with variable expansion
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-multiple-kde-plasma-policies-are-merged" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How multiple KDE Plasma policies are merged
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-users-see" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What users see
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compliance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verify-on-the-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify on the node
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="kde-plasma-kconfig">KDE Plasma (Kconfig)<a class="headerlink" href="#kde-plasma-kconfig" title="Permanent link">&para;</a></h1>
+<p>The <strong>KDE Plasma</strong> policy type (technical name <em>Kconfig</em>) manages KDE Plasma
+5 and 6 desktops and KDE applications through KDE's configuration system
+and Kiosk framework. Bor writes system-wide KDE configuration files,
+optionally marked immutable with KDE's <code>[$i]</code> marker, so users cannot
+override them in their own <code>~/.config</code> files. This page explains the
+settings catalogue, the files on the endpoint, the editor, merging and how
+to check the result on a Plasma desktop.</p>
+<h2 id="what-it-controls">What it controls<a class="headerlink" href="#what-it-controls" title="Permanent link">&para;</a></h2>
+<p>The editor offers a catalogue of KDE settings grouped by purpose. Every
+entry shows the file, group and key it writes, a short explanation and,
+where one exists, the closest Windows Group Policy setting.</p>
+<table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Examples</th>
+<th>Files written</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Session &amp; Shell</td>
+<td>Restrict shell access, disable KRunner, logout and shutdown, screen locking, user switching, password reveal button, text completion, Get New... downloads, untrusted <code>.desktop</code> files</td>
+<td><code>kdeglobals</code> <code>[KDE Action Restrictions]</code></td>
+</tr>
+<tr>
+<td>Plasma Desktop</td>
+<td>Lock desktop layout (panels, widgets, favourites), scripting console, activities</td>
+<td><code>kdeglobals</code> <code>[KDE Action Restrictions]</code></td>
+</tr>
+<tr>
+<td>Application Menu Actions, File Dialog</td>
+<td>The standard File, Edit, Settings and Help actions of every KDE application; file dialog actions</td>
+<td><code>kdeglobals</code> <code>[KDE Action Restrictions]</code></td>
+</tr>
+<tr>
+<td>File Manager (Dolphin), Konsole, KRunner, Okular, Ark, KWallet</td>
+<td>Application behaviour: full path in the location bar, Open Terminal entry, previews, delete confirmations, Konsole profile, KRunner search history and individual runners (Command Line, Terminate Applications, Desktop Sessions, ...), wallet idle timeout, recent documents</td>
+<td><code>dolphinrc</code>, <code>kiorc</code>, <code>konsolerc</code>, <code>krunnerrc</code>, <code>okularpartrc</code>, <code>arkrc</code>, <code>kwalletrc</code></td>
+</tr>
+<tr>
+<td>Screen Lock</td>
+<td>Lock after inactivity, timeout, grace period, password required, lock on resume, lock at login, lock screen wallpaper</td>
+<td><code>kscreenlockerrc</code></td>
+</tr>
+<tr>
+<td>Session</td>
+<td>Session restore mode, logout confirmation, excluded applications</td>
+<td><code>ksmserverrc</code></td>
+</tr>
+<tr>
+<td>Power (Plasma 6)</td>
+<td>Display off and dimming timeouts, idle action, lid and power button actions, power profile, battery levels; plugged in and on battery</td>
+<td><code>powerdevilrc</code></td>
+</tr>
+<tr>
+<td>Appearance, Window Manager</td>
+<td>Global theme, colour scheme, icon and cursor theme, fonts, splash screen, single click, window decoration and focus policy</td>
+<td><code>kdeglobals</code>, <code>kcminputrc</code>, <code>plasmarc</code>, <code>ksplashrc</code>, <code>kwinrc</code></td>
+</tr>
+<tr>
+<td>Launcher Favourites</td>
+<td>Favourites prepended or appended for new users</td>
+<td><code>kicker-extra-favoritesrc</code></td>
+</tr>
+<tr>
+<td>Input &amp; Locale</td>
+<td>Keyboard layouts and options, NumLock, key repeat, language and formats</td>
+<td><code>kxkbrc</code>, <code>kcminputrc</code>, <code>plasma-localerc</code></td>
+</tr>
+<tr>
+<td>Privacy &amp; Data</td>
+<td>Telemetry level, clipboard history, document history, file indexing, keystroke snooping by legacy X11 applications</td>
+<td><code>PlasmaUserFeedback</code>, <code>klipperrc</code>, <code>kactivitymanagerd-pluginsrc</code>, <code>baloofilerc</code>, <code>kwinrc</code></td>
+</tr>
+<tr>
+<td>Devices &amp; Services</td>
+<td>Automatic mounting of removable devices, RDP server autostart</td>
+<td><code>kded_device_automounterrc</code>, <code>krdpserverrc</code></td>
+</tr>
+<tr>
+<td>Network (KIO)</td>
+<td>Proxy configuration for KDE applications</td>
+<td><code>kioslaverc</code></td>
+</tr>
+<tr>
+<td>System Settings &amp; URL Rules</td>
+<td>Hide System Settings modules, or show only the listed ones; KIO URL restrictions</td>
+<td><code>kdeglobals</code> <code>[KDE Control Module Restrictions]</code>, <code>[KDE URL Restrictions]</code></td>
+</tr>
+<tr>
+<td>Text Editor (Kate)</td>
+<td>Kate and KWrite: sessions, backups, swap files, indentation, encoding, line numbers, word wrap, clipboard and search history kept, colour theme, font, which LSP language servers may start</td>
+<td><code>katerc</code></td>
+</tr>
+<tr>
+<td>Screenshots (Spectacle)</td>
+<td>What the Print key does, saving and clipboard behaviour, pointer and decorations, screenshot and recording folders, file formats and name templates</td>
+<td><code>spectaclerc</code></td>
+</tr>
+<tr>
+<td>KDE PIM</td>
+<td>KMail composer and reader behaviour, HTML mail and external references, scam and phishing detection, read receipts, encryption of drafts and sent mail; KOrganizer, Akregator and Kontact defaults</td>
+<td><code>kmail2rc</code>, <code>mailviewerrc</code>, <code>korganizerrc</code>, <code>akregatorrc</code>, <code>kontactrc</code></td>
+</tr>
+<tr>
+<td>Notifications &amp; Feedback</td>
+<td>Low disk space warning and thresholds, launch feedback (busy cursor, task bar entry)</td>
+<td><code>freespacenotifierrc</code>, <code>klaunchrc</code></td>
+</tr>
+<tr>
+<td>Applications</td>
+<td>A Konsole terminal profile deployed to the nodes, applications hidden from menus and launchers</td>
+<td><code>konsole/&lt;Name&gt;.profile</code>, <code>applications/&lt;id&gt;.desktop</code> in the data directory</td>
+</tr>
+<tr>
+<td>Custom Entries</td>
+<td>Any other KDE configuration key: file, group, key, value and markers</td>
+<td>the file you name</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>Limit the whole policy to members of Unix groups (local, LDAP or Active Directory)</td>
+<td>the same files, under <code>groups/&lt;group&gt;/</code></td>
+</tr>
+<tr>
+<td>Advanced</td>
+<td>Lock the whole <code>kdeglobals</code> file, import an INI file, preview the rendered files</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Restriction settings follow KDE's convention: the key is written as <code>false</code>
+to restrict and <code>true</code> to allow. The editor hides that detail and shows a
+<strong>Restricted / Allowed</strong> switch; a newly added restriction starts
+restricted.</p>
+<p>Settings marked <strong>Plasma 6</strong> (power management, Wayland options) are
+written on every node but only Plasma 6 reads them. Plasma 5 nodes ignore
+them.</p>
+<div class="admonition note">
+<p class="admonition-title">Screen lock units</p>
+<p><strong>Inactivity timeout</strong> is written as <code>Timeout=</code> in <code>kscreenlockerrc</code>
+and KDE interprets it in <strong>minutes</strong> (KDE's default is 5). <strong>Grace
+period</strong> is <code>LockGrace=</code> in <strong>seconds</strong>: after the screen locks, the
+session can be unlocked without a password for that long; <code>0</code> asks for
+the password immediately.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Desktop wallpaper</p>
+<p>The catalogue has no plain desktop wallpaper key on purpose: the Plasma
+layout file holds one wallpaper per desktop, and writing a fixed entry
+into it does not take effect reliably. Use <strong>Desktop Layout &gt;
+Wallpaper and panel layout</strong> (below), which deploys the wallpaper the
+way KDE's own global themes do, and <strong>Lock screen wallpaper image</strong>
+(Screen Lock) for the lock screen.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Policies created with older Bor versions</p>
+<p>Older policies stored a fixed set of typed fields. They keep working on
+the nodes unchanged. When such a policy is opened in the editor, the
+fields are converted to catalogue settings, and the former <strong>Resource
+Restrictions</strong> (wallpaper, icon, autostart, colour and cursor changes),
+which KDE Plasma 5 and 6 never read, are removed with a notice.</p>
+</div>
+<h2 id="files-on-the-endpoint">Files on the endpoint<a class="headerlink" href="#files-on-the-endpoint" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Content</th>
+<th>Config key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/etc/bor/xdg/&lt;file&gt;</code> (for example <code>kdeglobals</code>, <code>kwinrc</code>, <code>kscreenlockerrc</code>, <code>dolphinrc</code>)</td>
+<td>System-wide KDE settings from all KDE Plasma policies, including System Settings module restrictions in <code>kdeglobals</code></td>
+<td><code>kconfig.config_path</code> (default <code>/etc/bor/xdg</code>)</td>
+</tr>
+<tr>
+<td><code>/etc/bor/xdg/groups/&lt;group&gt;/&lt;file&gt;</code></td>
+<td>Files of policies scoped to a Unix group, activated for members by the hook scripts. The whole <code>groups/</code> directory belongs to Bor; files no longer needed are removed</td>
+<td><code>kconfig.config_path</code></td>
+</tr>
+<tr>
+<td><code>/etc/bor/share/plasma/look-and-feel/org.bor.&lt;policy&gt;.desktop/</code>, <code>/etc/bor/share/late/plasma/shells/org.kde.plasma.desktop/contents/updates/bor-&lt;hash&gt;.js</code></td>
+<td>Generated look-and-feel package (wallpaper, panel layout) and the update script of the Desktop Layout feature, which applies the look to existing users. Group-scoped policies write theirs under <code>/etc/bor/share/groups/&lt;group&gt;/</code> (with their own <code>late/</code>). The whole directory belongs to Bor; files no longer needed are removed. The <code>late/</code> subdirectory is a data directory of its own, appended last to <code>XDG_DATA_DIRS</code>: Plasma collects update scripts from every data directory, but a <code>plasma/shells/</code> directory in front of <code>/usr/share</code> would shadow Plasma's own shell package</td>
+<td><code>kconfig.data_path</code> (default <code>/etc/bor/share</code>)</td>
+</tr>
+<tr>
+<td><code>/etc/bor/share/konsole/&lt;Name&gt;.profile</code>, <code>/etc/bor/share/applications/&lt;id&gt;.desktop</code></td>
+<td>Konsole profile and the desktop entries of hidden applications (copies of the installed entries with <code>NoDisplay=true</code>). Group-scoped policies write theirs under <code>/etc/bor/share/groups/&lt;group&gt;/</code></td>
+<td><code>kconfig.data_path</code></td>
+</tr>
+<tr>
+<td>Flatpak system override (<code>flatpak override --system --show</code>)</td>
+<td>Exposes <code>/etc/bor/xdg</code> to sandboxed applications and prepends it to their <code>XDG_CONFIG_DIRS</code> while KDE Plasma policies apply</td>
+<td><code>kconfig.flatpak_override</code> (default <code>true</code>)</td>
+</tr>
+<tr>
+<td><code>/etc/xdg/plasma-workspace/env/zz-bor.sh</code></td>
+<td>Puts the Bor directories first in <code>XDG_CONFIG_DIRS</code> and <code>XDG_DATA_DIRS</code> for every Plasma session (sourced by <code>startplasma</code>, independent of the display manager). Named so that it runs after the distribution's own environment scripts and keeps their defaults; the <code>00-bor.sh</code> of earlier releases is removed</td>
+<td>Follows <code>kconfig.config_path</code> and <code>kconfig.data_path</code></td>
+</tr>
+<tr>
+<td><code>/etc/profile.d/99-bor.sh</code></td>
+<td>Same, for login shells, text sessions and other desktops. Inside a Plasma session it only extends variables that are already set, so distribution scripts that act on an empty variable (Fedora's <code>env.sh</code>) still add their defaults before the Plasma hook adds ours</td>
+<td>Follows <code>kconfig.config_path</code> and <code>kconfig.data_path</code></td>
+</tr>
+<tr>
+<td><code>/etc/kde5rc</code></td>
+<td>Optional mirror of the System Settings module restrictions for very old KDE Frameworks releases; Plasma 5 and 6 read them from <code>kdeglobals</code></td>
+<td><code>kconfig.write_kde5rc</code> (default <code>false</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>The Plasma hook contains this POSIX shell snippet (the profile.d hook wraps
+the two <code>case</code> blocks in the Plasma-session guard described above):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Group-scoped policy directories, highest priority first.</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nv">bor_group_dirs</span><span class="o">=</span><span class="s2">""</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nv">bor_group_data</span><span class="o">=</span><span class="s2">""</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="nv">bor_group_late</span><span class="o">=</span><span class="s2">""</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nv">bor_node_late</span><span class="o">=</span><span class="s2">":/etc/bor/share/late"</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="nv">bor_gids</span><span class="o">=</span><span class="s2">" </span><span class="k">$(</span>id<span class="w"> </span>-G<span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="k">)</span><span class="s2"> "</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="k">case</span><span class="w"> </span><span class="s2">"</span><span class="nv">$bor_gids</span><span class="s2">"</span><span class="w"> </span><span class="k">in</span><span class="w"> </span>*<span class="s2">" 1002 "</span>*<span class="o">)</span><span class="w"> </span><span class="nv">bor_group_dirs</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">bor_group_dirs</span><span class="si">}</span><span class="s2">/etc/bor/xdg/groups/teachers:"</span><span class="p">;</span><span class="w"> </span><span class="nv">bor_group_data</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">bor_group_data</span><span class="si">}</span><span class="s2">/etc/bor/share/groups/teachers:"</span><span class="p">;</span><span class="w"> </span><span class="nv">bor_group_late</span><span class="o">=</span><span class="s2">":/etc/bor/share/groups/teachers/late</span><span class="si">${</span><span class="nv">bor_group_late</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="p">;;</span><span class="w"> </span><span class="k">esac</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="nb">unset</span><span class="w"> </span>bor_gids
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="k">case</span><span class="w"> </span><span class="s2">":</span><span class="si">${</span><span class="nv">XDG_CONFIG_DIRS</span><span class="k">:-</span><span class="p">/etc/xdg</span><span class="si">}</span><span class="s2">:"</span><span class="w"> </span><span class="k">in</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">  </span>*<span class="s2">":/etc/bor/xdg:"</span>*<span class="o">)</span><span class="w"> </span><span class="p">;;</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">  </span>*<span class="o">)</span><span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="nv">XDG_CONFIG_DIRS</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">bor_group_dirs</span><span class="si">}</span><span class="s2">/etc/bor/xdg:</span><span class="si">${</span><span class="nv">XDG_CONFIG_DIRS</span><span class="k">:-</span><span class="p">/etc/xdg</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="p">;;</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="k">esac</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="nb">unset</span><span class="w"> </span>bor_group_dirs
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="k">case</span><span class="w"> </span><span class="s2">":</span><span class="si">${</span><span class="nv">XDG_DATA_DIRS</span><span class="k">:-</span><span class="p">/usr/local/share:/usr/share</span><span class="si">}</span><span class="s2">:"</span><span class="w"> </span><span class="k">in</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">  </span>*<span class="s2">":/etc/bor/share:"</span>*<span class="o">)</span><span class="w"> </span><span class="p">;;</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">  </span>*<span class="o">)</span><span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="nv">XDG_DATA_DIRS</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">bor_group_data</span><span class="si">}</span><span class="s2">/etc/bor/share:</span><span class="si">${</span><span class="nv">XDG_DATA_DIRS</span><span class="k">:-</span><span class="p">/usr/local/share:/usr/share</span><span class="si">}${</span><span class="nv">bor_node_late</span><span class="si">}${</span><span class="nv">bor_group_late</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="p">;;</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="k">esac</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="nb">unset</span><span class="w"> </span>bor_group_data<span class="w"> </span>bor_group_late<span class="w"> </span>bor_node_late
+</code></pre></div>
+<p>The group lines (everything that mentions <code>bor_group_dirs</code>,
+<code>bor_group_data</code>, <code>bor_group_late</code> or <code>bor_node_late</code>) only appear while a
+policy scoped to a Unix group applies (see <em>Scoping a policy to user
+groups</em>); on other nodes the snippet is the two <code>case</code> blocks alone. The
+<code>late/</code> directories are added lowest priority first, because Plasma runs
+update scripts in data-directory order and the highest-priority group's
+look has to win; a group that deploys a Desktop Layout of its own also
+sets <code>bor_node_late=""</code> in its line, so the node-wide update scripts never
+reach its members. While a Desktop Layout is <strong>enforced</strong>, the Plasma hook
+also carries a short block that reads <code>plasmashellrc</code> with <code>kreadconfig6</code>
+(or <code>kreadconfig5</code>) and drops the record of the layout's update script
+from <code>[Updates] performed</code>, so that Plasma runs the script again at this
+login (see <em>Desktop layout and wallpaper</em>); a group's script is only
+dropped for members of the group.</p>
+<p>KDE searches <code>XDG_CONFIG_DIRS</code> for system-wide configuration, so the files
+in <code>/etc/bor/xdg</code> take precedence over distribution defaults in <code>/etc/xdg</code>;
+<code>XDG_DATA_DIRS</code> makes the generated look-and-feel package and Plasma
+scripts visible. The variables are set when the session starts, so
+<strong>users must log out and back in</strong> once after the first KDE Plasma policy
+reaches a node.</p>
+<p>Every file written by the agent starts with a header:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a># This file is managed by Bor. Do not edit manually.
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a># Changes will be overwritten by policy enforcement.
+</code></pre></div>
+<p><strong>Backups.</strong> Before writing a file for the first time, the agent copies
+any existing file to <code>&lt;file&gt;.bor-backup</code> (an empty backup means the file
+did not exist). The backup files are also how the agent remembers which
+files it manages. When a file is no longer needed, or the last KDE Plasma
+policy is removed, the original is restored or the file is deleted. The
+hook scripts stay in place. Agents upgraded from a version that wrote
+<code>/etc/kde6rc</code> (a file KDE never reads) restore that file at the next sync.</p>
+<h2 id="create-a-kde-plasma-policy">Create a KDE Plasma policy<a class="headerlink" href="#create-a-kde-plasma-policy" title="Permanent link">&para;</a></h2>
+<p><img alt="KDE Plasma policy editor: Session &amp; Shell with shell access restricted and enforced (immutable)" loading="lazy" src="../../images/screenshots/policy-editor-kconfig.webp" /></p>
+<ol>
+<li>Go to <strong>Policies</strong> and click <strong>Create a policy</strong>, then pick <strong>KDE
+   Plasma</strong> on the <strong>Type</strong> step.</li>
+<li>Enter a <strong>Name</strong> and <strong>Description</strong> on the <strong>Details</strong> step.</li>
+<li>On the <strong>Configuration</strong> step, either pick a <strong>preset</strong> (<strong>Security
+   baseline</strong>, <strong>Shared lab workstation</strong>, <strong>Public kiosk</strong>, <strong>Branding
+   defaults</strong>) to add a ready-made set of settings you can then adjust, or
+   use <strong>Search settings</strong> (label, key, file name or Windows policy name)
+   and the tree on the left. For a catalogue setting the right side shows:<ul>
+<li>the file, group and key it writes, its explanation and the Windows
+  equivalent;</li>
+<li><strong>Value</strong>: a <strong>Restricted / Allowed</strong> switch for Kiosk restrictions,
+  an <strong>Enabled / Disabled</strong> switch for other booleans, a drop-down for
+  enumerations, a number field with its range, a text field, a list
+  (one item per line) or a colour picker (stored as <code>R,G,B</code>);</li>
+<li><strong>Expand $VARIABLES</strong> for text values, which writes KDE's <code>[$e]</code>
+  marker so <code>$HOME</code> and other variables are expanded on the desktop;</li>
+<li><strong>Enforced (Immutable)</strong>: when on (<strong>Enforced [$i]</strong>), the entry is
+  written with KDE's immutability marker and users cannot override it.
+  When off, the value is a system default that users may change.
+  Kiosk restrictions and security settings start enforced;</li>
+<li><strong>Add to policy</strong> / <strong>Remove from policy</strong>.</li>
+</ul>
+</li>
+<li><strong>System Settings modules</strong> has its own editor: choose <strong>Hide the
+   listed modules</strong> or <strong>Show only the listed modules</strong> (every other module
+   installed on a node is hidden there), then pick modules from <strong>Add
+   module</strong> or enter module ids under <strong>Add custom module ids</strong>.</li>
+<li><strong>URL restrictions</strong> has a rule editor and ready-made rule sets (<strong>Home
+   and temp folders only</strong>, <strong>No Windows shares</strong>, <strong>No FTP, SFTP or
+   FISH</strong>). Click <strong>+ Add rule</strong> and set <strong>Action</strong> (<code>open</code>, <code>list</code> or
+   <code>redirect</code>), <strong>Protocol</strong>, <strong>Host</strong>, <strong>Path</strong> and <strong>Access</strong> (<strong>Allow</strong>
+   or <strong>Deny</strong>). Blank fields match everything; <code>$HOME</code> and <code>$TMP</code> are
+   expanded in paths. <strong>Referrer matching (advanced)</strong> restricts the rule to
+   requests coming from a given protocol, host or path.</li>
+<li><strong>Custom Entries &gt; Add a custom entry</strong> writes any other KDE key: file
+   name, group (<code>[General]</code> or nested <code>[Containments][1]</code>), key, value and
+   the <code>[$i]</code>, <code>[$e]</code>, <code>[$d]</code> and locale markers. <strong>Advanced &gt; Import INI</strong>
+   pastes a whole KDE configuration file prepared on a reference desktop;
+   keys the catalogue knows are recognised. <strong>Preview rendered files</strong>
+   shows exactly what the agent will write. <strong>Lock the whole kdeglobals
+   file</strong> writes a file-level <code>[$i]</code>, which makes every user's own
+   <code>kdeglobals</code> ignored; use it for kiosk desktops only.</li>
+<li>Review, create and release the policy, then bind it to a node group.</li>
+</ol>
+<p>URL restrictions and System Settings module restrictions are always
+written as enforced.</p>
+<h3 id="settings-reported-by-nodes">Settings reported by nodes<a class="headerlink" href="#settings-reported-by-nodes" title="Permanent link">&para;</a></h3>
+<p>Every agent on a KDE node reports three things when it connects: the
+settings described by the KConfigXT schemas installed under
+<code>/usr/share/config.kcfg</code> (file, group, key, type, choices, default and
+label for roughly 1,400 keys on a stock Plasma 6 installation, including
+KDE applications such as Dolphin, Okular, Ark, KMail or KOrganizer), the
+System Settings modules it has installed, and the global themes
+(look-and-feel packages) it has installed, each with their display names.</p>
+<p>In the editor, <strong>Settings reported by node</strong> adds that node's settings to
+the tree under groups named after the configuration file (<strong>Node:
+dolphinrc</strong>, <strong>Node: kmail2rc</strong>, ...), marked <strong>reported by a node</strong>, and
+replaces the module list of <strong>System Settings modules</strong> with the node's
+own modules. Keys the built-in catalogue already describes keep their
+curated label and explanation. Use a node that runs the Plasma version and
+applications you manage; what it reports is what those nodes read.</p>
+<p><strong>Appearance &gt; Global theme</strong> is a list, not a text field: it offers the
+themes every Plasma installation ships (Breeze, Breeze Dark, Breeze
+Twilight) plus every theme any node has reported, by name, with the
+package id shown next to it; <strong>Custom package id</strong> remains available for
+a theme no node has reported yet. The look Bor generates from <strong>Desktop
+Layout</strong> is never chosen here: it is selected and, with <strong>Enforce as the
+global theme</strong>, locked by the layout itself, so you never need its package
+id. When the same policy has a Desktop Layout, the theme chosen here is
+the <em>base</em> of the generated look (see <em>Desktop layout and wallpaper</em>).</p>
+<p>Node-reported settings carry the label from the schema, which is often
+terse, and no Windows equivalent. Their defaults are the KDE defaults for
+the version installed on that node.</p>
+<h3 id="desktop-layout-and-wallpaper">Desktop layout and wallpaper<a class="headerlink" href="#desktop-layout-and-wallpaper" title="Permanent link">&para;</a></h3>
+<p><strong>Desktop Layout &gt; Wallpaper and panel layout</strong> deploys the desktop look
+the way KDE's own global themes do. The agent generates a look-and-feel
+package named after the policy (<code>org.bor.&lt;policy&gt;.desktop</code>) in the data
+directory (<code>/etc/bor/share/plasma/look-and-feel/</code>, first in
+<code>XDG_DATA_DIRS</code> through the same hook scripts) and selects it as the
+global theme (<code>kdeglobals</code>, <code>[KDE]</code>, <code>LookAndFeelPackage</code>). The package
+carries:</p>
+<ul>
+<li>the <strong>Wallpaper image</strong> (an absolute path readable by every user; deploy
+  the file itself with a package) and its <strong>fill mode</strong>, in the package's
+  <code>defaults</code>;</li>
+<li>an optional <strong>Panel layout script</strong>: Plasma desktop scripting
+  (JavaScript) that creates panels and widgets, stored as the package's
+  desktop layout. <strong>Insert Plasma's default panel</strong> gives the script
+  Breeze uses as a starting point.</li>
+</ul>
+<p>Users who log in for the first time get the wallpaper and the layout.
+Three switches control everyone else:</p>
+<ul>
+<li><strong>Apply once to existing users</strong> writes a Plasma update script into the
+  data directory. Plasma runs it once per user at the next login: it sets
+  the wallpaper on every desktop and, when a layout script is set,
+  <strong>replaces the user's panels</strong> with the scripted layout. The script's
+  file name changes with its content, so a changed wallpaper or layout is
+  applied again. Afterwards the look is the user's to change.</li>
+<li><strong>Apply the wallpaper to logged-in sessions now</strong> runs
+  <code>plasma-apply-wallpaperimage</code> for every active session right after the
+  agent writes the package. Plasma refuses that call in a session whose
+  desktop is locked (<strong>Lock desktop layout</strong>); such users get the
+  wallpaper at their next login instead.</li>
+<li><strong>Enforce as the global theme</strong> makes the look stick. The selection of
+  the generated package is written as enforced, so users cannot pick
+  another global theme in System Settings, and the update script above
+  (always written for an enforced look) runs at <strong>every login</strong>: the login
+  hook drops Plasma's record of it beforehand, so a wallpaper or panel a
+  user changed during a session returns to the policy at the next login.
+  Without enforcement the generated look is a starting point: users may
+  switch to another theme, pick another wallpaper or rearrange panels, and
+  that stays; whatever they pick, settings the policy enforces
+  individually (colour scheme, icons, ...) remain in force.</li>
+</ul>
+<p>The package appears in System Settings &gt; Global Theme under the policy's
+name with the suffix "(managed)"; its package id is derived from the
+policy and never has to be typed anywhere.</p>
+<p>The wallpaper has to be a file every user can read. The agent checks it on
+each node and reports an <strong>Error</strong> item (<code>layout / wallpaper</code>) when the
+file is missing, not a regular file or not world-readable; a missing file
+under <code>/tmp</code> or <code>/var/tmp</code> adds a reminder that those directories are
+emptied at boot. Plasma itself shows nothing in that case: the desktop
+simply keeps its previous wallpaper.</p>
+<p><strong>Base theme.</strong> On its own, the generated package carries only the
+wallpaper and the panel layout; KDE fills in everything else from Breeze.
+To build on another theme, add <strong>Appearance &gt; Global theme</strong> to the <em>same</em>
+policy: that theme becomes the base of the generated look. On each node
+the agent copies the base theme's <code>defaults</code> (colour scheme, icons, widget
+style, cursor, window decoration, Plasma style, splash), replaces the
+wallpaper with yours, keeps the base theme's panel layout unless the
+policy has its own script, and reuses its preview image, so System Settings
+shows "Breeze Dark plus the corporate wallpaper" as one theme. The theme
+setting is then reported as "Base of the generated look-and-feel package"
+rather than written to <code>kdeglobals</code>, and marking it <strong>Enforced</strong> locks the
+generated look as the global theme (the same as <strong>Enforce as the global
+theme</strong>). The package id carries a short hash of the base theme, so
+switching the base later changes the id and Plasma re-applies the defaults
+to existing users at their next login (it only does that when the selected
+package changes). A base theme that is not installed on a node is reported
+as an error for that node and the package falls back to Breeze there. KDE
+does not inherit a theme's lock-screen, splash or logout QML this way;
+those come from Breeze unless the package ships them.</p>
+<p>Colours, icons and fonts set individually under <strong>Appearance</strong> still
+apply on top. When several policies with a layout reach a node, the one
+with the highest binding priority provides the package and the others
+report it as inapplicable. An explicit <strong>Appearance &gt; Global theme</strong> in a
+<em>different</em>, higher-priority policy keeps its own selection; the package is
+still generated but reported as not selected.</p>
+<p>A layout in a policy <strong>scoped to Unix groups</strong> (see <em>Scoping a policy to
+user groups</em>) gives the members of those groups a look of their own: the
+package, its update script and the theme selection are written into the
+group directories, which only members get, and the live wallpaper goes to
+their sessions only. Members of a group with a layout do not receive the
+node-wide one; every other user keeps it. Within a group, the
+highest-priority scoped policy with a layout wins, as node-wide.</p>
+<p>The <strong>Branding defaults</strong> preset sets up the theme defaults around the
+wallpaper; add the wallpaper image under Desktop Layout afterwards.</p>
+<h3 id="konsole-profile">Konsole profile<a class="headerlink" href="#konsole-profile" title="Permanent link">&para;</a></h3>
+<p><strong>Applications &gt; Konsole profile</strong> deploys a terminal profile the way
+distributions ship theirs. The agent writes <code>konsole/&lt;Name&gt;.profile</code> into
+the data directory (<code>/etc/bor/share/konsole/</code>), where Konsole lists it next
+to its built-in profiles. The profile sets the <strong>command</strong> the terminal
+starts, the <strong>scrollback</strong> mode and size, the <strong>colour scheme</strong> and the
+<strong>font</strong>; <strong>Additional profile entries</strong> take any other key of a Konsole
+profile as INI text (<code>[Terminal Features]</code>, <code>[Interaction Options]</code>,
+<code>[Cursor Options]</code>, ...). Everything the profile does not set is inherited
+from Konsole's built-in defaults (<code>Parent=FALLBACK/</code>).</p>
+<ul>
+<li><strong>Use as default profile</strong> writes <code>konsolerc</code>, <code>[Desktop Entry]</code>,
+  <code>DefaultProfile=&lt;Name&gt;.profile</code>, so new windows and tabs use it. Without
+  it the profile is only offered in Konsole's profile list.</li>
+<li><strong>Lock</strong> writes that selection as enforced and adds the Kiosk
+  restrictions <code>action/manage-profiles</code>, <code>action/edit-current-profile</code> and
+  <code>action/switch-profile</code> to <code>kdeglobals</code>, which hide Konsole's profile
+  management. Users can neither switch to another profile nor create or
+  edit one.</li>
+</ul>
+<p>Konsole reads profiles when it starts; open windows need a restart. A
+profile of the same name that a user saved under <code>~/.local/share/konsole/</code>
+<em>before</em> the policy arrived still takes precedence, because the user's data
+directory comes first; pick a name users are unlikely to have used
+("Managed" is the default). One profile per node: when several bound
+policies carry one, the highest binding priority wins and the others report
+theirs as inapplicable. A policy scoped to a Unix group gets its own
+profile under <code>groups/&lt;group&gt;/konsole/</code> in the data directory. The
+<strong>Managed terminal</strong> preset combines a locked profile without scrollback
+with the Konsole settings that keep the terminal from being scripted from
+outside.</p>
+<h3 id="hiding-applications">Hiding applications<a class="headerlink" href="#hiding-applications" title="Permanent link">&para;</a></h3>
+<p><strong>Applications &gt; Hidden applications</strong> removes applications from the
+application menu, KRunner and other launchers. For every listed desktop
+file id the agent copies the installed entry (from
+<code>/usr/share/applications</code>, <code>/usr/local/share/applications</code> or the Flatpak
+and Snap export directories) into <code>applications/</code> in the data directory and
+adds <code>NoDisplay=true</code>; because that directory comes first in
+<code>XDG_DATA_DIRS</code>, the copy shadows the original. When no installed entry
+exists, a minimal hidden entry is written so the application stays hidden
+after it gets installed.</p>
+<p>Hiding is a menu clean-up, not a block: file associations keep working, and
+the program can still be started from a terminal or a file manager. Use the
+Kiosk restrictions under Session &amp; Shell, System Settings module
+restrictions, polkit rules or package removal to prevent use. Ids are the
+file names under <code>/usr/share/applications</code> on the nodes
+(<code>org.kde.konsole.desktop</code>, <code>systemsettings.desktop</code>, <code>firefox.desktop</code>);
+the editor offers the common KDE ones. Lists from all bound policies are
+combined. The change takes effect at the next login; the agent also
+refreshes the application cache (<code>kbuildsycoca6</code>) of running sessions.
+Policies scoped to a Unix group hide their applications for members only
+(<code>groups/&lt;group&gt;/applications/</code> in the data directory). The <strong>Hide
+administration tools</strong> preset hides System Settings, Info Center, the menu
+editor, Discover, System Monitor, KSystemLog, Partition Manager, KWallet
+Manager and Akonadi Console.</p>
+<h3 id="scoping-a-policy-to-user-groups">Scoping a policy to user groups<a class="headerlink" href="#scoping-a-policy-to-user-groups" title="Permanent link">&para;</a></h3>
+<p>Policies normally apply to every user of a node (the Windows "Computer
+Configuration"). <strong>Scope &gt; Apply only to Unix groups</strong> limits every
+setting of the policy to members of the listed groups, which is how a lab
+machine gives teachers and students different settings (the Windows "User
+Configuration with security filtering"):</p>
+<ul>
+<li>The agent writes the policy's files into <code>groups/&lt;group&gt;/</code> under the
+  managed directory (<code>/etc/bor/xdg/groups/students/kdeglobals</code>, ...)
+  instead of the node-wide files. Several scoped policies for the same
+  group merge by binding priority like node-wide ones.</li>
+<li>The login hook resolves each group to its numeric id on the node and,
+  for members, adds the group directories to <code>XDG_CONFIG_DIRS</code> <strong>before</strong>
+  the node-wide directory, highest priority first. Group names never reach
+  the shell; <code>id -G</code> is matched on numbers.</li>
+<li>Names are resolved through the node's name service, so local groups,
+  LDAP, SSSD and winbind groups all work. Use the names <code>id -Gn</code> prints on
+  the nodes, including fully qualified ones such as
+  <code>teachers@ad.example.com</code> or <code>Domain Users</code>. A group the node does not
+  know is reported as an <strong>Error</strong> item (<code>groups/&lt;group&gt; / unix group</code>);
+  its files are written but not activated. The agent retries the lookup
+  every ten minutes, so a group created later (or an identity service that
+  comes up after the agent) activates without a restart.</li>
+<li>KDE reads the less specific files first, so a group directory overrides
+  node-wide <strong>defaults</strong> but cannot relax a node-wide <strong>enforced</strong> entry.
+  Put the settings that differ between groups into scoped policies only,
+  and keep the node-wide policies for what applies to everyone.</li>
+<li>Desktop layouts, Konsole profiles and hidden applications can be scoped
+  as well: their files go to <code>groups/&lt;group&gt;/</code> under the data directory,
+  which the hook adds to <code>XDG_DATA_DIRS</code> for members (with the group's
+  <code>late/</code> subdirectory appended last, like the node-wide one). System
+  Settings module restrictions written in show-only mode apply to every
+  user. Flatpak applications see only the node-wide settings (see below).</li>
+</ul>
+<h3 id="flatpak-applications">Flatpak applications<a class="headerlink" href="#flatpak-applications" title="Permanent link">&para;</a></h3>
+<p>KDE applications installed as Flatpaks (Okular, Kate, Dolphin from
+Flathub) run with their own <code>/etc</code> and would never see the managed
+directory. While at least one KDE Plasma policy applies and <code>flatpak</code> is
+installed, the agent therefore adds a system-wide Flatpak override that
+exposes the managed directory read-only and puts it first in the sandbox's
+<code>XDG_CONFIG_DIRS</code> (<code>flatpak override --system --show</code> lists it). When the
+last policy is unbound the agent removes the environment entry and
+revokes the directory; Flatpak records the revocation as a negative
+<code>filesystems=!/etc/bor/xdg</code> entry, which is harmless and disappears the
+next time the override is granted. Running Flatpak applications pick the
+change up after a restart. Disable this with <code>kconfig.flatpak_override:
+false</code> in the agent configuration. Group-scoped settings do not reach
+Flatpak applications.</p>
+<h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
+<h3 id="disable-terminal-access-and-krunner">Disable terminal access and KRunner<a class="headerlink" href="#disable-terminal-access-and-krunner" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+<th>Enforced</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Restrict shell access</strong></td>
+<td>Restricted</td>
+<td>Enforced [$i]</td>
+</tr>
+<tr>
+<td><strong>Disable KRunner (Alt+Space / Alt+F2)</strong></td>
+<td>Restricted</td>
+<td>Enforced [$i]</td>
+</tr>
+<tr>
+<td><strong>Applications &gt; Hidden applications</strong></td>
+<td><code>org.kde.konsole.desktop</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>KRunner does not start at all while <code>run_command</code> is restricted (Plasma
+logs "org.kde.krunner: startup job failed"); this is how KDE implements the
+restriction. To keep KRunner for searching but stop it from launching
+commands, leave this setting alone and disable the Command Line runner in
+KRunner's plugin settings instead.</p>
+<p><strong>Restrict shell access</strong> does less than its KDE 3 name suggests. On
+Plasma 6 the key is read by Dolphin and the file manager context menu
+only: it hides the terminal panel and the Open Terminal actions. Konsole
+starts regardless, and KIO does not consult it when launching executables.
+Hiding Konsole's desktop entry (and, where needed, locking its profile
+under <strong>Applications</strong>) is what removes the terminal from menus and
+launchers; a user who can reach a file manager or a browser download can
+still start executables.</p>
+<p><code>/etc/bor/xdg/kdeglobals</code> then contains:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>[KDE Action Restrictions]
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>action/run_command[$i]=false
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>run_command[$i]=false
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>shell_access[$i]=false
+</code></pre></div>
+<p>Enforced keys carry the <code>[$i]</code> marker; keys set as defaults are written
+plain. Bor never marks a whole group immutable: KDE applies a group-level
+marker to every file it parses afterwards, so a locked group in the
+node-wide file would make it ignore the keys that group-scoped policies add
+to the same group.</p>
+<h3 id="lock-the-desktop-layout">Lock the desktop layout<a class="headerlink" href="#lock-the-desktop-layout" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+<th>Enforced</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Lock desktop layout (panels, widgets, favourites)</strong></td>
+<td>Restricted</td>
+<td>Enforced [$i]</td>
+</tr>
+<tr>
+<td><strong>Hide desktop and widget configuration while the desktop is locked</strong></td>
+<td>Restricted</td>
+<td>Enforced [$i]</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>[KDE Action Restrictions]
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>plasma/allow_configure_when_locked[$i]=false
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>plasma/plasmashell/unlockedDesktop[$i]=false
+</code></pre></div>
+<p>Users can no longer move or add panels and widgets or edit launcher
+favourites. The second key hides the desktop's <strong>Configure Desktop and
+Wallpaper</strong> dialog and the widgets' settings, which Plasma otherwise keeps
+reachable on a locked desktop; restrict the <strong>Wallpaper</strong> module
+(<code>kcm_wallpaper</code>, Plasma 6.3 and later) under System Settings modules to
+close the remaining route.</p>
+<h3 id="lock-the-screen-after-ten-minutes">Lock the screen after ten minutes<a class="headerlink" href="#lock-the-screen-after-ten-minutes" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+<th>Enforced</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Lock automatically after inactivity</strong></td>
+<td>Enabled</td>
+<td>Enforced [$i]</td>
+</tr>
+<tr>
+<td><strong>Inactivity timeout (minutes)</strong></td>
+<td><code>10</code></td>
+<td>Enforced [$i]</td>
+</tr>
+<tr>
+<td><strong>Grace period before a password is required (seconds)</strong></td>
+<td><code>0</code></td>
+<td>Enforced [$i]</td>
+</tr>
+<tr>
+<td><strong>Lock on resume from sleep</strong></td>
+<td>Enabled</td>
+<td>Enforced [$i]</td>
+</tr>
+</tbody>
+</table>
+<p><code>/etc/bor/xdg/kscreenlockerrc</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>[Daemon]
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>Autolock[$i]=true
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>LockGrace[$i]=0
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>LockOnResume[$i]=true
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>Timeout[$i]=10
+</code></pre></div>
+<h3 id="hide-system-settings-modules">Hide System Settings modules<a class="headerlink" href="#hide-system-settings-modules" title="Permanent link">&para;</a></h3>
+<p><strong>System Settings modules</strong>, mode <strong>Hide the listed modules</strong>: add
+<code>kcm_autostart</code> (Autostart Applications), <code>kcm_kded</code> (Background Services)
+and <code>kcm_krdpserver</code> (Remote Desktop).</p>
+<p><code>/etc/bor/xdg/kdeglobals</code> then also contains:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>[KDE Control Module Restrictions]
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>kcm_autostart[$i]=false
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>kcm_kded[$i]=false
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>kcm_krdpserver[$i]=false
+</code></pre></div>
+<p>The modules disappear from System Settings and cannot be opened with
+<code>kcmshell6</code> (or <code>kcmshell5</code>). With <strong>Show only the listed modules</strong>, the
+listed modules are written as <code>true</code> and every other module the node has
+installed as <code>false</code>.</p>
+<h3 id="deny-browsing-windows-shares">Deny browsing Windows shares<a class="headerlink" href="#deny-browsing-windows-shares" title="Permanent link">&para;</a></h3>
+<p><strong>URL restrictions</strong>, rule set <strong>No Windows shares</strong> (or <strong>+ Add rule</strong>:
+<strong>Action</strong> <code>list</code>, <strong>Protocol</strong> <code>smb</code>, <strong>Access</strong> <strong>Deny</strong>). Bor writes:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>[KDE URL Restrictions]
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>rule_1[$i]=list,,,,smb,,,false
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>rule_2[$i]=open,,,,smb,,,false
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>rule_count[$i]=2
+</code></pre></div>
+<h3 id="a-custom-entry-with-variable-expansion">A custom entry with variable expansion<a class="headerlink" href="#a-custom-entry-with-variable-expansion" title="Permanent link">&para;</a></h3>
+<p><strong>Custom Entries &gt; Add a custom entry</strong>: file <code>dolphinrc</code>, group
+<code>[General]</code>, key <code>HomeUrl</code>, value <code>$HOME/Documents</code>, <strong>Expand variables</strong>
+on, <strong>Enforced</strong> on.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>[General]
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>HomeUrl[$ie]=$HOME/Documents
+</code></pre></div>
+<h2 id="how-multiple-kde-plasma-policies-are-merged">How multiple KDE Plasma policies are merged<a class="headerlink" href="#how-multiple-kde-plasma-policies-are-merged" title="Permanent link">&para;</a></h2>
+<p>All KDE Plasma policies that apply to a node are written into the same set
+of files:</p>
+<ul>
+<li>Each key is written once. When two policies set the same key, the policy
+  with the <strong>higher</strong> binding priority wins.</li>
+<li>When policies of the <strong>same</strong> priority set a key to different values,
+  the key is not written and both policies report an <strong>Error</strong> for it, so
+  the result never depends on the order in which changes arrive. The same
+  holds for two different desktop layouts and two different Konsole
+  profiles of one scope: neither is deployed.</li>
+<li>The losing policy reports that setting as <strong>Inapplicable</strong> with the
+  message "Overridden by higher-priority policy <em>name</em>; applied value:
+  ..." on the compliance page. If both policies set the same value, both
+  report it as compliant.</li>
+<li>URL restriction rules from all policies are collected and renumbered
+  (<code>rule_1</code>, <code>rule_2</code>, ...), with one <code>rule_count</code>.</li>
+<li>System Settings module lists are combined. A <strong>show only</strong> list written
+  by a higher-priority policy keeps its modules visible even when a
+  lower-priority policy hides them.</li>
+</ul>
+<h2 id="what-users-see">What users see<a class="headerlink" href="#what-users-see" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Restricted actions disappear or are disabled (for example the terminal
+  shortcut or KRunner command execution), and restricted System Settings
+  modules are hidden.</li>
+<li>Enforced settings are locked: the corresponding controls in System
+  Settings are disabled or missing, and edits to the user's own config
+  files have no effect.</li>
+<li>After a change, the agent asks KWin, the Plasma shell and the screen
+  locker to reload their configuration, and can show a desktop
+  notification (default text: "Desktop policies have been updated. Please
+  log out and log back in for all changes to take effect."). Configure it
+  under <strong>Settings -&gt; Agent Notifications</strong>.</li>
+</ul>
+<p>Many settings are only read when Plasma or the application starts; the
+editor's explanation says whether a logout or an application restart is
+needed.</p>
+<h2 id="compliance">Compliance<a class="headerlink" href="#compliance" title="Permanent link">&para;</a></h2>
+<p>Every setting is reported as its own item on the compliance page:
+<strong>Compliant</strong> once it is written to the managed file, <strong>Inapplicable</strong> when
+a higher-priority policy overrides it, and <strong>Error</strong> when a value could not
+be written (for example a value containing a line break, or a show-only
+module list on a node whose installed modules could not be listed), when a
+Desktop Layout's wallpaper file is missing or not readable by every user,
+or when its base theme is not installed on the node. A policy that only
+contains legacy settings is reported as <strong>Inapplicable</strong> with an
+explanation. Inapplicable and error items do not change the policy's
+overall status by themselves, so open the item list when a policy that
+reads "compliant" does not show on the desktop.</p>
+<p>With <code>kconfig.probe_effective: true</code> in the agent configuration, the agent
+additionally reads every written setting back with <code>kreadconfig6</code> (or
+<code>kreadconfig5</code>) in a logged-in user's session after each sync. A setting
+whose effective value differs from the policy value is reported
+<strong>Non-compliant</strong> with both values: that happens when a user's own
+configuration overrides a setting that is not enforced. The agent also
+checks that the running Plasma session has the managed directory in
+<code>XDG_CONFIG_DIRS</code> and reports a <strong>Non-compliant</strong> <code>session /
+XDG_CONFIG_DIRS</code> item until the user logs in again. The probe is off by
+default; it runs read-only commands as the session user and skips nodes
+without a graphical session.</p>
+<h2 id="verify-on-the-node">Verify on the node<a class="headerlink" href="#verify-on-the-node" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># Files written by the agent and their backups</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>ls<span class="w"> </span>-la<span class="w"> </span>/etc/bor/xdg/
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>sudo<span class="w"> </span>cat<span class="w"> </span>/etc/bor/xdg/kdeglobals
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>cat<span class="w"> </span>/etc/xdg/plasma-workspace/env/zz-bor.sh
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="c1"># The search path a Plasma session gets (run inside the session)</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="nb">echo</span><span class="w"> </span><span class="nv">$XDG_CONFIG_DIRS</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="c1"># Read values as KDE sees them (run as the desktop user, inside the session)</span>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a>kreadconfig6<span class="w"> </span>--file<span class="w"> </span>kdeglobals<span class="w"> </span>--group<span class="w"> </span><span class="s2">"KDE Action Restrictions"</span><span class="w"> </span>--key<span class="w"> </span>shell_access
+<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a>kreadconfig6<span class="w"> </span>--file<span class="w"> </span>kdeglobals<span class="w"> </span>--group<span class="w"> </span><span class="s2">"KDE Control Module Restrictions"</span><span class="w"> </span>--key<span class="w"> </span>kcm_autostart
+<a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a>kreadconfig6<span class="w"> </span>--file<span class="w"> </span>kscreenlockerrc<span class="w"> </span>--group<span class="w"> </span>Daemon<span class="w"> </span>--key<span class="w"> </span>Autolock
+<a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a>kreadconfig6<span class="w"> </span>--file<span class="w"> </span>dolphinrc<span class="w"> </span>--group<span class="w"> </span>General<span class="w"> </span>--key<span class="w"> </span>ShowFullPath
+<a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a>
+<a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="c1"># System Settings modules installed on this node (ids for module restrictions)</span>
+<a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a>kcmshell6<span class="w"> </span>--list
+</code></pre></div>
+<p>On Plasma 5 use <code>kreadconfig5</code> and <code>kcmshell5</code>.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<p><strong>Nothing changes on the desktop.</strong></p>
+<ul>
+<li>Make sure the user logged in again after the first policy arrived, so
+  that the hook scripts set <code>XDG_CONFIG_DIRS</code>. Check with
+  <code>echo $XDG_CONFIG_DIRS</code> in a terminal of the session (if one is
+  allowed), or <code>cat /proc/&lt;pid-of-plasmashell&gt;/environ | tr '\0' '\n'</code>.</li>
+<li>Compliance for this type confirms the files were written and which
+  policy won each key; it does not read values back from the session yet.</li>
+<li>A setting marked <strong>Plasma 6</strong> has no effect on a Plasma 5 node.</li>
+</ul>
+<p><strong>A setting is shown but users can still change it.</strong> Turn on <strong>Enforced
+(Immutable)</strong> for that setting. Non-enforced values are defaults only.</p>
+<p><strong>The wallpaper or global theme does not change for existing users.</strong> A
+Desktop Layout without <strong>Enforce as the global theme</strong> is applied once per
+user (at the first login after the policy arrived, and again when its
+content changes) and is theirs to change afterwards: a theme picked in
+System Settings or a wallpaper picked on the desktop stays. Turn on
+<strong>Enforce as the global theme</strong> to lock the theme and have the wallpaper
+and panels return to the policy at every login. Check the policy's
+compliance items as well: a layout in a group-scoped policy only reaches
+members of the group, and a wallpaper file that is missing or not
+world-readable on the node is reported there as an error while Plasma
+shows nothing.</p>
+<p><strong>System Settings still shows a restricted module.</strong> Check that the module
+ID is correct (it must match the module's ID, for example <code>kcm_autostart</code>;
+<code>kcmshell6 --list</code> prints them) and that <code>/etc/bor/xdg/kdeglobals</code>
+contains it. Restart System Settings. On a very old KDE Frameworks release
+that does not read restrictions from <code>kdeglobals</code>, set
+<code>kconfig.write_kde5rc: true</code> in the agent configuration so the agent also
+mirrors them into <code>/etc/kde5rc</code>.</p>
+<p><strong>A policy reports Inapplicable.</strong> Either every setting in it is
+overridden by a higher-priority policy (the item messages name it), or the
+policy only contains legacy settings; open it and save it again.</p>
+<p><strong>Files were changed back after editing them.</strong> Files under <code>/etc/bor/xdg</code>,
+the hook scripts and <code>/etc/kde5rc</code> (when mirrored) are tamper-protected.
+The agent restores them and records a <code>tamper_detected</code> event in the
+<a href="../../user-guide/audit-log/">audit log</a>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../edge/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Microsoft Edge">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Microsoft Edge
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../dconf/" class="md-footer__link md-footer__link--next" aria-label="Next: GNOME (dconf)">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                GNOME (dconf)
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Vute Tech LTD and Bor contributors - AGPL-3.0-only
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
