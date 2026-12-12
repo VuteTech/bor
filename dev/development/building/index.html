@@ -3705,7 +3705,7 @@ image, and the CI pipeline that ties them together.</p>
 <tbody>
 <tr>
 <td><code>make server</code></td>
-<td>Builds the server with <code>GOFIPS140=v1.0.0</code>, <code>GOARCH=$(ARCH)</code> and <code>-ldflags "-X main.Version=$(VERSION)"</code></td>
+<td>Builds the server with <code>GOFIPS140=$(FIPS_MODULE)</code> (v1.26.0 by default), <code>GOARCH=$(ARCH)</code> and <code>-ldflags "-X main.Version=$(VERSION)"</code></td>
 <td><code>server/server</code></td>
 </tr>
 <tr>
@@ -3844,11 +3844,15 @@ because Alpine requires purely numeric version components.</p>
 without cgo. <code>make server-pkcs11</code> enables cgo, so building it for another
 architecture also needs a C cross-compiler for that target.</p>
 <h2 id="fips-140-3-builds">FIPS 140-3 builds<a class="headerlink" href="#fips-140-3-builds" title="Permanent link">&para;</a></h2>
-<p>Every Makefile Go build sets <code>GOFIPS140=v1.0.0</code>. This selects the frozen,
-validated snapshot of the Go Cryptographic Module (CAVP certificate A6650)
+<p>Every Makefile Go build sets <code>GOFIPS140=$(FIPS_MODULE)</code>, which is <code>v1.26.0</code>
+by default. This selects a frozen snapshot of the Go Cryptographic Module
 instead of the toolchain's current crypto code, so the binary carries the
-validated implementation regardless of the host Go version. <code>make run-server</code>
+same implementation regardless of the host Go version. <code>make run-server</code>
 uses the same setting.</p>
+<p>Module v1.26.0 implements ML-DSA, which post-quantum certificates need,
+and is in the CMVP process but not certified yet. <code>make FIPS_MODULE=v1.0.0</code>
+builds with the certified module (CAVP certificate A6650) instead; such a
+binary has no post-quantum certificates.</p>
 <p>The setting does not restrict algorithms by itself. Approved-only mode is
 enabled at runtime:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nv">GODEBUG</span><span class="o">=</span><span class="nv">fips140</span><span class="o">=</span>on<span class="w"> </span>./server/server

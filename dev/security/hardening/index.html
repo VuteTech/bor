@@ -3829,8 +3829,10 @@ both for enrollment and for the policy stream.</p>
 <a href="../../configuration/tls/">TLS and certificates</a>.</p>
 <h2 id="fips-140-3">FIPS 140-3<a class="headerlink" href="#fips-140-3" title="Permanent link">&para;</a></h2>
 <p>All release packages of <code>bor-server</code> and <code>bor-agent</code> are built with
-<code>GOFIPS140=v1.0.0</code>, which embeds the Go Cryptographic Module v1.0.0 (the Go
-FIPS 140-3 module) into the binaries. By default the binaries use that module
+<code>GOFIPS140=v1.26.0</code>, which embeds the Go Cryptographic Module v1.26.0 (a Go
+FIPS 140-3 module that is in the CMVP process and not certified yet; see
+<a href="../compliance/#fips-140-3">Compliance</a> for the certified alternative) into
+the binaries. By default the binaries use that module
 but do not restrict algorithm choice. To enforce FIPS mode at runtime, set
 <code>GODEBUG=fips140=on</code> with a systemd drop-in.</p>
 <p>On the server:</p>
