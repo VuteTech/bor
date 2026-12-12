@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -51,16 +52,35 @@ import (
 	"github.com/VuteTech/Bor/server/pkg/tlsprofile"
 	"github.com/VuteTech/Bor/server/web"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/keepalive"
 )
 
+// agentMaxConnectionAge is how long a connection to the agent port may
+// live. Agents reconnect at least this often, so the TLS handshake (and the
+// certificate checks with it) happens again: a renewed agent certificate is
+// taken into use and an expired one cannot keep an old connection.
+const agentMaxConnectionAge = 24 * time.Hour
+
 // grpcHardeningOptions returns DoS-mitigation server options shared by both
-// gRPC servers: bounded concurrent streams and message size, keepalive
-// enforcement against abusive pings, and idle/dead-connection cleanup.
+// gRPC servers: bounded concurrent streams and message size.
 func grpcHardeningOptions() []grpc.ServerOption {
 	return []grpc.ServerOption{
 		grpc.MaxConcurrentStreams(256),
 		grpc.MaxRecvMsgSize(8 * 1024 * 1024), // 8 MiB
+	}
+}
+
+// newAgentGRPCServer returns the gRPC server of the agent port. It
+// terminates TLS itself and has to be started with Serve on a TCP listener:
+// grpc-go applies keepalive enforcement, dead-connection cleanup and the
+// connection age only on its own HTTP/2 transport, not when the server is
+// mounted in net/http through ServeHTTP.
+func newAgentGRPCServer(tlsConfig *tls.Config, maxAge time.Duration, opts ...grpc.ServerOption) *grpc.Server {
+	base := append(grpcHardeningOptions(),
+		grpc.Creds(credentials.NewTLS(tlsConfig)),
+		// A client that does not finish the handshake is dropped.
+		grpc.ConnectionTimeout(10*time.Second),
 		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{
 			MinTime:             10 * time.Second,
 			PermitWithoutStream: true,
@@ -68,13 +88,28 @@ func grpcHardeningOptions() []grpc.ServerOption {
 		grpc.KeepaliveParams(keepalive.ServerParameters{
 			Time:    1 * time.Hour,
 			Timeout: 20 * time.Second,
-			// Agents reconnect at least daily, so the TLS handshake (and the
-			// certificate checks with it) happens again: a renewed agent
-			// certificate is taken into use and an expired one cannot keep
-			// an old connection. Open streams get a minute to finish.
-			MaxConnectionAge:      24 * time.Hour,
+			// Open streams get a minute to finish; grpc-go spreads the
+			// age by 10 % so agents do not reconnect all at once.
+			MaxConnectionAge:      maxAge,
 			MaxConnectionAgeGrace: time.Minute,
 		}),
+	)
+	return grpc.NewServer(append(base, opts...)...)
+}
+
+// stopGRPC stops a gRPC server, giving open calls the time left in ctx.
+// The policy streams of agents never end on their own, so a graceful stop
+// alone would wait for ever.
+func stopGRPC(ctx context.Context, srv *grpc.Server) {
+	done := make(chan struct{})
+	go func() {
+		srv.GracefulStop()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		srv.Stop()
 	}
 }
 
@@ -1208,11 +1243,32 @@ func Run(opts Options) {
 	)...)
 	enrollpb.RegisterEnrollmentServiceServer(enrollGrpcSrv, enrollSrvImpl)
 
-	// ─── Policy gRPC server (mandatory client cert — agents only) ────────
-	policyGrpcSrv := grpc.NewServer(append(grpcHardeningOptions(),
+	// ─── Agent policy server (:8444) — RequireAndVerifyClientCert ────────
+	// TLS 1.3 minimum: agent-only port, no browser clients, strongest TLS.
+	// Always uses the internal CA-signed cert (serverCert) so agents can
+	// verify it against the CA cert they received during enrollment, even
+	// when ACME is active on the UI port.
+	strictCrypto := cfg.Security.CryptoStrict
+	agentTLSConfig := &tls.Config{
+		// With the post-quantum CA, an ML-DSA-87 certificate for agents
+		// that trust it; the classical one for everyone else.
+		// (Certificates stays empty: Go consults GetCertificate without
+		// SNI only then, and agents may connect by IP address.)
+		GetCertificate: agentServerCertificate(&serverCert, pqServerCert),
+		ClientCAs:      caTrust.ClientCAs(),
+		ClientAuth:     tls.RequireAndVerifyClientCert,
+		MinVersion:     tls.VersionTLS13,
+		NextProtos:     []string{"h2"},
+		// ML-KEM-1024 hybrid; P-384 only for agents released before the
+		// post-quantum profile, unless BOR_CRYPTO_STRICT is set.
+		CurvePreferences: tlsprofile.AgentServerCurves(strictCrypto),
+	}
+	agentTLSConfig.GetConfigForClient = withCurrentClientCAs(agentTLSConfig, caTrust)
+
+	policyGrpcSrv := newAgentGRPCServer(agentTLSConfig, agentMaxConnectionAge,
 		grpc.UnaryInterceptor(grpcserver.RequireClientCertInterceptor(map[string]bool{}, revocationRepo)),
 		grpc.StreamInterceptor(grpcserver.RequireClientCertStreamInterceptor(map[string]bool{}, revocationRepo)),
-	)...)
+	)
 	policySrv := grpcserver.NewPolicyServer(policySvc, nodeSvc, settingsSvc, auditSvc, enrollSvc, dconfRepo, polkitRepo, policyHub).
 		WithDiskEncryptionService(diskEncSvc).
 		WithTangResponder(tangResponderSvc).
@@ -1241,7 +1297,6 @@ func Run(opts Options) {
 	// classical fallback is P-384, and BOR_CRYPTO_STRICT removes it and
 	// requires TLS 1.3. TLS 1.2 is limited to ECDHE + AES-GCM.
 	// See the tlsprofile package for the rationale.
-	strictCrypto := cfg.Security.CryptoStrict
 	uiTLSConfig := &tls.Config{
 		GetCertificate:   uiGetCertificate, // ACME or static, set above
 		ClientCAs:        caTrust.ClientCAs(),
@@ -1280,36 +1335,10 @@ func Run(opts Options) {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
-	// ─── Agent policy server (:8444) — RequireAndVerifyClientCert ────────
-	// TLS 1.3 minimum: agent-only port, no browser clients, strongest TLS.
-	// Always uses the internal CA-signed cert (serverCert) so agents can
-	// verify it against the CA cert they received during enrollment, even
-	// when ACME is active on the UI port.
-	agentTLSConfig := &tls.Config{
-		// With the post-quantum CA, an ML-DSA-87 certificate for agents
-		// that trust it; the classical one for everyone else.
-		// (Certificates stays empty: Go consults GetCertificate without
-		// SNI only then, and agents may connect by IP address.)
-		GetCertificate: agentServerCertificate(&serverCert, pqServerCert),
-		ClientCAs:      caTrust.ClientCAs(),
-		ClientAuth:     tls.RequireAndVerifyClientCert,
-		MinVersion:     tls.VersionTLS13,
-		NextProtos:     []string{"h2"},
-		// ML-KEM-1024 hybrid; P-384 only for agents released before the
-		// post-quantum profile, unless BOR_CRYPTO_STRICT is set.
-		CurvePreferences: tlsprofile.AgentServerCurves(strictCrypto),
-	}
-	agentTLSConfig.GetConfigForClient = withCurrentClientCAs(agentTLSConfig, caTrust)
-
-	agentGrpcRouter := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		policyGrpcSrv.ServeHTTP(w, r)
-	})
-
-	agentServer := &http.Server{
-		Addr:              cfg.Server.PolicyAddr(),
-		Handler:           agentGrpcRouter,
-		TLSConfig:         agentTLSConfig,
-		ReadHeaderTimeout: 10 * time.Second,
+	// The agent port is served by grpc-go itself, see newAgentGRPCServer.
+	agentListener, listenErr := net.Listen("tcp", cfg.Server.PolicyAddr())
+	if listenErr != nil {
+		log.Fatalf("Agent server: listen on %s: %v", cfg.Server.PolicyAddr(), listenErr)
 	}
 
 	// ─── Prometheus metrics server (plain HTTP, separate port) ───────────
@@ -1327,7 +1356,7 @@ func Run(opts Options) {
 	}()
 
 	go func() {
-		if err := agentServer.ListenAndServeTLS("", ""); err != http.ErrServerClosed {
+		if err := policyGrpcSrv.Serve(agentListener); err != nil {
 			log.Fatalf("Agent server error: %v", err)
 		}
 	}()
@@ -1366,15 +1395,12 @@ func Run(opts Options) {
 	log.Println("Shutting down server...")
 	flatpakManager.Stop()
 	diskEncSvc.StopJanitor()
-	enrollGrpcSrv.GracefulStop()
-	policyGrpcSrv.GracefulStop()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	stopGRPC(ctx, enrollGrpcSrv)
+	stopGRPC(ctx, policyGrpcSrv)
 	if err := uiServer.Shutdown(ctx); err != nil {
 		log.Printf("UI server shutdown error: %v", err)
-	}
-	if err := agentServer.Shutdown(ctx); err != nil {
-		log.Printf("Agent server shutdown error: %v", err)
 	}
 	if tangResponderServer != nil {
 		if err := tangResponderServer.Shutdown(ctx); err != nil {
