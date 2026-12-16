@@ -388,7 +388,7 @@ section and has to run alone.
 
 | YAML key | Environment variable | Default | Description |
 |----------|----------------------|---------|-------------|
-| `cluster.enabled` | `BOR_CLUSTER_ENABLED` | `false` | `true` lets this server run next to others on the same database. Set it on all of them, with the same `security.jwt_secret`. The server does not start when its CA, JWT secret or key-encryption key id differs from that of a running server. |
+| `cluster.enabled` | `BOR_CLUSTER_ENABLED` | `false` | `true` lets this server run next to others on the same database. Set it on all of them, with the same `security.jwt_secret`. The server does not start when its CA, JWT secret or key-encryption key differs from that of a running server. |
 | `cluster.server_name` | `BOR_CLUSTER_SERVER_NAME` | the host name | Name of this server in the logs and in **Settings -> Servers**. On Kubernetes the host name is the pod name. |
 | `cluster.listen` | `BOR_CLUSTER_LISTEN` | `:8446` | Address this server opens for the other servers, which pass requests for its nodes on to it. Do not open the port to anybody else. |
 | `cluster.advertise_address` | `BOR_CLUSTER_ADVERTISE_ADDRESS` | the address of the interface with the default route | Where the other servers reach this one: a host name or IP address, with or without a port. |

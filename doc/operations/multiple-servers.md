@@ -23,7 +23,7 @@ actions on a node, the remote shell and desktop assistance.
 | PostgreSQL database | the same [database](../configuration/server.md#database) settings | they are separate installations |
 | Internal CA | the same files in `/var/lib/bor/pki/ca`, or the same `ca.*` settings | the server that starts later stops with an error |
 | JWT secret | the same `security.jwt_secret` | the server that starts later stops with an error |
-| Key-encryption key | the same key and key id | a different key id stops the server that starts later. **A different key under the same id is not noticed**, and secrets then cannot be opened on every server. |
+| Key-encryption key | the same key and key id | the server that starts later stops with an error, also when a different key has the same id |
 | Other settings | the same `server.yaml` | depends on the setting |
 
 PostgreSQL is still a single point of failure. Make it highly available
@@ -236,6 +236,9 @@ nothing has to be set per pod.
 
 - **Rate limits** for sign-in, enrollment and remote sessions count on each server, so the
   effective limit grows with the number of servers.
+- **The limits by address** see the address of the balancer when it hides that
+  of the clients. All of them then share the 10 sign-in requests a minute of
+  each server.
 - **Metrics** about nodes and policies come from the database and are the
   same on every server. Do not add them up.
 - **Automatic renewal of the CA certificate** (`ca_renewal`) runs on each

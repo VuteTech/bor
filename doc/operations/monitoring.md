@@ -274,6 +274,20 @@ metrics above they are read from the database on every scrape.
     Alerting on `absent(bor_nodes_total)` therefore catches a server that is up
     but cannot query its database.
 
+### Several servers (Bor Enterprise)
+
+Only on servers with `cluster.enabled`
+([Running several servers](multiple-servers.md)). Each reports what it found
+in its last check, about once a minute.
+
+`bor_cluster_servers` (gauge)
+:   Servers that run on the database, this one included.
+
+`bor_cluster_servers_unreachable` (gauge)
+:   Running servers this one cannot reach on their `cluster.listen` port.
+    Actions and remote sessions on their nodes fail from here. Alert on a
+    value above 0.
+
 ## Prometheus scrape configuration
 
 Scraping from the Bor server itself (default loopback listener):
