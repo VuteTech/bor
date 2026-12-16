@@ -111,6 +111,7 @@ for firewall planning.
 | `server.enrollment_port` | `BOR_ENROLLMENT_PORT` | `8443` | The web port: web UI, REST API, agent package repository (`/agent/`) and the enrollment gRPC service. TLS 1.2 or newer; a client certificate is optional. Production installations should set `443`; see [Choose the web port](../installation/server.md#step-6-choose-the-web-port). Agents must use the same value in their `server.enrollment_port`. |
 | `server.policy_port` | `BOR_POLICY_PORT` | `8444` | Port for agent policy streaming and certificate renewal. TLS 1.3 only, client certificate mandatory. Only enrolled agents connect here. |
 | `server.hostnames` | `BOR_HOSTNAMES` | none | Extra DNS names and IP addresses to put in the Subject Alternative Names of the auto-generated server certificate. `localhost`, `127.0.0.1`, `::1` and the system hostname are always included. Add the FQDN that browsers and agents use. See [TLS](tls.md#hostnames-and-subject-alternative-names). |
+| `server.proxy_protocol_from` | `BOR_PROXY_PROTOCOL_FROM` | none | TCP load balancers (IP addresses or CIDR ranges) that pass on the client address with the PROXY protocol. See [Client addresses behind a load balancer](#client-addresses-behind-a-load-balancer). |
 
 ```yaml
 server:
@@ -127,6 +128,35 @@ server:
     in their own `server.address`. If agents connect with
     `bor.example.com`, that name must be in `server.hostnames` (unless it is
     already the system hostname), even when you use ACME for the web UI.
+
+### Client addresses behind a load balancer
+
+A TCP load balancer opens a connection of its own to the server, so the
+audit log shows the address of the balancer, and all clients behind it share
+one [rate limit](../security/hardening.md). The PROXY protocol solves this:
+the balancer sends a short header with the client address at the beginning
+of each connection, before TLS. The server accepts versions 1 and 2, on the
+web port and the agent port. HTTP/2, gRPC and client certificates work as
+without it.
+
+```yaml
+server:
+  proxy_protocol_from:
+    - "192.0.2.20"
+```
+
+- Connections from these addresses **must** begin with the header and are
+  closed otherwise, with the log line `PROXY protocol: closed a connection
+  from ...`. Change the server and the balancer together.
+- Clients at any other address connect directly as before. A header they
+  send is not believed.
+- List only the balancers. Whoever connects from a listed address can claim
+  to be any client.
+- The monitoring port and the [Tang responder](#disk_encryption) do not
+  take the header.
+
+For a reverse proxy that terminates HTTPS and adds `X-Forwarded-For`, use
+[`audit.trusted_proxies`](#audit) instead.
 
 ## database
 
@@ -336,7 +366,7 @@ log](../user-guide/audit-log.md).
 |----------|----------------------|---------|-------------|
 | `audit.retention_days` | `BOR_AUDIT_RETENTION_DAYS` | `365` | Audit records older than this are purged. `0` keeps them forever. |
 | (none) | `BOR_AUDIT_ANONYMIZE_IPS` | `false` | Store client IP addresses truncated to /24 (IPv4) or /48 (IPv6), in every audit record including sign-in and sign-out. Environment variable only: an `anonymize_ips` key in `server.yaml` is ignored. |
-| `audit.trusted_proxies` | `BOR_TRUSTED_PROXIES` | empty | Reverse proxies (IP addresses or CIDR ranges; comma-separated in the environment variable) whose `X-Forwarded-For` and `X-Real-IP` headers are believed when the audit log records a client IP. Requests from any other address are recorded with their TCP peer address, and the headers are ignored. Rate limiting always uses the peer address. |
+| `audit.trusted_proxies` | `BOR_TRUSTED_PROXIES` | empty | Reverse proxies (IP addresses or CIDR ranges; comma-separated in the environment variable) whose `X-Forwarded-For` and `X-Real-IP` headers are believed when the audit log records a client IP. Requests from any other address are recorded with their TCP peer address, and the headers are ignored. Rate limiting does not use these headers. For TCP load balancers see `server.proxy_protocol_from`. |
 | `audit.syslog.enabled` | `BOR_AUDIT_SYSLOG_ENABLED` | `false` | Also send every audit event to a syslog receiver. |
 | `audit.syslog.network` | `BOR_AUDIT_SYSLOG_NETWORK` | `udp` | `udp`, `tcp` or `tcp+tls`. |
 | `audit.syslog.addr` | `BOR_AUDIT_SYSLOG_ADDR` | `localhost:514` | `host:port` of the receiver. |

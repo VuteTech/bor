@@ -268,15 +268,18 @@ type ServerConfig struct {
 	EnrollmentPort int      // BOR_ENROLLMENT_PORT – UI + enrollment gRPC listen port (default 8443)
 	PolicyPort     int      // BOR_POLICY_PORT – mTLS agent policy gRPC listen port (default 8444)
 	Hostnames      []string // BOR_HOSTNAMES – additional SANs for the auto-generated TLS cert
+	// ProxyProtocolFrom lists the load balancers that begin every
+	// connection to the two ports with a PROXY protocol header.
+	ProxyProtocolFrom []netip.Prefix // BOR_PROXY_PROTOCOL_FROM - comma-separated IPs or CIDRs (default: none)
 }
 
 // EnrollmentAddr returns the host:port for the UI + enrollment server.
-func (s ServerConfig) EnrollmentAddr() string {
+func (s *ServerConfig) EnrollmentAddr() string {
 	return fmt.Sprintf("%s:%d", s.Address, s.EnrollmentPort)
 }
 
 // PolicyAddr returns the host:port for the mTLS agent policy server.
-func (s ServerConfig) PolicyAddr() string {
+func (s *ServerConfig) PolicyAddr() string {
 	return fmt.Sprintf("%s:%d", s.Address, s.PolicyPort)
 }
 
@@ -442,10 +445,11 @@ type KerberosConfig struct {
 // Field names use lowercase_underscore YAML keys.
 type fileConfig struct {
 	Server struct {
-		Address        string   `yaml:"address"`
-		EnrollmentPort int      `yaml:"enrollment_port"`
-		PolicyPort     int      `yaml:"policy_port"`
-		Hostnames      []string `yaml:"hostnames"`
+		Address           string   `yaml:"address"`
+		EnrollmentPort    int      `yaml:"enrollment_port"`
+		PolicyPort        int      `yaml:"policy_port"`
+		Hostnames         []string `yaml:"hostnames"`
+		ProxyProtocolFrom []string `yaml:"proxy_protocol_from"`
 	} `yaml:"server"`
 	Database struct {
 		Host     string `yaml:"host"`
@@ -787,6 +791,15 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("invalid BOR_TRUSTED_PROXIES: %w", err)
 	}
 
+	balancerList := fc.Server.ProxyProtocolFrom
+	if env := os.Getenv("BOR_PROXY_PROTOCOL_FROM"); env != "" {
+		balancerList = splitComma(env)
+	}
+	proxyProtocolFrom, err := parsePrefixes(balancerList)
+	if err != nil {
+		return nil, fmt.Errorf("invalid BOR_PROXY_PROTOCOL_FROM: %w", err)
+	}
+
 	// ─── JWT lifetimes ────────────────────────────────────────────────────
 	jwtLifetimeStr := getEnv("BOR_JWT_LIFETIME", fc.Security.JWTLifetime)
 	jwtLifetime, err := time.ParseDuration(jwtLifetimeStr)
@@ -887,10 +900,11 @@ func Load() (*Config, error) {
 			SSLMode:  getEnv("DB_SSLMODE", fc.Database.SSLMode),
 		},
 		Server: ServerConfig{
-			Address:        getEnv("BOR_ADDRESS", fc.Server.Address),
-			EnrollmentPort: enrollPort,
-			PolicyPort:     policyPort,
-			Hostnames:      hostnames,
+			Address:           getEnv("BOR_ADDRESS", fc.Server.Address),
+			EnrollmentPort:    enrollPort,
+			PolicyPort:        policyPort,
+			Hostnames:         hostnames,
+			ProxyProtocolFrom: proxyProtocolFrom,
 		},
 		Security: SecurityConfig{
 			JWTSecret:                  resolveJWTSecret(getEnv("JWT_SECRET", fc.Security.JWTSecret)),

@@ -125,24 +125,33 @@ backend bor_web_servers
     option httpchk
     http-check send meth GET uri /readyz
     default-server check port 9090 inter 5s fall 3 rise 2
-    server bor1 bor1.example.com:8443
-    server bor2 bor2.example.com:8443
+    server bor1 bor1.example.com:8443 send-proxy-v2
+    server bor2 bor2.example.com:8443 send-proxy-v2
 
 backend bor_agent_servers
     option httpchk
     http-check send meth GET uri /readyz
     default-server check port 9090 inter 5s fall 3 rise 2
-    server bor1 bor1.example.com:8444
-    server bor2 bor2.example.com:8444
+    server bor1 bor1.example.com:8444 send-proxy-v2
+    server bor2 bor2.example.com:8444 send-proxy-v2
 ```
 
 A server that becomes not ready gets no new connections; those that are
 open stay. When the database is away for all servers, none is ready and
 the shared name does not answer until it is back.
 
-The balancer hides the address of the client from the audit log. Let it
-keep the source address (direct routing, or a transparent proxy) when you
-need it there.
+`send-proxy-v2` tells the servers the address of the client, for the audit log
+and the rate limits. Every server has to expect it from the address of the
+balancer:
+
+```yaml title="/etc/bor/server.yaml"
+server:
+  proxy_protocol_from: ["192.0.2.20"]
+```
+
+Set it on both sides or on neither; with one alone, connections fail. See
+[Client addresses behind a load balancer](../configuration/server.md#client-addresses-behind-a-load-balancer).
+A balancer that keeps the source address of the clients does not need it.
 
 Agents use the shared name as `server.address`. It has to be in
 `server.hostnames` of every server, because agents check the certificate
@@ -218,6 +227,9 @@ nothing has to be set per pod.
   off when it is told to stop. It needs up to 15 seconds, within the
   default termination period of 30.
 - **Services:** balance TCP. No session affinity is needed.
+- **Client addresses:** a Service with `externalTrafficPolicy: Cluster` can
+  hide them. Use `Local`, or the PROXY protocol when the load balancer
+  in front supports it (`BOR_PROXY_PROTOCOL_FROM`).
 - **Between the pods:** allow TCP port `8446` from pod to pod when a
   NetworkPolicy restricts them. It belongs into no Service. A pod finds its
   own address; to set it, use `status.podIP` for
@@ -236,9 +248,9 @@ nothing has to be set per pod.
 
 - **Rate limits** for sign-in, enrollment and remote sessions count on each server, so the
   effective limit grows with the number of servers.
-- **The limits by address** see the address of the balancer when it hides that
-  of the clients. All of them then share the 10 sign-in requests a minute of
-  each server.
+- **Without the PROXY protocol**, or a balancer that keeps the source
+  address, all clients share the 10 sign-in requests a minute of each server,
+  and the audit log shows the address of the balancer.
 - **Metrics** about nodes and policies come from the database and are the
   same on every server. Do not add them up.
 - **Automatic renewal of the CA certificate** (`ca_renewal`) runs on each

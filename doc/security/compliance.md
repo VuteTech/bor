@@ -481,7 +481,7 @@ risk assessment.
 | Backup codes | Hashed with bcrypt at cost 10 (not a FIPS-approved algorithm); 40 bits of entropy per code. | Rate limiting applies to the sign-in endpoints. |
 | `BOR_MFA_SECRET` | No minimum length is enforced; when unset, `jwt_secret` is used, so changing `jwt_secret` breaks existing TOTP enrollments. | Set a dedicated 32-byte random value before users enroll. |
 | WebAuthn | No attestation, user verification only preferred. | Combine with a password (always required) and enforce MFA. |
-| Rate limiting behind a proxy | All clients behind a reverse proxy share the proxy's address for rate limiting. | Prefer direct TLS to the web port. |
+| Rate limiting behind a proxy | All clients behind a proxy that terminates HTTPS share its address for rate limiting. | Prefer direct TLS to the web port, or a TCP load balancer with the [PROXY protocol](../configuration/server.md#client-addresses-behind-a-load-balancer). |
 | PKCS#11 | Not included in packaged binaries. | Build with `make server-pkcs11` if you need an HSM for the CA key or the key-encryption key. |
 | Database at rest | Bor does not encrypt PostgreSQL data or backups. | Use encrypted storage and encrypted backups. |
 | MFA reset | `bor-server --reset-mfa` writes its audit records to the database only; they are not forwarded to syslog. | Record its use in your change log as well. |

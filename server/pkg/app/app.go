@@ -40,6 +40,7 @@ import (
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/pki"
 	"github.com/VuteTech/Bor/server/internal/policysecret"
+	"github.com/VuteTech/Bor/server/internal/proxyproto"
 	"github.com/VuteTech/Bor/server/internal/ratelimit"
 	"github.com/VuteTech/Bor/server/internal/secrets"
 	"github.com/VuteTech/Bor/server/internal/services"
@@ -1349,16 +1350,24 @@ func Run(opts Options) {
 	})
 
 	uiServer := &http.Server{
-		Addr:              cfg.Server.EnrollmentAddr(),
 		Handler:           uiGrpcRouter,
 		TLSConfig:         uiTLSConfig,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	// The agent port is served by grpc-go itself, see newAgentGRPCServer.
-	agentListener, listenErr := net.Listen("tcp", cfg.Server.PolicyAddr())
-	if listenErr != nil {
-		log.Fatalf("Agent server: listen on %s: %v", cfg.Server.PolicyAddr(), listenErr)
+	// A balancer in front of the ports can pass on the client address.
+	listen := func(what, addr string) net.Listener {
+		l, listenErr := net.Listen("tcp", addr)
+		if listenErr != nil {
+			log.Fatalf("%s server: listen on %s: %v", what, addr, listenErr)
+		}
+		return proxyproto.NewListener(l, cfg.Server.ProxyProtocolFrom)
+	}
+	uiListener := listen("UI", cfg.Server.EnrollmentAddr())
+	agentListener := listen("Agent", cfg.Server.PolicyAddr())
+	if len(cfg.Server.ProxyProtocolFrom) > 0 {
+		log.Printf("PROXY protocol expected from %v", cfg.Server.ProxyProtocolFrom)
 	}
 
 	// ─── Prometheus metrics server (plain HTTP, separate port) ───────────
@@ -1375,7 +1384,7 @@ func Run(opts Options) {
 
 	// Start both servers.
 	go func() {
-		if err := uiServer.ListenAndServeTLS("", ""); err != http.ErrServerClosed {
+		if err := uiServer.ServeTLS(uiListener, "", ""); err != http.ErrServerClosed {
 			log.Fatalf("UI server error: %v", err)
 		}
 	}()
