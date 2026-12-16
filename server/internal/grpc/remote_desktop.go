@@ -38,7 +38,7 @@ func (s *PolicyServer) RemoteDesktop(stream pb.PolicyService_RemoteDesktopServer
 		return status.Errorf(codes.Unimplemented, "desktop assistance is not available")
 	}
 	ctx := stream.Context()
-	node, err := s.resolveNode(ctx, "")
+	nodeName, err := s.sessionNode(ctx)
 	if err != nil {
 		return err
 	}
@@ -50,9 +50,15 @@ func (s *PolicyServer) RemoteDesktop(stream pb.PolicyService_RemoteDesktopServer
 	if hello == nil {
 		return status.Errorf(codes.InvalidArgument, "expected a hello frame")
 	}
-	relay, err := s.remoteShell.AttachDesktopAgent(hello.GetSessionId(), node.Name)
+	relay, err := s.remoteShell.AttachDesktopAgent(hello.GetSessionId(), nodeName)
 	if err != nil {
-		return status.Errorf(codes.NotFound, "no such session")
+		// Another server may relay it: an agent opens these streams on a
+		// connection of their own, which can reach any of them.
+		client, outCtx, perr := s.sessionServer(ctx, hello.GetSessionId(), nodeName)
+		if perr != nil {
+			return perr
+		}
+		return passOn(outCtx, stream, first, client.RemoteDesktop)
 	}
 
 	// The agent's frames are read here; the loop below writes to it.

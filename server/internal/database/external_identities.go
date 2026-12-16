@@ -78,6 +78,12 @@ func (db *DB) RunModuleMigrations(module string, fsys fs.FS, dir string) error {
 	if module == "" {
 		return fmt.Errorf("module name is required")
 	}
+	return db.WithStartupLock(context.Background(), func() error {
+		return db.runModuleMigrations(module, fsys, dir)
+	})
+}
+
+func (db *DB) runModuleMigrations(module string, fsys fs.FS, dir string) error {
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {
 		return fmt.Errorf("failed to read %s migrations: %w", module, err)

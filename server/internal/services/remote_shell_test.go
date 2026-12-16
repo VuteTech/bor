@@ -286,7 +286,7 @@ func (s *shellStore) End(_ context.Context, id, reason, message string, in, out 
 	return nil
 }
 
-func (s *shellStore) EndOpen(context.Context, string) ([]*models.RemoteShellSession, error) {
+func (s *shellStore) EndOpen(context.Context, string, []string) ([]*models.RemoteShellSession, error) {
 	return nil, nil
 }
 
@@ -1173,4 +1173,36 @@ func TestShellRecorderLimit(t *testing.T) {
 	if len(data) > 600 {
 		t.Fatalf("the recording grew to %d bytes past its limit", len(data))
 	}
+}
+
+// TestRemoteShellApprovalTakenBackElsewhere covers an approval the user
+// of the node takes back on another server than the one of the session.
+func TestRemoteShellApprovalTakenBackElsewhere(t *testing.T) {
+	ctx := context.Background()
+	f := newShellFixture(t, "approval_password", &models.RemoteShellCapability{Enabled: true})
+	req, err := f.svc.Request(ctx, f.node, f.actor, "a valid reason")
+	if err != nil {
+		t.Fatalf("Request: %v", err)
+	}
+	if _, err = f.svc.Decision(ctx, f.node.ID, req.ID, shellAllowed, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	session, err := f.svc.Start(ctx, f.node, f.actor, "", 80, 24)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	f.svc.mu.Lock()
+	relay := f.svc.relays[session.ID]
+	f.svc.mu.Unlock()
+	if !relay.stillAllowed() {
+		t.Fatal("an approved session is not allowed")
+	}
+	if changed, derr := f.store.DecideRequest(ctx, req.ID, []string{models.RemoteShellRequestApproved},
+		models.RemoteShellRequestWithdrawn, "alice", nil); derr != nil || !changed {
+		t.Fatalf("DecideRequest = %v, %v", changed, derr)
+	}
+	if relay.stillAllowed() {
+		t.Error("the session goes on without the approval")
+	}
+	relay.End("closed", "")
 }

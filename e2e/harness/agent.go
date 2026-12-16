@@ -26,8 +26,18 @@ const (
 	enrollCAPath = "/etc/bor/server-ca.crt"
 )
 
+// AgentServer is a server other than the default one, as an agent sees it.
+type AgentServer struct {
+	// API issues the enrollment token.
+	API *API
+	// Address is the host name on the network, CA the PEM certificate.
+	Address, CA string
+}
+
 // AgentOptions tune an agent's configuration.
 type AgentOptions struct {
+	// Server is what the agent enrolls with, the default server when nil.
+	Server *AgentServer
 	// RenewBefore sets enrollment.renew_before (empty keeps the default).
 	RenewBefore string
 	// DeferStart enrolls the node but leaves starting the daemon to the
@@ -46,8 +56,11 @@ func (s *Stack) StartAgent(ctx context.Context, suffix, groupID string, opts Age
 		return nil, err
 	}
 
-	ca, err := s.ServerCA(ctx)
-	if err != nil {
+	api, address, ca := s.API, s.Server(), ""
+	var err error
+	if srv := opts.Server; srv != nil {
+		api, address, ca = srv.API, srv.Address, srv.CA
+	} else if ca, err = s.ServerCA(ctx); err != nil {
 		return nil, fmt.Errorf("read server CA: %w", err)
 	}
 	if werr := s.RT.WriteFile(ctx, a.Name, enrollCAPath, []byte(ca+"\n"), "0644"); werr != nil {
@@ -62,7 +75,7 @@ agent:
   client_id: %q
 enrollment:
   data_dir: %q
-`, s.Server(), AgentDataDir+"/ca.crt", a.Name, AgentDataDir)
+`, address, AgentDataDir+"/ca.crt", a.Name, AgentDataDir)
 	if opts.RenewBefore != "" {
 		cfg += fmt.Sprintf("  renew_before: %q\n", opts.RenewBefore)
 	}
@@ -70,7 +83,7 @@ enrollment:
 		return nil, werr
 	}
 
-	token, err := s.API.EnrollmentToken(ctx, groupID)
+	token, err := api.EnrollmentToken(ctx, groupID)
 	if err != nil {
 		return nil, err
 	}
@@ -146,4 +159,10 @@ func (a *Agent) WaitForLog(ctx context.Context, substr string, timeout time.Dura
 	return Eventually(ctx, timeout, time.Second, func() (bool, string) {
 		return strings.Contains(a.Log(ctx), substr), "log does not contain " + substr
 	})
+}
+
+// Freeze stops bor-agent from running without ending it.
+func (a *Agent) Freeze(ctx context.Context) error {
+	_, err := a.stack.RT.Exec(ctx, a.Name, "pkill", "-STOP", "-x", "bor-agent")
+	return err
 }

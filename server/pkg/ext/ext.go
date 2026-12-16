@@ -95,6 +95,9 @@ type Host interface {
 	SIEM() SIEM
 	// Agents acts on connected agents.
 	Agents() Agents
+	// Cluster lets a module connect this server to others on the same
+	// database.
+	Cluster() ClusterHost
 	// RegisterComplianceListener adds a listener that is told about every
 	// compliance result an agent reports.
 	RegisterComplianceListener(l ComplianceListener) error

@@ -231,9 +231,47 @@ hub between REST handlers and agent streams.
   `DISK_ENCRYPTION_TASK` to one connected agent without bumping the
   revision.
 
-The hub is per process. Running several server instances behind a load
-balancer would need a shared bus; today each instance only notifies the
-agents connected to it.
+The hub is per process. An extension module can connect it to the hubs of
+other servers through a `Bus`.
+
+## Several servers
+
+The community server expects to be the only one on its database. The parts
+that let several work together are behind `ext.ClusterHost` (`Host.Cluster()`,
+see [Editions and extensions](editions.md#several-servers-hostcluster));
+Bor Enterprise implements the other side. With a cluster attached:
+
+- **Policy changes.** `PolicyHub.publish` announces a change through the
+  bus instead of allocating a revision. Every hub, the sender's included,
+  takes it over in `ApplyResync`. When a revision is missing, all agents of
+  that server are signalled and the event log is dropped.
+- **Targeted commands** go through `ForwardToNode` first, because a node
+  that moved may have left a dead stream here.
+- **Node status** follows `NodeConnected`, not the stream handler alone.
+- **Requests that wait for a node** (actions, starting a remote session)
+  are answered by the server that holds its stream: wrap the handler of such
+  a route in `cluster.atNode`. Attaching to a session and ending it go to the
+  server that relays it (`cluster.atSession`). A request that was passed on
+  once is answered where it is.
+- **Remote access streams** of an agent come on a connection of their own,
+  which a load balancer can send to any server. One that does not know the
+  session connects the stream with the server that does
+  (`server/internal/grpc/peer.go`).
+- **Remote access sessions** carry the id of the server that relays them
+  (`remote_shell_sessions.server_id`), so that a starting server leaves
+  those of the others alone.
+
+Some rules hold for the community server as well, because two servers
+overlap for a moment when one replaces another:
+
+- Migrations and the first administrator are created under an advisory
+  lock (`DB.WithStartupLock`).
+- Periodic jobs whose runs must not overlap go through `exclusiveJob`
+  (`server/pkg/app/cluster.go`), which holds an advisory lock. Start them
+  after the extension modules are initialized: a server may have to wait
+  there.
+- State that is kept in memory has to work with several servers. Put it in
+  the database, or make sure that it concerns this process only.
 
 ## Metrics
 

@@ -407,6 +407,9 @@ type DiskEncryptionService struct {
 	cloneMu       sync.Mutex
 	alertedClones map[string]bool
 
+	// exclusive keeps other servers on the same database from running the
+	// janitor at the same time; nil runs it directly.
+	exclusive     func(ctx context.Context, job string, fn func())
 	janitorCancel context.CancelFunc
 	janitorWG     sync.WaitGroup
 	// janitorHooks run at the end of every janitor pass.
@@ -436,6 +439,12 @@ func NewDiskEncryptionService(repo *database.LuksRepository, nodeSvc *NodeServic
 		cfg:           cfg,
 		alertedClones: map[string]bool{},
 	}
+}
+
+// WithExclusive sets how a janitor pass is kept to one server at a time.
+func (s *DiskEncryptionService) WithExclusive(run func(ctx context.Context, job string, fn func())) *DiskEncryptionService {
+	s.exclusive = run
+	return s
 }
 
 // WithTaskSender wires the hub used to push DISK_ENCRYPTION_TASK events.
@@ -1042,7 +1051,11 @@ func (s *DiskEncryptionService) StartJanitor(ctx context.Context) {
 				return
 			case <-timer.C:
 			}
-			s.JanitorPass(jctx)
+			if s.exclusive != nil {
+				s.exclusive(jctx, "disk-encryption-janitor", func() { s.JanitorPass(jctx) })
+			} else {
+				s.JanitorPass(jctx)
+			}
 			timer.Reset(time.Hour)
 		}
 	}()

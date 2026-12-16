@@ -673,7 +673,7 @@ func (r *DesktopRelay) stillAllowed() bool {
 		log.Printf("remote desktop: re-check of session %s: %v", r.session.ID, err)
 		return true
 	}
-	if !settings.Enabled {
+	if !settings.Enabled || r.svc.requestRevoked(ctx, r.session.RequestID) {
 		return false
 	}
 	r.mu.Lock()

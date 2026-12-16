@@ -45,10 +45,10 @@ func TestStepUpConsumeSingleUse(t *testing.T) {
 	s := newTestStepUp()
 	token := craftStepUpToken(t, s.jwtSecret, "user-1", StepUpPurposeRevealRecoveryKey, stepUpAudience, stepUpLifetime)
 
-	if err := s.Consume(token, "user-1", StepUpPurposeRevealRecoveryKey); err != nil {
+	if err := s.Consume(context.Background(), token, "user-1", StepUpPurposeRevealRecoveryKey); err != nil {
 		t.Fatalf("first Consume: %v", err)
 	}
-	if err := s.Consume(token, "user-1", StepUpPurposeRevealRecoveryKey); !errors.Is(err, ErrStepUpTokenInvalid) {
+	if err := s.Consume(context.Background(), token, "user-1", StepUpPurposeRevealRecoveryKey); !errors.Is(err, ErrStepUpTokenInvalid) {
 		t.Fatalf("second Consume = %v, want ErrStepUpTokenInvalid (single use)", err)
 	}
 }
@@ -69,7 +69,7 @@ func TestStepUpConsumeRejects(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := s.Consume(tc.token, tc.user, StepUpPurposeRevealRecoveryKey); !errors.Is(err, ErrStepUpTokenInvalid) {
+			if err := s.Consume(context.Background(), tc.token, tc.user, StepUpPurposeRevealRecoveryKey); !errors.Is(err, ErrStepUpTokenInvalid) {
 				t.Fatalf("Consume = %v, want ErrStepUpTokenInvalid", err)
 			}
 		})
@@ -85,7 +85,7 @@ func TestStepUpSessionTokenIsNotStepUp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("generateToken: %v", err)
 	}
-	if err := s.Consume(sessionToken, "user-1", StepUpPurposeRevealRecoveryKey); !errors.Is(err, ErrStepUpTokenInvalid) {
+	if err := s.Consume(context.Background(), sessionToken, "user-1", StepUpPurposeRevealRecoveryKey); !errors.Is(err, ErrStepUpTokenInvalid) {
 		t.Fatalf("Consume(session JWT) = %v, want ErrStepUpTokenInvalid", err)
 	}
 }
@@ -105,13 +105,13 @@ func TestStepUp_FederatedHoldAndCollect(t *testing.T) {
 	if err != nil || purpose != StepUpPurposeRevealRecoveryKey {
 		t.Fatalf("collect = %q, %v", purpose, err)
 	}
-	if err := svc.Consume(token, "u1", StepUpPurposeRevealRecoveryKey); err != nil {
+	if err := svc.Consume(context.Background(), token, "u1", StepUpPurposeRevealRecoveryKey); err != nil {
 		t.Errorf("collected token rejected: %v", err)
 	}
 	if _, _, err := svc.CollectFederated(ctx, pending, "u1", ""); !errors.Is(err, ErrStepUpTokenInvalid) {
 		t.Errorf("held step-up collected twice: %v", err)
 	}
-	if err := svc.Consume(pending, "u1", StepUpPurposeRevealRecoveryKey); err == nil {
+	if err := svc.Consume(context.Background(), pending, "u1", StepUpPurposeRevealRecoveryKey); err == nil {
 		t.Error("a held step-up passed as a step-up token")
 	}
 
@@ -175,10 +175,10 @@ func TestStepUp_WebAuthn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("IssueWebAuthn: %v", err)
 	}
-	if err = svc.Consume(token, userID, purpose); err != nil {
+	if err = svc.Consume(context.Background(), token, userID, purpose); err != nil {
 		t.Errorf("token rejected: %v", err)
 	}
-	if err = svc.Consume(token, userID, purpose); !errors.Is(err, ErrStepUpTokenInvalid) {
+	if err = svc.Consume(context.Background(), token, userID, purpose); !errors.Is(err, ErrStepUpTokenInvalid) {
 		t.Errorf("token consumed twice: %v", err)
 	}
 

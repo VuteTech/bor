@@ -48,6 +48,10 @@ type Manager struct {
 	startDelay   time.Duration
 	scanInterval time.Duration
 
+	// exclusive keeps other servers on the same database from refreshing
+	// at the same time; nil runs the refresh directly.
+	exclusive func(ctx context.Context, job string, fn func())
+
 	mu          sync.Mutex
 	locks       map[string]*sync.Mutex
 	lastAttempt map[string]time.Time
@@ -70,6 +74,13 @@ func NewManager(repo *database.FlatpakCatalogRepository, fetcher *Fetcher, audit
 		locks:          make(map[string]*sync.Mutex),
 		lastAttempt:    make(map[string]time.Time),
 	}
+}
+
+// WithExclusive sets how the scheduled refresh is kept to one server at a
+// time. Call it before Start.
+func (m *Manager) WithExclusive(run func(ctx context.Context, job string, fn func())) *Manager {
+	m.exclusive = run
+	return m
 }
 
 // RefreshEnabled reports whether outbound catalog fetches are allowed.
@@ -107,7 +118,11 @@ func (m *Manager) loop() {
 			return
 		case <-timer.C:
 		}
-		m.runDue()
+		if m.exclusive != nil {
+			m.exclusive(m.ctx, "flatpak-catalog", m.runDue)
+		} else {
+			m.runDue()
+		}
 		timer.Reset(m.scanInterval)
 	}
 }

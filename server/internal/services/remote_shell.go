@@ -88,7 +88,7 @@ type RemoteShellStore interface {
 	MarkActive(ctx context.Context, id, appliedConsent, shell string) error
 	MarkControl(ctx context.Context, id string) error
 	End(ctx context.Context, id, reason, message string, bytesIn, bytesOut int64) error
-	EndOpen(ctx context.Context, reason string) ([]*models.RemoteShellSession, error)
+	EndOpen(ctx context.Context, reason string, running []string) ([]*models.RemoteShellSession, error)
 	OpenForNode(ctx context.Context, nodeID, kind string) (*models.RemoteShellSession, error)
 	ListForNode(ctx context.Context, nodeID, userID, kind string, limit int) ([]*models.RemoteShellSession, error)
 
@@ -1125,15 +1125,17 @@ func (s *RemoteShellService) History(ctx context.Context, nodeID, onlyUserID, ki
 }
 
 // CloseStale ends the sessions a previous server process left open. Call
-// it once at start: a session does not survive the process that relays it.
-func (s *RemoteShellService) CloseStale(ctx context.Context) {
-	stale, err := s.store.EndOpen(ctx, "server_restart")
+// it at startup, before the server accepts connections. Next to other
+// servers, running are the ids of all that run, and only the sessions of
+// servers that are gone end.
+func (s *RemoteShellService) CloseStale(ctx context.Context, running ...string) {
+	stale, err := s.store.EndOpen(ctx, "server_restart", running)
 	if err != nil {
 		log.Printf("remote shell: closing stale sessions: %v", err)
 		return
 	}
 	for _, session := range stale {
-		log.Printf("remote shell: session %s on %s ended by the server restart", session.ID, session.NodeName)
+		log.Printf("remote shell: session %s on %s ended with the server that relayed it", session.ID, session.NodeName)
 		s.logAudit(ctx, session, "", "remote_shell.ended", map[string]string{"end_reason": "server_restart"})
 	}
 }
@@ -1574,6 +1576,28 @@ func (r *ShellRelay) watch() {
 	}
 }
 
+// requestRevoked tells whether the request a session runs under was taken
+// back. The session usually ends at once, see endSessionsOf; this catches
+// a decision that another server recorded.
+func (s *RemoteShellService) requestRevoked(ctx context.Context, requestID string) bool {
+	if requestID == "" {
+		return false
+	}
+	req, err := s.store.GetRequest(ctx, requestID)
+	if err != nil {
+		log.Printf("remote shell: re-check of request %s: %v", requestID, err)
+		return false
+	}
+	if req == nil {
+		return false
+	}
+	switch req.State {
+	case models.RemoteShellRequestDenied, models.RemoteShellRequestWithdrawn, models.RemoteShellRequestCancelled:
+		return true
+	}
+	return false
+}
+
 func (r *ShellRelay) stillAllowed() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -1583,7 +1607,7 @@ func (r *ShellRelay) stillAllowed() bool {
 		log.Printf("remote shell: re-check of session %s: %v", r.session.ID, err)
 		return true
 	}
-	if !settings.Enabled {
+	if !settings.Enabled || r.svc.requestRevoked(ctx, r.session.RequestID) {
 		return false
 	}
 	return r.svc.access == nil || r.svc.access(ctx, r.session.UserID, r.groupIDs)

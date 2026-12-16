@@ -142,7 +142,7 @@ func (h *RemoteDesktopHandler) Start(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.stepUp.Consume(r.Header.Get(StepUpHeader), claims.UserID, services.StepUpPurposeRemoteDesktop); err != nil {
+	if err := h.stepUp.Consume(r.Context(), r.Header.Get(StepUpHeader), claims.UserID, services.StepUpPurposeRemoteDesktop); err != nil {
 		auditDenial(r, "remote_desktop", "view", node.ID, "step-up validation failed")
 		remoteShellJSON(w, http.StatusForbidden, map[string]string{
 			"error": "re-authentication is required to open a desktop session", "code": "step_up_required",

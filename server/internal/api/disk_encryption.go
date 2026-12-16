@@ -181,7 +181,7 @@ func (h *DiskEncryptionHandler) reveal(w http.ResponseWriter, r *http.Request, v
 		return
 	}
 
-	if err := h.stepUp.Consume(r.Header.Get(StepUpHeader), claims.UserID, services.StepUpPurposeRevealRecoveryKey); err != nil {
+	if err := h.stepUp.Consume(r.Context(), r.Header.Get(StepUpHeader), claims.UserID, services.StepUpPurposeRevealRecoveryKey); err != nil {
 		h.svc.EmitRevealAudit(r.Context(), claims.Username, claims.UserID, volumeID, srcIP, false, map[string]interface{}{
 			"error":  "step-up validation failed",
 			"reason": req.Reason,
@@ -285,7 +285,7 @@ func (h *DiskEncryptionHandler) RevealRequests(w http.ResponseWriter, r *http.Re
 		// who they are again, like the person who reveals. Denying does
 		// not need it.
 		if parts[1] == "approve" {
-			if err := h.stepUp.Consume(r.Header.Get(StepUpHeader), claims.UserID, services.StepUpPurposeApproveReveal); err != nil {
+			if err := h.stepUp.Consume(r.Context(), r.Header.Get(StepUpHeader), claims.UserID, services.StepUpPurposeApproveReveal); err != nil {
 				diskEncHTTPError(w, http.StatusForbidden, err.Error())
 				return
 			}

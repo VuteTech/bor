@@ -11,17 +11,41 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/lib/pq"
+
 	"github.com/VuteTech/Bor/server/internal/models"
 )
 
 // RemoteShellRepository stores remote shell sessions.
 type RemoteShellRepository struct {
 	db *DB
+	// serverID tells this server from others on the database, "" when it
+	// runs alone.
+	serverID string
 }
 
 // NewRemoteShellRepository creates a RemoteShellRepository.
 func NewRemoteShellRepository(db *DB) *RemoteShellRepository {
 	return &RemoteShellRepository{db: db}
+}
+
+// SetServerID makes the repository record which of several servers relays
+// a session. Call it before sessions are created.
+func (r *RemoteShellRepository) SetServerID(id string) { r.serverID = id }
+
+// ServerOf returns which server relays a session, "" for one that is
+// unknown or has ended.
+func (r *RemoteShellRepository) ServerOf(ctx context.Context, sessionID string) (string, error) {
+	var id string
+	err := r.db.QueryRowContext(ctx, `SELECT server_id FROM remote_shell_sessions WHERE id = $1 AND state <> $2`,
+		sessionID, models.RemoteShellStateEnded).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("remote shell: server of session: %w", err)
+	}
+	return id, nil
 }
 
 const remoteShellColumns = `id, request_id, COALESCE(node_id::text, ''), node_name, COALESCE(user_id::text, ''), username,
@@ -53,11 +77,11 @@ func (r *RemoteShellRepository) Create(ctx context.Context, s *models.RemoteShel
 		userID = s.UserID
 	}
 	err := r.db.QueryRowContext(ctx, `
-		INSERT INTO remote_shell_sessions (id, node_id, node_name, user_id, username, reason, consent, state, request_id, recorded, kind)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		INSERT INTO remote_shell_sessions (id, node_id, node_name, user_id, username, reason, consent, state, request_id, recorded, kind, server_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		RETURNING created_at`,
 		s.ID, s.NodeID, s.NodeName, userID, s.Username, s.Reason, s.Consent, models.RemoteShellStateStarting, s.RequestID, s.Recorded,
-		remoteAccessKind(s.Kind),
+		remoteAccessKind(s.Kind), r.serverID,
 	).Scan(&s.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("remote shell: create session: %w", err)
@@ -111,23 +135,35 @@ func (r *RemoteShellRepository) End(ctx context.Context, id, reason, message str
 	return nil
 }
 
-// EndOpen closes every session that is not ended, and returns them as
-// they were. A starting server calls it: a session does not survive the
-// process that relays it.
-func (r *RemoteShellRepository) EndOpen(ctx context.Context, reason string) ([]*models.RemoteShellSession, error) {
-	open, err := r.list(ctx, `WHERE state <> $1 ORDER BY created_at`, models.RemoteShellStateEnded)
+// EndOpen closes the sessions that are not ended, and returns them as
+// they were: a session does not survive the process that relays it.
+// Without running it closes all of them, for a starting server that is
+// alone. Otherwise it spares those of the servers with these ids, and
+// those younger than a minute, whose server may have started after the
+// list was made. No session is returned to two servers.
+func (r *RemoteShellRepository) EndOpen(ctx context.Context, reason string, running []string) ([]*models.RemoteShellSession, error) {
+	where, args := `WHERE state <> $1`, []any{models.RemoteShellStateEnded}
+	if len(running) > 0 {
+		where += ` AND server_id <> ALL($2) AND created_at < NOW() - INTERVAL '1 minute'`
+		args = append(args, pq.Array(running))
+	}
+	open, err := r.list(ctx, where+` ORDER BY created_at`, args...)
 	if err != nil {
 		return nil, err
 	}
-	if len(open) == 0 {
-		return nil, nil
+	var ended []*models.RemoteShellSession
+	for _, s := range open {
+		res, err := r.db.ExecContext(ctx, `
+			UPDATE remote_shell_sessions SET state = $2, end_reason = $3, ended_at = $4 WHERE id = $1 AND state <> $2`,
+			s.ID, models.RemoteShellStateEnded, reason, time.Now())
+		if err != nil {
+			return ended, fmt.Errorf("remote shell: end open sessions: %w", err)
+		}
+		if n, err := res.RowsAffected(); err == nil && n > 0 {
+			ended = append(ended, s)
+		}
 	}
-	if _, err := r.db.ExecContext(ctx, `
-		UPDATE remote_shell_sessions SET state = $1, end_reason = $2, ended_at = $3 WHERE state <> $1`,
-		models.RemoteShellStateEnded, reason, time.Now()); err != nil {
-		return nil, fmt.Errorf("remote shell: end open sessions: %w", err)
-	}
-	return open, nil
+	return ended, nil
 }
 
 // remoteAccessKind is the stored kind: a session or request without one

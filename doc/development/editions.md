@@ -286,6 +286,33 @@ The community edition registers no modules and enables no features, so
 `/api/v1/ext-panels` returns an empty list, the login page shows no extra
 buttons and no compliance report routes exist.
 
+### Several servers: `Host.Cluster()`
+
+A server expects to be alone on its database. A module can connect it to
+others: it implements `ext.Cluster` and passes it to
+`Host.Cluster().Attach` from its `Init`. The server then announces policy
+changes through it (`PublishResync`), hands updates for nodes it does not
+hold to it (`ForwardToNode`, `RequestMetadataElsewhere`), reports the policy
+streams of nodes (`NodeConnected`) and calls `Leave` when it stops.
+
+`ext.ClusterHost` is the way back: `Identity` (what servers have to share:
+CA, post-quantum CA and key-encryption key), `ApplyResync`, `DeliverLocal`
+and `RequestMetadataFromLocal` for what arrives from other servers, `Listen`
+for PostgreSQL notifications, `ReloadCATrust` and `EndLostSessions`.
+
+A request that waits for an answer of a node has to run on the server that
+holds the stream of the node. The server asks `ServerOfNode` and lets the
+module carry the request there (`ForwardHTTP`, `DialServer` for gRPC). The
+module of that server authenticates the caller and hands the request to
+`ClusterHost.PeerHandler`, which checks the session of the user again, but
+believes what it is told about the address of the client and the name of
+the node. So nobody but the other servers may reach it.
+
+`Init` may block until the server is allowed to run next to the others. The
+server does not listen, and starts no work in the background that
+concerns other servers, before every `Init` has returned. Register such a
+module before those that start work of their own.
+
 ## Building a distribution
 
 A distribution is a separate Go module with its own `main` package that
