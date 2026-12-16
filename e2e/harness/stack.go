@@ -197,7 +197,7 @@ func (s *Stack) RunServer(ctx context.Context, name, db string, extra map[string
 	s.track(name)
 	args := []string{
 		"run", "-d", "--name", name, "--hostname", name, "--network", s.Network,
-		"-p", "127.0.0.1::8443", "-p", "127.0.0.1::8444",
+		"-p", "127.0.0.1::8443", "-p", "127.0.0.1::8444", "-p", "127.0.0.1::9090",
 		"-v", s.BinDir + ":/opt/bor:ro,z",
 		"-v", s.KeyDir + ":/etc/bor-keys:ro,z",
 	}
@@ -210,7 +210,7 @@ func (s *Stack) RunServer(ctx context.Context, name, db string, extra map[string
 		"BOR_ADMIN_PASSWORD":  s.adminPassword,
 		"BOR_ENROLLMENT_PORT": "8443", "BOR_POLICY_PORT": "8444",
 		"BOR_HOSTNAMES":    name + ",localhost,127.0.0.1",
-		"BOR_METRICS_ADDR": "127.0.0.1:9090",
+		"BOR_METRICS_ADDR": ":9090",
 		// The admin of a test run has no second factor to step up with.
 		"BOR_ESCROW_REQUIRE_MFA": "false",
 	}
@@ -298,6 +298,13 @@ func (s *Stack) StartExtraServer(ctx context.Context, suffix string, env map[str
 
 func (s *Stack) extraServer(suffix string) string { return s.ID + "-server-" + suffix }
 
+// MonitoringURL is the monitoring port of a server started with
+// StartExtraServer, seen from the host.
+func (s *Stack) MonitoringURL(ctx context.Context, suffix string) (string, error) {
+	port, err := s.RT.HostPort(ctx, s.extraServer(suffix), 9090)
+	return "http://127.0.0.1:" + port, err
+}
+
 // TLSEndpoints is a container with two HTTPS listeners that differ in the
 // key exchange they accept. Their certificate is trusted by nobody.
 type TLSEndpoints struct {
@@ -374,4 +381,26 @@ func (s *Stack) CreateDatabase(ctx context.Context, db string) error {
 func (s *Stack) Query(ctx context.Context, db, sql string) (string, error) {
 	out, err := s.RT.Exec(ctx, s.postgres(), "psql", "-U", "bor", "-d", db, "-tAc", sql)
 	return strings.TrimSpace(out), err
+}
+
+// AdminSQL runs SQL as the superuser of the database server, outside the
+// databases of the Bor servers.
+func (s *Stack) AdminSQL(ctx context.Context, sql string) error {
+	if out, err := s.RT.Exec(ctx, s.postgres(), "psql", "-U", "bor", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql); err != nil {
+		return fmt.Errorf("%w\n%s", err, out)
+	}
+	return nil
+}
+
+// PausePostgres freezes the database server: its connections stay open
+// and nothing answers. Every server of the stack is affected.
+func (s *Stack) PausePostgres(ctx context.Context) error {
+	_, err := s.RT.Run(ctx, "pause", s.postgres())
+	return err
+}
+
+// ResumePostgres ends PausePostgres.
+func (s *Stack) ResumePostgres(ctx context.Context) error {
+	_, err := s.RT.Run(ctx, "unpause", s.postgres())
+	return err
 }

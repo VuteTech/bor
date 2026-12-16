@@ -1366,7 +1366,12 @@ func Run(opts Options) {
 		nodeRepo, policyRepo, policyBindingRepo,
 		auditLogRepo, userRepo, dconfRepo, flatpakRepo, luksRepo,
 	)
-	metricsServer := metrics.NewServer(cfg.Metrics.ListenAddr, cfg.Metrics.BearerToken, extLogins.Collectors(), metricsCollector, agentPackageDownloads, flatpakRefreshes, luksEscrowOps, luksReveals, tangRecoveries, webTLSHandshakes)
+	healthCheck, healthErr := db.NewHealthCheck()
+	if healthErr != nil {
+		log.Fatalf("Failed to prepare the health check: %v", healthErr)
+	}
+	health := metrics.NewHealthHandler(healthCheck.Check)
+	metricsServer := metrics.NewServer(cfg.Metrics.ListenAddr, cfg.Metrics.BearerToken, health, extLogins.Collectors(), metricsCollector, agentPackageDownloads, flatpakRefreshes, luksEscrowOps, luksReveals, tangRecoveries, webTLSHandshakes)
 
 	// Start both servers.
 	go func() {
@@ -1413,6 +1418,8 @@ func Run(opts Options) {
 	<-sigCh
 
 	log.Println("Shutting down server...")
+	// The monitoring port answers until the other ones are closed.
+	health.Stopping()
 	flatpakManager.Stop()
 	diskEncSvc.StopJanitor()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

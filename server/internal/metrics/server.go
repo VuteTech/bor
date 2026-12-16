@@ -16,18 +16,21 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
-// NewServer builds a plain-HTTP server that exposes /metrics.
+// NewServer builds the plain-HTTP server for monitoring: /metrics, and the
+// health endpoints /healthz and /readyz.
 //
 // addr is the listen address in host:port form (e.g. "127.0.0.1:9090").
-// When bearerToken is non-empty every request must carry
+// When bearerToken is non-empty every request for /metrics must carry
 // "Authorization: Bearer <token>"; otherwise no authentication is applied.
+// The health endpoints never need the token: they tell only a status, and
+// many load balancers cannot send one.
 // Every collector in cs is registered on the server's registry. The
 // collectors of extension modules in ext are registered after them; one the
 // registry rejects (an invalid or clashing metric) is logged and left out
 // rather than stopping the server.
 //
 // The returned *http.Server is not started — call ListenAndServe in a goroutine.
-func NewServer(addr, bearerToken string, ext []prometheus.Collector, cs ...prometheus.Collector) *http.Server {
+func NewServer(addr, bearerToken string, health *HealthHandler, ext []prometheus.Collector, cs ...prometheus.Collector) *http.Server {
 	reg := prometheus.NewRegistry()
 	for _, c := range cs {
 		reg.MustRegister(c)
@@ -51,6 +54,8 @@ func NewServer(addr, bearerToken string, ext []prometheus.Collector, cs ...prome
 
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", handler)
+	mux.HandleFunc("GET /healthz", health.Live)
+	mux.HandleFunc("GET /readyz", health.Ready)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		// Redirect bare root to /metrics for convenience.
 		http.Redirect(w, r, "/metrics", http.StatusFound)

@@ -317,8 +317,8 @@ Prometheus endpoint on a separate listener. It is always started. See
 
 | YAML key | Environment variable | Default | Description |
 |----------|----------------------|---------|-------------|
-| `metrics.listen_addr` | `BOR_METRICS_ADDR` | `127.0.0.1:9090` | `host:port` of the metrics listener, path `/metrics`. Use `:9090` for all interfaces. |
-| `metrics.bearer_token` | `BOR_METRICS_TOKEN` | `""` | When set, scrapes must send `Authorization: Bearer <token>`. |
+| `metrics.listen_addr` | `BOR_METRICS_ADDR` | `127.0.0.1:9090` | `host:port` of the listener for metrics (`/metrics`) and [health checks](../operations/monitoring.md#health-checks) (`/healthz`, `/readyz`). Use `:9090` for all interfaces. |
+| `metrics.bearer_token` | `BOR_METRICS_TOKEN` | `""` | When set, scrapes must send `Authorization: Bearer <token>`. Health checks need no token. |
 | `metrics.tls_cert_file` | `BOR_METRICS_TLS_CERT_FILE` | `""` | PEM certificate. With `tls_key_file` it turns the listener into HTTPS. |
 | `metrics.tls_key_file` | `BOR_METRICS_TLS_KEY_FILE` | `""` | PEM private key. Set both or neither. |
 

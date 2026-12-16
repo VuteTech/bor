@@ -41,7 +41,7 @@ counter and escrowed disk-encryption recovery keys.
 |------|--------------|----------|---------|---------|
 | 8443 (default); 443 recommended for production | all interfaces | HTTPS (TLS 1.2+, HTTP/2) and gRPC; with ACME also the TLS-ALPN-01 challenge (only useful on 443) | Browsers, REST API clients, enrolling agents, package managers | `server.enrollment_port` / `BOR_ENROLLMENT_PORT`. See [Choose the web port](../installation/server.md#step-6-choose-the-web-port). |
 | 8444 | all interfaces | gRPC over TLS 1.3 with mandatory client certificates | Enrolled agents | `server.policy_port` / `BOR_POLICY_PORT` |
-| 9090 | `127.0.0.1` | HTTP (HTTPS if a certificate is set) | Prometheus | `metrics.listen_addr` / `BOR_METRICS_ADDR` |
+| 9090 | `127.0.0.1` | HTTP (HTTPS if a certificate is set) | Prometheus, health checks | `metrics.listen_addr` / `BOR_METRICS_ADDR` |
 | 80 | all interfaces | HTTP | ACME CA (HTTP-01 challenge) | `acme.http_port`, only when `acme.enabled` |
 
 `server.address` (`BOR_ADDRESS`) restricts the UI and policy ports to one
