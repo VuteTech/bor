@@ -37,27 +37,28 @@ func TestCryptoInventory(t *testing.T) {
 		t.Fatalf("connection: group %q, key %q, readiness %q", node.TLSGroup, node.CertKeyAlgorithm, node.CryptoReadiness)
 	}
 
+	// The server lists the connection of the agent by itself, before the
+	// agent has reported anything.
 	var assets []harness.CryptoAsset
+	var policy, library bool
 	if err := harness.Eventually(ctx, 2*time.Minute, 2*time.Second, func() (bool, string) {
 		var err error
 		assets, err = stack.API.NodeCryptoInventory(ctx, node.ID)
 		if err != nil {
 			return false, err.Error()
 		}
-		return len(assets) > 0, "no inventory reported"
+		for _, a := range assets {
+			policy = policy || a.Component == "crypto-policies"
+			library = library || (a.Component == "openssl" && a.Usage == "library")
+		}
+		return policy && library, fmt.Sprintf("crypto policy: %v, OpenSSL: %v", policy, library)
 	}); err != nil {
-		t.Fatal(err)
+		t.Fatalf("incomplete inventory: %v: %+v", err, assets)
 	}
-	var policy, library bool
 	for _, a := range assets {
 		if a.Status == "" {
 			t.Errorf("asset not classified: %+v", a)
 		}
-		policy = policy || a.Component == "crypto-policies"
-		library = library || (a.Component == "openssl" && a.Usage == "library")
-	}
-	if !policy || !library {
-		t.Fatalf("inventory lacks the crypto policy (%v) or OpenSSL (%v): %+v", policy, library, assets)
 	}
 
 	// The system facts arrive with the first heartbeat after the stream
