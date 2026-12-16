@@ -380,6 +380,19 @@ editor can search applications by name.
 | `flatpak_catalog.max_download_mb` | `BOR_FLATPAK_CATALOG_MAX_DOWNLOAD_MB` | `64` | Maximum size of one catalog download, in MB. Must be positive. |
 | `flatpak_catalog.allow_private_networks` | `BOR_FLATPAK_CATALOG_ALLOW_PRIVATE_NETWORKS` | `false` | Allow catalog downloads from RFC 1918 and CGNAT addresses (internal mirrors). Loopback, link-local and multicast addresses are always refused. |
 
+## cluster
+
+For [several servers on one database](../operations/multiple-servers.md).
+Implemented by the Bor Enterprise server; the community server ignores this
+section and has to run alone.
+
+| YAML key | Environment variable | Default | Description |
+|----------|----------------------|---------|-------------|
+| `cluster.enabled` | `BOR_CLUSTER_ENABLED` | `false` | `true` lets this server run next to others on the same database. Set it on all of them, with the same `security.jwt_secret`. The server does not start when its CA, JWT secret or key-encryption key id differs from that of a running server. |
+| `cluster.server_name` | `BOR_CLUSTER_SERVER_NAME` | the host name | Name of this server in the logs and in **Settings -> Servers**. On Kubernetes the host name is the pod name. |
+| `cluster.listen` | `BOR_CLUSTER_LISTEN` | `:8446` | Address this server opens for the other servers, which pass requests for its nodes on to it. Do not open the port to anybody else. |
+| `cluster.advertise_address` | `BOR_CLUSTER_ADVERTISE_ADDRESS` | the address of the interface with the default route | Where the other servers reach this one: a host name or IP address, with or without a port. |
+
 ## remote_shell
 
 The [remote shell](../user-guide/remote-shell.md) is switched on and off
