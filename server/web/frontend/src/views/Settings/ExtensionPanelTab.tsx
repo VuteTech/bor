@@ -17,6 +17,7 @@ import {
   CardBody,
   CardHeader,
   CardTitle,
+  Checkbox,
   ClipboardCopy,
   Content,
   DescriptionList,
@@ -133,7 +134,7 @@ export const ExtensionPanelTab: React.FC<{ dataUrl: string }> = ({ dataUrl }) =>
   const start = (action: PanelAction) => {
     setActionError(null);
     if (action.input) {
-      setInputValue("");
+      setInputValue((action.input.options ?? []).filter((o) => o.selected).map((o) => o.value).join(","));
       setInputFilename("");
       setInputPhrase("");
       setInputAction(action);
@@ -249,6 +250,17 @@ export const ExtensionPanelTab: React.FC<{ dataUrl: string }> = ({ dataUrl }) =>
   const inputTooLarge = maxBytes > 0 && new TextEncoder().encode(inputValue).length > maxBytes;
   // A destructive action that also takes a value asks for its confirm
   // phrase in the same dialog.
+  const options = inputAction?.input?.options;
+  const chosen = inputValue ? inputValue.split(",") : [];
+  const toggleOption = (value: string, checked: boolean) => {
+    const next = new Set(chosen);
+    if (checked) next.add(value);
+    else next.delete(value);
+    setInputValue(Array.from(next).join(","));
+    setActionError(null);
+  };
+  // Nothing chosen is an answer as well.
+  const inputGiven = options !== undefined || inputValue.trim() !== "";
   const inputPhraseOK =
     !inputAction?.danger || !inputAction.confirm_phrase || inputPhrase === inputAction.confirm_phrase;
 
@@ -285,7 +297,7 @@ export const ExtensionPanelTab: React.FC<{ dataUrl: string }> = ({ dataUrl }) =>
           <LiveAlert
             variant="warning"
             isInline
-            message="This token is shown only once. Store it in the identity provider's provisioning settings."
+            message="This token is shown only once. Copy it to where it is needed before you close this dialog."
             style={{ marginBottom: 16 }}
           />
           <ClipboardCopy isReadOnly hoverTip="Copy" clickTip="Copied" aria-label="Copy token">
@@ -341,36 +353,66 @@ export const ExtensionPanelTab: React.FC<{ dataUrl: string }> = ({ dataUrl }) =>
               id="ext-input-form"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (inputValue.trim() && !inputTooLarge && inputPhraseOK) void run(inputAction, inputValue);
+                if (inputGiven && !inputTooLarge && inputPhraseOK) void run(inputAction, inputValue);
               }}
             >
-              <FormGroup label={inputAction.input.label} fieldId="ext-input-value">
-                <FileUpload
-                  id="ext-input-value"
-                  type="text"
-                  value={inputValue}
-                  filename={inputFilename}
-                  filenamePlaceholder="Drag a file here, browse for one, or paste below"
-                  browseButtonText="Browse..."
-                  allowEditingUploadedText
-                  onFileInputChange={(_e, file) => setInputFilename(file.name)}
-                  onDataChange={(_e, data) => {
-                    setInputValue(data);
-                    setActionError(null);
-                  }}
-                  onTextChange={(_e, text) => {
-                    setInputValue(text);
-                    setActionError(null);
-                  }}
-                  onClearClick={() => {
-                    setInputValue("");
-                    setInputFilename("");
-                    setActionError(null);
-                  }}
-                  validated={inputTooLarge || actionError ? "error" : "default"}
-                  aria-invalid={inputTooLarge || actionError ? true : undefined}
-                  aria-describedby={actionError ? "ext-input-error" : undefined}
-                />
+              <FormGroup
+                label={inputAction.input.label}
+                fieldId={options ? undefined : "ext-input-value"}
+                role={options ? "group" : undefined}
+              >
+                {options ? (
+                  options.map((o) => (
+                    <Checkbox
+                      key={o.value}
+                      id={`ext-input-option-${o.value}`}
+                      label={o.label}
+                      isChecked={chosen.includes(o.value)}
+                      onChange={(_e, checked) => toggleOption(o.value, checked)}
+                    />
+                  ))
+                ) : inputAction.input.secret ? (
+                  <TextInput
+                    id="ext-input-value"
+                    type="password"
+                    autoComplete="new-password"
+                    value={inputValue}
+                    onChange={(_e, text) => {
+                      setInputValue(text);
+                      setActionError(null);
+                    }}
+                    validated={inputTooLarge || actionError ? "error" : "default"}
+                    aria-invalid={inputTooLarge || actionError ? true : undefined}
+                    aria-describedby={actionError ? "ext-input-error" : undefined}
+                  />
+                ) : (
+                  <FileUpload
+                    id="ext-input-value"
+                    type="text"
+                    value={inputValue}
+                    filename={inputFilename}
+                    filenamePlaceholder="Drag a file here, browse for one, or paste below"
+                    browseButtonText="Browse..."
+                    allowEditingUploadedText
+                    onFileInputChange={(_e, file) => setInputFilename(file.name)}
+                    onDataChange={(_e, data) => {
+                      setInputValue(data);
+                      setActionError(null);
+                    }}
+                    onTextChange={(_e, text) => {
+                      setInputValue(text);
+                      setActionError(null);
+                    }}
+                    onClearClick={() => {
+                      setInputValue("");
+                      setInputFilename("");
+                      setActionError(null);
+                    }}
+                    validated={inputTooLarge || actionError ? "error" : "default"}
+                    aria-invalid={inputTooLarge || actionError ? true : undefined}
+                    aria-describedby={actionError ? "ext-input-error" : undefined}
+                  />
+                )}
                 {(inputAction.input.help || inputTooLarge) && (
                   <FormHelperText>
                     <HelperText>
@@ -401,7 +443,7 @@ export const ExtensionPanelTab: React.FC<{ dataUrl: string }> = ({ dataUrl }) =>
             type="submit"
             form="ext-input-form"
             isLoading={busy}
-            isDisabled={busy || !inputValue.trim() || inputTooLarge || !inputPhraseOK}
+            isDisabled={busy || !inputGiven || inputTooLarge || !inputPhraseOK}
           >
             {inputAction?.label}
           </Button>

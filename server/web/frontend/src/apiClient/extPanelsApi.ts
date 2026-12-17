@@ -47,8 +47,18 @@ export interface PanelAction {
   input?: PanelInput;
 }
 
+export interface PanelOption {
+  value: string;
+  label: string;
+  selected?: boolean;
+}
+
 export interface PanelInput {
   label: string;
+  /** One line that is not shown while it is typed. */
+  secret?: boolean;
+  /** A choice of any number; the value is theirs, separated by commas. */
+  options?: PanelOption[];
   help?: string;
   max_bytes?: number;
 }

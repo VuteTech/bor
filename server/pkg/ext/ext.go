@@ -95,6 +95,8 @@ type Host interface {
 	SIEM() SIEM
 	// Agents acts on connected agents.
 	Agents() Agents
+	// Sharing shares policies with other servers.
+	Sharing() Sharing
 	// Cluster lets a module connect this server to others on the same
 	// database.
 	Cluster() ClusterHost
@@ -448,9 +450,14 @@ type SecretStore interface {
 
 // NewSecret is a named secret a module creates.
 type NewSecret struct {
+	// ID is the ID of a SharedSecret this is the value for; empty for a
+	// secret of the module.
+	ID          string
 	Name        string
 	Description string
-	Value       []byte
+	// Kind is the kind of a SharedSecret; empty for a secret of the module.
+	Kind  string
+	Value []byte
 	// Actor is the user the audit log names; empty means the module.
 	Actor string
 }
@@ -545,11 +552,26 @@ type PanelAction struct {
 // be loaded from a local file (a license, a certificate, IdP metadata).
 type PanelInput struct {
 	Label string `json:"label"`
+	// Secret makes it one line that is not shown while it is typed, for a
+	// password.
+	Secret bool `json:"secret,omitempty"`
+	// Options makes it a choice of any number of these; the value sent is
+	// that of the chosen ones, separated by commas.
+	Options []PanelOption `json:"options,omitempty"`
 	// Help is shown below the field.
 	Help string `json:"help,omitempty"`
 	// MaxBytes rejects larger values in the browser (0: no limit). The
 	// module must enforce its own limit as well.
 	MaxBytes int `json:"max_bytes,omitempty"`
+}
+
+// PanelOption is one choice of a PanelInput.
+type PanelOption struct {
+	// Value must not contain a comma.
+	Value string `json:"value"`
+	Label string `json:"label"`
+	// Selected says that it is chosen when the dialog opens.
+	Selected bool `json:"selected,omitempty"`
 }
 
 // ─── Compliance results, certificates, SIEM ─────────────────────────────

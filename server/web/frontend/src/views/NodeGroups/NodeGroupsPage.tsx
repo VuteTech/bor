@@ -5,6 +5,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Link } from "react-router";
 import { LiveAlert } from "../../components/LiveAlert";
+import { CentralLabel, blockedCentrally } from "../../components/CentralLabel";
 import { BorEmptyState } from "../../components/BorEmptyState";
 import { BorToolbar } from "../../components/BorToolbar";
 import { useToast } from "../../components/ToastHost";
@@ -362,7 +363,7 @@ export const NodeGroupsPage: React.FC = () => {
                 <DropdownList>
                   <DropdownItem
                     key="edit"
-                    isDisabled={selectedIds.size !== 1}
+                    isDisabled={selectedIds.size !== 1 || selectedGroups.some((g) => g.managed_by)}
                     onClick={() => {
                       const g = selectedGroups[0];
                       if (g) openEditModal(g);
@@ -373,6 +374,7 @@ export const NodeGroupsPage: React.FC = () => {
                   <DropdownItem
                     key="delete"
                     isDanger
+                    isDisabled={selectedGroups.some((g) => g.managed_by)}
                     onClick={() => openDeleteModal(Array.from(selectedIds))}
                   >
                     Delete
@@ -426,9 +428,14 @@ export const NodeGroupsPage: React.FC = () => {
                     : []),
                   ...(canViewNodes ? [{ isSeparator: true }] : []),
                   { title: "Generate token", onClick: () => openTokenModal(group) },
-                  { title: "Edit", onClick: () => openEditModal(group) },
+                  { title: "Edit", onClick: () => openEditModal(group), ...blockedCentrally(group.managed_by) },
                   { isSeparator: true },
-                  { title: "Delete", isDanger: true, onClick: () => openDeleteModal([group.id]) },
+                  {
+                    title: "Delete",
+                    isDanger: true,
+                    onClick: () => openDeleteModal([group.id]),
+                    ...blockedCentrally(group.managed_by),
+                  },
                 ];
                 return (
                   <Tr key={group.id}>
@@ -439,7 +446,9 @@ export const NodeGroupsPage: React.FC = () => {
                         isSelected: selectedIds.has(group.id),
                       }}
                     />
-                    <Td dataLabel="Name"><strong>{group.name}</strong></Td>
+                    <Td dataLabel="Name">
+                      <strong>{group.name}</strong> {group.managed_by && <CentralLabel />}
+                    </Td>
                     <Td dataLabel="Description">{group.description || "—"}</Td>
                     <Td dataLabel="Nodes">
                       {canViewNodes ? (

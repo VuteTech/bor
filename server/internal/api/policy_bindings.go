@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -274,8 +275,11 @@ func (h *PolicyBindingHandler) findConflicts(r *http.Request, policyID, groupID 
 			in.Policy = &withRevision
 		}
 	}
+	central := slices.ContainsFunc(in.Bindings, func(b *models.PolicyBindingWithDetails) bool {
+		return b.ID == excludeBindingID && b.Central
+	})
 	return bindingconflict.Detect(
-		bindingconflict.Query{Policy: in.Policy, GroupID: groupID, Priority: priority, ExcludeBindingID: excludeBindingID},
+		bindingconflict.Query{Policy: in.Policy, GroupID: groupID, Priority: priority, ExcludeBindingID: excludeBindingID, Central: central},
 		in.Bindings, in.SharedNodes,
 		func(id string) (*models.Policy, error) { return h.bindingSvc.GetPolicy(r.Context(), id) },
 	)

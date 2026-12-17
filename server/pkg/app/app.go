@@ -1104,6 +1104,7 @@ func Run(opts Options) {
 		Keyring:           escrowSvc,
 		SecretStore:       secretStore,
 		Agents:            hubAgents{policyHub},
+		ResyncGroups:      policyHub.PublishResync,
 		Cluster:           cluster,
 		SIEM:              siem,
 		CACert:            caCert,

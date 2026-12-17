@@ -553,15 +553,11 @@ func groupsOverlap(nodeGroups, eventGroups []string) bool {
 
 // sendSnapshot sends a full policy snapshot to the stream.
 func (s *PolicyServer) sendSnapshot(ctx context.Context, stream pb.PolicyService_SubscribePolicyUpdatesServer, node *models.Node) error {
-	var policies []*models.Policy
-	var err error
-
-	if len(node.NodeGroupIDs) > 0 {
-		policies, err = s.policySvc.ListPoliciesForNodeGroups(ctx, node.NodeGroupIDs)
-	}
+	policies, replaced, err := s.policySvc.PoliciesForNode(ctx, node.NodeGroupIDs)
 	if err != nil {
 		return status.Errorf(codes.Internal, "failed to list policies for snapshot: %v", err)
 	}
+	s.reportReplaced(ctx, node, replaced)
 
 	currentRev := s.hub.Revision()
 
@@ -595,6 +591,17 @@ func (s *PolicyServer) sendSnapshot(ctx context.Context, stream pb.PolicyService
 	return nil
 }
 
+// reportReplaced records for the policies a node does not get why: nobody
+// else would say it, because the agent does not know them.
+func (s *PolicyServer) reportReplaced(ctx context.Context, node *models.Node, replaced []*models.Policy) {
+	for _, p := range replaced {
+		if _, err := s.dconfRepo.UpsertComplianceResult(ctx, node.ID, p.ID, "inapplicable",
+			"Not applied: a central policy of this type applies to this node and replaces it.", nil); err != nil {
+			log.Printf("WARNING: failed to record that policy %s does not apply to node %s: %v", p.ID, node.ID, err)
+		}
+	}
+}
+
 // ReportCompliance accepts a compliance report from a client.
 func (s *PolicyServer) ReportCompliance(ctx context.Context, req *pb.ReportComplianceRequest) (*pb.ReportComplianceResponse, error) {
 	clientID, err := requireClientIdentity(ctx, req.GetClientId())
@@ -617,6 +624,16 @@ func (s *PolicyServer) ReportCompliance(ctx context.Context, req *pb.ReportCompl
 	if node == nil {
 		log.Printf("WARNING: ReportCompliance: unknown node %s", clientID)
 		return nil, status.Errorf(codes.NotFound, "node not found")
+	}
+
+	// A report that was on its way when a central policy replaced this one
+	// would stay for good: the agent does not know the policy any more.
+	replaced, err := s.policySvc.IsReplaced(ctx, req.GetPolicyId(), node.NodeGroupIDs)
+	if err != nil {
+		log.Printf("WARNING: ReportCompliance: failed to check whether policy %s is replaced on node %s: %v", req.GetPolicyId(), node.ID, err)
+	}
+	if replaced {
+		return &pb.ReportComplianceResponse{Success: true}, nil
 	}
 
 	// Map protobuf ComplianceStatus to VARCHAR string.

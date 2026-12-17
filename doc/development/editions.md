@@ -214,9 +214,12 @@ Settings panels
     sends `Method` to a module URL and reloads the panel; a `Danger`
     action requires typing its `ConfirmPhrase`, and `Result: "secret"`
     shows a returned token once with a copy control. An action with an
-    `Input` (`ext.PanelInput{Label, Help, MaxBytes}`) first asks for a
-    multi-line value, typed, pasted or loaded from a local file, and sends
-    it as the JSON body `{"panel_input": "..."}`; its `Confirm` text is
+    `Input` (`ext.PanelInput{Label, Help, MaxBytes, Secret, Options}`)
+    first asks for a multi-line value, typed, pasted or loaded from a local
+    file, and sends it as the JSON body `{"panel_input": "..."}`. With
+    `Secret` it is one line that stays hidden, and with `Options` a list of
+    checkboxes whose chosen values are sent separated by commas. Its
+    `Confirm` text is
     shown in the same dialog, and a `Danger` action asks for its
     `ConfirmPhrase` there too. The generic audit log
     redacts `panel_input` (it may be a key or a certificate), so the module
@@ -312,6 +315,26 @@ the node. So nobody but the other servers may reach it.
 server does not listen, and starts no work in the background that
 concerns other servers, before every `Init` has returned. Register such a
 module before those that start work of their own.
+
+### Objects of another server: `Host.Sharing()`
+
+`ext.Sharing` copies node groups, with the released policies bound to them,
+from one server to another. `Export` reads them where they are managed.
+`Apply` makes the other server have exactly the given set: it creates and
+updates with the same IDs, withdraws what is not in the set any more, and
+returns what it cannot apply as `SharedProblem`s, for example a name that is
+taken, a policy type it does not know or a secret without a value. It does
+nothing when nothing changed, so a module can call it again at any time to
+see whether a problem is solved. Such objects are read-only in the API and
+the web UI, and go before all others on a node.
+
+`AdoptNodeGroup` gives a node group the ID of a shared one, for a group that
+exists on both servers. `Release` turns everything into ordinary objects of
+the server; what applies to the nodes stays the same.
+
+The transport is the module's. Values of secrets are never exported: a
+`SharedSecret` has the ID, name and kind, and `SecretStore.Create` with that
+ID stores the value of this server.
 
 ## Building a distribution
 

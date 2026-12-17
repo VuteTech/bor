@@ -105,6 +105,11 @@ Points to keep in mind:
   `50-default.rules`). A Bor file named `050-...` sorts before `49-...`,
   while `500-...` sorts after `50-default.rules`. Check the combined order
   with the command in [Verify on the node](#verify-on-the-node).
+- On a node that gets [central policies](../getting-started/concepts.md#objects-that-are-managed-centrally),
+  the rules files of those start with a minus sign and a number from 1000
+  (`-1010-bor-...rules` for priority 10). They sort before every file that
+  starts with a digit, so they are evaluated before your own policies and
+  the rules of the distribution.
 - Two policies with the same priority are ordered by their IDs, which is
   arbitrary. When such policies decide the same action differently (the
   same action ID, or an action under a prefix of the other policy, with

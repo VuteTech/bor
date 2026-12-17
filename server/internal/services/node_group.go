@@ -47,8 +47,23 @@ func (s *NodeGroupService) ListNodeGroups(ctx context.Context) ([]*models.NodeGr
 	return s.repo.ListAll(ctx)
 }
 
+// local refuses a group that another server keeps up to date.
+func (s *NodeGroupService) local(ctx context.Context, id string) error {
+	group, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if group != nil && group.ManagedBy != "" {
+		return ErrManaged
+	}
+	return nil
+}
+
 // UpdateNodeGroup updates a node group
 func (s *NodeGroupService) UpdateNodeGroup(ctx context.Context, id string, req *models.UpdateNodeGroupRequest) (*models.NodeGroup, error) {
+	if err := s.local(ctx, id); err != nil {
+		return nil, err
+	}
 	if err := s.repo.Update(ctx, id, req); err != nil {
 		return nil, fmt.Errorf("failed to update node group: %w", err)
 	}
@@ -57,6 +72,9 @@ func (s *NodeGroupService) UpdateNodeGroup(ctx context.Context, id string, req *
 
 // DeleteNodeGroup deletes a node group
 func (s *NodeGroupService) DeleteNodeGroup(ctx context.Context, id string) error {
+	if err := s.local(ctx, id); err != nil {
+		return err
+	}
 	count, err := s.repo.CountNodesByGroupID(ctx, id)
 	if err != nil {
 		return fmt.Errorf("failed to check nodes in group: %w", err)

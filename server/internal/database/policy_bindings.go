@@ -46,10 +46,10 @@ func (r *PolicyBindingRepository) Create(ctx context.Context, b *models.PolicyBi
 
 // GetByID retrieves a policy binding by ID
 func (r *PolicyBindingRepository) GetByID(ctx context.Context, id string) (*models.PolicyBinding, error) {
-	query := `SELECT id, policy_id, group_id, state, priority, created_at, updated_at
+	query := `SELECT id, policy_id, group_id, state, priority, created_at, updated_at, managed_by, central
 		FROM policy_bindings WHERE id = $1`
 	b := &models.PolicyBinding{}
-	err := r.db.QueryRowContext(ctx, query, id).Scan(&b.ID, &b.PolicyID, &b.GroupID, &b.State, &b.Priority, &b.CreatedAt, &b.UpdatedAt)
+	err := r.db.QueryRowContext(ctx, query, id).Scan(&b.ID, &b.PolicyID, &b.GroupID, &b.State, &b.Priority, &b.CreatedAt, &b.UpdatedAt, &b.ManagedBy, &b.Central)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -61,14 +61,14 @@ func (r *PolicyBindingRepository) GetByID(ctx context.Context, id string) (*mode
 
 // ListAll returns all policy bindings with related policy and group details
 func (r *PolicyBindingRepository) ListAll(ctx context.Context) ([]*models.PolicyBindingWithDetails, error) {
-	query := `SELECT pb.id, pb.policy_id, pb.group_id, pb.state, pb.priority, pb.created_at, pb.updated_at,
+	query := `SELECT pb.id, pb.policy_id, pb.group_id, pb.state, pb.priority, pb.created_at, pb.updated_at, pb.managed_by, pb.central,
 			p.name AS policy_name, p.status AS policy_state,
 			ng.name AS group_name,
 			(SELECT COUNT(*) FROM node_group_members ngm WHERE ngm.node_group_id = ng.id) AS node_count
 		FROM policy_bindings pb
 		JOIN policies p ON p.id = pb.policy_id
 		JOIN node_groups ng ON ng.id = pb.group_id
-		ORDER BY pb.priority DESC, p.name, pb.id`
+		ORDER BY pb.central DESC, pb.priority DESC, p.name, pb.id`
 
 	rows, err := r.db.QueryContext(ctx, query)
 	if err != nil {
@@ -80,7 +80,7 @@ func (r *PolicyBindingRepository) ListAll(ctx context.Context) ([]*models.Policy
 	for rows.Next() {
 		b := &models.PolicyBindingWithDetails{}
 		if err := rows.Scan(&b.ID, &b.PolicyID, &b.GroupID, &b.State, &b.Priority,
-			&b.CreatedAt, &b.UpdatedAt, &b.PolicyName, &b.PolicyState, &b.GroupName, &b.NodeCount); err != nil {
+			&b.CreatedAt, &b.UpdatedAt, &b.ManagedBy, &b.Central, &b.PolicyName, &b.PolicyState, &b.GroupName, &b.NodeCount); err != nil {
 			return nil, fmt.Errorf("failed to scan policy binding: %w", err)
 		}
 		bindings = append(bindings, b)
@@ -261,7 +261,7 @@ func (r *PolicyBindingRepository) ListPoliciesByGroupID(ctx context.Context, gro
 		WHERE pb.group_id = $1
 		  AND pb.state = 'enabled'
 		  AND p.status = 'released'
-		ORDER BY pb.priority DESC, p.name, pb.id`
+		ORDER BY pb.central DESC, pb.priority DESC, p.name, pb.id`
 
 	rows, err := r.db.QueryContext(ctx, query, groupID)
 	if err != nil {
@@ -285,7 +285,8 @@ func (r *PolicyBindingRepository) ListPoliciesByGroupID(ctx context.Context, gro
 }
 
 // ListPoliciesByGroupIDs returns released policies with enabled bindings for any of the given node groups.
-// Policies are deduplicated; priority is the max across all bindings.
+// Policies are deduplicated; priority is the max across all bindings, of the
+// central ones when there are any.
 func (r *PolicyBindingRepository) ListPoliciesByGroupIDs(ctx context.Context, groupIDs []string) ([]*models.Policy, error) {
 	if len(groupIDs) == 0 {
 		return nil, nil
@@ -297,7 +298,7 @@ func (r *PolicyBindingRepository) ListPoliciesByGroupIDs(ctx context.Context, gr
 		args[i] = id
 	}
 	query := fmt.Sprintf(`SELECT DISTINCT ON (p.id) p.id, p.name, p.description, p.type, p.content, p.version, p.status,
-			pb.priority,
+			pb.priority, pb.central,
 			p.deprecated_at, p.deprecation_message, p.replacement_policy_id,
 			p.created_by, p.created_at, p.updated_at
 		FROM policies p
@@ -305,7 +306,7 @@ func (r *PolicyBindingRepository) ListPoliciesByGroupIDs(ctx context.Context, gr
 		WHERE pb.group_id IN (%s)
 		  AND pb.state = 'enabled'
 		  AND p.status = 'released'
-		ORDER BY p.id, pb.priority DESC, p.name`, strings.Join(placeholders, ","))
+		ORDER BY p.id, pb.central DESC, pb.priority DESC, p.name`, strings.Join(placeholders, ","))
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list policies by groups: %w", err)
@@ -316,7 +317,7 @@ func (r *PolicyBindingRepository) ListPoliciesByGroupIDs(ctx context.Context, gr
 		p := &models.Policy{}
 		if err := rows.Scan(
 			&p.ID, &p.Name, &p.Description, &p.Type, &p.Content, &p.Version, &p.State,
-			&p.Priority,
+			&p.Priority, &p.Central,
 			&p.DeprecatedAt, &p.DeprecationMessage, &p.ReplacementPolicyID,
 			&p.CreatedBy, &p.CreatedAt, &p.UpdatedAt,
 		); err != nil {

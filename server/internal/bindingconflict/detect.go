@@ -18,6 +18,8 @@ type Query struct {
 	GroupID          string
 	Priority         int
 	ExcludeBindingID string
+	// Central says that the binding goes before every one that is not.
+	Central bool
 }
 
 // Detect returns the policies that conflict with the binding in q.
@@ -25,7 +27,8 @@ type Query struct {
 // bindings is every binding; shared maps a node group to the number of
 // nodes it has in common with q.GroupID; lookup returns a policy with its
 // content. A binding counts when it is enabled, its policy is released
-// and of the same type, its priority equals q.Priority, and its group is
+// and of the same type, its priority equals q.Priority, both or neither
+// are central, and its group is
 // q.GroupID or shares a node with it.
 func Detect(q Query, bindings []*models.PolicyBindingWithDetails, shared map[string]int,
 	lookup func(policyID string) (*models.Policy, error)) ([]models.BindingConflict, error) {
@@ -39,7 +42,7 @@ func Detect(q Query, bindings []*models.PolicyBindingWithDetails, shared map[str
 	for _, b := range bindings {
 		if b.ID == q.ExcludeBindingID || b.PolicyID == q.Policy.ID ||
 			b.State != models.BindingStateEnabled || b.PolicyState != models.PolicyStateReleased ||
-			b.Priority != q.Priority {
+			b.Central != q.Central || b.Priority != q.Priority {
 			continue
 		}
 		nodes := shared[b.GroupID]

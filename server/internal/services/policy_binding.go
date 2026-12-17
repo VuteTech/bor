@@ -45,6 +45,9 @@ func (s *PolicyBindingService) CreateBinding(ctx context.Context, req *models.Cr
 	if policy == nil {
 		return nil, fmt.Errorf("policy not found")
 	}
+	if policy.ManagedBy != "" {
+		return nil, fmt.Errorf("%w: the central site decides which node groups get this policy", ErrManaged)
+	}
 
 	// Verify group exists
 	group, err := s.nodeGroupRepo.GetByID(ctx, req.GroupID)
@@ -79,6 +82,17 @@ func (s *PolicyBindingService) ListBindings(ctx context.Context) ([]*models.Poli
 
 // UpdateBinding updates a policy binding with enforcement rules
 func (s *PolicyBindingService) UpdateBinding(ctx context.Context, id string, req *models.UpdatePolicyBindingRequest) (*models.PolicyBinding, error) {
+	// Validate state value if provided
+	if req.State != nil {
+		if *req.State != models.BindingStateEnabled && *req.State != models.BindingStateDisabled {
+			return nil, fmt.Errorf("invalid binding state: %s (valid states: enabled, disabled)", *req.State)
+		}
+	}
+
+	if err := s.local(ctx, id); err != nil {
+		return nil, err
+	}
+
 	// If trying to enable, verify the policy is RELEASED
 	if req.State != nil && *req.State == models.BindingStateEnabled {
 		binding, err := s.repo.GetByID(ctx, id)
@@ -101,13 +115,6 @@ func (s *PolicyBindingService) UpdateBinding(ctx context.Context, id string, req
 		}
 	}
 
-	// Validate state value if provided
-	if req.State != nil {
-		if *req.State != models.BindingStateEnabled && *req.State != models.BindingStateDisabled {
-			return nil, fmt.Errorf("invalid binding state: %s (valid states: enabled, disabled)", *req.State)
-		}
-	}
-
 	if err := s.repo.Update(ctx, id, req); err != nil {
 		return nil, fmt.Errorf("failed to update binding: %w", err)
 	}
@@ -116,7 +123,22 @@ func (s *PolicyBindingService) UpdateBinding(ctx context.Context, id string, req
 
 // DeleteBinding deletes a policy binding
 func (s *PolicyBindingService) DeleteBinding(ctx context.Context, id string) error {
+	if err := s.local(ctx, id); err != nil {
+		return err
+	}
 	return s.repo.Delete(ctx, id)
+}
+
+// local refuses a binding that another server keeps up to date.
+func (s *PolicyBindingService) local(ctx context.Context, id string) error {
+	binding, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if binding != nil && binding.ManagedBy != "" {
+		return ErrManaged
+	}
+	return nil
 }
 
 // GetEnabledGroupIDsForPolicy returns the group IDs that have an enabled binding

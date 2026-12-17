@@ -30,6 +30,8 @@ export interface NodeGroup {
   node_count: number;
   created_at: string;
   updated_at: string;
+  /** Set when the object comes from the central site; it is read-only here. */
+  managed_by?: string;
 }
 
 export interface CreateNodeGroupRequest {

@@ -78,6 +78,9 @@ type Deps struct {
 	SIEM ext.SIEM
 	// Agents acts on connected agents; nil in tests.
 	Agents ext.Agents
+	// ResyncGroups makes the nodes of node groups fetch their policies
+	// again; nil in tests.
+	ResyncGroups func(groupIDs ...string)
 	// Cluster lets a module connect the server to others; nil in tests.
 	Cluster ext.ClusterHost
 	// CACert and CAKey are the server's certificate authority, for
@@ -1199,7 +1202,7 @@ func (s *secretStore) Create(ctx context.Context, in *ext.NewSecret) (string, er
 	name := in.Name
 	for attempt := 0; ; attempt++ {
 		rec, err := s.deps.SecretStore.Create(ctx, s.access(in.Actor), &secrets.CreateInput{
-			Name: name, Description: in.Description,
+			ID: in.ID, Kind: in.Kind, Name: name, Description: in.Description,
 			// The store keeps its own copy: the caller may wipe its value.
 			Value: secrets.NewValueBytes(bytes.Clone(in.Value)),
 		})

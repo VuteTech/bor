@@ -41,6 +41,8 @@ export interface Policy {
   updated_at: string;
   /** Set while the released policy has a pending, unpublished revision. */
   revision_updated_at?: string | null;
+  /** Set when the object comes from the central site; it is read-only here. */
+  managed_by?: string;
 }
 
 /**

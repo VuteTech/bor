@@ -43,6 +43,7 @@ import { downloadPolicyExport, importPolicies, ImportReport, OnConflict } from "
 import { ImportReportModal } from "./ImportReportModal";
 import { useToast } from "../../components/ToastHost";
 import { LiveAlert } from "../../components/LiveAlert";
+import { CentralLabel, blockedCentrally } from "../../components/CentralLabel";
 import { useBindingConflictGuard } from "../../components/BindingConflictGuard";
 import { enabledBindingChecks } from "../../apiClient/bindingsApi";
 import { BorEmptyState } from "../../components/BorEmptyState";
@@ -439,7 +440,9 @@ export const PoliciesPage: React.FC = () => {
   const rowActions = (policy: Policy): IAction[] => {
     const enabled = policy.enabled_bindings_count ?? 0;
     const bindingsBlock = (verb: string) =>
-      policy.revision_updated_at
+      policy.managed_by
+        ? blockedCentrally(policy.managed_by)
+        : policy.revision_updated_at
         ? {
             isAriaDisabled: true,
             tooltipProps: {
@@ -475,12 +478,17 @@ export const PoliciesPage: React.FC = () => {
       items.push({ title: "Restore to draft", onClick: () => requestLifecycle("restore", [policy]) });
     }
     items.push({
-      title: policy.state === "draft" ? "Edit" : policy.state === "released" ? "View or edit" : "View details",
+      title: policy.state === "draft" ? "Edit" : policy.state === "released" && !policy.managed_by ? "View or edit" : "View details",
       onClick: () => handleEdit(policy),
     });
     items.push({ title: "Export policy", onClick: () => handleExport([policy.id]) });
     items.push({ isSeparator: true });
-    items.push({ title: "Delete", isDanger: true, onClick: () => openDeleteModal([policy.id]) });
+    items.push({
+      title: "Delete",
+      isDanger: true,
+      onClick: () => openDeleteModal([policy.id]),
+      ...blockedCentrally(policy.managed_by),
+    });
     return items;
   };
 
@@ -758,6 +766,7 @@ export const PoliciesPage: React.FC = () => {
                     <DropdownItem
                       key="delete"
                       isDanger
+                      isDisabled={selectedPolicies.some((p) => p.managed_by)}
                       onClick={() => openDeleteModal(Array.from(selectedIds))}
                     >
                       Delete
@@ -821,7 +830,7 @@ export const PoliciesPage: React.FC = () => {
                     }}
                   />
                   <Td dataLabel="Name">
-                    <strong>{policy.name}</strong>
+                    <strong>{policy.name}</strong> {policy.managed_by && <CentralLabel />}
                     {policy.description && (
                       <div className="bor-text-secondary">
                         {policy.description}

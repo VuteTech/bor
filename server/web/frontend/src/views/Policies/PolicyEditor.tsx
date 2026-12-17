@@ -50,6 +50,7 @@ import ArrowLeftIcon from "@patternfly/react-icons/dist/esm/icons/arrow-left-ico
 import { useUnsavedChangesGuard } from "../../components/UnsavedChangesGuard";
 import { useToast } from "../../components/ToastHost";
 import { LiveAlert } from "../../components/LiveAlert";
+import { CentralLabel, MANAGED_CENTRALLY } from "../../components/CentralLabel";
 import { useBindingConflictGuard } from "../../components/BindingConflictGuard";
 import { enabledBindingChecks } from "../../apiClient/bindingsApi";
 import { PolicyTypeIcon } from "../../components/PolicyTypeIcon";
@@ -143,7 +144,9 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
   // Description and configuration can be changed in a draft and in a revision;
   // name and type only in a draft.
   const canEditContent = isEditable || isRevisionMode;
-  const canEditPolicy = hasPermission("policy:edit");
+  // A policy of the central site is only shown here.
+  const isManaged = !!policy.managed_by;
+  const canEditPolicy = hasPermission("policy:edit") && !isManaged;
 
   // Derived: does the live form differ from the last-persisted baseline?
   const hasUnsavedChanges =
@@ -655,7 +658,7 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
               </FlexItem>
             </>
           )}
-          {status === "released" && !isRevisionMode && (
+          {status === "released" && !isRevisionMode && !isManaged && (
             <>
               <FlexItem>
                 <Button
@@ -744,7 +747,9 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
                 variant="info"
                 isInline
                 title={
-                  status === "released"
+                  isManaged
+                    ? MANAGED_CENTRALLY
+                    : status === "released"
                     ? "This policy is released and its configuration is read-only. Select Edit to prepare a revision; nodes keep this version until you publish it."
                     : `This policy is ${status} and its configuration is read-only. Move it back to draft to make changes.`
                 }
@@ -775,9 +780,11 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
           {isRevisionMode ? "Save revision" : "Save Changes"}
         </Button>
       )}
-      <Button key="delete" variant="danger" onClick={() => setShowDeleteConfirm(true)} isDisabled={saving}>
-        Delete
-      </Button>
+      {!isManaged && (
+        <Button key="delete" variant="danger" onClick={() => setShowDeleteConfirm(true)} isDisabled={saving}>
+          Delete
+        </Button>
+      )}
       <Button key="cancel" variant="link" onClick={handleClose}>
         Cancel
       </Button>
@@ -828,6 +835,11 @@ export const PolicyEditor: React.FC<PolicyEditorProps> = ({
               {status.charAt(0).toUpperCase() + status.slice(1)}
             </Label>
           </FlexItem>
+          {isManaged && (
+            <FlexItem>
+              <CentralLabel />
+            </FlexItem>
+          )}
           {status === "released" && hasRevision && (
             <FlexItem>
               <Label color="orange">Revision pending</Label>

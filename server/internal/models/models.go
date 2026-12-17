@@ -37,6 +37,12 @@ type Policy struct {
 	// this policy. Only populated when fetched via node-group queries
 	// (ListPoliciesByGroupIDs). Zero for all other fetches.
 	Priority int `json:"priority" db:"priority"`
+	// Central says that Priority is the one of a central binding. Populated
+	// together with Priority only.
+	Central bool `json:"-" db:"-"`
+	// ManagedBy names who keeps the policy up to date when it comes from
+	// another server; it cannot be changed here then.
+	ManagedBy string `json:"managed_by,omitempty" db:"managed_by"`
 	// BindingsCount / EnabledBindingsCount are the number of bindings (total /
 	// enabled) referencing this policy. Only populated by ListAllPolicies
 	// (admin UI listing). Zero for all other fetches.
@@ -456,6 +462,9 @@ type NodeGroup struct {
 	Description string    `json:"description" db:"description"`
 	CreatedAt   time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at" db:"updated_at"`
+	// ManagedBy is set when the group comes from another server; its name
+	// and description cannot be changed here then.
+	ManagedBy string `json:"managed_by,omitempty" db:"managed_by"`
 }
 
 // CreateNodeGroupRequest represents a request to create a node group
@@ -591,6 +600,12 @@ type PolicyBinding struct {
 	Priority  int       `json:"priority" db:"priority"`
 	CreatedAt time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
+	// ManagedBy is set when the binding comes from another server; it
+	// cannot be changed here then.
+	ManagedBy string `json:"managed_by,omitempty" db:"managed_by"`
+	// Central says that the binding goes before every one that is not,
+	// whatever their priorities.
+	Central bool `json:"central,omitempty" db:"central"`
 }
 
 // PolicyBindingWithDetails includes related policy and group information

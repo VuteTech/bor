@@ -35,6 +35,10 @@ export interface PolicyBinding {
   node_count: number;
   created_at: string;
   updated_at: string;
+  /** Set when the object comes from the central site; it is read-only here. */
+  managed_by?: string;
+  /** The binding goes before every one that is not central. */
+  central?: boolean;
 }
 
 export interface CreatePolicyBindingRequest {

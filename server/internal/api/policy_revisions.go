@@ -51,7 +51,7 @@ func revisionError(w http.ResponseWriter, err error, action string) {
 	switch {
 	case errors.Is(err, services.ErrPolicyNotFound), errors.Is(err, services.ErrNoPolicyRevision):
 		writeJSONError(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, services.ErrPolicyNotReleased):
+	case errors.Is(err, services.ErrPolicyNotReleased), errors.Is(err, services.ErrManaged):
 		writeJSONError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, services.ErrRevisionNeedsSecondPerson):
 		writeJSONError(w, http.StatusForbidden, err.Error())
