@@ -2404,6 +2404,8 @@
       
         
       
+        
+      
     
     
     
@@ -2492,6 +2494,34 @@
     
   
     Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/multiple-servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several servers (Enterprise)
   
 
     
@@ -3793,7 +3823,9 @@ proxy, list the proxy in <code>audit.trusted_proxies</code> (<code>BOR_TRUSTED_P
 <a href="../../configuration/server/#audit">Server configuration</a>); the server then
 takes the client address from the proxy's <code>X-Forwarded-For</code> or <code>X-Real-IP</code>
 header. Those headers are ignored from any other address, so a client
-cannot choose the address that is logged.</p>
+cannot choose the address that is logged. A TCP load balancer cannot add
+headers; it can pass on the address with the
+<a href="../../configuration/server/#client-addresses-behind-a-load-balancer">PROXY protocol</a>.</p>
 <h2 id="forward-to-a-siem-over-syslog">Forward to a SIEM over syslog<a class="headerlink" href="#forward-to-a-siem-over-syslog" title="Permanent link">&para;</a></h2>
 <p>The server can send every audit event, as it happens, to a syslog
 receiver. Messages use RFC 5424 framing with the application name <code>Bor</code>,

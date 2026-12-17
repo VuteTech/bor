@@ -2241,6 +2241,8 @@
       
         
       
+        
+      
     
     
     
@@ -2329,6 +2331,34 @@
     
   
     Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/multiple-servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several servers (Enterprise)
   
 
     
@@ -4945,9 +4975,9 @@ Bor does not do or only partly does.</p>
 </tr>
 <tr>
 <td>(c) Business continuity</td>
-<td>Documented backup and restore</td>
-<td>Follow <a href="../../operations/backup/">Backup and restore</a></td>
-<td>No built-in high availability or automated backups</td>
+<td>Documented backup and restore; <a href="../../operations/multiple-servers/">several active servers</a> on one database (Bor Enterprise)</td>
+<td>Follow <a href="../../operations/backup/">Backup and restore</a>; make PostgreSQL highly available</td>
+<td>No automated backups; the community server runs alone</td>
 </tr>
 <tr>
 <td>(d) Supply chain security</td>
@@ -5402,8 +5432,8 @@ risk assessment.</p>
 </tr>
 <tr>
 <td>Rate limiting behind a proxy</td>
-<td>All clients behind a reverse proxy share the proxy's address for rate limiting.</td>
-<td>Prefer direct TLS to the web port.</td>
+<td>All clients behind a proxy that terminates HTTPS share its address for rate limiting.</td>
+<td>Prefer direct TLS to the web port, or a TCP load balancer with the <a href="../../configuration/server/#client-addresses-behind-a-load-balancer">PROXY protocol</a>.</td>
 </tr>
 <tr>
 <td>PKCS#11</td>

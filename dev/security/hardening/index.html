@@ -2241,6 +2241,8 @@
       
         
       
+        
+      
     
     
     
@@ -2329,6 +2331,34 @@
     
   
     Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/multiple-servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several servers (Enterprise)
   
 
     
@@ -4129,8 +4159,8 @@ bind passwords in clear text:</p>
 <td>Allow from endpoint networks only. Must not pass through a TLS-terminating proxy: it needs end-to-end mutual TLS.</td>
 </tr>
 <tr>
-<td>9090 (metrics)</td>
-<td>Prometheus</td>
+<td>9090 (metrics, health checks)</td>
+<td>Prometheus, load balancer</td>
 <td>Default bound to <code>127.0.0.1</code>. If you expose it, add a bearer token, TLS and a firewall rule.</td>
 </tr>
 <tr>

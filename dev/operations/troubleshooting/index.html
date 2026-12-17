@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://docs.getbor.dev/dev/operations/troubleshooting/">
       
       
-        <link rel="prev" href="../backup/">
+        <link rel="prev" href="../multiple-servers/">
       
       
         <link rel="next" href="../../security/compliance/">
@@ -2243,6 +2243,8 @@
       
         
       
+        
+      
     
     
     
@@ -2334,6 +2336,34 @@
     
   
     Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiple-servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several servers (Enterprise)
   
 
     
@@ -3891,8 +3921,13 @@ browser only sees a generic message:</p>
 </tr>
 <tr>
 <td>HTTP 429, <code>rate limit exceeded, try again later</code></td>
-<td>More than 10 authentication requests per minute from one IP address. Behind a reverse proxy, all users share the proxy's address</td>
-<td>Wait a minute; avoid proxies in front of the web port</td>
+<td>More than 10 authentication requests per minute from one IP address. Behind a proxy or load balancer, all users share its address</td>
+<td>Wait a minute. Let a TCP load balancer pass on the client address with the <a href="../../configuration/server/#client-addresses-behind-a-load-balancer">PROXY protocol</a></td>
+</tr>
+<tr>
+<td>Connections through a load balancer are closed at once; log shows <code>PROXY protocol: closed a connection from ...</code></td>
+<td>The balancer is listed in <code>server.proxy_protocol_from</code> but sends no PROXY protocol header</td>
+<td>Switch the header on in the balancer (HAProxy: <code>send-proxy-v2</code>), or remove the address</td>
 </tr>
 <tr>
 <td>Everyone is signed out after every server restart; log shows <code>WARNING: JWT_SECRET not set</code></td>
@@ -4322,7 +4357,7 @@ want to share before attaching them.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../backup/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Backup and restore">
+          <a href="../multiple-servers/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Running several servers (Enterprise)">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -4332,7 +4367,7 @@ want to share before attaching them.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Backup and restore
+                Running several servers (Enterprise)
               </div>
             </div>
           </a>

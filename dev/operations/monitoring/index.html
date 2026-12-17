@@ -2243,6 +2243,8 @@
       
         
       
+        
+      
     
     
     
@@ -2518,6 +2520,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#several-servers-bor-enterprise" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several servers (Bor Enterprise)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2619,6 +2632,34 @@
     
   
     Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiple-servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several servers (Enterprise)
   
 
     
@@ -3774,6 +3815,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#several-servers-bor-enterprise" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several servers (Bor Enterprise)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3893,9 +3945,9 @@ their logs.</p>
 <td>Separate listener, always started by <code>bor-server</code></td>
 </tr>
 <tr>
-<td>Server liveness</td>
-<td><code>GET https://bor.example.com/api/v1/version</code></td>
-<td>No authentication, does not touch the database</td>
+<td>Server health</td>
+<td><code>http://127.0.0.1:9090/readyz</code> (default)</td>
+<td>Same listener as the metrics, checks the database. See <a href="#health-checks">Health checks</a></td>
 </tr>
 <tr>
 <td>Server logs</td>
@@ -3920,11 +3972,13 @@ from the HTTPS web port (<code>server.enrollment_port</code>, 443 recommended, d
 8443) used by browsers and agents. It serves:</p>
 <ul>
 <li><code>/metrics</code> - the metrics in Prometheus / OpenMetrics text format.</li>
+<li><code>/healthz</code> and <code>/readyz</code> - the <a href="#health-checks">health endpoints</a>.</li>
 <li><code>/</code> - redirects to <code>/metrics</code>.</li>
 </ul>
 <p>By default the listener binds to <code>127.0.0.1:9090</code>, so only processes on the
 server itself can scrape it. There is no switch to turn the listener off; keep
-it on the loopback address if you do not use it.</p>
+it on the loopback address if neither Prometheus nor a load balancer on another
+host uses it.</p>
 <p>On startup the server logs which address it is using:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Metrics (Prometheus) listening on http://127.0.0.1:9090/metrics
 </code></pre></div>
@@ -3933,7 +3987,7 @@ it on the loopback address if you do not use it.</p>
 <p>If Prometheus runs on the same host as <code>bor-server</code>, both will try to bind
 port 9090. A failed metrics listener does <strong>not</strong> stop <code>bor-server</code>: it only
 logs <code>Metrics server error: listen tcp 127.0.0.1:9090: bind: address already in use</code>
-and keeps serving the UI and agents without metrics. Move one of the two to
+and keeps serving the UI and agents without metrics and health endpoints. Move one of the two to
 another port, for example <code>listen_addr: "127.0.0.1:9469"</code>.</p>
 </div>
 <h3 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h3>
@@ -3960,7 +4014,7 @@ Environment variables take precedence over the YAML file.</p>
 <td><code>metrics.bearer_token</code></td>
 <td><code>BOR_METRICS_TOKEN</code></td>
 <td>empty</td>
-<td>When set, every request must carry <code>Authorization: Bearer &lt;token&gt;</code>; anything else gets <code>401 Unauthorized</code>.</td>
+<td>When set, every request for <code>/metrics</code> must carry <code>Authorization: Bearer &lt;token&gt;</code>; anything else gets <code>401 Unauthorized</code>. The health endpoints need no token.</td>
 </tr>
 <tr>
 <td><code>metrics.tls_cert_file</code></td>
@@ -4157,6 +4211,18 @@ omits that metric from the response. The scrape itself still succeeds.
 Alerting on <code>absent(bor_nodes_total)</code> therefore catches a server that is up
 but cannot query its database.</p>
 </div>
+<h3 id="several-servers-bor-enterprise">Several servers (Bor Enterprise)<a class="headerlink" href="#several-servers-bor-enterprise" title="Permanent link">&para;</a></h3>
+<p>Only on servers with <code>cluster.enabled</code>
+(<a href="../multiple-servers/">Running several servers</a>). Each reports what it found
+in its last check, about once a minute.</p>
+<dl>
+<dt><code>bor_cluster_servers</code> (gauge)</dt>
+<dd>Servers that run on the database, this one included.</dd>
+<dt><code>bor_cluster_servers_unreachable</code> (gauge)</dt>
+<dd>Running servers this one cannot reach on their <code>cluster.listen</code> port.
+Actions and remote sessions on their nodes fail from here. Alert on a
+value above 0.</dd>
+</dl>
 <h2 id="prometheus-scrape-configuration">Prometheus scrape configuration<a class="headerlink" href="#prometheus-scrape-configuration" title="Permanent link">&para;</a></h2>
 <p>Scraping from the Bor server itself (default loopback listener):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">scrape_configs</span><span class="p">:</span>
@@ -4336,7 +4402,69 @@ durations to your fleet.</p>
   changes when an agent reconnects.</li>
 </ul>
 <h2 id="health-checks">Health checks<a class="headerlink" href="#health-checks" title="Permanent link">&para;</a></h2>
-<p>Bor has no dedicated health or readiness endpoint. Use these instead:</p>
+<p>The <a href="#the-metrics-endpoint">metrics listener</a> answers two health endpoints.
+They need no token, also when one is set for <code>/metrics</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Answers</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /readyz</code></td>
+<td><code>200</code> <code>{"status":"ready"}</code> when the server can use the database, <code>503</code> with a reason otherwise</td>
+<td>Load balancers, readiness probes, uptime monitors</td>
+</tr>
+<tr>
+<td><code>GET /healthz</code></td>
+<td><code>200</code> <code>{"status":"ok"}</code> while the process serves requests. Does not look at the database.</td>
+<td>Liveness probes: what restarts the server</td>
+</tr>
+</tbody>
+</table>
+<p>The reasons <code>/readyz</code> gives:</p>
+<table>
+<thead>
+<tr>
+<th><code>reason</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>database_unreachable</code></td>
+<td>PostgreSQL refuses connections or does not answer within 2 seconds. The server log has the error.</td>
+</tr>
+<tr>
+<td><code>database_read_only</code></td>
+<td>PostgreSQL answers but accepts no changes, for example a standby after a failover.</td>
+</tr>
+<tr>
+<td><code>stopping</code></td>
+<td>The server was told to stop.</td>
+</tr>
+</tbody>
+</table>
+<p>A result is reused for 2 seconds, so frequent checks put no load on the
+database. Give a check a timeout of 5 seconds, and let it fail two or three
+times before it counts.</p>
+<div class="admonition warning">
+<p class="admonition-title">Do not restart the server on <code>/readyz</code></p>
+<p>A restart does not repair the database. While it is away, a server that
+is started again stops with an error.</p>
+</div>
+<p>By default only the server itself reaches the listener. For a load balancer or
+monitoring on another host, bind it to an address they reach, let only them
+through the firewall, and set a token for <code>/metrics</code>:</p>
+<div class="highlight"><span class="filename">/etc/bor/server.yaml</span><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nt">metrics</span><span class="p">:</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="nt">listen_addr</span><span class="p">:</span><span class="w"> </span><span class="s">"192.0.2.10:9090"</span>
+</code></pre></div>
+<p>Agents that are connected stay connected while a server is not ready, and
+keep enforcing their policies.</p>
+<p>More checks:</p>
 <table>
 <thead>
 <tr>
@@ -4347,19 +4475,19 @@ durations to your fleet.</p>
 </thead>
 <tbody>
 <tr>
-<td>HTTPS listener (web port)</td>
+<td>Ready</td>
+<td><code>curl -fsS http://127.0.0.1:9090/readyz</code> on the server</td>
+<td>The server runs and can use the database.</td>
+</tr>
+<tr>
+<td>Web port</td>
 <td><code>curl -fsS --cacert ca.crt https://bor.example.com/api/v1/version</code></td>
-<td>The UI/enrollment listener accepts TLS and HTTP. Returns <code>{"version":"..."}</code> without authentication and without touching the database.</td>
+<td>The web port accepts TLS and HTTP. Does not look at the database.</td>
 </tr>
 <tr>
 <td>Agent listener (8444)</td>
 <td><code>openssl s_client -connect bor.example.com:8444 -CAfile ca.crt &lt;/dev/null</code></td>
 <td>The mTLS port is reachable and presents a certificate signed by the Bor CA.</td>
-</tr>
-<tr>
-<td>Database</td>
-<td><code>absent(bor_nodes_total)</code> in Prometheus, or the <code>metrics:</code> lines in the server log</td>
-<td>The server can query PostgreSQL.</td>
 </tr>
 <tr>
 <td>Service state</td>
@@ -4373,19 +4501,18 @@ the server ships the agent repository), or copy it from
 <code>/var/lib/bor/pki/ca/ca.crt</code> on the server. If the UI port uses an ACME or
 other publicly trusted certificate, omit <code>--cacert</code> for the web port check; port
 8444 always uses the certificate signed by the internal CA.</p>
-<div class="admonition tip">
-<p class="admonition-title">Tip</p>
-<p>Because <code>/api/v1/version</code> does not query the database, combine it with the
-database check above in any load balancer or uptime monitor that should
-detect a broken database connection.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Earlier versions do not have these endpoints and redirect both paths to
+<code>/metrics</code>.</p>
 </div>
 <h2 id="logs">Logs<a class="headerlink" href="#logs" title="Permanent link">&para;</a></h2>
 <p>Both services log to the systemd journal.</p>
 <h3 id="server">Server<a class="headerlink" href="#server" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-server<span class="w"> </span>-f<span class="w">              </span><span class="c1"># follow</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-server<span class="w"> </span>-b<span class="w">              </span><span class="c1"># since last boot</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-server<span class="w"> </span>--since<span class="w"> </span><span class="s2">"1 hour ago"</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-server<span class="w"> </span>-p<span class="w"> </span>warning<span class="w">      </span><span class="c1"># warnings and errors only</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-server<span class="w"> </span>-f<span class="w">              </span><span class="c1"># follow</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-server<span class="w"> </span>-b<span class="w">              </span><span class="c1"># since last boot</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-server<span class="w"> </span>--since<span class="w"> </span><span class="s2">"1 hour ago"</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-server<span class="w"> </span>-p<span class="w"> </span>warning<span class="w">      </span><span class="c1"># warnings and errors only</span>
 </code></pre></div>
 <p>Useful lines to look for:</p>
 <table>
@@ -4432,8 +4559,8 @@ detect a broken database connection.</p>
 </table>
 <h3 id="agent">Agent<a class="headerlink" href="#agent" title="Permanent link">&para;</a></h3>
 <p>On each endpoint:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-agent<span class="w"> </span>-f
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span>status<span class="w"> </span>bor-agent
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>bor-agent<span class="w"> </span>-f
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span>status<span class="w"> </span>bor-agent
 </code></pre></div>
 <table>
 <thead>

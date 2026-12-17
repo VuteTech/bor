@@ -2241,6 +2241,8 @@
       
         
       
+        
+      
     
     
     
@@ -2329,6 +2331,34 @@
     
   
     Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/multiple-servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several servers (Enterprise)
   
 
     
@@ -3144,6 +3174,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#several-servers-hostcluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several servers: Host.Cluster()
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3540,6 +3581,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#several-servers-hostcluster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several servers: Host.Cluster()
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3856,6 +3908,28 @@ metric) is logged and left out without stopping the server.</dd>
 <p>The community edition registers no modules and enables no features, so
 <code>/api/v1/ext-panels</code> returns an empty list, the login page shows no extra
 buttons and no compliance report routes exist.</p>
+<h3 id="several-servers-hostcluster">Several servers: <code>Host.Cluster()</code><a class="headerlink" href="#several-servers-hostcluster" title="Permanent link">&para;</a></h3>
+<p>A server expects to be alone on its database. A module can connect it to
+others: it implements <code>ext.Cluster</code> and passes it to
+<code>Host.Cluster().Attach</code> from its <code>Init</code>. The server then announces policy
+changes through it (<code>PublishResync</code>), hands updates for nodes it does not
+hold to it (<code>ForwardToNode</code>, <code>RequestMetadataElsewhere</code>), reports the policy
+streams of nodes (<code>NodeConnected</code>) and calls <code>Leave</code> when it stops.</p>
+<p><code>ext.ClusterHost</code> is the way back: <code>Identity</code> (what servers have to share:
+CA, post-quantum CA and key-encryption key), <code>ApplyResync</code>, <code>DeliverLocal</code>
+and <code>RequestMetadataFromLocal</code> for what arrives from other servers, <code>Listen</code>
+for PostgreSQL notifications, <code>ReloadCATrust</code> and <code>EndLostSessions</code>.</p>
+<p>A request that waits for an answer of a node has to run on the server that
+holds the stream of the node. The server asks <code>ServerOfNode</code> and lets the
+module carry the request there (<code>ForwardHTTP</code>, <code>DialServer</code> for gRPC). The
+module of that server authenticates the caller and hands the request to
+<code>ClusterHost.PeerHandler</code>, which checks the session of the user again, but
+believes what it is told about the address of the client and the name of
+the node. So nobody but the other servers may reach it.</p>
+<p><code>Init</code> may block until the server is allowed to run next to the others. The
+server does not listen, and starts no work in the background that
+concerns other servers, before every <code>Init</code> has returned. Register such a
+module before those that start work of their own.</p>
 <h2 id="building-a-distribution">Building a distribution<a class="headerlink" href="#building-a-distribution" title="Permanent link">&para;</a></h2>
 <p>A distribution is a separate Go module with its own <code>main</code> package that
 imports <code>github.com/VuteTech/Bor/server/pkg/app</code>, supplies its own

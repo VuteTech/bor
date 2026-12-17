@@ -2241,6 +2241,8 @@
       
         
       
+        
+      
     
     
     
@@ -2329,6 +2331,34 @@
     
   
     Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/multiple-servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several servers (Enterprise)
   
 
     
@@ -3581,6 +3611,14 @@ are left to VM-based tests.</p>
 <tr>
 <td><code>TestSecrets</code></td>
 <td>A policy setting that refers to a stored secret reaches the node as the value; a replaced value follows without a new release, also after a server restart; a node outside the scope of the secret keeps its settings and reports an error; a value that the setting referring to the secret does not accept is refused, and so is the release of a policy with such a secret; a secret in use cannot be deleted, a value cannot be read, an unknown reference is refused; the value appears in no log, API response or database dump.</td>
+</tr>
+<tr>
+<td><code>TestHealthEndpoints</code></td>
+<td>A server whose database refuses connections, is read-only or is frozen reports it on <code>/readyz</code> within five seconds, stays alive on <code>/healthz</code> and is ready again without a restart.</td>
+</tr>
+<tr>
+<td><code>TestClientAddressBehindBalancer</code></td>
+<td>Behind HAProxy with the PROXY protocol, an agent enrolls, receives a policy and reports a local change, and a node signs in over HTTP/2. The audit log and the sign-in limit use the address of the client; another client of the same balancer can still sign in.</td>
 </tr>
 <tr>
 <td><code>TestStrictOutboundCryptography</code></td>

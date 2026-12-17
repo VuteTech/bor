@@ -2241,6 +2241,8 @@
       
         
       
+        
+      
     
     
     
@@ -2329,6 +2331,34 @@
     
   
     Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/multiple-servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several servers (Enterprise)
   
 
     
@@ -3026,6 +3056,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#several-servers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several servers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#metrics" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3589,6 +3630,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#several-servers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several servers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#metrics" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3912,9 +3964,46 @@ hub between REST handlers and agent streams.</p>
   <code>DISK_ENCRYPTION_TASK</code> to one connected agent without bumping the
   revision.</li>
 </ul>
-<p>The hub is per process. Running several server instances behind a load
-balancer would need a shared bus; today each instance only notifies the
-agents connected to it.</p>
+<p>The hub is per process. An extension module can connect it to the hubs of
+other servers through a <code>Bus</code>.</p>
+<h2 id="several-servers">Several servers<a class="headerlink" href="#several-servers" title="Permanent link">&para;</a></h2>
+<p>The community server expects to be the only one on its database. The parts
+that let several work together are behind <code>ext.ClusterHost</code> (<code>Host.Cluster()</code>,
+see <a href="../editions/#several-servers-hostcluster">Editions and extensions</a>);
+Bor Enterprise implements the other side. With a cluster attached:</p>
+<ul>
+<li><strong>Policy changes.</strong> <code>PolicyHub.publish</code> announces a change through the
+  bus instead of allocating a revision. Every hub, the sender's included,
+  takes it over in <code>ApplyResync</code>. When a revision is missing, all agents of
+  that server are signalled and the event log is dropped.</li>
+<li><strong>Targeted commands</strong> go through <code>ForwardToNode</code> first, because a node
+  that moved may have left a dead stream here.</li>
+<li><strong>Node status</strong> follows <code>NodeConnected</code>, not the stream handler alone.</li>
+<li><strong>Requests that wait for a node</strong> (actions, starting a remote session)
+  are answered by the server that holds its stream: wrap the handler of such
+  a route in <code>cluster.atNode</code>. Attaching to a session and ending it go to the
+  server that relays it (<code>cluster.atSession</code>). A request that was passed on
+  once is answered where it is.</li>
+<li><strong>Remote access streams</strong> of an agent come on a connection of their own,
+  which a load balancer can send to any server. One that does not know the
+  session connects the stream with the server that does
+  (<code>server/internal/grpc/peer.go</code>).</li>
+<li><strong>Remote access sessions</strong> carry the id of the server that relays them
+  (<code>remote_shell_sessions.server_id</code>), so that a starting server leaves
+  those of the others alone.</li>
+</ul>
+<p>Some rules hold for the community server as well, because two servers
+overlap for a moment when one replaces another:</p>
+<ul>
+<li>Migrations and the first administrator are created under an advisory
+  lock (<code>DB.WithStartupLock</code>).</li>
+<li>Periodic jobs whose runs must not overlap go through <code>exclusiveJob</code>
+  (<code>server/pkg/app/cluster.go</code>), which holds an advisory lock. Start them
+  after the extension modules are initialized: a server may have to wait
+  there.</li>
+<li>State that is kept in memory has to work with several servers. Put it in
+  the database, or make sure that it concerns this process only.</li>
+</ul>
 <h2 id="metrics">Metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h2>
 <p><code>server/internal/metrics</code> exposes Prometheus metrics on
 <code>metrics.listen_addr</code> (<code>BOR_METRICS_ADDR</code>, default <code>127.0.0.1:9090</code>) at

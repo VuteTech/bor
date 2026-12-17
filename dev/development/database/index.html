@@ -2241,6 +2241,8 @@
       
         
       
+        
+      
     
     
     
@@ -2329,6 +2331,34 @@
     
   
     Backup and restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/multiple-servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several servers (Enterprise)
   
 
     
@@ -3661,9 +3691,8 @@ every server start, before any repository is used:</p>
 <li><strong>Each file is one transaction.</strong> Do not put <code>BEGIN</code> / <code>COMMIT</code> in a
   migration, and avoid statements PostgreSQL refuses inside a transaction
   (for example <code>CREATE INDEX CONCURRENTLY</code>).</li>
-<li><strong>No cross-instance lock.</strong> Two server instances starting against an
-  empty database at the same time can race; start one instance first when
-  upgrading a multi-instance setup.</li>
+<li><strong>One server at a time.</strong> An advisory lock (<code>DB.WithStartupLock</code>) is held
+  while migrations run; a second server waits and then finds nothing to do.</li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title"><code>make migrate-up</code> / <code>make migrate-down</code></p>
