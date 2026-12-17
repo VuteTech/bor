@@ -6,6 +6,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"embed"
 	"fmt"
@@ -23,6 +24,8 @@ var migrationFiles embed.FS
 // DB wraps the database connection
 type DB struct {
 	*sql.DB
+	// dsn opens the extra connection notifications arrive on.
+	dsn string
 }
 
 // Config holds database connection configuration
@@ -77,13 +80,18 @@ func New(cfg *Config) (*DB, error) {
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
-	return &DB{db}, nil
+	return &DB{DB: db, dsn: connStr}, nil
 }
 
 // RunMigrations executes all pending SQL migrations in order.
 // It creates a schema_migrations tracking table and skips migrations
-// that have already been applied.
+// that have already been applied. Servers that start together on one
+// database take turns.
 func (db *DB) RunMigrations() error {
+	return db.WithStartupLock(context.Background(), db.runMigrations)
+}
+
+func (db *DB) runMigrations() error {
 	// Create the migrations tracking table if it doesn't exist
 	_, err := db.Exec(`
 		CREATE TABLE IF NOT EXISTS schema_migrations (

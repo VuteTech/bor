@@ -8,14 +8,11 @@ package e2e
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/coder/websocket"
 
 	"github.com/VuteTech/Bor/e2e/harness"
 )
@@ -79,48 +76,12 @@ func TestRemoteShell(t *testing.T) {
 			t.Fatal("a step-up token opened two sessions")
 		}
 
-		conn, serr := stack.API.AttachRemoteShell(ctx, session.ID)
+		output, endReason, serr := stack.API.RunInRemoteShell(ctx, session.ID, "echo e2e-$(id -u)-$((6*7)); exit")
 		if serr != nil {
-			t.Fatalf("attach: %v", serr)
+			t.Fatal(serr)
 		}
-		defer func() { _ = conn.CloseNow() }()
-		conn.SetReadLimit(1 << 20)
-
-		rctx, cancel := context.WithTimeout(ctx, time.Minute)
-		defer cancel()
-		var output strings.Builder
-		var typed, ended bool
-		var endReason string
-		for !ended {
-			typ, data, rerr := conn.Read(rctx)
-			if rerr != nil {
-				t.Fatalf("read: %v (output so far: %q)", rerr, output.String())
-			}
-			if typ == websocket.MessageBinary {
-				output.Write(data)
-				continue
-			}
-			var ev struct {
-				State  string `json:"state"`
-				Reason string `json:"reason"`
-			}
-			if jerr := json.Unmarshal(data, &ev); jerr != nil {
-				t.Fatalf("state event %q: %v", data, jerr)
-			}
-			switch ev.State {
-			case "active":
-				if !typed {
-					typed = true
-					if werr := conn.Write(rctx, websocket.MessageBinary, []byte("echo e2e-$(id -u)-$((6*7)); exit\n")); werr != nil {
-						t.Fatalf("write: %v", werr)
-					}
-				}
-			case "ended":
-				ended, endReason = true, ev.Reason
-			}
-		}
-		if !strings.Contains(output.String(), "e2e-0-42") {
-			t.Errorf("the command's output is missing: %q", output.String())
+		if !strings.Contains(output, "e2e-0-42") {
+			t.Errorf("the command's output is missing: %q", output)
 		}
 		if endReason != "shell_exited" {
 			t.Errorf("end reason = %q, want shell_exited", endReason)

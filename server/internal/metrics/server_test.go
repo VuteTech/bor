@@ -5,6 +5,7 @@
 package metrics
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -22,7 +23,7 @@ func TestNewServer_ExtensionCollectors(t *testing.T) {
 	// must not stop the server.
 	clash := prometheus.NewGauge(prometheus.GaugeOpts{Name: "bor_core_test", Help: "Clash."})
 
-	srv := NewServer("127.0.0.1:0", "", []prometheus.Collector{module, clash}, core)
+	srv := NewServer("127.0.0.1:0", "", NewHealthHandler(func(context.Context) error { return nil }), []prometheus.Collector{module, clash}, core)
 	rec := httptest.NewRecorder()
 	srv.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", http.NoBody))
 	if rec.Code != http.StatusOK {
@@ -36,5 +37,18 @@ func TestNewServer_ExtensionCollectors(t *testing.T) {
 	}
 	if strings.Contains(string(body), "Clash.") {
 		t.Error("the clashing collector was registered")
+	}
+}
+
+func TestNewServer_HealthNeedsNoToken(t *testing.T) {
+	srv := NewServer("127.0.0.1:0", "secret", NewHealthHandler(func(context.Context) error { return nil }), nil)
+	for path, want := range map[string]int{
+		"/healthz": http.StatusOK, "/readyz": http.StatusOK, "/metrics": http.StatusUnauthorized,
+	} {
+		rec := httptest.NewRecorder()
+		srv.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, http.NoBody))
+		if rec.Code != want {
+			t.Errorf("%s: status %d, want %d", path, rec.Code, want)
+		}
 	}
 }

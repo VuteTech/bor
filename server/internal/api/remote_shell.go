@@ -28,7 +28,7 @@ const (
 // remoteShellStepUp validates the single-use re-authentication token
 // (services.StepUpService).
 type remoteShellStepUp interface {
-	Consume(tokenString, userID, purpose string) error
+	Consume(ctx context.Context, tokenString, userID, purpose string) error
 }
 
 // RemoteShellHandler serves the remote shell of the node page: whether a
@@ -145,7 +145,7 @@ func (h *RemoteShellHandler) Start(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if err := h.stepUp.Consume(r.Header.Get(StepUpHeader), claims.UserID, services.StepUpPurposeRemoteShell); err != nil {
+	if err := h.stepUp.Consume(r.Context(), r.Header.Get(StepUpHeader), claims.UserID, services.StepUpPurposeRemoteShell); err != nil {
 		auditDenial(r, "remote_shell", "connect", node.ID, "step-up validation failed")
 		remoteShellJSON(w, http.StatusForbidden, map[string]string{
 			"error": "re-authentication is required to open a remote shell", "code": "step_up_required",

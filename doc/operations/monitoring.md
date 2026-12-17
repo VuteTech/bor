@@ -11,7 +11,7 @@ their logs.
 | What | Where | Notes |
 |------|-------|-------|
 | Prometheus metrics | `http://127.0.0.1:9090/metrics` (default) | Separate listener, always started by `bor-server` |
-| Server liveness | `GET https://bor.example.com/api/v1/version` | No authentication, does not touch the database |
+| Server health | `http://127.0.0.1:9090/readyz` (default) | Same listener as the metrics, checks the database. See [Health checks](#health-checks) |
 | Server logs | `journalctl -u bor-server` | Syslog identifier `bor-server` |
 | Agent logs | `journalctl -u bor-agent` on each endpoint | Syslog identifier `bor-agent` |
 | Audit trail | **Audit Logs** page, export, or syslog forwarding | See [Audit log](../user-guide/audit-log.md) |
@@ -23,11 +23,13 @@ from the HTTPS web port (`server.enrollment_port`, 443 recommended, default
 8443) used by browsers and agents. It serves:
 
 - `/metrics` - the metrics in Prometheus / OpenMetrics text format.
+- `/healthz` and `/readyz` - the [health endpoints](#health-checks).
 - `/` - redirects to `/metrics`.
 
 By default the listener binds to `127.0.0.1:9090`, so only processes on the
 server itself can scrape it. There is no switch to turn the listener off; keep
-it on the loopback address if you do not use it.
+it on the loopback address if neither Prometheus nor a load balancer on another
+host uses it.
 
 On startup the server logs which address it is using:
 
@@ -39,7 +41,7 @@ Metrics (Prometheus) listening on http://127.0.0.1:9090/metrics
     If Prometheus runs on the same host as `bor-server`, both will try to bind
     port 9090. A failed metrics listener does **not** stop `bor-server`: it only
     logs `Metrics server error: listen tcp 127.0.0.1:9090: bind: address already in use`
-    and keeps serving the UI and agents without metrics. Move one of the two to
+    and keeps serving the UI and agents without metrics and health endpoints. Move one of the two to
     another port, for example `listen_addr: "127.0.0.1:9469"`.
 
 ### Configuration
@@ -51,7 +53,7 @@ Environment variables take precedence over the YAML file.
 | YAML key | Environment variable | Default | Description |
 |----------|----------------------|---------|-------------|
 | `metrics.listen_addr` | `BOR_METRICS_ADDR` | `127.0.0.1:9090` | `host:port` the listener binds to. Use a management interface address to allow remote scraping, or `:9090` for all interfaces. |
-| `metrics.bearer_token` | `BOR_METRICS_TOKEN` | empty | When set, every request must carry `Authorization: Bearer <token>`; anything else gets `401 Unauthorized`. |
+| `metrics.bearer_token` | `BOR_METRICS_TOKEN` | empty | When set, every request for `/metrics` must carry `Authorization: Bearer <token>`; anything else gets `401 Unauthorized`. The health endpoints need no token. |
 | `metrics.tls_cert_file` | `BOR_METRICS_TLS_CERT_FILE` | empty | PEM certificate. Together with the key, switches the listener to HTTPS. |
 | `metrics.tls_key_file` | `BOR_METRICS_TLS_KEY_FILE` | empty | PEM private key for the certificate above. |
 
@@ -272,6 +274,20 @@ metrics above they are read from the database on every scrape.
     Alerting on `absent(bor_nodes_total)` therefore catches a server that is up
     but cannot query its database.
 
+### Several servers (Bor Enterprise)
+
+Only on servers with `cluster.enabled`
+([Running several servers](multiple-servers.md)). Each reports what it found
+in its last check, about once a minute.
+
+`bor_cluster_servers` (gauge)
+:   Servers that run on the database, this one included.
+
+`bor_cluster_servers_unreachable` (gauge)
+:   Running servers this one cannot reach on their `cluster.listen` port.
+    Actions and remote sessions on their nodes fail from here. Alert on a
+    value above 0.
+
 ## Prometheus scrape configuration
 
 Scraping from the Bor server itself (default loopback listener):
@@ -464,13 +480,49 @@ Notes on these rules:
 
 ## Health checks
 
-Bor has no dedicated health or readiness endpoint. Use these instead:
+The [metrics listener](#the-metrics-endpoint) answers two health endpoints.
+They need no token, also when one is set for `/metrics`:
+
+| Endpoint | Answers | Use it for |
+|----------|---------|------------|
+| `GET /readyz` | `200` `{"status":"ready"}` when the server can use the database, `503` with a reason otherwise | Load balancers, readiness probes, uptime monitors |
+| `GET /healthz` | `200` `{"status":"ok"}` while the process serves requests. Does not look at the database. | Liveness probes: what restarts the server |
+
+The reasons `/readyz` gives:
+
+| `reason` | Meaning |
+|----------|---------|
+| `database_unreachable` | PostgreSQL refuses connections or does not answer within 2 seconds. The server log has the error. |
+| `database_read_only` | PostgreSQL answers but accepts no changes, for example a standby after a failover. |
+| `stopping` | The server was told to stop. |
+
+A result is reused for 2 seconds, so frequent checks put no load on the
+database. Give a check a timeout of 5 seconds, and let it fail two or three
+times before it counts.
+
+!!! warning "Do not restart the server on `/readyz`"
+    A restart does not repair the database. While it is away, a server that
+    is started again stops with an error.
+
+By default only the server itself reaches the listener. For a load balancer or
+monitoring on another host, bind it to an address they reach, let only them
+through the firewall, and set a token for `/metrics`:
+
+```yaml title="/etc/bor/server.yaml"
+metrics:
+  listen_addr: "192.0.2.10:9090"
+```
+
+Agents that are connected stay connected while a server is not ready, and
+keep enforcing their policies.
+
+More checks:
 
 | Check | Command | What it proves |
 |-------|---------|----------------|
-| HTTPS listener (web port) | `curl -fsS --cacert ca.crt https://bor.example.com/api/v1/version` | The UI/enrollment listener accepts TLS and HTTP. Returns `{"version":"..."}` without authentication and without touching the database. |
+| Ready | `curl -fsS http://127.0.0.1:9090/readyz` on the server | The server runs and can use the database. |
+| Web port | `curl -fsS --cacert ca.crt https://bor.example.com/api/v1/version` | The web port accepts TLS and HTTP. Does not look at the database. |
 | Agent listener (8444) | `openssl s_client -connect bor.example.com:8444 -CAfile ca.crt </dev/null` | The mTLS port is reachable and presents a certificate signed by the Bor CA. |
-| Database | `absent(bor_nodes_total)` in Prometheus, or the `metrics:` lines in the server log | The server can query PostgreSQL. |
 | Service state | `systemctl is-active bor-server` | systemd sees the process running. |
 
 Download `ca.crt` once from `https://bor.example.com/agent/ca.crt` (when
@@ -479,10 +531,9 @@ the server ships the agent repository), or copy it from
 other publicly trusted certificate, omit `--cacert` for the web port check; port
 8444 always uses the certificate signed by the internal CA.
 
-!!! tip
-    Because `/api/v1/version` does not query the database, combine it with the
-    database check above in any load balancer or uptime monitor that should
-    detect a broken database connection.
+!!! note
+    Earlier versions do not have these endpoints and redirect both paths to
+    `/metrics`.
 
 ## Logs
 

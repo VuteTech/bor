@@ -52,7 +52,7 @@ func (s *shellTestStore) End(_ context.Context, id, reason, _ string, _, _ int64
 	}
 	return nil
 }
-func (s *shellTestStore) EndOpen(context.Context, string) ([]*models.RemoteShellSession, error) {
+func (s *shellTestStore) EndOpen(context.Context, string, []string) ([]*models.RemoteShellSession, error) {
 	return nil, nil
 }
 func (s *shellTestStore) OpenForNode(context.Context, string, string) (*models.RemoteShellSession, error) {
@@ -142,7 +142,7 @@ func (shellTestSender) SendRemoteDesktopStart(string, *pb.RemoteDesktopStart) bo
 
 type shellTestStepUp struct{ valid string }
 
-func (s shellTestStepUp) Consume(token, _, purpose string) error {
+func (s shellTestStepUp) Consume(_ context.Context, token, _, purpose string) error {
 	if token != s.valid || purpose != services.StepUpPurposeRemoteShell {
 		return errors.New("invalid")
 	}

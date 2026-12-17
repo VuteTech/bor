@@ -6,8 +6,11 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/coder/websocket"
 )
@@ -123,4 +126,45 @@ func (a *API) AttachRemoteShell(ctx context.Context, sessionID string) (*websock
 		_ = resp.Body.Close()
 	}
 	return conn, err
+}
+
+// RunInRemoteShell attaches to a session, types a command once the shell
+// runs and reads until the session ends. The command has to end the shell.
+func (a *API) RunInRemoteShell(ctx context.Context, sessionID, command string) (output, endReason string, err error) {
+	conn, err := a.AttachRemoteShell(ctx, sessionID)
+	if err != nil {
+		return "", "", fmt.Errorf("attach: %w", err)
+	}
+	defer func() { _ = conn.CloseNow() }()
+	conn.SetReadLimit(1 << 20)
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	var out strings.Builder
+	typed := false
+	for {
+		typ, data, err := conn.Read(ctx)
+		if err != nil {
+			return out.String(), "", fmt.Errorf("read: %w (output so far: %q)", err, out.String())
+		}
+		if typ == websocket.MessageBinary {
+			out.Write(data)
+			continue
+		}
+		var ev struct {
+			State  string `json:"state"`
+			Reason string `json:"reason"`
+		}
+		if err := json.Unmarshal(data, &ev); err != nil {
+			return out.String(), "", fmt.Errorf("state event %q: %w", data, err)
+		}
+		switch {
+		case ev.State == "ended":
+			return out.String(), ev.Reason, nil
+		case ev.State == "active" && !typed:
+			typed = true
+			if err := conn.Write(ctx, websocket.MessageBinary, []byte(command+"\n")); err != nil {
+				return out.String(), "", fmt.Errorf("write: %w", err)
+			}
+		}
+	}
 }

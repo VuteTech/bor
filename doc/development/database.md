@@ -81,9 +81,8 @@ Consequences you need to know:
 - **Each file is one transaction.** Do not put `BEGIN` / `COMMIT` in a
   migration, and avoid statements PostgreSQL refuses inside a transaction
   (for example `CREATE INDEX CONCURRENTLY`).
-- **No cross-instance lock.** Two server instances starting against an
-  empty database at the same time can race; start one instance first when
-  upgrading a multi-instance setup.
+- **One server at a time.** An advisory lock (`DB.WithStartupLock`) is held
+  while migrations run; a second server waits and then finds nothing to do.
 
 !!! note "`make migrate-up` / `make migrate-down`"
     The Makefile has these targets, but they call `go run ./cmd/migrate`,

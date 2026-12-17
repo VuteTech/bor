@@ -78,6 +78,8 @@ type Deps struct {
 	SIEM ext.SIEM
 	// Agents acts on connected agents; nil in tests.
 	Agents ext.Agents
+	// Cluster lets a module connect the server to others; nil in tests.
+	Cluster ext.ClusterHost
 	// CACert and CAKey are the server's certificate authority, for
 	// certificates modules ask for through Host.PKI().
 	CACert *x509.Certificate
@@ -388,6 +390,8 @@ func (p *pkiHost) IssueCertificate(_ context.Context, req ext.CertificateRequest
 		return nil, fmt.Errorf("ext: unsupported certificate usage %q", req.Usage)
 	}
 }
+
+func (h *host) Cluster() ext.ClusterHost { return h.deps.Cluster }
 
 func (h *host) Secrets() ext.SecretBox {
 	return &secretBox{

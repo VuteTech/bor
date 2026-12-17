@@ -40,6 +40,7 @@ import (
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/pki"
 	"github.com/VuteTech/Bor/server/internal/policysecret"
+	"github.com/VuteTech/Bor/server/internal/proxyproto"
 	"github.com/VuteTech/Bor/server/internal/ratelimit"
 	"github.com/VuteTech/Bor/server/internal/secrets"
 	"github.com/VuteTech/Bor/server/internal/services"
@@ -508,7 +509,9 @@ func Run(opts Options) {
 	az := authz.New(userRoleBindingRepo, roleRepo, nodeGroupScopes)
 
 	// Create default admin if no users exist
-	if adminErr := authSvc.EnsureDefaultAdmin(context.Background()); adminErr != nil {
+	if adminErr := db.WithStartupLock(context.Background(), func() error {
+		return authSvc.EnsureDefaultAdmin(context.Background())
+	}); adminErr != nil {
 		log.Printf("Warning: failed to ensure default admin: %v", adminErr)
 	}
 
@@ -554,7 +557,8 @@ func Run(opts Options) {
 	macHandler := api.NewMacHandler(macRepo)
 	macActions := services.NewMacActionBroker()
 	// Remote shell: terminal sessions on nodes, relayed by this process.
-	remoteShellSvc := services.NewRemoteShellService(database.NewRemoteShellRepository(db), settingsRepo, factsRepo, policyHub, auditSvc, !cfg.RemoteShell.Enabled).
+	remoteShellRepo := database.NewRemoteShellRepository(db)
+	remoteShellSvc := services.NewRemoteShellService(remoteShellRepo, settingsRepo, factsRepo, policyHub, auditSvc, !cfg.RemoteShell.Enabled).
 		WithAccessCheck(func(ctx context.Context, userID string, nodeGroupIDs []string) bool {
 			grants, gerr := az.Grants(ctx, userID)
 			return gerr == nil && grants.Scope("remote_shell", "connect").AllowsAll(nodeGroupIDs)
@@ -567,8 +571,6 @@ func Run(opts Options) {
 			return !control || grants.Scope("remote_desktop", "control").AllowsAll(nodeGroupIDs)
 		})
 	remoteShellSvc.WithRecordingSealer(escrowSvc)
-	remoteShellSvc.CloseStale(context.Background())
-	go remoteShellSvc.RunSweeper(context.Background(), time.Minute)
 	macNodeHandler := api.NewMacNodeHandler(nodeSvc, macRepo, policyHub, macActions, auditSvc, cfg.Audit.AnonymizeIPs)
 	updatesActions := services.NewUpdatesActionBroker()
 	updatesNodeHandler := api.NewUpdatesNodeHandler(nodeSvc, updatesRepo, policyHub, updatesActions, auditSvc, cfg.Audit.AnonymizeIPs)
@@ -618,7 +620,7 @@ func Run(opts Options) {
 	flatpakRefreshes := metrics.NewFlatpakCatalogRefreshes()
 	flatpakFetcher := flatpakcatalog.NewFetcher(cfg.FlatpakCatalog.MaxDownloadMB, cfg.FlatpakCatalog.AllowPrivateNetworks)
 	flatpakManager := flatpakcatalog.NewManager(flatpakRepo, flatpakFetcher, auditSvc, flatpakRefreshes, cfg.FlatpakCatalog.RefreshEnabled)
-	flatpakManager.Start(context.Background())
+	flatpakManager.WithExclusive(exclusiveJob(db))
 	if !cfg.FlatpakCatalog.RefreshEnabled {
 		log.Println("Flatpak catalog refresh disabled (BOR_FLATPAK_CATALOG_REFRESH=false); catalogs can still be uploaded")
 	}
@@ -642,7 +644,7 @@ func Run(opts Options) {
 		WithTaskSender(policyHub).
 		WithTangService(tangSvc).
 		WithMetrics(luksEscrowOps, luksReveals)
-	diskEncSvc.StartJanitor(context.Background())
+	diskEncSvc.WithExclusive(exclusiveJob(db))
 
 	// The built-in Tang responder: its own plain-HTTP listener, like any
 	// Tang server, with one exchange key per node.
@@ -674,7 +676,8 @@ func Run(opts Options) {
 		}
 	}
 
-	stepUpSvc := services.NewStepUpService(authSvc, mfaSvc, cfg.Security.JWTSecret, cfg.DiskEncryption.RequireMFAForReveal)
+	stepUpSvc := services.NewStepUpService(authSvc, mfaSvc, cfg.Security.JWTSecret, cfg.DiskEncryption.RequireMFAForReveal).
+		WithUsedTokens(database.NewUsedTokenRepository(db))
 	if webauthnSvc != nil {
 		stepUpSvc.WithWebAuthn(webauthnSvc)
 	}
@@ -683,6 +686,12 @@ func Run(opts Options) {
 	diskEncHandler := api.NewDiskEncryptionHandler(diskEncSvc, stepUpSvc, cfg.Audit.AnonymizeIPs)
 	tangServersHandler := api.NewTangServersHandler(tangSvc)
 	stepUpHandler := api.NewStepUpHandler(stepUpSvc).WithExternalStepUp(authSvc.GetUser, extLogins.ResolveStepUp)
+
+	// A module can connect this server to others on the same database.
+	cluster := &clusterHost{
+		PolicyHub: policyHub, version: version, kekID: escrowSvc.KEKID(), db: db,
+		trust: caTrust, sessions: remoteShellRepo, shell: remoteShellSvc,
+	}
 
 	// Setup HTTP routes
 	mux := http.NewServeMux()
@@ -814,20 +823,20 @@ func Run(opts Options) {
 	// The action handler writes its own audit event with the outcome, so
 	// it bypasses the generic audit middleware.
 	mux.Handle("GET /api/v1/nodes/{id}/systemd/units", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(systemdNodeHandler.ListUnits))))
-	mux.Handle("POST /api/v1/nodes/{id}/systemd/actions", authMiddleware(gate.RequireScoped("systemd", "operate")(http.HandlerFunc(systemdNodeHandler.Action))))
+	mux.Handle("POST /api/v1/nodes/{id}/systemd/actions", authMiddleware(gate.RequireScoped("systemd", "operate")(cluster.atNode(systemdNodeHandler.Action))))
 	// The Mandatory access control section of the node details: status,
 	// denial summary and inventory are a node view; a proposal runs a tool
 	// on the node and needs mac:operate. The action handler audits itself.
 	mux.Handle("GET /api/v1/nodes/{id}/mac", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(macNodeHandler.Get))))
 	mux.Handle("GET /api/v1/nodes/{id}/mac/items", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(macNodeHandler.ListItems))))
-	mux.Handle("POST /api/v1/nodes/{id}/mac/actions", authMiddleware(gate.RequireScoped("mac", "operate")(http.HandlerFunc(macNodeHandler.Action))))
+	mux.Handle("POST /api/v1/nodes/{id}/mac/actions", authMiddleware(gate.RequireScoped("mac", "operate")(cluster.atNode(macNodeHandler.Action))))
 	// Remote shell of a node. The handler confines every route to nodes
 	// whose groups are all in the caller's scope and the service writes
 	// the audit events; the WebSocket route must stay outside the audit
 	// middleware and is open to the operator who requested the session.
 	mux.Handle("GET /api/v1/nodes/{id}/remote-shell", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.Status))))
 	mux.Handle("GET /api/v1/nodes/{id}/remote-shell/sessions", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.History))))
-	mux.Handle("POST /api/v1/nodes/{id}/remote-shell/sessions", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.Start))))
+	mux.Handle("POST /api/v1/nodes/{id}/remote-shell/sessions", authMiddleware(gate.RequireScoped("remote_shell", "connect")(cluster.atNode(remoteShellHandler.Start))))
 	mux.Handle("POST /api/v1/nodes/{id}/remote-shell/requests", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.Request))))
 	// A caller's own requests, of either kind: the handlers confine both
 	// routes to the requests the caller filed.
@@ -835,21 +844,21 @@ func Run(opts Options) {
 	mux.Handle("DELETE /api/v1/remote-shell/requests/{rid}", authMiddleware(gate.Authenticated()(http.HandlerFunc(remoteShellHandler.CancelRequest))))
 	mux.Handle("GET /api/v1/remote-shell/overview", authMiddleware(gate.Authenticated()(http.HandlerFunc(remoteShellHandler.Overview))))
 	mux.Handle("POST /api/v1/remote-shell/requests/{rid}/decision", authMiddleware(gate.RequireScoped("remote_shell", "approve")(http.HandlerFunc(remoteShellHandler.AdminDecision))))
-	mux.Handle("POST /api/v1/remote-shell/sessions/{sid}/terminate", authMiddleware(gate.RequireScoped("remote_shell", "audit")(http.HandlerFunc(remoteShellHandler.Terminate))))
+	mux.Handle("POST /api/v1/remote-shell/sessions/{sid}/terminate", authMiddleware(gate.RequireScoped("remote_shell", "audit")(cluster.atSession(remoteShellHandler.Terminate))))
 	mux.Handle("GET /api/v1/remote-shell/sessions/{sid}/recording", authMiddleware(gate.RequireScoped("remote_shell", "audit")(http.HandlerFunc(remoteShellHandler.Recording))))
-	mux.Handle("GET /api/v1/remote-shell/sessions/{sid}/attach", authMiddleware(gate.RequireScoped("remote_shell", "connect")(http.HandlerFunc(remoteShellHandler.Attach))))
+	mux.Handle("GET /api/v1/remote-shell/sessions/{sid}/attach", authMiddleware(gate.RequireScoped("remote_shell", "connect")(cluster.atSession(remoteShellHandler.Attach))))
 	// Desktop assistance: the screen of the logged-in user, shown after
 	// that user allowed it. Requests are withdrawn, approved and listed
 	// through the remote shell's routes above.
 	mux.Handle("GET /api/v1/nodes/{id}/remote-desktop", authMiddleware(gate.RequireScoped("remote_desktop", "view")(http.HandlerFunc(remoteDesktopHandler.Status))))
 	mux.Handle("GET /api/v1/nodes/{id}/remote-desktop/sessions", authMiddleware(gate.RequireScoped("remote_desktop", "view")(http.HandlerFunc(remoteDesktopHandler.History))))
-	mux.Handle("POST /api/v1/nodes/{id}/remote-desktop/sessions", authMiddleware(gate.RequireScoped("remote_desktop", "view")(http.HandlerFunc(remoteDesktopHandler.Start))))
+	mux.Handle("POST /api/v1/nodes/{id}/remote-desktop/sessions", authMiddleware(gate.RequireScoped("remote_desktop", "view")(cluster.atNode(remoteDesktopHandler.Start))))
 	mux.Handle("POST /api/v1/nodes/{id}/remote-desktop/requests", authMiddleware(gate.RequireScoped("remote_desktop", "view")(http.HandlerFunc(remoteDesktopHandler.Request))))
-	mux.Handle("GET /api/v1/remote-desktop/sessions/{sid}/attach", authMiddleware(gate.RequireScoped("remote_desktop", "view")(http.HandlerFunc(remoteDesktopHandler.Attach))))
+	mux.Handle("GET /api/v1/remote-desktop/sessions/{sid}/attach", authMiddleware(gate.RequireScoped("remote_desktop", "view")(cluster.atSession(remoteDesktopHandler.Attach))))
 	// Software updates state of a node.
 	mux.Handle("GET /api/v1/nodes/{id}/updates", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(updatesNodeHandler.Get))))
 	mux.Handle("GET /api/v1/nodes/{id}/updates/pending", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(updatesNodeHandler.ListPending))))
-	mux.Handle("POST /api/v1/nodes/{id}/updates/actions", authMiddleware(gate.RequireScoped("updates", "operate")(http.HandlerFunc(updatesNodeHandler.Action))))
+	mux.Handle("POST /api/v1/nodes/{id}/updates/actions", authMiddleware(gate.RequireScoped("updates", "operate")(cluster.atNode(updatesNodeHandler.Action))))
 	mux.Handle("GET /api/v1/updates/summary", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(updatesNodeHandler.Summary))))
 	mux.Handle("GET /api/v1/updates/export", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(updatesNodeHandler.Export))))
 
@@ -1071,6 +1080,8 @@ func Run(opts Options) {
 	if syslogSink != nil {
 		siem = syslogSIEM{syslogSink}
 	}
+	// The module that connects this server to others may wait in Init, so
+	// work in the background starts after it.
 	if extErr := exthost.Init(context.Background(), &exthost.Deps{
 		Mux:             mux,
 		AuthMiddleware:  authMiddleware,
@@ -1089,6 +1100,7 @@ func Run(opts Options) {
 		Keyring:         escrowSvc,
 		SecretStore:     secretStore,
 		Agents:          hubAgents{policyHub},
+		Cluster:         cluster,
 		SIEM:            siem,
 		CACert:          caCert,
 		CAKey:           caKey,
@@ -1102,6 +1114,12 @@ func Run(opts Options) {
 	}, extLogins, opts.Extensions); extErr != nil {
 		log.Fatalf("Failed to initialize extensions: %v", extErr)
 	}
+	if cluster.attached == nil {
+		remoteShellSvc.CloseStale(context.Background())
+	}
+	go remoteShellSvc.RunSweeper(context.Background(), time.Minute)
+	flatpakManager.Start(context.Background())
+	diskEncSvc.StartJanitor(context.Background())
 
 	// Serve embedded frontend on root path
 	mux.Handle("/", api.FrontendHandler(web.StaticFiles))
@@ -1286,6 +1304,9 @@ func Run(opts Options) {
 		WithComplianceListener(extLogins).
 		WithCATrust(caTrust, nodeRepo).
 		WithPostQuantumIssuing(pqCA != nil && cfg.CA.PostQuantum)
+	if cluster.attached != nil {
+		policySrv.WithNodeConnections(cluster.attached).WithSessionPeers(cluster)
+	}
 	pb.RegisterPolicyServiceServer(policyGrpcSrv, policySrv)
 	// A replaced secret reaches the nodes of the policies that use it.
 	secretStore.OnChanged(func(groupIDs []string) { policyHub.PublishResync(groupIDs...) })
@@ -1317,28 +1338,36 @@ func Run(opts Options) {
 
 	uiTLSConfig.GetConfigForClient = withCurrentClientCAs(uiTLSConfig, caTrust)
 
+	// Security headers + CSRF applied to HTTP only, not gRPC.
+	webHandler := api.SecurityHeadersMiddleware(api.CSRFMiddleware(mux))
+	cluster.serve(webHandler, grpcserver.NewPeerServer(policySrv, grpcHardeningOptions()...))
 	uiGrpcRouter := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.ProtoMajor == 2 && strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc") {
+		if isGRPC(r) {
 			enrollGrpcSrv.ServeHTTP(w, r)
 		} else {
-			// Security headers + CSRF applied to HTTP only, not gRPC.
-			api.SecurityHeadersMiddleware(
-				api.CSRFMiddleware(mux),
-			).ServeHTTP(w, r)
+			webHandler.ServeHTTP(w, r)
 		}
 	})
 
 	uiServer := &http.Server{
-		Addr:              cfg.Server.EnrollmentAddr(),
 		Handler:           uiGrpcRouter,
 		TLSConfig:         uiTLSConfig,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	// The agent port is served by grpc-go itself, see newAgentGRPCServer.
-	agentListener, listenErr := net.Listen("tcp", cfg.Server.PolicyAddr())
-	if listenErr != nil {
-		log.Fatalf("Agent server: listen on %s: %v", cfg.Server.PolicyAddr(), listenErr)
+	// A balancer in front of the ports can pass on the client address.
+	listen := func(what, addr string) net.Listener {
+		l, listenErr := net.Listen("tcp", addr)
+		if listenErr != nil {
+			log.Fatalf("%s server: listen on %s: %v", what, addr, listenErr)
+		}
+		return proxyproto.NewListener(l, cfg.Server.ProxyProtocolFrom)
+	}
+	uiListener := listen("UI", cfg.Server.EnrollmentAddr())
+	agentListener := listen("Agent", cfg.Server.PolicyAddr())
+	if len(cfg.Server.ProxyProtocolFrom) > 0 {
+		log.Printf("PROXY protocol expected from %v", cfg.Server.ProxyProtocolFrom)
 	}
 
 	// ─── Prometheus metrics server (plain HTTP, separate port) ───────────
@@ -1346,11 +1375,16 @@ func Run(opts Options) {
 		nodeRepo, policyRepo, policyBindingRepo,
 		auditLogRepo, userRepo, dconfRepo, flatpakRepo, luksRepo,
 	)
-	metricsServer := metrics.NewServer(cfg.Metrics.ListenAddr, cfg.Metrics.BearerToken, extLogins.Collectors(), metricsCollector, agentPackageDownloads, flatpakRefreshes, luksEscrowOps, luksReveals, tangRecoveries, webTLSHandshakes)
+	healthCheck, healthErr := db.NewHealthCheck()
+	if healthErr != nil {
+		log.Fatalf("Failed to prepare the health check: %v", healthErr)
+	}
+	health := metrics.NewHealthHandler(healthCheck.Check)
+	metricsServer := metrics.NewServer(cfg.Metrics.ListenAddr, cfg.Metrics.BearerToken, health, extLogins.Collectors(), metricsCollector, agentPackageDownloads, flatpakRefreshes, luksEscrowOps, luksReveals, tangRecoveries, webTLSHandshakes)
 
 	// Start both servers.
 	go func() {
-		if err := uiServer.ListenAndServeTLS("", ""); err != http.ErrServerClosed {
+		if err := uiServer.ServeTLS(uiListener, "", ""); err != http.ErrServerClosed {
 			log.Fatalf("UI server error: %v", err)
 		}
 	}()
@@ -1393,6 +1427,8 @@ func Run(opts Options) {
 	<-sigCh
 
 	log.Println("Shutting down server...")
+	// The monitoring port answers until the other ones are closed.
+	health.Stopping()
 	flatpakManager.Stop()
 	diskEncSvc.StopJanitor()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1409,6 +1445,12 @@ func Run(opts Options) {
 	}
 	if err := metricsServer.Shutdown(ctx); err != nil {
 		log.Printf("Metrics server shutdown error: %v", err)
+	}
+	if cluster.attached != nil {
+		// The shutdown above may have used up its time.
+		leaveCtx, leaveCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		cluster.attached.Leave(leaveCtx)
+		leaveCancel()
 	}
 	if syslogSink != nil {
 		syslogSink.Close()

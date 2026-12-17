@@ -32,6 +32,12 @@ server:
   #  - "bor.internal"
   #  - "192.0.2.10"
 
+  # TCP load balancers that pass on the client address with the PROXY
+  # protocol (version 1 or 2), as IP addresses or CIDR ranges. Connections
+  # from them to both ports must begin with its header.
+  #proxy_protocol_from:
+  #  - "192.0.2.20"
+
 database:
   # Unix socket directory for local PostgreSQL (peer auth — no password needed).
   # The post-install script sets this to the socket found on your distribution.
@@ -237,7 +243,8 @@ ldap:
 #    - "https://bor.example.com"
 #  display_name: "Bor Policy Manager"
 
-# Prometheus metrics endpoint (plain HTTP, separate port).
+# Prometheus metrics and the health endpoints /healthz and /readyz (plain
+# HTTP, separate port). The token is for /metrics only.
 #
 #metrics:
 #  listen_addr: "127.0.0.1:9090"

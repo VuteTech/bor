@@ -107,7 +107,7 @@ See the individual [policy type](../policy-types/index.md) pages for details.
 | 8443 (default), 443 recommended | TCP (HTTPS, HTTP/2) | Browsers, agents -> server | Yes | Web port: web UI, REST API, agent enrollment, agent package repository (`/agent/`). Setting: `server.enrollment_port`. Production installations should use 443; see [Choose the web port](server.md#step-6-choose-the-web-port). |
 | 8444 | TCP (gRPC over mutual TLS) | Agents -> server | Yes | Policy streaming and certificate renewal. Setting: `server.policy_port`. |
 | 5432 | TCP | Server -> PostgreSQL | Only for a remote database | Database connection. A local database is reached over the Unix socket. |
-| 9090 | TCP (HTTP) | Monitoring -> server | Optional | Prometheus metrics. Listens on `127.0.0.1:9090` by default, so it is not reachable from other hosts unless you change `metrics.listen_addr`. |
+| 9090 | TCP (HTTP) | Monitoring -> server | Optional | Prometheus metrics and health checks. Listens on `127.0.0.1:9090` by default, so it is not reachable from other hosts unless you change `metrics.listen_addr`. |
 | 80 | TCP (HTTP) | ACME CA -> server | Only with ACME | HTTP-01 challenge listener when `acme.enabled` is true (`acme.http_port`). |
 
 All connections are initiated by the agent; the server never connects to

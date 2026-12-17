@@ -297,7 +297,7 @@ Bor does not do or only partly does.
 | Art. 21(2) measure | How Bor supports it | Operator action | Gaps and limitations |
 |---|---|---|---|
 | (b) Incident handling | Audit log of sign-ins, failures, permission denials, changes, tamper detections and recovery-key reveals; CEF / OCSF syslog export | Forward to a SIEM ([Audit log](../user-guide/audit-log.md)) | Successful requests only for generic API changes; failed changes appear only as permission denials or not at all |
-| (c) Business continuity | Documented backup and restore | Follow [Backup and restore](../operations/backup.md) | No built-in high availability or automated backups |
+| (c) Business continuity | Documented backup and restore; [several active servers](../operations/multiple-servers.md) on one database (Bor Enterprise) | Follow [Backup and restore](../operations/backup.md); make PostgreSQL highly available | No automated backups; the community server runs alone |
 | (d) Supply chain security | Signed agent repositories, pinned Go module versions (`go.sum`), weekly Dependabot updates for Go, npm and GitHub Actions | Verify the repository signing key on endpoints | No SBOM, no build provenance attestation, no signatures on individual packages |
 | (f) Assessing the effectiveness of measures | Compliance reports (Bor Enterprise): signed point-in-time evidence of enforcement per node, mapped to Art. 21(2) and ISO/IEC 27001:2022 Annex A, with schedules, trend, comparison, waivers and sign-off ([Compliance reports](../user-guide/reports.md)) | Schedule reports for the scopes your audits cover; keep the bundles and signatures | Evidence covers what Bor enforces and the posture agents report, not a full benchmark scan |
 | (e) Vulnerability handling and disclosure | Private disclosure channel (see [Vulnerability reporting](#vulnerability-reporting)) | Subscribe to GitHub releases | No published CVE / advisory feed |
@@ -481,7 +481,7 @@ risk assessment.
 | Backup codes | Hashed with bcrypt at cost 10 (not a FIPS-approved algorithm); 40 bits of entropy per code. | Rate limiting applies to the sign-in endpoints. |
 | `BOR_MFA_SECRET` | No minimum length is enforced; when unset, `jwt_secret` is used, so changing `jwt_secret` breaks existing TOTP enrollments. | Set a dedicated 32-byte random value before users enroll. |
 | WebAuthn | No attestation, user verification only preferred. | Combine with a password (always required) and enforce MFA. |
-| Rate limiting behind a proxy | All clients behind a reverse proxy share the proxy's address for rate limiting. | Prefer direct TLS to the web port. |
+| Rate limiting behind a proxy | All clients behind a proxy that terminates HTTPS share its address for rate limiting. | Prefer direct TLS to the web port, or a TCP load balancer with the [PROXY protocol](../configuration/server.md#client-addresses-behind-a-load-balancer). |
 | PKCS#11 | Not included in packaged binaries. | Build with `make server-pkcs11` if you need an HSM for the CA key or the key-encryption key. |
 | Database at rest | Bor does not encrypt PostgreSQL data or backups. | Use encrypted storage and encrypted backups. |
 | MFA reset | `bor-server --reset-mfa` writes its audit records to the database only; they are not forwarded to syslog. | Record its use in your change log as well. |

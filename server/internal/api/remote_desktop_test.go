@@ -33,7 +33,7 @@ func (desktopTestFacts) GetNodeFact(_ context.Context, _, _ string, dest any) (*
 
 type desktopTestStepUp struct{}
 
-func (desktopTestStepUp) Consume(token, _, purpose string) error {
+func (desktopTestStepUp) Consume(_ context.Context, token, _, purpose string) error {
 	if token != "good" || purpose != services.StepUpPurposeRemoteDesktop {
 		return errors.New("invalid")
 	}

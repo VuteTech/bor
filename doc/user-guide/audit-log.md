@@ -119,7 +119,9 @@ proxy, list the proxy in `audit.trusted_proxies` (`BOR_TRUSTED_PROXIES`, see
 [Server configuration](../configuration/server.md#audit)); the server then
 takes the client address from the proxy's `X-Forwarded-For` or `X-Real-IP`
 header. Those headers are ignored from any other address, so a client
-cannot choose the address that is logged.
+cannot choose the address that is logged. A TCP load balancer cannot add
+headers; it can pass on the address with the
+[PROXY protocol](../configuration/server.md#client-addresses-behind-a-load-balancer).
 
 ## Forward to a SIEM over syslog
 

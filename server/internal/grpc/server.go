@@ -58,10 +58,16 @@ type PolicyServer struct {
 	// updatesActions receives on-demand Software updates action results.
 	updatesActions updatesActionSink
 	hub            *PolicyHub
-	diskEncSvc     *services.DiskEncryptionService
-	tangResponder  *services.TangResponderService
+	// connections records the streams of nodes for the other servers on
+	// the same database; nil when this server runs alone.
+	connections   nodeConnections
+	diskEncSvc    *services.DiskEncryptionService
+	tangResponder *services.TangResponderService
 	// remoteShell relays terminal sessions; nil switches the stream off.
 	remoteShell remoteShellRelays
+	// sessionPeers finds sessions other servers relay; nil when this
+	// server runs alone.
+	sessionPeers SessionPeers
 	// compliance is told about every reported compliance result; nil when
 	// nobody listens.
 	compliance complianceListener
@@ -83,6 +89,18 @@ type PolicyServer struct {
 	// again once the external secret store had time to come back.
 	secretRetryMu     sync.Mutex
 	secretRetryGroups map[string]bool
+}
+
+// nodeConnections records which server a node is connected to and keeps
+// its online status (ext.Cluster implements it).
+type nodeConnections interface {
+	NodeConnected(ctx context.Context, nodeID string) (disconnected func(), err error)
+}
+
+// WithNodeConnections sets where the streams of nodes are recorded.
+func (s *PolicyServer) WithNodeConnections(c nodeConnections) *PolicyServer {
+	s.connections = c
+	return s
 }
 
 // caTrustSource is what the server currently tells agents to trust
@@ -358,6 +376,24 @@ func (s *PolicyServer) SubscribePolicyUpdates(req *pb.SubscribePolicyUpdatesRequ
 		}
 	}
 
+	// Subscribed before the initial sync: a change made during it is
+	// waiting in the channel when watch mode starts, not lost.
+	updates, cancel := s.hub.Subscribe(ctx, clientID)
+	defer cancel()
+
+	if s.connections != nil {
+		disconnected, connErr := s.connections.NodeConnected(ctx, node.ID)
+		if connErr != nil {
+			return status.Errorf(codes.Internal, "failed to record the connection: %v", connErr)
+		}
+		defer disconnected()
+		// From here on changes of the node reach this server; take the
+		// ones made just before.
+		if fresh, lookupErr := s.nodeSvc.GetNodeByName(ctx, clientID); lookupErr == nil && fresh != nil {
+			node = fresh
+		}
+	}
+
 	lastKnown := req.GetLastKnownRevision()
 	currentRev := s.hub.Revision()
 
@@ -398,22 +434,22 @@ func (s *PolicyServer) SubscribePolicyUpdates(req *pb.SubscribePolicyUpdatesRequ
 	}
 	// else lastKnown == currentRev → client is up-to-date, enter watch mode.
 
-	// Mark node online now that the initial sync is complete.
-	if err := s.nodeSvc.UpdateNodeStatus(ctx, node.ID, "online"); err != nil {
-		log.Printf("Failed to set node %s online: %v", clientID, err)
-	}
-	defer func() {
-		if err := s.nodeSvc.UpdateNodeStatus(context.Background(), node.ID, "offline"); err != nil {
-			log.Printf("Failed to set node %s offline: %v", clientID, err)
+	// Mark node online now that the initial sync is complete. With several
+	// servers the status follows the recorded connection instead.
+	if s.connections == nil {
+		if err := s.nodeSvc.UpdateNodeStatus(ctx, node.ID, "online"); err != nil {
+			log.Printf("Failed to set node %s online: %v", clientID, err)
 		}
-	}()
+		defer func() {
+			if err := s.nodeSvc.UpdateNodeStatus(context.Background(), node.ID, "offline"); err != nil {
+				log.Printf("Failed to set node %s offline: %v", clientID, err)
+			}
+		}()
+	}
 
 	log.Printf("Client %s entering watch mode at revision %d", clientID, s.hub.Revision())
 
 	// ── Watch mode ────────────────────────────────────────────────────
-	updates, cancel := s.hub.Subscribe(ctx, clientID)
-	defer cancel()
-
 	// The agent keeps access requests in memory only; give it the ones
 	// that are open for this node.
 	if s.remoteShell != nil {

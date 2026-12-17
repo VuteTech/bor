@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"sync"
 	"time"
 
@@ -71,9 +72,45 @@ type StepUpService struct {
 	jwtSecret  string
 	requireMFA bool
 
-	// usedJTIs implements single use. Entries expire with the token.
-	mu       sync.Mutex
-	usedJTIs map[string]time.Time
+	// used implements single use.
+	used UsedTokenStore
+}
+
+// UsedTokenStore remembers the single-use tokens that were used until they
+// expire (*database.UsedTokenRepository).
+type UsedTokenStore interface {
+	// MarkUsed returns false when the token was used before.
+	MarkUsed(ctx context.Context, id string, expiresAt time.Time) (bool, error)
+	IsUsed(ctx context.Context, id string) (bool, error)
+}
+
+// memoryUsedTokens is the UsedTokenStore of a service without a database.
+type memoryUsedTokens struct {
+	mu   sync.Mutex
+	used map[string]time.Time
+}
+
+func (m *memoryUsedTokens) MarkUsed(_ context.Context, id string, expiresAt time.Time) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now := time.Now()
+	for other, exp := range m.used {
+		if now.After(exp) {
+			delete(m.used, other)
+		}
+	}
+	if _, used := m.used[id]; used {
+		return false, nil
+	}
+	m.used[id] = expiresAt
+	return true, nil
+}
+
+func (m *memoryUsedTokens) IsUsed(_ context.Context, id string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, used := m.used[id]
+	return used, nil
 }
 
 // NewStepUpService creates a StepUpService. requireMFA enforces a second
@@ -86,8 +123,15 @@ func NewStepUpService(authSvc *AuthService, mfaSvc *MFAService, jwtSecret string
 		mfaSvc:     mfaSvc,
 		jwtSecret:  jwtSecret,
 		requireMFA: requireMFA,
-		usedJTIs:   map[string]time.Time{},
+		used:       &memoryUsedTokens{used: map[string]time.Time{}},
 	}
+}
+
+// WithUsedTokens keeps the used tokens in store instead of in memory, so a
+// token works once across servers and restarts.
+func (s *StepUpService) WithUsedTokens(store UsedTokenStore) *StepUpService {
+	s.used = store
+	return s
 }
 
 // WithWebAuthn lets users re-authenticate with a registered security key
@@ -280,45 +324,43 @@ func (s *StepUpService) CollectFederated(ctx context.Context, pending, userID, t
 	if !ok || !parsed.Valid || claims.Subject != userID || claims.ID == "" || claims.Purpose == "" {
 		return "", "", ErrStepUpTokenInvalid
 	}
-	if s.isUsed(claims.ID) {
+	if s.isUsed(ctx, claims.ID) {
 		return "", "", ErrStepUpTokenInvalid
 	}
 	if mfaErr := s.checkMFA(ctx, userID, totpCode, claims.FactorDone); mfaErr != nil {
 		return "", "", mfaErr
 	}
-	if !s.markUsed(claims.ID, claims.ExpiresAt) {
+	if !s.markUsed(ctx, claims.ID, claims.ExpiresAt) {
 		return "", "", ErrStepUpTokenInvalid
 	}
 	token, err = s.issueToken(userID, claims.Purpose)
 	return token, claims.Purpose, err
 }
 
-func (s *StepUpService) isUsed(jti string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, used := s.usedJTIs[jti]
+// isUsed reports whether jti was used. When that cannot be found out, the
+// token is treated as used.
+func (s *StepUpService) isUsed(ctx context.Context, jti string) bool {
+	used, err := s.used.IsUsed(ctx, jti)
+	if err != nil {
+		log.Printf("step-up: %v", err)
+		return true
+	}
 	return used
 }
 
-// markUsed records jti as used; it returns false when it already was.
-func (s *StepUpService) markUsed(jti string, expiresAt *jwt.NumericDate) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	now := time.Now()
-	for id, exp := range s.usedJTIs {
-		if now.After(exp) {
-			delete(s.usedJTIs, id)
-		}
-	}
-	if _, used := s.usedJTIs[jti]; used {
-		return false
-	}
-	exp := now.Add(stepUpLifetime)
+// markUsed records jti as used; it returns false when it already was, or
+// when it cannot be recorded.
+func (s *StepUpService) markUsed(ctx context.Context, jti string, expiresAt *jwt.NumericDate) bool {
+	exp := time.Now().Add(stepUpLifetime)
 	if expiresAt != nil {
 		exp = expiresAt.Time
 	}
-	s.usedJTIs[jti] = exp
-	return true
+	first, err := s.used.MarkUsed(ctx, jti, exp)
+	if err != nil {
+		log.Printf("step-up: %v", err)
+		return false
+	}
+	return first
 }
 
 // Lifetime returns the token lifetime in seconds.
@@ -328,7 +370,7 @@ func (s *StepUpService) Lifetime() int {
 
 // Consume validates a step-up token for the given user and purpose and marks
 // it used. A second Consume of the same token fails (single use).
-func (s *StepUpService) Consume(tokenString, userID, purpose string) error {
+func (s *StepUpService) Consume(ctx context.Context, tokenString, userID, purpose string) error {
 	if tokenString == "" {
 		return ErrStepUpTokenInvalid
 	}
@@ -349,7 +391,7 @@ func (s *StepUpService) Consume(tokenString, userID, purpose string) error {
 		return ErrStepUpTokenInvalid
 	}
 
-	if !s.markUsed(claims.ID, claims.ExpiresAt) {
+	if !s.markUsed(ctx, claims.ID, claims.ExpiresAt) {
 		return ErrStepUpTokenInvalid
 	}
 	return nil

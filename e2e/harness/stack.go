@@ -71,7 +71,13 @@ func randomHex(n int) string {
 // Start builds the server and agent binaries and the node image, then
 // starts PostgreSQL and the server and signs in as admin. workDir receives
 // the binaries. On error everything started so far is removed.
-func Start(ctx context.Context, workDir string) (_ *Stack, err error) {
+func Start(ctx context.Context, workDir string) (*Stack, error) {
+	return StartWithServer(ctx, workDir, nil)
+}
+
+// StartWithServer is Start for another build of the server: build writes a
+// static server binary to out. nil builds the one of this repository.
+func StartWithServer(ctx context.Context, workDir string, build func(ctx context.Context, out string) error) (_ *Stack, err error) {
 	rt, err := DetectRuntime()
 	if err != nil {
 		return nil, err
@@ -96,6 +102,11 @@ func Start(ctx context.Context, workDir string) (_ *Stack, err error) {
 
 	if err := buildBinaries(ctx, root, s.BinDir); err != nil {
 		return nil, err
+	}
+	if build != nil {
+		if err := build(ctx, filepath.Join(s.BinDir, "bor-server")); err != nil {
+			return nil, err
+		}
 	}
 	log.Printf("e2e: building %s", NodeImage)
 	imageDir := filepath.Join(root, "e2e", "images", "node")
@@ -173,22 +184,24 @@ func (s *Stack) startPostgres(ctx context.Context) error {
 }
 
 func (s *Stack) startServer(ctx context.Context) error {
-	if err := s.runServer(ctx, s.Server(), "bor", nil); err != nil {
+	if err := s.RunServer(ctx, s.Server(), "bor", nil); err != nil {
 		return err
 	}
 	return s.connect(ctx)
 }
 
-// runServer starts a server container named name on database db. extra
-// adds to, or replaces, the environment of the default server.
-func (s *Stack) runServer(ctx context.Context, name, db string, extra map[string]string) error {
+// RunServer starts a server container named name on database db. extra
+// adds to, or replaces, the environment of the default server; runArgs are
+// further options of the container run command.
+func (s *Stack) RunServer(ctx context.Context, name, db string, extra map[string]string, runArgs ...string) error {
 	s.track(name)
 	args := []string{
 		"run", "-d", "--name", name, "--hostname", name, "--network", s.Network,
-		"-p", "127.0.0.1::8443", "-p", "127.0.0.1::8444",
+		"-p", "127.0.0.1::8443", "-p", "127.0.0.1::8444", "-p", "127.0.0.1::9090",
 		"-v", s.BinDir + ":/opt/bor:ro,z",
 		"-v", s.KeyDir + ":/etc/bor-keys:ro,z",
 	}
+	args = append(args, runArgs...)
 	env := map[string]string{
 		"BOR_MASTER_KEY_FILE": masterKeyPath,
 		"DB_HOST":             s.postgres(), "DB_PORT": "5432", "DB_USER": "bor", "DB_PASSWORD": "bor-e2e",
@@ -197,7 +210,7 @@ func (s *Stack) runServer(ctx context.Context, name, db string, extra map[string
 		"BOR_ADMIN_PASSWORD":  s.adminPassword,
 		"BOR_ENROLLMENT_PORT": "8443", "BOR_POLICY_PORT": "8444",
 		"BOR_HOSTNAMES":    name + ",localhost,127.0.0.1",
-		"BOR_METRICS_ADDR": "127.0.0.1:9090",
+		"BOR_METRICS_ADDR": ":9090",
 		// The admin of a test run has no second factor to step up with.
 		"BOR_ESCROW_REQUIRE_MFA": "false",
 	}
@@ -215,7 +228,7 @@ func (s *Stack) runServer(ctx context.Context, name, db string, extra map[string
 // connect finds the published ports of the default server, waits for it
 // and signs in.
 func (s *Stack) connect(ctx context.Context) error {
-	api, base, policyAddr, err := s.connectTo(ctx, s.Server())
+	api, base, policyAddr, err := s.ConnectTo(ctx, s.Server(), "")
 	if err != nil {
 		return err
 	}
@@ -223,9 +236,10 @@ func (s *Stack) connect(ctx context.Context) error {
 	return nil
 }
 
-// connectTo finds the published ports of the server container name, waits
-// for the server and signs in as admin.
-func (s *Stack) connectTo(ctx context.Context, name string) (api *API, base, policyAddr string, err error) {
+// ConnectTo finds the published ports of the server container name, waits
+// for the server and signs in as admin. caPEM is the CA of the server, read
+// from the container when empty.
+func (s *Stack) ConnectTo(ctx context.Context, name, caPEM string) (api *API, base, policyAddr string, err error) {
 	web, err := s.RT.HostPort(ctx, name, 8443)
 	if err != nil {
 		return nil, "", "", err
@@ -239,9 +253,12 @@ func (s *Stack) connectTo(ctx context.Context, name string) (api *API, base, pol
 	// The server writes its CA at the first start, before it listens.
 	if err := Eventually(ctx, 2*time.Minute, time.Second, func() (bool, string) {
 		if api == nil {
-			ca, caErr := s.RT.ReadFile(ctx, name, serverCAPath)
-			if caErr != nil {
-				return false, "server CA: " + caErr.Error()
+			ca := caPEM
+			var caErr error
+			if ca == "" {
+				if ca, caErr = s.RT.ReadFile(ctx, name, serverCAPath); caErr != nil {
+					return false, "server CA: " + caErr.Error()
+				}
 			}
 			if api, caErr = NewAPI(base, []byte(ca)); caErr != nil {
 				api = nil
@@ -268,15 +285,24 @@ func (s *Stack) connectTo(ctx context.Context, name string) (api *API, base, pol
 // makes the names unique in the run.
 func (s *Stack) StartExtraServer(ctx context.Context, suffix string, env map[string]string) (*API, error) {
 	db := "bor_" + suffix
-	if out, err := s.RT.Exec(ctx, s.postgres(), "createdb", "-U", "bor", db); err != nil {
-		return nil, fmt.Errorf("create database %s: %w\n%s", db, err, out)
-	}
-	name := s.ID + "-server-" + suffix
-	if err := s.runServer(ctx, name, db, env); err != nil {
+	if err := s.CreateDatabase(ctx, db); err != nil {
 		return nil, err
 	}
-	api, _, _, err := s.connectTo(ctx, name)
+	name := s.extraServer(suffix)
+	if err := s.RunServer(ctx, name, db, env); err != nil {
+		return nil, err
+	}
+	api, _, _, err := s.ConnectTo(ctx, name, "")
 	return api, err
+}
+
+func (s *Stack) extraServer(suffix string) string { return s.ID + "-server-" + suffix }
+
+// MonitoringURL is the monitoring port of a server started with
+// StartExtraServer, seen from the host.
+func (s *Stack) MonitoringURL(ctx context.Context, suffix string) (string, error) {
+	port, err := s.RT.HostPort(ctx, s.extraServer(suffix), 9090)
+	return "http://127.0.0.1:" + port, err
 }
 
 // TLSEndpoints is a container with two HTTPS listeners that differ in the
@@ -341,4 +367,40 @@ func (s *Stack) Close() {
 	if _, err := s.RT.Run(ctx, "network", "rm", s.Network); err != nil {
 		log.Printf("e2e: remove network: %v", err)
 	}
+}
+
+// CreateDatabase creates an empty database for a server.
+func (s *Stack) CreateDatabase(ctx context.Context, db string) error {
+	if out, err := s.RT.Exec(ctx, s.postgres(), "createdb", "-U", "bor", db); err != nil {
+		return fmt.Errorf("create database %s: %w\n%s", db, err, out)
+	}
+	return nil
+}
+
+// Query runs SQL on a database and returns the plain result.
+func (s *Stack) Query(ctx context.Context, db, sql string) (string, error) {
+	out, err := s.RT.Exec(ctx, s.postgres(), "psql", "-U", "bor", "-d", db, "-tAc", sql)
+	return strings.TrimSpace(out), err
+}
+
+// AdminSQL runs SQL as the superuser of the database server, outside the
+// databases of the Bor servers.
+func (s *Stack) AdminSQL(ctx context.Context, sql string) error {
+	if out, err := s.RT.Exec(ctx, s.postgres(), "psql", "-U", "bor", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql); err != nil {
+		return fmt.Errorf("%w\n%s", err, out)
+	}
+	return nil
+}
+
+// PausePostgres freezes the database server: its connections stay open
+// and nothing answers. Every server of the stack is affected.
+func (s *Stack) PausePostgres(ctx context.Context) error {
+	_, err := s.RT.Run(ctx, "pause", s.postgres())
+	return err
+}
+
+// ResumePostgres ends PausePostgres.
+func (s *Stack) ResumePostgres(ctx context.Context) error {
+	_, err := s.RT.Run(ctx, "unpause", s.postgres())
+	return err
 }

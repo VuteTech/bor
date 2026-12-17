@@ -313,6 +313,10 @@ func extractAuditIP(r *http.Request, anonymize bool) string {
 	return ip
 }
 
+// ClientAddress returns the IP address of the client of a request, for
+// another server the request is passed on to. It is not anonymized.
+func ClientAddress(r *http.Request) string { return extractIP(r) }
+
 // extractIP returns the client IP address of the request. Forwarding
 // headers are honoured only when the TCP peer is a configured trusted proxy;
 // X-Forwarded-For is then walked from the right, skipping trusted hops, so

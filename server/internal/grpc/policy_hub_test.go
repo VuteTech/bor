@@ -534,3 +534,77 @@ func TestNewPersistentPolicyHub_RevisionSurvivesRestart(t *testing.T) {
 		t.Errorf("new event revision = %d, want 4", events[0].Revision)
 	}
 }
+
+func TestPolicyHub_ApplyResync(t *testing.T) {
+	hub := NewPolicyHub()
+	events, cancel := hub.Subscribe(context.Background(), "node")
+	defer cancel()
+
+	hub.ApplyResync(1, []string{"g1"})
+	if ev := <-events; !IsResyncSignal(ev.update) || len(ev.affectedGroupIDs) != 1 {
+		t.Fatalf("event %+v, want a resync of g1", ev)
+	}
+	// A revision seen before, as after catching up.
+	hub.ApplyResync(1, []string{"g1"})
+	if len(events) != 0 {
+		t.Error("a known revision was signalled again")
+	}
+	// Revisions 2 and 3 are missing: nobody knows which groups they were
+	// about, and no delta can be computed across them.
+	hub.ApplyResync(4, []string{"g1"})
+	if ev := <-events; ev.affectedGroupIDs != nil {
+		t.Errorf("groups %v after a gap, want all agents", ev.affectedGroupIDs)
+	}
+	if hub.Revision() != 4 {
+		t.Errorf("revision %d, want 4", hub.Revision())
+	}
+	if hub.EventsSince(1) != nil {
+		t.Error("a delta was computed across missing revisions")
+	}
+	if got := hub.EventsSince(3); len(got) != 1 {
+		t.Errorf("%d events since 3, want 1", len(got))
+	}
+}
+
+// fakeBus records what the hub hands to the other servers.
+type fakeBus struct {
+	groups    []string
+	forwarded []string
+	elsewhere map[string]bool
+}
+
+func (b *fakeBus) PublishResync(groupIDs []string) { b.groups = append(b.groups, groupIDs...) }
+
+func (b *fakeBus) ForwardToNode(node string, _ *pb.PolicyUpdate) bool {
+	if b.elsewhere[node] {
+		b.forwarded = append(b.forwarded, node)
+	}
+	return b.elsewhere[node]
+}
+
+func (b *fakeBus) RequestMetadataElsewhere() int { return len(b.elsewhere) }
+
+func TestPolicyHub_Bus(t *testing.T) {
+	hub := NewPolicyHub()
+	bus := &fakeBus{elsewhere: map[string]bool{"moved": true}}
+	hub.SetBus(bus)
+	here, cancelHere := hub.Subscribe(t.Context(), "here")
+	defer cancelHere()
+	// The dead stream of a node that connected to another server.
+	moved, cancelMoved := hub.Subscribe(t.Context(), "moved")
+	defer cancelMoved()
+
+	hub.PublishResync("g1")
+	if len(here) != 0 || hub.Revision() != 0 || len(bus.groups) != 1 {
+		t.Errorf("change: %d events, revision %d, announced %v; want it only announced", len(here), hub.Revision(), bus.groups)
+	}
+	if !hub.SendResync("moved") || len(moved) != 0 || len(bus.forwarded) != 1 {
+		t.Error("an update for a node on another server was not forwarded")
+	}
+	if !hub.SendResync("here") || len(here) != 1 {
+		t.Error("an update for a node on this server was not delivered")
+	}
+	if n := hub.RequestMetadataFromAll(); n != 3 {
+		t.Errorf("metadata requested from %d agents, want 3", n)
+	}
+}

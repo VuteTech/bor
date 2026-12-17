@@ -133,6 +133,7 @@ nav:
   - Operations:
       - Monitoring: operations/monitoring.md
       - Backup and restore: operations/backup.md
+      - Running several servers (Enterprise): operations/multiple-servers.md
       - Troubleshooting: operations/troubleshooting.md
   - Security:
       - Security and compliance: security/compliance.md

@@ -330,7 +330,7 @@ bind passwords in clear text:
 |------|--------------|----------------|
 | Web port: 443 recommended, default 8443 (`server.enrollment_port`) | Administrators' browsers; endpoints during enrollment; endpoints installing or updating `bor-agent` from the server's `/agent/` repository | Allow from admin networks and endpoint networks only. Never expose to the Internet unless you must. |
 | 8444 | Enrolled endpoints | Allow from endpoint networks only. Must not pass through a TLS-terminating proxy: it needs end-to-end mutual TLS. |
-| 9090 (metrics) | Prometheus | Default bound to `127.0.0.1`. If you expose it, add a bearer token, TLS and a firewall rule. |
+| 9090 (metrics, health checks) | Prometheus, load balancer | Default bound to `127.0.0.1`. If you expose it, add a bearer token, TLS and a firewall rule. |
 | 80 | ACME CA (HTTP-01 challenge), only with `acme.enabled` | Open only when you use ACME. For the TLS-ALPN-01 challenge instead, the ACME CA connects to the web port, which must then be 443. |
 | 5432 | `bor-server` | Do not expose PostgreSQL; use the local socket or a private network with `sslmode: require`. |
 

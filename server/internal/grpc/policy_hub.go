@@ -33,6 +33,21 @@ type RevisionStore interface {
 	SaveRevision(ctx context.Context, revision int64) error
 }
 
+// Bus connects the hubs of several servers on one database (ext.Cluster
+// implements it).
+type Bus interface {
+	// PublishResync announces a change to every server. The hub of each,
+	// this one included, gets it through ApplyResync.
+	PublishResync(groupIDs []string)
+	// ForwardToNode hands an update to the server an agent is connected
+	// to; false when that is no other server, or the update needs an
+	// answer here.
+	ForwardToNode(nodeName string, update *pb.PolicyUpdate) bool
+	// RequestMetadataElsewhere asks the agents of the other servers for a
+	// heartbeat and returns their number.
+	RequestMetadataElsewhere() int
+}
+
 // PolicyHub is an in-process publish/subscribe hub that tracks policy
 // change events and fans them out to connected gRPC streaming clients.
 //
@@ -49,6 +64,7 @@ type PolicyHub struct {
 	subscribers map[chan *hubEvent]struct{}
 	clients     map[string]chan *hubEvent // clientID → channel
 	store       RevisionStore             // nil = revision is not persisted
+	bus         Bus                       // nil = this server runs alone
 }
 
 // NewPolicyHub creates a ready-to-use PolicyHub whose revision counter starts
@@ -78,6 +94,19 @@ func NewPersistentPolicyHub(ctx context.Context, store RevisionStore) (*PolicyHu
 	return h, nil
 }
 
+// SetBus connects the hub to other servers.
+func (h *PolicyHub) SetBus(bus Bus) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.bus = bus
+}
+
+func (h *PolicyHub) connectedBus() Bus {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.bus
+}
+
 // Revision returns the current revision (thread-safe).
 func (h *PolicyHub) Revision() int64 {
 	h.mu.RLock()
@@ -89,29 +118,22 @@ func (h *PolicyHub) Revision() int64 {
 // appends to the event log, and fans out to all subscribers.
 // affectedGroupIDs is forwarded to subscribers for per-agent filtering;
 // it is NOT stored in the event log (log is used for delta catch-up only).
+//
+// With a bus the change is announced to all servers as a resync: the
+// revision comes from the database and the event arrives in ApplyResync.
 func (h *PolicyHub) publish(updateType pb.PolicyUpdate_UpdateType, policy *pb.Policy, affectedGroupIDs []string) {
-	h.mu.Lock()
+	if bus := h.connectedBus(); bus != nil {
+		bus.PublishResync(affectedGroupIDs)
+		return
+	}
 
-	h.revision++
+	h.mu.Lock()
 	protoUpdate := &pb.PolicyUpdate{
 		Type:     updateType,
 		Policy:   policy,
-		Revision: h.revision,
+		Revision: h.revision + 1,
 	}
-
-	// Append to event log, evicting oldest entries when full.
-	h.eventLog = append(h.eventLog, protoUpdate)
-	if len(h.eventLog) > h.maxLogSize {
-		drop := len(h.eventLog) / 2
-		copy(h.eventLog, h.eventLog[drop:])
-		h.eventLog = h.eventLog[:len(h.eventLog)-drop]
-	}
-
-	// Snapshot subscriber list while holding the lock.
-	subs := make([]chan *hubEvent, 0, len(h.subscribers))
-	for ch := range h.subscribers {
-		subs = append(subs, ch)
-	}
+	subs := h.recordLocked(protoUpdate)
 	h.mu.Unlock()
 
 	// Persist the new high-water mark before fan-out, so an agent can never
@@ -125,8 +147,51 @@ func (h *PolicyHub) publish(updateType pb.PolicyUpdate_UpdateType, policy *pb.Po
 		}
 	}
 
-	ev := &hubEvent{update: protoUpdate, affectedGroupIDs: affectedGroupIDs}
+	fanOut(subs, &hubEvent{update: protoUpdate, affectedGroupIDs: affectedGroupIDs})
+}
 
+// ApplyResync takes over a revision another hub, or this one, announced on
+// the bus, and signals the connected agents like PublishResync. Revisions
+// this hub has seen are ignored. When revisions in between are missing,
+// what they were about is unknown: every agent is signalled, and agents
+// that reconnect get a snapshot instead of a delta.
+func (h *PolicyHub) ApplyResync(revision int64, affectedGroupIDs []string) {
+	h.mu.Lock()
+	if revision <= h.revision {
+		h.mu.Unlock()
+		return
+	}
+	if revision != h.revision+1 {
+		h.eventLog = nil
+		affectedGroupIDs = nil
+	}
+	update := &pb.PolicyUpdate{Type: pb.PolicyUpdate_SNAPSHOT, Revision: revision}
+	subs := h.recordLocked(update)
+	h.mu.Unlock()
+	fanOut(subs, &hubEvent{update: update, affectedGroupIDs: affectedGroupIDs})
+}
+
+// recordLocked makes update the latest event and returns the subscribers
+// to send it to. h.mu is held.
+func (h *PolicyHub) recordLocked(update *pb.PolicyUpdate) []chan *hubEvent {
+	h.revision = update.Revision
+
+	// Append to event log, evicting oldest entries when full.
+	h.eventLog = append(h.eventLog, update)
+	if len(h.eventLog) > h.maxLogSize {
+		drop := len(h.eventLog) / 2
+		copy(h.eventLog, h.eventLog[drop:])
+		h.eventLog = h.eventLog[:len(h.eventLog)-drop]
+	}
+
+	subs := make([]chan *hubEvent, 0, len(h.subscribers))
+	for ch := range h.subscribers {
+		subs = append(subs, ch)
+	}
+	return subs
+}
+
+func fanOut(subs []chan *hubEvent, ev *hubEvent) {
 	// Fan-out without holding the lock. Non-blocking send so a slow
 	// subscriber does not stall the publisher.
 	for _, ch := range subs {
@@ -223,6 +288,16 @@ func (h *PolicyHub) SendMetadataRefreshRequest(clientID string) bool {
 // agent, which answers with a heartbeat. It returns how many agents were
 // asked.
 func (h *PolicyHub) RequestMetadataFromAll() int {
+	sent := h.RequestMetadataFromLocal()
+	if bus := h.connectedBus(); bus != nil {
+		sent += bus.RequestMetadataElsewhere()
+	}
+	return sent
+}
+
+// RequestMetadataFromLocal is RequestMetadataFromAll for the agents
+// connected to this server.
+func (h *PolicyHub) RequestMetadataFromLocal() int {
 	h.mu.RLock()
 	ids := make([]string, 0, len(h.clients))
 	for id := range h.clients {
@@ -232,7 +307,7 @@ func (h *PolicyHub) RequestMetadataFromAll() int {
 
 	sent := 0
 	for _, id := range ids {
-		if h.SendMetadataRefreshRequest(id) {
+		if h.DeliverLocal(id, &pb.PolicyUpdate{Type: pb.PolicyUpdate_METADATA_REQUEST}) {
 			sent++
 		}
 	}
@@ -319,9 +394,19 @@ func (h *PolicyHub) sendNodeEvent(clientID string, eventType pb.PolicyUpdate_Upd
 	return h.sendNodeUpdate(clientID, &pb.PolicyUpdate{Type: eventType})
 }
 
-// sendNodeUpdate stamps the current revision on a targeted update and
-// queues it for one client's stream.
+// sendNodeUpdate sends a targeted update to one client, on whichever
+// server it is connected to. The other servers are asked first: a client
+// that moved may have left a dead stream here.
 func (h *PolicyHub) sendNodeUpdate(clientID string, update *pb.PolicyUpdate) bool {
+	if bus := h.connectedBus(); bus != nil && bus.ForwardToNode(clientID, update) {
+		return true
+	}
+	return h.DeliverLocal(clientID, update)
+}
+
+// DeliverLocal stamps the current revision on a targeted update and queues
+// it for the stream of a client connected to this server.
+func (h *PolicyHub) DeliverLocal(clientID string, update *pb.PolicyUpdate) bool {
 	h.mu.RLock()
 	ch, ok := h.clients[clientID]
 	rev := h.revision
