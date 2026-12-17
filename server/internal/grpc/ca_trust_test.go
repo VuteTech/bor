@@ -17,6 +17,9 @@ type fakeTrustSource struct{ bundle, sha, issuer, pqIssuer string }
 func (f fakeTrustSource) AgentTrust() (bundlePEM []byte, sha string) { return []byte(f.bundle), f.sha }
 func (f fakeTrustSource) ActiveIssuer() string                       { return f.issuer }
 func (f fakeTrustSource) PostQuantumIssuer() string                  { return f.pqIssuer }
+func (f fakeTrustSource) IsPostQuantumIssuer(fp string) bool {
+	return f.pqIssuer != "" && (fp == f.pqIssuer || fp == "ca-pq-old")
+}
 
 type fakeTrustStore struct {
 	held    database.NodeCATrust
@@ -126,6 +129,9 @@ func TestSyncCATrust_PostQuantum(t *testing.T) {
 		{"issuing off moves post-quantum agents back", false, "ca-pq", "current", true, true, renewKeyP384},
 		{"issuing off leaves classical agents", false, "ca-classical", "current", true, false, ""},
 		{"downgraded agent on the post-quantum CA moves back", true, "ca-pq", "current", false, true, renewKeyP384},
+		{"agent on a replaced post-quantum CA renews with ML-DSA", true, "ca-pq-old", "current", true, true, renewKeyMLDSA87},
+		{"agent on a replaced post-quantum CA waits for the trust", true, "ca-pq-old", "older", true, false, ""},
+		{"issuing off moves agents of a replaced post-quantum CA back", false, "ca-pq-old", "current", true, true, renewKeyP384},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

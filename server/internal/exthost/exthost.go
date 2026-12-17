@@ -84,6 +84,9 @@ type Deps struct {
 	// certificates modules ask for through Host.PKI().
 	CACert *x509.Certificate
 	CAKey  crypto.Signer
+	// PostQuantumCACert is the post-quantum CA the server issues from; nil
+	// when that is off.
+	PostQuantumCACert *x509.Certificate
 	// CATrust is what the server trusts and tells agents to trust; nil
 	// means the signing certificate alone and no CA rotation.
 	CATrust *pki.TrustState

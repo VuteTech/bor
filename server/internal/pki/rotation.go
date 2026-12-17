@@ -5,6 +5,9 @@
 package pki
 
 import (
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
@@ -46,8 +49,14 @@ func CertFingerprint(cert *x509.Certificate) string {
 //
 // Rotation needs the CA key in a file; a key in a PKCS#11 token is not
 // supported.
+//
+// The post-quantum CA is rotated the same way and independently: it has its
+// own directory, and with it its own rotation state.
 type CARotation struct {
 	Store CAStore
+	// PostQuantum is set for the post-quantum CA: new keys are ML-DSA-87,
+	// and only ML-DSA authorities may certify it.
+	PostQuantum bool
 }
 
 // ErrRotationUnsupported is returned when the CA key is not a file.
@@ -59,6 +68,23 @@ func (r CARotation) previousDir() string { return filepath.Join(r.dir(), "previo
 // stagedStore is where the staged CA lives.
 func (r CARotation) stagedStore() CAStore {
 	return CAStore{CertPath: filepath.Join(r.dir(), "next.crt"), KeyPath: filepath.Join(r.dir(), "next.key")}
+}
+
+// loadOrCreateKey loads the key at keyPath or generates one of the kind
+// this CA uses.
+func (r CARotation) loadOrCreateKey(keyPath string) (crypto.Signer, error) {
+	newKey := func() (crypto.Signer, error) { return ecdsa.GenerateKey(elliptic.P384(), rand.Reader) }
+	if r.PostQuantum {
+		newKey = newMLDSA87Key
+	}
+	key, _, err := loadOrCreateKey(keyPath, newKey)
+	if err != nil {
+		return nil, err
+	}
+	if r.PostQuantum != IsMLDSA(key.Public()) {
+		return nil, fmt.Errorf("the key in %s is %s, which is not the kind this CA uses", keyPath, KeyAlgorithm(key.Public()))
+	}
+	return key, nil
 }
 
 // Supported reports whether the CA can be rotated.
@@ -124,8 +150,9 @@ func (r CARotation) ensureNothingStaged() error {
 	return nil
 }
 
-// StageSelfSigned creates a new self-signed CA (ECDSA P-384, valid for
-// lifetime; non-positive means DefaultCALifetime) and stages it.
+// StageSelfSigned creates a new self-signed CA (ECDSA P-384, or ML-DSA-87
+// for the post-quantum CA) and stages it. It is valid for lifetime;
+// non-positive means DefaultCALifetime.
 func (r CARotation) StageSelfSigned(lifetime time.Duration) (*CAChain, error) {
 	if err := r.ensureNothingStaged(); err != nil {
 		return nil, err
@@ -134,9 +161,13 @@ func (r CARotation) StageSelfSigned(lifetime time.Duration) (*CAChain, error) {
 		lifetime = DefaultCALifetime
 	}
 	staged := r.stagedStore()
-	key, _, err := LoadOrCreateCAKey(staged.KeyPath)
+	key, err := r.loadOrCreateKey(staged.KeyPath)
 	if err != nil {
 		return nil, err
+	}
+	name := "Bor Internal CA"
+	if r.PostQuantum {
+		name = PostQuantumCAName
 	}
 	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
 	if err != nil {
@@ -148,7 +179,7 @@ func (r CARotation) StageSelfSigned(lifetime time.Duration) (*CAChain, error) {
 		Subject: pkix.Name{
 			Organization: []string{"Bor"},
 			// The date tells the CA apart from the one it replaces.
-			CommonName: "Bor Internal CA " + now.UTC().Format("2006-01-02"),
+			CommonName: name + " " + now.UTC().Format("2006-01-02"),
 		},
 		NotBefore:             now.Add(-1 * time.Minute),
 		NotAfter:              now.Add(lifetime),
@@ -189,7 +220,7 @@ func (r CARotation) StageRequest(commonName string) ([]byte, error) {
 		}
 		commonName = active.Signing.Subject.CommonName
 	}
-	key, _, err := LoadOrCreateCAKey(staged.KeyPath)
+	key, err := r.loadOrCreateKey(staged.KeyPath)
 	if err != nil {
 		return nil, err
 	}
@@ -210,9 +241,14 @@ func (r CARotation) StageInstall(bundlePEM []byte) (*CAChain, error) {
 	if fileExists(staged.CertPath) {
 		return nil, errors.New("a new CA is already staged; activate or discard it first")
 	}
-	key, _, err := LoadOrCreateCAKey(staged.KeyPath)
+	key, err := r.loadOrCreateKey(staged.KeyPath)
 	if err != nil {
 		return nil, err
+	}
+	if r.PostQuantum {
+		if chainErr := checkPostQuantumChain(bundlePEM); chainErr != nil {
+			return nil, chainErr
+		}
 	}
 	res, err := (&CAManager{Store: staged, Key: key}).Install(bundlePEM)
 	if err != nil {
@@ -249,7 +285,7 @@ func (r CARotation) Activate() (*CAChain, error) {
 	if next == nil {
 		return nil, errors.New("no new CA is staged")
 	}
-	nextKey, _, err := LoadOrCreateCAKey(staged.KeyPath)
+	nextKey, err := r.loadOrCreateKey(staged.KeyPath)
 	if err != nil {
 		return nil, err
 	}
@@ -326,12 +362,15 @@ type TrustState struct {
 	includeIssuers bool     // agent trust "chain": hand out the issuers too
 	store          CAStore
 	rotation       CARotation
-	postQuantum    *CAChain // the post-quantum CA, nil when there is none
 
-	mu        sync.RWMutex
-	bundle    []byte
-	bundleSHA string
-	clientCAs *x509.CertPool
+	mu          sync.RWMutex
+	postQuantum *PostQuantumCA // nil when there is none
+	bundle      []byte
+	bundleSHA   string
+	clientCAs   *x509.CertPool
+	// pqIssuers are the fingerprints of the post-quantum CA the server runs
+	// with and of those it replaced.
+	pqIssuers map[string]bool
 }
 
 // NewTrustState creates the trust state of a server running with the CA
@@ -348,7 +387,7 @@ func NewTrustState(active *CAChain, store CAStore, includeIssuers bool) (*TrustS
 // SetPostQuantum adds the post-quantum CA: agents are told to trust it and
 // client certificates it issued are accepted. It runs next to the CA the
 // server runs with, see PostQuantumCA.
-func (t *TrustState) SetPostQuantum(ca *CAChain) error {
+func (t *TrustState) SetPostQuantum(ca *PostQuantumCA) error {
 	t.mu.Lock()
 	t.postQuantum = ca
 	t.mu.Unlock()
@@ -363,41 +402,87 @@ func (t *TrustState) PostQuantumIssuer() string {
 	if t.postQuantum == nil {
 		return ""
 	}
-	return CertFingerprint(t.postQuantum.Signing)
+	return CertFingerprint(t.postQuantum.Chain.Signing)
+}
+
+// IsPostQuantumIssuer reports whether fingerprint is the post-quantum CA or
+// one it replaced whose certificates are still accepted.
+func (t *TrustState) IsPostQuantumIssuer(fingerprint string) bool {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	return t.pqIssuers[fingerprint]
+}
+
+// PostQuantumRotation returns the rotation state of the post-quantum CA;
+// ok is false when there is none.
+func (t *TrustState) PostQuantumRotation() (rot CARotation, ok bool) {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	if t.postQuantum == nil {
+		return CARotation{}, false
+	}
+	return t.postQuantum.rotation(), true
+}
+
+// trusted returns the CAs of one hierarchy that agents are told to trust,
+// and the signing certificates of the replaced ones: the CA the server runs
+// with, the CA on disk when it differs (an activated CA waiting for the
+// restart), the staged CA and the previous ones.
+func (r CARotation) trusted(active *CAChain) (chains []*CAChain, previous []*x509.Certificate, err error) {
+	chains = []*CAChain{active}
+	onDisk, err := LoadCAChain(r.Store.CertPath)
+	switch {
+	case err == nil:
+		chains = append(chains, onDisk)
+	case !errors.Is(err, fs.ErrNotExist):
+		return nil, nil, err
+	}
+	staged, err := r.Staged()
+	if err != nil {
+		return nil, nil, err
+	}
+	if staged != nil {
+		chains = append(chains, staged)
+	}
+	previous, err = r.Previous()
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, cert := range previous {
+		chains = append(chains, &CAChain{Signing: cert})
+	}
+	return chains, previous, nil
 }
 
 // Reload recomputes the trust from the rotation state on disk.
 //
 // Agents are told to trust the CA the server runs with, the CA on disk when
-// it differs (an activated CA waiting for the restart), the staged CA, the
-// previous CAs and the post-quantum CA. Client certificates are accepted
-// from the running CA, the previous ones and the post-quantum CA.
+// it differs (an activated CA waiting for the restart), the staged CA and
+// the previous CAs. Client certificates are accepted from the running CA
+// and the previous ones. Both apply to the post-quantum CA as well.
 func (t *TrustState) Reload() error {
-	chains := []*CAChain{t.active}
-	if onDisk, err := LoadCAChain(t.store.CertPath); err == nil {
-		chains = append(chains, onDisk)
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	staged, err := t.rotation.Staged()
+	chains, previous, err := t.rotation.trusted(t.active)
 	if err != nil {
 		return err
 	}
-	if staged != nil {
-		chains = append(chains, staged)
-	}
-	previous, err := t.rotation.Previous()
-	if err != nil {
-		return err
-	}
+	pool := t.active.ClientCAPool()
 	for _, cert := range previous {
-		chains = append(chains, &CAChain{Signing: cert})
+		pool.AddCert(cert)
 	}
 	t.mu.RLock()
 	postQuantum := t.postQuantum
 	t.mu.RUnlock()
+	pqIssuers := map[string]bool{}
 	if postQuantum != nil {
-		chains = append(chains, postQuantum)
+		pqChains, pqPrevious, pqErr := postQuantum.rotation().trusted(postQuantum.Chain)
+		if pqErr != nil {
+			return fmt.Errorf("post-quantum CA: %w", pqErr)
+		}
+		chains = append(chains, pqChains...)
+		for _, cert := range append(pqPrevious, postQuantum.Chain.Signing) {
+			pool.AddCert(cert)
+			pqIssuers[CertFingerprint(cert)] = true
+		}
 	}
 
 	// The certificates are ordered by fingerprint, so the bundle (and with
@@ -422,18 +507,10 @@ func (t *TrustState) Reload() error {
 		bundle = append(bundle, EncodeCertPEM(certs[fp])...)
 	}
 
-	pool := x509.NewCertPool()
-	pool.AddCert(t.active.Signing)
-	for _, cert := range previous {
-		pool.AddCert(cert)
-	}
-	if postQuantum != nil {
-		pool.AddCert(postQuantum.Signing)
-	}
 	sum := sha256.Sum256(bundle)
 
 	t.mu.Lock()
-	t.bundle, t.bundleSHA, t.clientCAs = bundle, hex.EncodeToString(sum[:]), pool
+	t.bundle, t.bundleSHA, t.clientCAs, t.pqIssuers = bundle, hex.EncodeToString(sum[:]), pool, pqIssuers
 	t.mu.Unlock()
 	return nil
 }

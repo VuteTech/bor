@@ -52,6 +52,13 @@ func (s CAStore) RequestPending() bool {
 // LoadOrCreateCAKey loads the CA private key at keyPath, or generates an
 // ECDSA P-384 key there (mode 0600) when the file does not exist.
 func LoadOrCreateCAKey(keyPath string) (key crypto.Signer, created bool, err error) {
+	return loadOrCreateKey(keyPath, func() (crypto.Signer, error) {
+		return ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	})
+}
+
+// loadOrCreateKey is LoadOrCreateCAKey for a key that newKey generates.
+func loadOrCreateKey(keyPath string, newKey func() (crypto.Signer, error)) (key crypto.Signer, created bool, err error) {
 	keyPEM, err := os.ReadFile(keyPath) //nolint:gosec // key path is admin-configured
 	switch {
 	case err == nil:
@@ -71,18 +78,18 @@ func LoadOrCreateCAKey(keyPath string) (key crypto.Signer, created bool, err err
 	if err = os.MkdirAll(filepath.Dir(keyPath), 0o700); err != nil {
 		return nil, false, fmt.Errorf("failed to create CA directory: %w", err)
 	}
-	ecKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	key, err = newKey()
 	if err != nil {
-		return nil, false, fmt.Errorf("failed to generate ECDSA P-384 CA key: %w", err)
+		return nil, false, fmt.Errorf("failed to generate CA key: %w", err)
 	}
-	keyDER, err := x509.MarshalPKCS8PrivateKey(ecKey)
+	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
 	if err != nil {
 		return nil, false, fmt.Errorf("failed to marshal CA key: %w", err)
 	}
 	if writeErr := writePEM(keyPath, "PRIVATE KEY", keyDER); writeErr != nil {
 		return nil, false, writeErr
 	}
-	return ecKey, true, nil
+	return key, true, nil
 }
 
 // CAManager has the CA certified by an external authority: it creates

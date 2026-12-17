@@ -142,7 +142,7 @@ func TestTrustState_PostQuantum(t *testing.T) {
 		t.Fatal("post-quantum issuer before SetPostQuantum")
 	}
 
-	if err = trust.SetPostQuantum(ca.Chain); err != nil {
+	if err = trust.SetPostQuantum(ca); err != nil {
 		t.Fatal(err)
 	}
 	after, afterSHA := trust.AgentTrust()

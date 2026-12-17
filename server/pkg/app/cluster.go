@@ -48,6 +48,13 @@ func (h *clusterHost) Identity() (ext.ServerIdentity, error) {
 	if err != nil {
 		return ext.ServerIdentity{}, fmt.Errorf("read the previous CA certificates: %w", err)
 	}
+	if rot, ok := h.trust.PostQuantumRotation(); ok {
+		pqPrevious, pqErr := rot.Previous()
+		if pqErr != nil {
+			return ext.ServerIdentity{}, fmt.Errorf("read the previous post-quantum CA certificates: %w", pqErr)
+		}
+		previous = append(previous, pqPrevious...)
+	}
 	id := ext.ServerIdentity{
 		Version:         h.version,
 		CAFingerprint:   h.trust.ActiveIssuer(),

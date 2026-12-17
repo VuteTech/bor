@@ -112,6 +112,9 @@ type caTrustSource interface {
 	ActiveIssuer() string
 	// PostQuantumIssuer identifies the post-quantum CA, "" without one.
 	PostQuantumIssuer() string
+	// IsPostQuantumIssuer reports whether a fingerprint is the
+	// post-quantum CA or one it replaced.
+	IsPostQuantumIssuer(fingerprint string) bool
 }
 
 // Key algorithms of HeartbeatResponse.renew_key_algorithm.
@@ -191,14 +194,15 @@ func (s *PolicyServer) syncCATrust(ctx context.Context, nodeID, nodeName, report
 	if s.pqIssuing && pqIssuer != "" && supportsMLDSA && reportedSHA == sha {
 		if issuer != pqIssuer {
 			resp.RenewCertificate, resp.RenewKeyAlgorithm = true, renewKeyMLDSA87
-			log.Printf("CA trust: moving %s to the post-quantum CA", nodeName)
+			log.Printf("CA trust: asking %s to renew from the post-quantum CA", nodeName)
 		}
 		return
 	}
+	onPostQuantum := s.caTrust.IsPostQuantumIssuer(issuer)
 	switch {
-	case issuer == pqIssuer && s.pqIssuing && supportsMLDSA:
-		// On the post-quantum CA, waiting for the trust update above.
-	case issuer == pqIssuer:
+	case onPostQuantum && s.pqIssuing && supportsMLDSA:
+		// On a post-quantum CA, waiting for the trust update above.
+	case onPostQuantum:
 		// Post-quantum issuing is off (or the agent was downgraded).
 		resp.RenewCertificate, resp.RenewKeyAlgorithm = true, renewKeyP384
 	case issuer != s.caTrust.ActiveIssuer():

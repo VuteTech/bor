@@ -718,6 +718,8 @@ type CARotationStatus struct {
 	// UnsupportedReason says why.
 	Supported         bool
 	UnsupportedReason string
+	// Active is the signing certificate of the CA the server runs with.
+	Active *CACertificate
 	// Staged is the new CA agents are being told to trust, nil when none.
 	Staged *CACertificate
 	// StagedRequestPending is true when a signing request was created for
@@ -741,8 +743,9 @@ type CARotationStatus struct {
 	// never connected, or their agent is too old to receive CA
 	// certificates.
 	NodesNeverReported int
-	// NodesOnOtherCA of them hold a certificate that the CA in use did not
-	// issue; they depend on a previous CA until they renew.
+	// NodesOnOtherCA of them hold a certificate that neither the classical
+	// nor the post-quantum CA in use issued; they depend on a previous CA
+	// until they renew.
 	NodesOnOtherCA int
 	// LaggingNodes names up to 20 nodes that do not hold the current CA
 	// certificates, most recently seen first.
@@ -782,4 +785,17 @@ type CARotator interface {
 	// CAs and returns how many CAs were retired. Agents still holding such
 	// a certificate must re-enroll.
 	RetirePreviousCAs(ctx context.Context) (int, error)
+}
+
+// PostQuantumPKI gives access to the post-quantum CA, which issues ML-DSA
+// certificates next to the classical one. The value returned by Host.PKI()
+// implements it:
+//
+//	pq, ok := host.PKI().(ext.PostQuantumPKI)
+type PostQuantumPKI interface {
+	// PostQuantumCA rotates the post-quantum CA, independently of the
+	// classical one. A CA staged from a request must be certified with
+	// ML-DSA up to the root. It is nil when the server does not issue
+	// post-quantum certificates.
+	PostQuantumCA() CARotator
 }
