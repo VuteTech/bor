@@ -41,19 +41,23 @@ is created at the first start.
 
     ```yaml title="/etc/bor/server.yaml"
     server:
-      hostnames: ["bor.example.com", "bor1.example.com"]
+      hostnames: ["bor.example.com"]
     security:
       jwt_secret: "the same 32 or more random characters on every server"
     cluster:
       enabled: true
     ```
 
+    `hostnames` lists the names clients connect to, so the file can be the
+    same on every server. Each server adds its own host name to its
+    certificate by itself. Add another name only when a browser has to reach
+    one particular server under a name that is not its host name.
+
     Restart it.
 
 3. On the second server, install the package but do not start it. Copy
    from the first one, with the same owner and permissions:
-    - `/etc/bor/server.yaml` (change the server's own name in
-      `server.hostnames`), and `/etc/bor/server.env` if you use it;
+    - `/etc/bor/server.yaml`, and `/etc/bor/server.env` if you use it;
     - the directory `/var/lib/bor/pki/ca`;
     - the key-encryption key file.
 
