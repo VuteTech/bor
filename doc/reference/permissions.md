@@ -56,12 +56,12 @@ always applies to all objects of its resource type.
 |---|---|
 | `user:view` | List users. |
 | `user:create` | Create local users. |
-| `user:edit` | Edit users: profile, enable and disable, set a local user's password. |
+| `user:edit` | Edit users: profile, enable and disable, set a local user's password. Password and email address only of users who have no permission you lack. |
 | `user:delete` | Delete users. |
 | `user:manage` | Assign roles to users and remove role assignments. |
 | `user_group:view` | List user groups, their members and role assignments. |
 | `user_group:create` | Create user groups, add members, and add role assignments to a group. |
-| `user_group:edit` | Change a user group's name and description. |
+| `user_group:edit` | Change a user group's name, description and directory groups. |
 | `user_group:delete` | Delete user groups, remove members, and remove role assignments from a group. |
 | `role:view` | List roles and the permission catalog. |
 | `role:create` | Create custom roles. |

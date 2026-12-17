@@ -20,10 +20,12 @@ import (
 
 // SharedChange is something that applying a set changed.
 type SharedChange struct {
-	// Kind is "policy", "node_group" or "policy_binding".
+	// Kind is "policy", "node_group", "policy_binding", "user_group",
+	// "role", "role_assignment" or "user".
 	Kind string
 	// Action is "created", "updated", "deleted" or "released" (it stays as
-	// a local object, because something local uses it).
+	// a local object, because something local uses it), and for a user
+	// "disabled" or "enabled".
 	Action string
 	ID     string
 	Name   string
@@ -49,8 +51,9 @@ func NewSharedObjectRepository(db *DB) *SharedObjectRepository {
 }
 
 // Export returns the node groups with the policies their nodes get: the
-// released ones with an enabled binding. Unknown groups are left out.
-func (r *SharedObjectRepository) Export(ctx context.Context, groupIDs []string) (*ext.SharedSet, error) {
+// released ones with an enabled binding, and the user groups with their
+// roles. Unknown groups are left out.
+func (r *SharedObjectRepository) Export(ctx context.Context, groupIDs, userGroupIDs []string) (*ext.SharedSet, error) {
 	set := &ext.SharedSet{}
 	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
@@ -98,6 +101,9 @@ func (r *SharedObjectRepository) Export(ctx context.Context, groupIDs []string) 
 	if err != nil {
 		return nil, fmt.Errorf("failed to export policies: %w", err)
 	}
+	if err := exportAccess(ctx, tx, set, userGroupIDs); err != nil {
+		return nil, err
+	}
 	return set, nil
 }
 
@@ -132,6 +138,10 @@ func (r *SharedObjectRepository) Apply(ctx context.Context, owner string, set *e
 		if err := a.bindings(ctx, set.Groups); err != nil {
 			return err
 		}
+		// Before node groups are withdrawn: a role for one counts as a use.
+		if err := a.access(ctx, set); err != nil {
+			return err
+		}
 		return a.withdraw(ctx, set)
 	})
 	if err != nil {
@@ -160,7 +170,9 @@ func (r *SharedObjectRepository) Release(ctx context.Context, owner string) (int
 			}
 			total += int(n)
 		}
-		return nil
+		n, err := releaseAccess(ctx, tx, owner)
+		total += n
+		return err
 	})
 	if err != nil {
 		return 0, fmt.Errorf("failed to release shared objects: %w", err)

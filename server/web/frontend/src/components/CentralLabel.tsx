@@ -16,6 +16,12 @@ export const CentralLabel: React.FC<{ className?: string }> = ({ className }) =>
   </Label>
 );
 
+/** The same for an icon button of a table. Spread them last. */
+export const blockedButton = (managedBy?: string) =>
+  managedBy
+    ? { isAriaDisabled: true, isDanger: false, title: MANAGED_CENTRALLY }
+    : {};
+
 /**
  * Props for a row action that a managed object does not allow. Spread them
  * last: an action in the color of danger would not look disabled.

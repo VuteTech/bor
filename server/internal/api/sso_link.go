@@ -6,6 +6,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -85,6 +86,17 @@ func (h *SSOLinkApprovalHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		writeJSONError(w, http.StatusForbidden, "approving an administrator account needs global user:manage and settings:manage")
 		auditDenial(r, "user", "sso_link_approval", target.ID, "caller lacks global user:manage and settings:manage")
 		return
+	}
+	if r.Method == http.MethodPost {
+		switch coverErr := h.authSvc.EnsureCallerCanTakeOver(ctx, caller.UserID, target.ID); {
+		case errors.Is(coverErr, services.ErrMorePermissions):
+			writeJSONError(w, http.StatusForbidden, "You cannot do this for an account with permissions you do not hold.")
+			auditDenial(r, "user", "sso_link_approval", target.ID, coverErr.Error())
+			return
+		case coverErr != nil:
+			writeJSONError(w, http.StatusInternalServerError, "failed to verify permissions")
+			return
+		}
 	}
 	var until *time.Time
 	if r.Method == http.MethodPost {

@@ -8,8 +8,11 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
+	"strconv"
 	"strings"
 
+	"github.com/VuteTech/Bor/server/internal/api"
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/policysecret"
 	"github.com/VuteTech/Bor/server/internal/secrets"
@@ -40,11 +43,41 @@ func (s *sharing) NodeGroups(ctx context.Context) ([]ext.NodeGroup, error) {
 	return out, nil
 }
 
-func (s *sharing) Export(ctx context.Context, groupIDs []string) (*ext.SharedSet, []ext.SharedProblem, error) {
-	if len(groupIDs) == 0 {
-		return &ext.SharedSet{}, nil, nil
+func (s *sharing) UserGroups(ctx context.Context) ([]ext.UserGroup, error) {
+	groups, err := s.deps.Groups.ListAll(ctx)
+	if err != nil {
+		return nil, err
 	}
-	set, err := s.objects.Export(ctx, groupIDs)
+	out := make([]ext.UserGroup, 0, len(groups))
+	for _, g := range groups {
+		out = append(out, ext.UserGroup{ID: g.ID, Name: g.Name, Managed: g.SharedBy != ""})
+	}
+	return out, nil
+}
+
+func (s *sharing) SensitiveAccess(ctx context.Context) (bool, error) {
+	value, err := database.NewSettingsRepository(s.deps.DB).Get(ctx, database.CentralSensitiveAccessKey)
+	return value == "true", err
+}
+
+func (s *sharing) SetSensitiveAccess(r *http.Request, allowed bool) error {
+	ctx := r.Context()
+	claims := api.GetUserFromContext(ctx)
+	if claims == nil {
+		return ext.ErrNotLocalAdmin
+	}
+	admin, err := s.deps.Auth.IsLocalSuperAdmin(ctx, claims.UserID)
+	if err != nil {
+		return err
+	}
+	if !admin {
+		return ext.ErrNotLocalAdmin
+	}
+	return database.NewSettingsRepository(s.deps.DB).Set(ctx, database.CentralSensitiveAccessKey, strconv.FormatBool(allowed))
+}
+
+func (s *sharing) Export(ctx context.Context, nodeGroupIDs, userGroupIDs []string) (*ext.SharedSet, []ext.SharedProblem, error) {
+	set, err := s.objects.Export(ctx, nodeGroupIDs, userGroupIDs)
 	if err != nil {
 		return nil, nil, err
 	}

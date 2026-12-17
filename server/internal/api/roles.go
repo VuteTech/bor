@@ -13,6 +13,7 @@ import (
 
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
+	"github.com/VuteTech/Bor/server/internal/services"
 )
 
 // RoleHandler handles role management endpoints
@@ -165,6 +166,17 @@ func (h *RoleHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// refuseManagedRole answers 409 and returns true for a role that another
+// server keeps up to date.
+func refuseManagedRole(w http.ResponseWriter, r *http.Request, role *models.Role) bool {
+	if role.ManagedBy == "" {
+		return false
+	}
+	writeJSONError(w, http.StatusConflict, services.ErrManaged.Error())
+	auditDenial(r, "role", "change", role.ID, "the role is managed centrally")
+	return true
+}
+
 // Update handles PUT /api/v1/roles/{id}
 func (h *RoleHandler) Update(w http.ResponseWriter, r *http.Request, id string) {
 	role, err := h.roleRepo.GetByID(r.Context(), id)
@@ -175,6 +187,9 @@ func (h *RoleHandler) Update(w http.ResponseWriter, r *http.Request, id string) 
 
 	if models.IsBuiltInRole(role.Name) {
 		http.Error(w, `{"error":"built-in roles cannot be modified"}`, http.StatusForbidden)
+		return
+	}
+	if refuseManagedRole(w, r, role) {
 		return
 	}
 
@@ -202,6 +217,9 @@ func (h *RoleHandler) Delete(w http.ResponseWriter, r *http.Request, id string) 
 	}
 	if models.IsBuiltInRole(role.Name) {
 		http.Error(w, `{"error":"built-in roles cannot be deleted"}`, http.StatusForbidden)
+		return
+	}
+	if refuseManagedRole(w, r, role) {
 		return
 	}
 
@@ -242,6 +260,9 @@ func (h *RoleHandler) SetRolePermissions(w http.ResponseWriter, r *http.Request,
 	}
 	if models.IsBuiltInRole(role.Name) {
 		http.Error(w, `{"error":"permissions of built-in roles cannot be changed"}`, http.StatusForbidden)
+		return
+	}
+	if refuseManagedRole(w, r, role) {
 		return
 	}
 

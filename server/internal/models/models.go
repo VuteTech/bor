@@ -226,10 +226,13 @@ type User struct {
 	Source       string `json:"source" db:"source"` // "local", "ldap" or "federated"
 	// FederationProvider names the external login connection that owns a
 	// federated account; nil for local and LDAP users.
-	FederationProvider *string   `json:"federation_provider,omitempty" db:"federation_provider"`
-	Enabled            bool      `json:"enabled" db:"enabled"`
-	CreatedAt          time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt          time.Time `json:"updated_at" db:"updated_at"`
+	FederationProvider *string `json:"federation_provider,omitempty" db:"federation_provider"`
+	Enabled            bool    `json:"enabled" db:"enabled"`
+	// DisabledBy is set when the account is disabled because it is at the
+	// central server.
+	DisabledBy string    `json:"disabled_by,omitempty" db:"disabled_by"`
+	CreatedAt  time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at" db:"updated_at"`
 }
 
 // Legacy role constants (kept for backward compatibility during migration)
@@ -249,11 +252,14 @@ const (
 
 // Role represents an RBAC role
 type Role struct {
-	ID          string    `json:"id" db:"id"`
-	Name        string    `json:"name" db:"name"`
-	Description string    `json:"description" db:"description"`
-	CreatedAt   time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at" db:"updated_at"`
+	ID          string `json:"id" db:"id"`
+	Name        string `json:"name" db:"name"`
+	Description string `json:"description" db:"description"`
+	// ManagedBy names the extension that keeps the role up to date from
+	// another server; it cannot be changed here while it is set.
+	ManagedBy string    `json:"managed_by,omitempty" db:"managed_by"`
+	CreatedAt time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
 }
 
 // Permission represents an RBAC permission (resource + action)
@@ -279,6 +285,12 @@ type EffectiveBinding struct {
 	RoleID    string
 	ScopeType string
 	ScopeID   *string
+	// Central says that another server has a say in it: the role or the
+	// user group is, or was, shared by it.
+	Central bool
+	// Restricted is a central binding while this server does not let those
+	// grant sensitive access.
+	Restricted bool
 }
 
 // Default role name constants
@@ -408,9 +420,15 @@ type UserGroup struct {
 	Description string `json:"description" db:"description"`
 	// ManagedBy names the server extension that owns the group's name and
 	// membership (e.g. "sso:scim/corp"); nil for groups managed in Bor.
-	ManagedBy *string   `json:"managed_by,omitempty" db:"managed_by"`
-	CreatedAt time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
+	ManagedBy *string `json:"managed_by,omitempty" db:"managed_by"`
+	// SharedBy names the extension that keeps the group, but not its
+	// members, up to date from another server.
+	SharedBy string `json:"shared_by,omitempty" db:"shared_by"`
+	// DirectoryGroups are groups of a directory whose members join at
+	// sign-in, when the connection allows that.
+	DirectoryGroups []string  `json:"directory_groups,omitempty" db:"directory_groups"`
+	CreatedAt       time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at" db:"updated_at"`
 }
 
 // CreateUserGroupRequest represents a request to create a user group
@@ -423,6 +441,8 @@ type CreateUserGroupRequest struct {
 type UpdateUserGroupRequest struct {
 	Name        *string `json:"name,omitempty"`
 	Description *string `json:"description,omitempty"`
+	// DirectoryGroups replaces the list when it is not nil.
+	DirectoryGroups *[]string `json:"directory_groups,omitempty"`
 }
 
 // UserGroupMember represents a user's membership in a user group (identity domain)
@@ -445,6 +465,7 @@ type UserGroupRoleBinding struct {
 	RoleID    string    `json:"role_id" db:"role_id"`
 	ScopeType string    `json:"scope_type" db:"scope_type"`
 	ScopeID   *string   `json:"scope_id,omitempty" db:"scope_id"`
+	ManagedBy string    `json:"managed_by,omitempty" db:"managed_by"`
 	CreatedAt time.Time `json:"created_at" db:"created_at"`
 }
 

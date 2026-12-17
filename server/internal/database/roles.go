@@ -26,11 +26,11 @@ func NewRoleRepository(db *DB) *RoleRepository {
 
 // GetByID retrieves a role by ID
 func (r *RoleRepository) GetByID(ctx context.Context, id string) (*models.Role, error) {
-	query := `SELECT id, name, description, created_at, updated_at FROM roles WHERE id = $1`
+	query := `SELECT id, name, COALESCE(description, ''), managed_by, created_at, updated_at FROM roles WHERE id = $1`
 
 	role := &models.Role{}
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
-		&role.ID, &role.Name, &role.Description, &role.CreatedAt, &role.UpdatedAt,
+		&role.ID, &role.Name, &role.Description, &role.ManagedBy, &role.CreatedAt, &role.UpdatedAt,
 	)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -44,11 +44,11 @@ func (r *RoleRepository) GetByID(ctx context.Context, id string) (*models.Role, 
 
 // GetByName retrieves a role by name
 func (r *RoleRepository) GetByName(ctx context.Context, name string) (*models.Role, error) {
-	query := `SELECT id, name, description, created_at, updated_at FROM roles WHERE name = $1`
+	query := `SELECT id, name, COALESCE(description, ''), managed_by, created_at, updated_at FROM roles WHERE name = $1`
 
 	role := &models.Role{}
 	err := r.db.QueryRowContext(ctx, query, name).Scan(
-		&role.ID, &role.Name, &role.Description, &role.CreatedAt, &role.UpdatedAt,
+		&role.ID, &role.Name, &role.Description, &role.ManagedBy, &role.CreatedAt, &role.UpdatedAt,
 	)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -62,7 +62,7 @@ func (r *RoleRepository) GetByName(ctx context.Context, name string) (*models.Ro
 
 // List returns all roles
 func (r *RoleRepository) List(ctx context.Context) ([]*models.Role, error) {
-	query := `SELECT id, name, description, created_at, updated_at FROM roles ORDER BY name`
+	query := `SELECT id, name, COALESCE(description, ''), managed_by, created_at, updated_at FROM roles ORDER BY name`
 
 	rows, err := r.db.QueryContext(ctx, query)
 	if err != nil {
@@ -73,7 +73,7 @@ func (r *RoleRepository) List(ctx context.Context) ([]*models.Role, error) {
 	var roles []*models.Role
 	for rows.Next() {
 		role := &models.Role{}
-		if err := rows.Scan(&role.ID, &role.Name, &role.Description, &role.CreatedAt, &role.UpdatedAt); err != nil {
+		if err := rows.Scan(&role.ID, &role.Name, &role.Description, &role.ManagedBy, &role.CreatedAt, &role.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("failed to scan role: %w", err)
 		}
 		roles = append(roles, role)

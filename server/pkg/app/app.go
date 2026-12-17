@@ -368,6 +368,7 @@ func Run(opts Options) {
 			AttrMemberOf:    cfg.LDAP.AttrMemberOf,
 			PageSize:        cfg.LDAP.PageSize,
 			GroupRoleMap:    cfg.LDAP.GroupRoleMap,
+			SyncUserGroups:  cfg.LDAP.SyncUserGroups,
 		})
 		log.Printf("LDAP authentication enabled (host=%s port=%d tls=%v startTLS=%v)",
 			cfg.LDAP.Host, cfg.LDAP.Port, cfg.LDAP.UseTLS, cfg.LDAP.StartTLS)
@@ -409,6 +410,7 @@ func Run(opts Options) {
 	authSvc := services.NewAuthServiceWithMFAAndWebAuthn(userRepo, roleRepo, userRoleBindingRepo, cfg.Security.JWTSecret, cfg.Security.JWTLifetime, cfg.Security.RefreshLifetime, ldapSvc, mfaSvc, webauthnSvc).
 		WithAdminPassword(cfg.Security.AdminPassword).
 		WithNodeGroupScopes(nodeGroupRepo, nodeGroupScopes).
+		WithDirectoryGroups(database.NewUserGroupRepository(db), database.NewUserGroupMemberRepository(db)).
 		WithExternalLogins(extLogins.Resolve)
 
 	// Initialize policy service

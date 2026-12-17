@@ -205,7 +205,7 @@ func TestAdoptAndRelease(t *testing.T) {
 	if got := d.value(`SELECT central::text || managed_by FROM policy_bindings`); got != "true" {
 		t.Errorf("a released binding: %s", got)
 	}
-	out, err := d.repo.Export(ctx, []string{groupA, groupB})
+	out, err := d.repo.Export(ctx, []string{groupA, groupB}, nil)
 	if err != nil || len(out.Groups) != 1 || len(out.Policies) != 1 || fmt.Sprint(out.Groups[0].Bindings) != fmt.Sprint(set.Groups[0].Bindings) {
 		t.Errorf("exported %+v, %v", out, err)
 	}

@@ -6,6 +6,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { LiveAlert } from "../../components/LiveAlert";
 import { BorEmptyState } from "../../components/BorEmptyState";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { blockedButton, CentralLabel } from "../../components/CentralLabel";
 import { useToast } from "../../components/ToastHost";
 import {
   Button,
@@ -134,7 +135,10 @@ export const RolesTab: React.FC = () => {
           <Tbody>
             {roles.map((role) => (
               <Tr key={role.id}>
-                <Td>{role.name}</Td>
+                <Td>
+                  {role.name}{" "}
+                  {role.managed_by && <CentralLabel />}
+                </Td>
                 <Td>{role.description}</Td>
                 <Td>{role.permission_count}</Td>
                 {(canEdit || canDelete) && (
@@ -144,6 +148,7 @@ export const RolesTab: React.FC = () => {
                         variant="plain"
                         aria-label={`Edit role ${role.name}`}
                         onClick={() => setEditRole(role)}
+                        {...blockedButton(role.managed_by)}
                       >
                         <PencilAltIcon />
                       </Button>
@@ -154,6 +159,7 @@ export const RolesTab: React.FC = () => {
                         aria-label={`Delete role ${role.name}`}
                         isDanger
                         onClick={() => setDeleteTarget(role)}
+                        {...blockedButton(role.managed_by)}
                       >
                         <TrashIcon />
                       </Button>

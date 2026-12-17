@@ -471,7 +471,7 @@ func (i *identity) auditChange(ctx context.Context, action, resourceType, resour
 func toExt(u *models.User) *ext.User {
 	out := &ext.User{
 		ID: u.ID, Username: u.Username, Email: u.Email, FullName: u.FullName,
-		Enabled: u.Enabled, Source: u.Source,
+		Enabled: u.Enabled, DisabledCentrally: u.DisabledBy != "", Source: u.Source,
 	}
 	if u.FederationProvider != nil {
 		out.FederationProvider = *u.FederationProvider
@@ -557,6 +557,9 @@ func (i *identity) SetEnabled(ctx context.Context, userID string, enabled bool) 
 		if errors.Is(err, services.ErrLastSuperAdmin) {
 			return ext.ErrLastSuperAdmin
 		}
+		if errors.Is(err, services.ErrDisabledCentrally) {
+			return ext.ErrUserDisabled
+		}
 		return err
 	}
 	i.auditChange(ctx, "user.update", "users", userID, map[string]string{"enabled": fmt.Sprint(enabled)})
@@ -578,6 +581,23 @@ func (i *identity) UserGroupsByName(ctx context.Context) (map[string]string, err
 	out := make(map[string]string, len(groups))
 	for _, g := range groups {
 		out[g.Name] = g.ID
+	}
+	return out, nil
+}
+
+func (i *identity) DirectoryGroups(ctx context.Context) (map[string][]string, error) {
+	groups, err := i.deps.Groups.ListAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for _, g := range groups {
+		if g.ManagedBy != nil {
+			continue // a provisioning connection decides on the members
+		}
+		for _, name := range g.DirectoryGroups {
+			out[name] = append(out[name], g.ID)
+		}
 	}
 	return out, nil
 }
@@ -681,6 +701,15 @@ func (i *identity) StartSession(w http.ResponseWriter, r *http.Request, userID s
 	}
 	if !u.Enabled {
 		i.auditLogin(r, u, &ac, false, "account disabled")
+		return "", ext.ErrUserDisabled
+	}
+	// A new account, or a new identity of one, may not be disabled yet.
+	blocked, err := i.deps.Users.IsBlocked(ctx, u.ID)
+	if err != nil {
+		return "", err
+	}
+	if blocked {
+		i.auditLogin(r, u, &ac, false, "account disabled at the central server")
 		return "", ext.ErrUserDisabled
 	}
 	methods, err := i.deps.Auth.UserMFAMethods(ctx, u.ID)

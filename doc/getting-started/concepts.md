@@ -161,8 +161,9 @@ The policy type pages describe the details for each type.
 ### Objects that are managed centrally
 
 In Bor Enterprise, several independent servers can belong to a central one,
-which shares node groups with the policies bound to them. At the other
-servers these objects have the label **Managed centrally**:
+which shares node groups with the policies bound to them, and
+[user groups with their roles](../user-guide/users-and-roles.md#user-groups-and-roles-from-a-central-site).
+At the other servers these objects have the label **Managed centrally**:
 
 - They can be viewed but not changed there. The administrators of a server
   decide which of its nodes are in a shared node group, and can bind

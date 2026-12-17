@@ -179,6 +179,10 @@ ldap:
   attr_member_of: "memberOf"
   page_size: 500
 
+  # Put users into the Bor user groups that name one of their LDAP groups
+  # under "Directory groups" (synced on every login).
+  #sync_user_groups: false
+
   # Map LDAP group CNs to Bor role names (synced on every login).
   # Only roles listed here are managed; manually assigned roles are preserved.
   # Available roles: Super Admin, Org Admin, Policy Editor, Policy Reviewer,

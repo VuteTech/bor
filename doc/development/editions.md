@@ -319,7 +319,7 @@ module before those that start work of their own.
 ### Objects of another server: `Host.Sharing()`
 
 `ext.Sharing` copies node groups, with the released policies bound to them,
-from one server to another. `Export` reads them where they are managed.
+and user groups, with the roles assigned to them but without members, from one server to another. `Export` reads them where they are managed.
 `Apply` makes the other server have exactly the given set: it creates and
 updates with the same IDs, withdraws what is not in the set any more, and
 returns what it cannot apply as `SharedProblem`s, for example a name that is
@@ -331,6 +331,16 @@ the web UI, and go before all others on a node.
 `AdoptNodeGroup` gives a node group the ID of a shared one, for a group that
 exists on both servers. `Release` turns everything into ordinary objects of
 the server; what applies to the nodes stays the same.
+
+Roles and user groups of another server do not open what
+`authz.IsSensitive` lists until `SetSensitiveAccess` allows it. The
+restriction stays after `Release`. It applies to a role assignment when its
+role or its user group is shared, so that a later change on the other server
+cannot get around it. Built-in roles are those of this server.
+
+`SharedSet.BlockedIdentities` are hashes of the external identities whose
+accounts are disabled on the other server. Accounts with one of them are
+disabled here as well, except for the last Super Admin.
 
 The transport is the module's. Values of secrets are never exported: a
 `SharedSecret` has the ID, name and kind, and `SecretStore.Create` with that

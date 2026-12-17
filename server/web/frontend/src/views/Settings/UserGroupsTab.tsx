@@ -6,6 +6,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { LiveAlert } from "../../components/LiveAlert";
 import { BorEmptyState } from "../../components/BorEmptyState";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { blockedButton, CentralLabel } from "../../components/CentralLabel";
 import { useToast } from "../../components/ToastHost";
 import {
   Button,
@@ -17,6 +18,9 @@ import {
   ModalFooter,
   Form,
   FormGroup,
+  FormHelperText,
+  HelperText,
+  HelperTextItem,
   TextInput,
   TextArea,
   Tabs,
@@ -169,7 +173,8 @@ export const UserGroupsTab: React.FC = () => {
                     <Label isCompact color="blue" style={{ marginLeft: 8 }}>
                       Identity provider
                     </Label>
-                  )}
+                  )}{" "}
+                  {g.shared_by && <CentralLabel />}
                 </Td>
                 <Td>{g.description}</Td>
                 <Td>{formatDate(g.created_at)}</Td>
@@ -190,6 +195,7 @@ export const UserGroupsTab: React.FC = () => {
                         aria-label={`Delete group ${g.name}`}
                         isDanger
                         onClick={() => setDeleteTarget(g)}
+                        {...blockedButton(g.shared_by)}
                       >
                         <TrashIcon />
                       </Button>
@@ -373,13 +379,19 @@ const DetailsTab: React.FC<{
   const [description, setDescription] = useState(group.description);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const managed = !!group.managed_by;
+  const [directoryGroups, setDirectoryGroups] = useState((group.directory_groups ?? []).join("\n"));
+  const managed = !!group.managed_by || !!group.shared_by;
 
   const handleSave = async () => {
     setSaving(true);
     setError(null);
     try {
-      await updateUserGroup(group.id, { name, description });
+      const before = (group.directory_groups ?? []).join("\n");
+      await updateUserGroup(group.id, {
+        name,
+        description,
+        ...(directoryGroups !== before && { directory_groups: directoryGroups.split("\n") }),
+      });
       onSaved();
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to update user group");
@@ -391,7 +403,15 @@ const DetailsTab: React.FC<{
   return (
     <>
       <LiveAlert id="err-edit-group" message={error} isInline style={{ marginBottom: 16 }} />
-      {managed && (
+      {group.shared_by && (
+        <LiveAlert
+          variant="info"
+          isInline
+          message="The central site manages this group and the roles it assigned. You decide on the members, and can assign further roles."
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      {group.managed_by && (
         <LiveAlert
           variant="info"
           isInline
@@ -419,6 +439,25 @@ const DetailsTab: React.FC<{
             isDisabled={managed}
           />
         </FormGroup>
+        {!group.managed_by && (
+          <FormGroup label="Directory groups" fieldId="eg-directory">
+            <TextArea
+              id="eg-directory"
+              value={directoryGroups}
+              onChange={(_ev, v) => setDirectoryGroups(v)}
+              isDisabled={managed}
+              aria-describedby="eg-directory-help"
+            />
+            <FormHelperText>
+              <HelperText>
+                <HelperTextItem id="eg-directory-help">
+                  One per line, as LDAP or the identity provider names them. Their members join this group
+                  at sign-in, and others leave it, if sync_user_groups is on for the connection.
+                </HelperTextItem>
+              </HelperText>
+            </FormHelperText>
+          </FormGroup>
+        )}
         <Button
           variant="primary"
           onClick={handleSave}
@@ -725,7 +764,9 @@ const GroupRoleAssignmentsTab: React.FC<{ groupId: string }> = ({ groupId }) => 
         <Tbody>
           {bindings.map((b) => (
             <Tr key={b.id}>
-              <Td>{roleName(b.role_id)}</Td>
+              <Td>
+                {roleName(b.role_id)} {b.managed_by && <CentralLabel />}
+              </Td>
               {showRoleScopes(scopesEnabled, bindings) && (
                 <Td>{roleScopeLabel(b.scope_type, b.scope_id, nodeGroups, scopesEnabled)}</Td>
               )}
@@ -735,6 +776,7 @@ const GroupRoleAssignmentsTab: React.FC<{ groupId: string }> = ({ groupId }) => 
                   isDanger
                   aria-label="Remove"
                   onClick={() => setRemoveTarget(b)}
+                  {...blockedButton(b.managed_by)}
                 >
                   <TrashIcon />
                 </Button>

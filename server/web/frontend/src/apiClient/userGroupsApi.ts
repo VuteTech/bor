@@ -28,6 +28,10 @@ export interface UserGroup {
   description: string;
   /** Set when an identity provider (SCIM) owns the name and membership. */
   managed_by?: string;
+  /** Set when the central site manages the group, except for its members. */
+  shared_by?: string;
+  /** Directory groups whose members join at sign-in. */
+  directory_groups?: string[];
   created_at: string;
   updated_at: string;
 }
@@ -40,6 +44,7 @@ export interface CreateUserGroupRequest {
 export interface UpdateUserGroupRequest {
   name?: string;
   description?: string;
+  directory_groups?: string[];
 }
 
 /* ── API calls ── */
@@ -132,6 +137,8 @@ export interface UserGroupRoleBinding {
   scope_type: string;
   scope_id?: string;
   created_at: string;
+  /** Set when the central site assigned the role. */
+  managed_by?: string;
 }
 
 export async function fetchGroupRoleBindings(

@@ -419,6 +419,9 @@ type LDAPConfig struct {
 	// Set via BOR_LDAP_GROUP_ROLE_MAP="Domain Admins=Super Admin,IT Staff=Org Admin"
 	// or the ldap.group_role_map YAML map.
 	GroupRoleMap map[string]string
+	// SyncUserGroups makes users join the Bor user groups that name one of
+	// their LDAP groups (BOR_LDAP_SYNC_USER_GROUPS, default false).
+	SyncUserGroups bool
 }
 
 // KerberosConfig holds Kerberos/GSSAPI configuration for token-free agent enrollment.
@@ -524,6 +527,7 @@ type fileConfig struct {
 		AttrMemberOf    string            `yaml:"attr_member_of"`
 		PageSize        int               `yaml:"page_size"`
 		GroupRoleMap    map[string]string `yaml:"group_role_map"`
+		SyncUserGroups  bool              `yaml:"sync_user_groups"`
 	} `yaml:"ldap"`
 	Kerberos struct {
 		Enabled            bool   `yaml:"enabled"`
@@ -961,6 +965,7 @@ func Load() (*Config, error) {
 			AttrMemberOf:    getEnv("LDAP_ATTR_MEMBER_OF", fc.LDAP.AttrMemberOf),
 			PageSize:        ldapPageSize,
 			GroupRoleMap:    ldapGroupRoleMap,
+			SyncUserGroups:  getEnvBool("BOR_LDAP_SYNC_USER_GROUPS", fc.LDAP.SyncUserGroups),
 		},
 		Kerberos: KerberosConfig{
 			Enabled:            getEnvBool("BOR_KERBEROS_ENABLED", fc.Kerberos.Enabled),

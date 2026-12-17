@@ -46,7 +46,7 @@ func (r *UserGroupRoleBindingRepository) Create(ctx context.Context, b *models.U
 // ListByGroupID returns all role bindings for a group
 func (r *UserGroupRoleBindingRepository) ListByGroupID(ctx context.Context, groupID string) ([]*models.UserGroupRoleBinding, error) {
 	query := `
-		SELECT id, group_id, role_id, scope_type, scope_id, created_at
+		SELECT id, group_id, role_id, scope_type, scope_id, managed_by, created_at
 		FROM user_group_role_bindings WHERE group_id = $1
 		ORDER BY created_at`
 
@@ -59,7 +59,7 @@ func (r *UserGroupRoleBindingRepository) ListByGroupID(ctx context.Context, grou
 	var bindings []*models.UserGroupRoleBinding
 	for rows.Next() {
 		b := &models.UserGroupRoleBinding{}
-		if err := rows.Scan(&b.ID, &b.GroupID, &b.RoleID, &b.ScopeType, &b.ScopeID, &b.CreatedAt); err != nil {
+		if err := rows.Scan(&b.ID, &b.GroupID, &b.RoleID, &b.ScopeType, &b.ScopeID, &b.ManagedBy, &b.CreatedAt); err != nil {
 			return nil, fmt.Errorf("failed to scan group role binding: %w", err)
 		}
 		bindings = append(bindings, b)
@@ -71,12 +71,12 @@ func (r *UserGroupRoleBindingRepository) ListByGroupID(ctx context.Context, grou
 // GetByID returns a group role binding by ID, or nil if not found
 func (r *UserGroupRoleBindingRepository) GetByID(ctx context.Context, id string) (*models.UserGroupRoleBinding, error) {
 	query := `
-		SELECT id, group_id, role_id, scope_type, scope_id, created_at
+		SELECT id, group_id, role_id, scope_type, scope_id, managed_by, created_at
 		FROM user_group_role_bindings WHERE id = $1`
 
 	b := &models.UserGroupRoleBinding{}
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
-		&b.ID, &b.GroupID, &b.RoleID, &b.ScopeType, &b.ScopeID, &b.CreatedAt)
+		&b.ID, &b.GroupID, &b.RoleID, &b.ScopeType, &b.ScopeID, &b.ManagedBy, &b.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

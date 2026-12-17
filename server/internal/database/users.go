@@ -49,13 +49,13 @@ func (r *UserRepository) Create(ctx context.Context, user *models.User) error {
 // GetByID retrieves a user by ID
 func (r *UserRepository) GetByID(ctx context.Context, id string) (*models.User, error) {
 	query := `
-		SELECT id, username, password_hash, email, full_name, source, federation_provider, enabled, created_at, updated_at
+		SELECT id, username, password_hash, email, full_name, source, federation_provider, enabled, disabled_by, created_at, updated_at
 		FROM users WHERE id = $1`
 
 	user := &models.User{}
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
 		&user.ID, &user.Username, &user.PasswordHash, &user.Email,
-		&user.FullName, &user.Source, &user.FederationProvider, &user.Enabled,
+		&user.FullName, &user.Source, &user.FederationProvider, &user.Enabled, &user.DisabledBy,
 		&user.CreatedAt, &user.UpdatedAt,
 	)
 	if err == sql.ErrNoRows {
@@ -71,13 +71,13 @@ func (r *UserRepository) GetByID(ctx context.Context, id string) (*models.User, 
 // GetByUsername retrieves a user by username
 func (r *UserRepository) GetByUsername(ctx context.Context, username string) (*models.User, error) {
 	query := `
-		SELECT id, username, password_hash, email, full_name, source, federation_provider, enabled, created_at, updated_at
+		SELECT id, username, password_hash, email, full_name, source, federation_provider, enabled, disabled_by, created_at, updated_at
 		FROM users WHERE username = $1`
 
 	user := &models.User{}
 	err := r.db.QueryRowContext(ctx, query, username).Scan(
 		&user.ID, &user.Username, &user.PasswordHash, &user.Email,
-		&user.FullName, &user.Source, &user.FederationProvider, &user.Enabled,
+		&user.FullName, &user.Source, &user.FederationProvider, &user.Enabled, &user.DisabledBy,
 		&user.CreatedAt, &user.UpdatedAt,
 	)
 	if err == sql.ErrNoRows {
@@ -93,7 +93,7 @@ func (r *UserRepository) GetByUsername(ctx context.Context, username string) (*m
 // List returns all users with optional pagination
 func (r *UserRepository) List(ctx context.Context, limit, offset int) ([]*models.User, error) {
 	query := `
-		SELECT id, username, password_hash, email, full_name, source, federation_provider, enabled, created_at, updated_at
+		SELECT id, username, password_hash, email, full_name, source, federation_provider, enabled, disabled_by, created_at, updated_at
 		FROM users ORDER BY username LIMIT $1 OFFSET $2`
 
 	rows, err := r.db.QueryContext(ctx, query, limit, offset)
@@ -107,7 +107,7 @@ func (r *UserRepository) List(ctx context.Context, limit, offset int) ([]*models
 		user := &models.User{}
 		err := rows.Scan(
 			&user.ID, &user.Username, &user.PasswordHash, &user.Email,
-			&user.FullName, &user.Source, &user.FederationProvider, &user.Enabled,
+			&user.FullName, &user.Source, &user.FederationProvider, &user.Enabled, &user.DisabledBy,
 			&user.CreatedAt, &user.UpdatedAt,
 		)
 		if err != nil {
@@ -122,7 +122,7 @@ func (r *UserRepository) List(ctx context.Context, limit, offset int) ([]*models
 // ListByEmail returns the users with this email address (case-insensitive).
 func (r *UserRepository) ListByEmail(ctx context.Context, email string) ([]*models.User, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, username, password_hash, email, full_name, source, federation_provider, enabled, created_at, updated_at
+		SELECT id, username, password_hash, email, full_name, source, federation_provider, enabled, disabled_by, created_at, updated_at
 		FROM users WHERE email <> '' AND lower(email) = lower($1) ORDER BY created_at`, email)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list users by email: %w", err)
@@ -132,7 +132,7 @@ func (r *UserRepository) ListByEmail(ctx context.Context, email string) ([]*mode
 	for rows.Next() {
 		u := &models.User{}
 		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Email, &u.FullName, &u.Source,
-			&u.FederationProvider, &u.Enabled, &u.CreatedAt, &u.UpdatedAt); err != nil {
+			&u.FederationProvider, &u.Enabled, &u.DisabledBy, &u.CreatedAt, &u.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("failed to scan user: %w", err)
 		}
 		users = append(users, u)
@@ -212,7 +212,8 @@ func (r *UserRepository) Update(ctx context.Context, id string, req *models.Upda
 		argIdx++
 	}
 	if req.Enabled != nil {
-		query += fmt.Sprintf(", enabled = $%d", argIdx)
+		// Who decides here takes the account over from the central server.
+		query += fmt.Sprintf(", disabled_by = '', enabled = $%d", argIdx)
 		args = append(args, *req.Enabled)
 		argIdx++
 	}
@@ -331,4 +332,16 @@ func (r *UserRepository) CountBySourceAndEnabled(ctx context.Context) ([]UserSou
 		out = append(out, c)
 	}
 	return out, rows.Err()
+}
+
+// IsBlocked says whether the central server keeps the account disabled,
+// because one of its external identities is disabled there.
+func (r *UserRepository) IsBlocked(ctx context.Context, id string) (bool, error) {
+	var blocked bool
+	err := r.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM user_external_identities i
+		JOIN blocked_identities b ON b.identity_hash = `+identityHash+` WHERE i.user_id = $1)`, id).Scan(&blocked)
+	if err != nil {
+		return false, fmt.Errorf("failed to check for a disabled identity: %w", err)
+	}
+	return blocked, nil
 }

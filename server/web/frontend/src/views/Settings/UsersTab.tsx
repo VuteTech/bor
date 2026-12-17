@@ -6,6 +6,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { LiveAlert } from "../../components/LiveAlert";
 import { BorEmptyState } from "../../components/BorEmptyState";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { blockedButton, CentralLabel } from "../../components/CentralLabel";
 import { useToast } from "../../components/ToastHost";
 import {
   Button,
@@ -214,7 +215,8 @@ export const UsersTab: React.FC = () => {
                 <Td>
                   <Label color={u.enabled ? "green" : "red"}>
                     {u.enabled ? "Yes" : "No"}
-                  </Label>
+                  </Label>{" "}
+                  {u.disabled_by && <CentralLabel />}
                 </Td>
                 {(canEdit || canDelete) && (
                   <Td>
@@ -232,6 +234,7 @@ export const UsersTab: React.FC = () => {
                         variant="plain"
                         aria-label={`${u.enabled ? "Disable" : "Enable"} user ${u.username}`}
                         onClick={() => handleToggleEnabled(u)}
+                        {...blockedButton(u.disabled_by)}
                       >
                         {u.enabled ? "Disable" : "Enable"}
                       </Button>
@@ -494,7 +497,11 @@ const ProfileTab: React.FC<{
     setSaving(true);
     setError(null);
     try {
-      await updateUser(user.id, { email, full_name: fullName, enabled });
+      await updateUser(user.id, {
+        email,
+        full_name: fullName,
+        ...(enabled !== user.enabled && { enabled }),
+      });
       onSaved();
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to update user");
@@ -527,6 +534,7 @@ const ProfileTab: React.FC<{
             id="eu-enabled"
             isChecked={enabled}
             onChange={(_ev, v) => setEnabled(v)}
+            isDisabled={!!user.disabled_by}
           />
         </FormGroup>
         <Button

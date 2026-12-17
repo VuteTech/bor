@@ -149,6 +149,9 @@ type User struct {
 	Email    string
 	FullName string
 	Enabled  bool
+	// DisabledCentrally says that the account is disabled only because it
+	// is at the central server. SetEnabled(false) makes it stay so.
+	DisabledCentrally bool
 	// Source is "local", "ldap" or "federated".
 	Source string
 	// FederationProvider is the login connection that owns a federated
@@ -309,6 +312,10 @@ type Identity interface {
 
 	// UserGroupsByName returns all user groups as name -> ID.
 	UserGroupsByName(ctx context.Context) (map[string]string, error)
+	// DirectoryGroups returns which user groups (IDs) the members of a
+	// directory group join, by the name of the directory group. Use it
+	// only for connections that the operator allowed to decide on them.
+	DirectoryGroups(ctx context.Context) (map[string][]string, error)
 	// SyncGroupMemberships makes the user a member of exactly the groups in
 	// wanted, among the groups in managed. Memberships in groups outside
 	// managed are left alone. Membership confers the groups' roles; it is

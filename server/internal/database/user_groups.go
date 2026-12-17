@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lib/pq"
+
 	"github.com/VuteTech/Bor/server/internal/models"
 )
 
@@ -42,9 +44,9 @@ func (r *UserGroupRepository) Create(ctx context.Context, ug *models.UserGroup) 
 
 // GetByID retrieves a user group by ID
 func (r *UserGroupRepository) GetByID(ctx context.Context, id string) (*models.UserGroup, error) {
-	query := `SELECT id, name, description, managed_by, created_at, updated_at FROM user_groups WHERE id = $1`
+	query := `SELECT id, name, description, managed_by, shared_by, directory_groups, created_at, updated_at FROM user_groups WHERE id = $1`
 	ug := &models.UserGroup{}
-	err := r.db.QueryRowContext(ctx, query, id).Scan(&ug.ID, &ug.Name, &ug.Description, &ug.ManagedBy, &ug.CreatedAt, &ug.UpdatedAt)
+	err := r.db.QueryRowContext(ctx, query, id).Scan(&ug.ID, &ug.Name, &ug.Description, &ug.ManagedBy, &ug.SharedBy, pq.Array(&ug.DirectoryGroups), &ug.CreatedAt, &ug.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -56,7 +58,7 @@ func (r *UserGroupRepository) GetByID(ctx context.Context, id string) (*models.U
 
 // ListAll returns all user groups
 func (r *UserGroupRepository) ListAll(ctx context.Context) ([]*models.UserGroup, error) {
-	query := `SELECT id, name, description, managed_by, created_at, updated_at FROM user_groups ORDER BY name`
+	query := `SELECT id, name, description, managed_by, shared_by, directory_groups, created_at, updated_at FROM user_groups ORDER BY name`
 	rows, err := r.db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list user groups: %w", err)
@@ -66,7 +68,7 @@ func (r *UserGroupRepository) ListAll(ctx context.Context) ([]*models.UserGroup,
 	var groups []*models.UserGroup
 	for rows.Next() {
 		ug := &models.UserGroup{}
-		if err := rows.Scan(&ug.ID, &ug.Name, &ug.Description, &ug.ManagedBy, &ug.CreatedAt, &ug.UpdatedAt); err != nil {
+		if err := rows.Scan(&ug.ID, &ug.Name, &ug.Description, &ug.ManagedBy, &ug.SharedBy, pq.Array(&ug.DirectoryGroups), &ug.CreatedAt, &ug.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("failed to scan user group: %w", err)
 		}
 		groups = append(groups, ug)
@@ -88,6 +90,12 @@ func (r *UserGroupRepository) Update(ctx context.Context, id string, req *models
 	if req.Description != nil {
 		setClauses = append(setClauses, fmt.Sprintf("description = $%d", argIdx))
 		args = append(args, *req.Description)
+		argIdx++
+	}
+
+	if req.DirectoryGroups != nil {
+		setClauses = append(setClauses, fmt.Sprintf("directory_groups = $%d", argIdx))
+		args = append(args, pq.Array(*req.DirectoryGroups))
 		argIdx++
 	}
 

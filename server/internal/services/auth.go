@@ -19,6 +19,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -139,6 +140,8 @@ type AuthService struct {
 	adminPassword   string // initial admin password; used once when no users exist
 	nodeGroupRepo   *database.NodeGroupRepository
 	nodeGroupScopes func() bool
+	userGroupRepo   *database.UserGroupRepository
+	memberRepo      *database.UserGroupMemberRepository
 	// externalLogin resolves where a federated account signs in (see
 	// WithExternalLogins); nil when no extension owns federated accounts.
 	externalLogin func(federationProvider, username string) (string, bool)
@@ -171,6 +174,13 @@ func (s *AuthService) WithExternalLogins(resolve func(federationProvider, userna
 func (s *AuthService) WithNodeGroupScopes(repo *database.NodeGroupRepository, enabled func() bool) *AuthService {
 	s.nodeGroupRepo = repo
 	s.nodeGroupScopes = enabled
+	return s
+}
+
+// WithDirectoryGroups makes LDAP users join the user groups that name one of
+// their directory groups, where the LDAP configuration allows it.
+func (s *AuthService) WithDirectoryGroups(groups *database.UserGroupRepository, members *database.UserGroupMemberRepository) *AuthService {
+	s.userGroupRepo, s.memberRepo = groups, members
 	return s
 }
 
@@ -726,6 +736,13 @@ func (s *AuthService) authenticateLDAP(ctx context.Context, username, password s
 		s.syncLDAPRoles(ctx, user.ID, ldapUser.Groups, s.ldapSvc.config.GroupRoleMap)
 	}
 
+	if s.ldapSvc.config.SyncUserGroups && s.userGroupRepo != nil {
+		if syncErr := s.syncLDAPUserGroups(ctx, user.ID, ldapUser.Groups); syncErr != nil {
+			// Somebody who left a group could still have its roles.
+			return nil, fmt.Errorf("failed to update the user groups: %w", syncErr)
+		}
+	}
+
 	token, err := s.generateToken(user)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate token: %w", err)
@@ -735,6 +752,43 @@ func (s *AuthService) authenticateLDAP(ctx context.Context, username, password s
 		Token: token,
 		User:  *user,
 	}, nil
+}
+
+// syncLDAPUserGroups makes the user a member of exactly those user groups
+// with directory groups that name one of theirs. Other user groups are left
+// alone.
+func (s *AuthService) syncLDAPUserGroups(ctx context.Context, userID string, ldapGroups []string) error {
+	groups, err := s.userGroupRepo.ListAll(ctx)
+	if err != nil {
+		return err
+	}
+	memberships, err := s.memberRepo.ListByUserID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	current := make(map[string]string, len(memberships))
+	for _, m := range memberships {
+		current[m.GroupID] = m.ID
+	}
+	for _, g := range groups {
+		if len(g.DirectoryGroups) == 0 || g.ManagedBy != nil {
+			continue
+		}
+		member := slices.ContainsFunc(g.DirectoryGroups, func(name string) bool { return slices.Contains(ldapGroups, name) })
+		switch id, has := current[g.ID]; {
+		case member && !has:
+			if err := s.memberRepo.Create(ctx, &models.UserGroupMember{GroupID: g.ID, UserID: userID}); err != nil {
+				return err
+			}
+			log.Printf("LDAP: user %s joined the user group %q", userID, g.Name)
+		case !member && has:
+			if err := s.memberRepo.Delete(ctx, id); err != nil {
+				return err
+			}
+			log.Printf("LDAP: user %s left the user group %q", userID, g.Name)
+		}
+	}
+	return nil
 }
 
 // ParseLDAPRoleTarget splits a group-role-map value into a role name and an
@@ -1485,6 +1539,15 @@ func (s *AuthService) UpdateUser(ctx context.Context, id string, req *models.Upd
 			return ErrLastSuperAdmin
 		}
 	}
+	if req.Enabled != nil && *req.Enabled {
+		blocked, err := s.userRepo.IsBlocked(ctx, id)
+		if err != nil {
+			return err
+		}
+		if blocked {
+			return ErrDisabledCentrally
+		}
+	}
 	if err := s.userRepo.Update(ctx, id, req); err != nil {
 		return err
 	}
@@ -1493,6 +1556,52 @@ func (s *AuthService) UpdateUser(ctx context.Context, id string, req *models.Upd
 		return s.userRepo.InvalidateTokens(ctx, id)
 	}
 	return nil
+}
+
+// ErrDisabledCentrally refuses to enable an account that is disabled at the
+// central server.
+var ErrDisabledCentrally = errors.New("the account is disabled at the central server")
+
+// ErrMorePermissions refuses to take over an account that may do more than
+// the one who asks for it.
+var ErrMorePermissions = errors.New("the account has permissions you do not hold")
+
+// EnsureCallerCanTakeOver verifies that the caller may do everything the
+// account may. Who sets the password or the email address of an account can
+// sign in as its owner, so without this a user administrator could become a
+// Super Admin.
+func (s *AuthService) EnsureCallerCanTakeOver(ctx context.Context, callerID, userID string) error {
+	if callerID == userID {
+		return nil
+	}
+	caller, err := s.GetUserGrants(ctx, callerID)
+	if err != nil {
+		return fmt.Errorf("failed to load caller permissions: %w", err)
+	}
+	account, err := s.GetUserGrants(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("failed to load the permissions of the account: %w", err)
+	}
+	if ok, missing := caller.Covers(account); !ok {
+		return fmt.Errorf("%w: %s", ErrMorePermissions, missing)
+	}
+	return nil
+}
+
+// IsLocalSuperAdmin reports whether the user is a Super Admin without the
+// help of another server.
+func (s *AuthService) IsLocalSuperAdmin(ctx context.Context, userID string) (bool, error) {
+	role, err := s.roleRepo.GetByName(ctx, models.RoleSuperAdmin)
+	if err != nil || role == nil {
+		return false, err
+	}
+	bindings, err := s.bindingRepo.ListEffectiveBindings(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(bindings, func(b models.EffectiveBinding) bool {
+		return b.RoleID == role.ID && b.ScopeType == models.ScopeGlobal && !b.Central
+	}), nil
 }
 
 // ErrLastSuperAdmin is returned when an operation (delete, disable, or role
