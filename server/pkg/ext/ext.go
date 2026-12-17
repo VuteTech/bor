@@ -720,6 +720,10 @@ type CARotationStatus struct {
 	UnsupportedReason string
 	// Active is the signing certificate of the CA the server runs with.
 	Active *CACertificate
+	// Root is the self-signed certificate at the top of the CA the server
+	// runs with: Active itself, or the last issuer in the CA file. It is
+	// nil when the file does not list the issuers up to the root.
+	Root *CACertificate
 	// Staged is the new CA agents are being told to trust, nil when none.
 	Staged *CACertificate
 	// StagedRequestPending is true when a signing request was created for

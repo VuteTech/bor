@@ -93,6 +93,19 @@ func (c caRotator) restartPending(rot pki.CARotation) (bool, error) {
 	return !onDisk.Signing.Equal(c.running()), nil
 }
 
+// root is the top of the CA the server runs with, nil when it is unknown.
+func (c caRotator) root(rot pki.CARotation) *ext.CACertificate {
+	top := c.running()
+	if chain, err := pki.LoadCAChain(rot.Store.CertPath); err == nil && chain.Signing.Equal(top) && len(chain.Issuers) > 0 {
+		top = chain.Issuers[len(chain.Issuers)-1]
+	}
+	cert := caCertificate(top)
+	if !cert.SelfSigned {
+		return nil
+	}
+	return &cert
+}
+
 // changed makes a rotation step visible: the server recomputes what it
 // trusts and asks the connected agents to fetch it.
 func (c caRotator) changed(step string) error {
@@ -113,7 +126,7 @@ func (c caRotator) CARotationStatus(ctx context.Context) (ext.CARotationStatus, 
 		return ext.CARotationStatus{}, err
 	}
 	active := caCertificate(c.running())
-	st := ext.CARotationStatus{Supported: rot.Supported(), Active: &active}
+	st := ext.CARotationStatus{Supported: rot.Supported(), Active: &active, Root: c.root(rot)}
 	if !st.Supported {
 		st.UnsupportedReason = pki.ErrRotationUnsupported.Error()
 		return st, nil

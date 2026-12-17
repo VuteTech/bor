@@ -204,7 +204,8 @@ func TestPKIHost_PostQuantumCA(t *testing.T) {
 		t.Fatal(err)
 	}
 	if st.Staged == nil || st.Staged.Fingerprint != staged.Fingerprint ||
-		st.Active == nil || st.Active.Fingerprint != pki.CertFingerprint(ca.Chain.Signing) {
+		st.Active == nil || st.Active.Fingerprint != pki.CertFingerprint(ca.Chain.Signing) ||
+		st.Root == nil || st.Root.Fingerprint != st.Active.Fingerprint {
 		t.Errorf("status = %+v", st)
 	}
 	// The classical CA is not affected.
