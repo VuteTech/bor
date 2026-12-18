@@ -522,6 +522,18 @@ type PanelTable struct {
 	Rows    []PanelRow `json:"rows"`
 	// Empty is shown when there are no rows.
 	Empty string `json:"empty,omitempty"`
+	// DataURL, when set, makes it a table with a search and pages, for
+	// many rows: the UI gets a PanelTablePage from there (an admin route
+	// of the module) with the query parameters page (from 1), per_page
+	// and search. Rows is not used then.
+	DataURL string `json:"data_url,omitempty"`
+}
+
+// PanelTablePage is one page of a table with a DataURL.
+type PanelTablePage struct {
+	Rows []PanelRow `json:"rows"`
+	// Total is the number of rows that match the search.
+	Total int `json:"total"`
 }
 
 // PanelRow is a table row.

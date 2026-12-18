@@ -72,8 +72,31 @@ export interface PanelField {
 export interface PanelTable {
   title: string;
   columns: string[];
-  rows: { cells: string[]; actions?: PanelAction[] }[];
+  rows: PanelRow[];
   empty?: string;
+  /** Serves the rows by page instead, with a search. */
+  data_url?: string;
+}
+
+export interface PanelRow {
+  cells: string[];
+  actions?: PanelAction[];
+}
+
+/** One page of a table with a data_url. */
+export interface PanelTablePage {
+  rows: PanelRow[];
+  /** Number of rows that match the search. */
+  total: number;
+}
+
+export async function fetchPanelTablePage(
+  dataUrl: string,
+  params: { page: number; perPage: number; search: string },
+): Promise<PanelTablePage> {
+  const query = new URLSearchParams({ page: String(params.page), per_page: String(params.perPage) });
+  if (params.search) query.set("search", params.search);
+  return apiRequest<PanelTablePage>(`${dataUrl}?${query.toString()}`, { headers: authHeaders() });
 }
 
 export interface PanelSection {

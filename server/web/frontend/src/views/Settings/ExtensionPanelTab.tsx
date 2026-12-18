@@ -50,6 +50,7 @@ import BanIcon from "@patternfly/react-icons/dist/esm/icons/ban-icon";
 import { LiveAlert } from "../../components/LiveAlert";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { useToast } from "../../components/ToastHost";
+import { ExtensionPagedTable } from "./ExtensionPagedTable";
 import {
   fetchPanel,
   Panel,
@@ -210,7 +211,9 @@ export const ExtensionPanelTab: React.FC<{ dataUrl: string }> = ({ dataUrl }) =>
           {(s.tables ?? []).map((t) => ({ ...t, rows: t.rows ?? [] })).map((t) => (
             <div key={t.title} style={{ marginBottom: 16 }}>
               <Content component="h4">{t.title}</Content>
-              {t.rows.length === 0 ? (
+              {t.data_url ? (
+                <ExtensionPagedTable table={t} dataUrl={t.data_url} renderActions={(a) => actionButtons(a, true)} />
+              ) : t.rows.length === 0 ? (
                 <Content component="p" style={{ color: "var(--pf-t--global--text--color--subtle)" }}>
                   {t.empty || "None."}
                 </Content>
@@ -219,7 +222,7 @@ export const ExtensionPanelTab: React.FC<{ dataUrl: string }> = ({ dataUrl }) =>
                   <Thead>
                     <Tr>
                       {t.columns.map((c) => (
-                        <Th key={c}>{c}</Th>
+                        <Th key={c} modifier="wrap">{c}</Th>
                       ))}
                       {t.rows.some((r) => r.actions?.length) && <Th screenReaderText="Actions" />}
                     </Tr>

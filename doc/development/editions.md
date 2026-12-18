@@ -210,7 +210,10 @@ Settings panels
     generic `ExtensionPanelTab` (`views/Settings/ExtensionPanelTab.tsx`).
     `DataURL` must be a `HandleAdmin` route of the module that returns an
     `ext.Panel` as JSON: sections with a status, read-only fields (with an
-    optional copy button), tables and actions. An action is a button that
+    optional copy button), tables and actions. A table with a `DataURL`
+    gets its rows from there page by page (`ext.PanelTablePage`, with the
+    query parameters `page`, `per_page` and `search`), for lists that can be
+    long. An action is a button that
     sends `Method` to a module URL and reloads the panel; a `Danger`
     action requires typing its `ConfirmPhrase`, and `Result: "secret"`
     shows a returned token once with a copy control. An action with an
