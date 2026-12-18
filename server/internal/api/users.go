@@ -139,7 +139,23 @@ func (h *UserHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.Email != nil {
+		user, err := h.authSvc.GetUser(r.Context(), id)
+		if err != nil || user == nil {
+			writeJSONError(w, http.StatusNotFound, "user not found")
+			return
+		}
+		// A login connection can link accounts by email address.
+		if user.Email != *req.Email && !h.mayTakeOver(w, r, id, "change_email") {
+			return
+		}
+	}
+
 	if err := h.authSvc.UpdateUser(r.Context(), id, &req); err != nil {
+		if errors.Is(err, services.ErrDisabledCentrally) {
+			writeJSONError(w, http.StatusConflict, "The account is disabled at the central site. Enable it there.")
+			return
+		}
 		if errors.Is(err, services.ErrLastSuperAdmin) {
 			http.Error(w, `{"error":"Cannot disable the last Super Admin user."}`, http.StatusConflict)
 			return
@@ -202,6 +218,10 @@ func (h *UserHandler) SetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !h.mayTakeOver(w, r, id, "set_password") {
+		return
+	}
+
 	if err := h.authSvc.AdminSetPassword(r.Context(), id, req.NewPassword); err != nil {
 		log.Printf("AdminSetPassword failed for user %q: %v", id, err) //nolint:gosec // id is a UUID from a URL path; %q prevents injection
 		w.Header().Set("Content-Type", "application/json")
@@ -211,6 +231,28 @@ func (h *UserHandler) SetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// mayTakeOver answers 403 and returns false when the account may do more
+// than the caller.
+func (h *UserHandler) mayTakeOver(w http.ResponseWriter, r *http.Request, id, action string) bool {
+	claims := GetUserFromContext(r.Context())
+	if claims == nil {
+		writeJSONError(w, http.StatusUnauthorized, "authentication required")
+		return false
+	}
+	err := h.authSvc.EnsureCallerCanTakeOver(r.Context(), claims.UserID, id)
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, services.ErrMorePermissions):
+		writeJSONError(w, http.StatusForbidden, "You cannot do this for an account with permissions you do not hold.")
+		auditDenial(r, "user", action, id, err.Error())
+	default:
+		log.Printf("Failed to compare permissions: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "failed to verify permissions")
+	}
+	return false
 }
 
 // ServeHTTP routes requests to the appropriate handler method

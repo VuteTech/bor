@@ -47,10 +47,33 @@ export interface PanelAction {
   input?: PanelInput;
 }
 
+export interface PanelOption {
+  value: string;
+  label: string;
+  selected?: boolean;
+}
+
 export interface PanelInput {
   label: string;
+  /** One line that is not shown while it is typed. */
+  secret?: boolean;
+  /** A choice of any number; the value is theirs, separated by commas. */
+  options?: PanelOption[];
   help?: string;
   max_bytes?: number;
+  /**
+   * Several short values in place of the one above, sent as
+   * {"panel_fields": {name: value}}.
+   */
+  fields?: PanelInputField[];
+}
+
+/** One line of text, or one of options. */
+export interface PanelInputField {
+  name: string;
+  label: string;
+  options?: PanelOption[];
+  help?: string;
 }
 
 export interface PanelField {
@@ -62,8 +85,31 @@ export interface PanelField {
 export interface PanelTable {
   title: string;
   columns: string[];
-  rows: { cells: string[]; actions?: PanelAction[] }[];
+  rows: PanelRow[];
   empty?: string;
+  /** Serves the rows by page instead, with a search. */
+  data_url?: string;
+}
+
+export interface PanelRow {
+  cells: string[];
+  actions?: PanelAction[];
+}
+
+/** One page of a table with a data_url. */
+export interface PanelTablePage {
+  rows: PanelRow[];
+  /** Number of rows that match the search. */
+  total: number;
+}
+
+export async function fetchPanelTablePage(
+  dataUrl: string,
+  params: { page: number; perPage: number; search: string },
+): Promise<PanelTablePage> {
+  const query = new URLSearchParams({ page: String(params.page), per_page: String(params.perPage) });
+  if (params.search) query.set("search", params.search);
+  return apiRequest<PanelTablePage>(`${dataUrl}?${query.toString()}`, { headers: authHeaders() });
 }
 
 export interface PanelSection {
@@ -108,10 +154,11 @@ export async function fetchPanel(dataUrl: string): Promise<Panel> {
 
 export async function runPanelAction(
   action: PanelAction,
-  value?: string,
+  value?: string | Record<string, string>,
 ): Promise<PanelActionResult> {
   const init: RequestInit = { method: action.method, headers: authHeaders() };
-  if (value !== undefined) init.body = JSON.stringify({ panel_input: value });
+  if (typeof value === "string") init.body = JSON.stringify({ panel_input: value });
+  else if (value !== undefined) init.body = JSON.stringify({ panel_fields: value });
   const res = await apiRequest<PanelActionResult>(checkURL(action.url), init);
   // An extension action may change what the edition enables (a license, for
   // example); the shell re-reads the session to pick that up.

@@ -315,3 +315,59 @@ func TestAuthorizer_ScopeSwitchIsReadPerRequest(t *testing.T) {
 		t.Error("scoped binding should grant access once the feature is on")
 	}
 }
+
+func TestRestrictedBindingsGrantNothingSensitive(t *testing.T) {
+	roles := &mockPermissionSource{permissions: map[string][]*models.Permission{"r": {
+		perm("disk_encryption", "view"), perm("disk_encryption", "reveal"), perm("disk_encryption", "approve_reveal"),
+		perm("secret", "view"), perm("remote_shell", "connect"), perm("remote_desktop", "control"), perm("settings", "manage"),
+	}}}
+	restricted := global("r")
+	restricted.Central, restricted.Restricted = true, true
+	src := &mockBindingSource{bindings: map[string][]models.EffectiveBinding{"central": {restricted}, "local": {restricted, global("r")}}}
+	central, err := ComputeGrants(t.Context(), src, roles, "central", scopesOn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := central.Keys(); !reflect.DeepEqual(got, []string{"disk_encryption:view", "settings:manage"}) {
+		t.Errorf("central: %v", got)
+	}
+	local, err := ComputeGrants(t.Context(), src, roles, "local", scopesOn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(local.Keys()) != 7 {
+		t.Errorf("a local assignment counts in full: %v", local.Keys())
+	}
+	// Nobody gets around it by handing the role on or by taking over an
+	// account.
+	if ok, _ := central.CanDelegate(roles.permissions["r"], BindingTarget{ScopeType: models.ScopeGlobal}); ok {
+		t.Error("the role can be handed on")
+	}
+	if ok, missing := central.Covers(local); ok || missing == "" {
+		t.Error("the account of a local administrator can be taken over")
+	}
+	if ok, _ := local.Covers(central); !ok {
+		t.Error("a local administrator cannot help a central one")
+	}
+}
+
+func TestCovers(t *testing.T) {
+	a, b := GroupScope("a"), GroupScope("a", "b")
+	for _, tt := range []struct {
+		name       string
+		have, want Scope
+		ok         bool
+	}{
+		{"everywhere", GlobalScope(), GlobalScope(), true},
+		{"everywhere covers groups", GlobalScope(), b, true},
+		{"a group does not cover everywhere", a, GlobalScope(), false},
+		{"fewer groups", a, b, false},
+		{"more groups", b, a, true},
+		{"nothing", Scope{}, a, false},
+	} {
+		have, want := NewGrants(map[string]Scope{"node:view": tt.have}), NewGrants(map[string]Scope{"node:view": tt.want})
+		if ok, _ := have.Covers(want); ok != tt.ok {
+			t.Errorf("%s: %v, want %v", tt.name, ok, tt.ok)
+		}
+	}
+}

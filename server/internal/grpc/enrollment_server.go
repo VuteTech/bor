@@ -24,6 +24,66 @@ type EnrollmentServer struct {
 	enrollSvc  *services.EnrollmentService
 	kerberosvc *services.KerberosService
 	adminToken string
+	// moves takes in nodes of other servers; nil without that.
+	moves nodeArrivals
+}
+
+// nodeArrivals knows the nodes that are to come from other servers.
+type nodeArrivals interface {
+	Claim(ctx context.Context, token, nodeName string) (moveID string, groupIDs []string, ok bool, err error)
+	Enrolled(ctx context.Context, moveID, nodeID string) error
+	Returning(ctx context.Context, nodeName string) (nodeID string, ok bool, err error)
+}
+
+// createNode makes the record of an enrolling node. A node that comes back
+// from another server gets the record it left.
+func (s *EnrollmentServer) createNode(ctx context.Context, moveID, nodeName string, groupIDs []string) (string, error) {
+	if moveID == "" {
+		nodeID, err := s.enrollSvc.CreateNodeOnEnroll(ctx, nodeName, groupIDs[0])
+		if err != nil {
+			return "", status.Errorf(codes.Internal, "enrolled but failed to create node record: %v", err)
+		}
+		return nodeID, nil
+	}
+	nodeID, returning, err := s.moves.Returning(ctx, nodeName)
+	if err != nil {
+		return "", status.Errorf(codes.Internal, "enrolled but failed to look for the node record: %v", err)
+	}
+	if !returning {
+		if nodeID, err = s.enrollSvc.CreateNodeOnEnroll(ctx, nodeName, ""); err != nil {
+			return "", status.Errorf(codes.Internal, "enrolled but failed to create node record: %v", err)
+		}
+	}
+	if err := s.enrollSvc.AddNodeToGroups(ctx, nodeID, groupIDs); err != nil {
+		return "", status.Errorf(codes.Internal, "enrolled but failed to assign the node groups: %v", err)
+	}
+	if err := s.moves.Enrolled(ctx, moveID, nodeID); err != nil {
+		return "", status.Errorf(codes.Internal, "enrolled but failed to record the move: %v", err)
+	}
+	return nodeID, nil
+}
+
+// WithNodeArrivals lets nodes of other servers enroll with the token of
+// their move.
+func (s *EnrollmentServer) WithNodeArrivals(moves nodeArrivals) { s.moves = moves }
+
+// consumeToken uses up an enrollment token: one of a move, which is for
+// one node and can put it into several node groups, or an ordinary one.
+func (s *EnrollmentServer) consumeToken(ctx context.Context, token, nodeName string) (moveID string, groupIDs []string, err error) {
+	if s.moves != nil {
+		id, groups, ok, claimErr := s.moves.Claim(ctx, token, nodeName)
+		if claimErr != nil {
+			return "", nil, claimErr
+		}
+		if ok {
+			return id, groups, nil
+		}
+	}
+	groupID, err := s.enrollSvc.ConsumeToken(ctx, token)
+	if err != nil {
+		return "", nil, err
+	}
+	return "", []string{groupID}, nil
 }
 
 // NewEnrollmentServer creates a new EnrollmentServer.
@@ -71,14 +131,18 @@ func (s *EnrollmentServer) Enroll(ctx context.Context, req *pb.EnrollRequest) (*
 		return nil, status.Errorf(codes.InvalidArgument, "csr_pem is required")
 	}
 
-	nodeGroupID, err := s.enrollSvc.ConsumeToken(ctx, req.GetEnrollmentToken())
-	if err != nil {
-		return nil, status.Errorf(codes.Unauthenticated, "enrollment failed: %v", err)
-	}
-
 	nodeName := req.GetNodeName()
 	if nodeName == "" {
 		nodeName = "unnamed-agent"
+	}
+
+	moveID, groupIDs, err := s.consumeToken(ctx, req.GetEnrollmentToken(), nodeName)
+	if err != nil {
+		return nil, status.Errorf(codes.Unauthenticated, "enrollment failed: %v", err)
+	}
+	nodeGroupID := ""
+	if len(groupIDs) > 0 {
+		nodeGroupID = groupIDs[0]
 	}
 
 	// The issued certificate's CN is forced to the server-assigned node name,
@@ -90,10 +154,9 @@ func (s *EnrollmentServer) Enroll(ctx context.Context, req *pb.EnrollRequest) (*
 
 	caCertPEM := s.enrollSvc.GetCACertPEM()
 
-	// Create node record in database
-	nodeID, err := s.enrollSvc.CreateNodeOnEnroll(ctx, nodeName, nodeGroupID)
+	nodeID, err := s.createNode(ctx, moveID, nodeName, groupIDs)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "enrolled but failed to create node record: %v", err)
+		return nil, err
 	}
 
 	// Persist certificate tracking info for the new node.

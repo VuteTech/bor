@@ -24,6 +24,11 @@ func NewUserRoleBindingRepository(db *DB) *UserRoleBindingRepository {
 	return &UserRoleBindingRepository{db: db}
 }
 
+// CentralSensitiveAccessKey is the setting that lets roles and user groups
+// of the central server grant access to recovery keys, secrets and remote
+// sessions. It is off unless its value is "true".
+const CentralSensitiveAccessKey = "central_sensitive_access"
+
 // ListEffectiveBindings returns the deduplicated (role, scope) pairs a user
 // holds, both from direct user role bindings and from role bindings on user
 // groups the user is a member of. This is the single source of truth for
@@ -31,12 +36,18 @@ func NewUserRoleBindingRepository(db *DB) *UserRoleBindingRepository {
 // shown in the UI, so the three can never disagree.
 func (r *UserRoleBindingRepository) ListEffectiveBindings(ctx context.Context, userID string) ([]models.EffectiveBinding, error) {
 	query := `
-		SELECT role_id, scope_type, scope_id FROM user_role_bindings WHERE user_id = $1
-		UNION
-		SELECT ugrb.role_id, ugrb.scope_type, ugrb.scope_id
-		  FROM user_group_role_bindings ugrb
-		  JOIN user_group_members m ON m.group_id = ugrb.group_id
-		 WHERE m.user_id = $1`
+		SELECT x.role_id, x.scope_type, x.scope_id, x.central OR r.central,
+		       (x.central OR r.central) AND NOT EXISTS (
+		           SELECT 1 FROM agent_settings WHERE key = '` + CentralSensitiveAccessKey + `' AND value = 'true')
+		  FROM (
+		    SELECT role_id, scope_type, scope_id, FALSE AS central FROM user_role_bindings WHERE user_id = $1
+		    UNION
+		    SELECT ugrb.role_id, ugrb.scope_type, ugrb.scope_id, g.central
+		      FROM user_group_role_bindings ugrb
+		      JOIN user_group_members m ON m.group_id = ugrb.group_id
+		      JOIN user_groups g ON g.id = ugrb.group_id
+		     WHERE m.user_id = $1
+		  ) x JOIN roles r ON r.id = x.role_id`
 
 	rows, err := r.db.QueryContext(ctx, query, userID)
 	if err != nil {
@@ -47,7 +58,7 @@ func (r *UserRoleBindingRepository) ListEffectiveBindings(ctx context.Context, u
 	var bindings []models.EffectiveBinding
 	for rows.Next() {
 		var b models.EffectiveBinding
-		if err := rows.Scan(&b.RoleID, &b.ScopeType, &b.ScopeID); err != nil {
+		if err := rows.Scan(&b.RoleID, &b.ScopeType, &b.ScopeID, &b.Central, &b.Restricted); err != nil {
 			return nil, fmt.Errorf("failed to scan effective role binding: %w", err)
 		}
 		bindings = append(bindings, b)

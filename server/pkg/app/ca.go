@@ -87,7 +87,7 @@ func setupPostQuantumCA(cfg *config.Config, caCertFile string, trust *pki.TrustS
 	if ca == nil {
 		return nil, nil
 	}
-	if err := trust.SetPostQuantum(ca.Chain); err != nil {
+	if err := trust.SetPostQuantum(ca); err != nil {
 		return nil, err
 	}
 	if cfg.CA.PostQuantum {

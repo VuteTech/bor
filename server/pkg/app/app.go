@@ -368,6 +368,7 @@ func Run(opts Options) {
 			AttrMemberOf:    cfg.LDAP.AttrMemberOf,
 			PageSize:        cfg.LDAP.PageSize,
 			GroupRoleMap:    cfg.LDAP.GroupRoleMap,
+			SyncUserGroups:  cfg.LDAP.SyncUserGroups,
 		})
 		log.Printf("LDAP authentication enabled (host=%s port=%d tls=%v startTLS=%v)",
 			cfg.LDAP.Host, cfg.LDAP.Port, cfg.LDAP.UseTLS, cfg.LDAP.StartTLS)
@@ -409,6 +410,7 @@ func Run(opts Options) {
 	authSvc := services.NewAuthServiceWithMFAAndWebAuthn(userRepo, roleRepo, userRoleBindingRepo, cfg.Security.JWTSecret, cfg.Security.JWTLifetime, cfg.Security.RefreshLifetime, ldapSvc, mfaSvc, webauthnSvc).
 		WithAdminPassword(cfg.Security.AdminPassword).
 		WithNodeGroupScopes(nodeGroupRepo, nodeGroupScopes).
+		WithDirectoryGroups(database.NewUserGroupRepository(db), database.NewUserGroupMemberRepository(db)).
 		WithExternalLogins(extLogins.Resolve)
 
 	// Initialize policy service
@@ -1082,35 +1084,60 @@ func Run(opts Options) {
 	}
 	// The module that connects this server to others may wait in Init, so
 	// work in the background starts after it.
+	var pqCACert *x509.Certificate
+	if pqCA != nil && cfg.CA.PostQuantum {
+		pqCACert = pqCA.Chain.Signing
+	}
+	nodeMoves := exthost.NewMoves(exthost.MoveDeps{
+		DB: db.DB,
+		Endpoint: func() ext.AgentEndpoint {
+			e := ext.AgentEndpoint{EnrollmentPort: cfg.Server.EnrollmentPort, PolicyPort: cfg.Server.PolicyPort, CABundlePEM: enrollSvc.GetCACertPEM()}
+			if len(cfg.Server.Hostnames) > 0 {
+				e.Address = cfg.Server.Hostnames[0]
+			}
+			return e
+		},
+		RevokeNode: enrollSvc.RevokeNode,
+		Nudge: func(nodeName string) {
+			// The agent may be connected to another server.
+			if !policyHub.SendMetadataRefreshRequest(nodeName) && cluster.attached != nil {
+				policyHub.RequestMetadataFromAll()
+			}
+		},
+		Secrets: &exthost.Deps{SecretRoot: cfg.Security.JWTSecret, Keyring: escrowSvc},
+	})
 	if extErr := exthost.Init(context.Background(), &exthost.Deps{
-		Mux:             mux,
-		AuthMiddleware:  authMiddleware,
-		Gate:            gate,
-		AuditMiddleware: auditMw,
-		DB:              db,
-		Users:           userRepo,
-		Identities:      externalIdentityRepo,
-		Groups:          userGroupRepo,
-		Members:         userGroupMemberRepo,
-		Auth:            authSvc,
-		StepUp:          stepUpSvc,
-		AuditSvc:        auditSvc,
-		AnonymizeIPs:    cfg.Audit.AnonymizeIPs,
-		SecretRoot:      cfg.Security.JWTSecret,
-		Keyring:         escrowSvc,
-		SecretStore:     secretStore,
-		Agents:          hubAgents{policyHub},
-		Cluster:         cluster,
-		SIEM:            siem,
-		CACert:          caCert,
-		CAKey:           caKey,
-		CATrust:         caTrust,
-		CAManager:       &pki.CAManager{Store: caStoreInUse, Key: caKey},
-		CATrustStats:    nodeRepo.CATrustStats,
-		RequestMetadata: policyHub.RequestMetadataFromAll,
-		CALifetime:      cfg.CA.Lifetime,
-		CAAgentTrust:    cfg.CA.AgentTrust,
-		CAKeyStorage:    caKeyStorage,
+		Mux:               mux,
+		AuthMiddleware:    authMiddleware,
+		Gate:              gate,
+		AuditMiddleware:   auditMw,
+		DB:                db,
+		Users:             userRepo,
+		Identities:        externalIdentityRepo,
+		Groups:            userGroupRepo,
+		Members:           userGroupMemberRepo,
+		Auth:              authSvc,
+		StepUp:            stepUpSvc,
+		AuditSvc:          auditSvc,
+		AnonymizeIPs:      cfg.Audit.AnonymizeIPs,
+		SecretRoot:        cfg.Security.JWTSecret,
+		Keyring:           escrowSvc,
+		SecretStore:       secretStore,
+		Agents:            hubAgents{policyHub},
+		Moves:             nodeMoves,
+		ResyncGroups:      policyHub.PublishResync,
+		Cluster:           cluster,
+		SIEM:              siem,
+		CACert:            caCert,
+		CAKey:             caKey,
+		CATrust:           caTrust,
+		PostQuantumCACert: pqCACert,
+		CAManager:         &pki.CAManager{Store: caStoreInUse, Key: caKey},
+		CATrustStats:      nodeRepo.CATrustStats,
+		RequestMetadata:   policyHub.RequestMetadataFromAll,
+		CALifetime:        cfg.CA.Lifetime,
+		CAAgentTrust:      cfg.CA.AgentTrust,
+		CAKeyStorage:      caKeyStorage,
 	}, extLogins, opts.Extensions); extErr != nil {
 		log.Fatalf("Failed to initialize extensions: %v", extErr)
 	}
@@ -1235,6 +1262,7 @@ func Run(opts Options) {
 	}
 
 	enrollSrvImpl := grpcserver.NewEnrollmentServer(enrollSvc, cfg.Security.AdminToken)
+	enrollSrvImpl.WithNodeArrivals(nodeMoves)
 	if kerberosvc != nil {
 		enrollSrvImpl.WithKerberosService(kerberosvc)
 	}
@@ -1303,6 +1331,7 @@ func Run(opts Options) {
 		WithUpdatesActions(updatesActions).
 		WithComplianceListener(extLogins).
 		WithCATrust(caTrust, nodeRepo).
+		WithNodeMoves(nodeMoves).
 		WithPostQuantumIssuing(pqCA != nil && cfg.CA.PostQuantum)
 	if cluster.attached != nil {
 		policySrv.WithNodeConnections(cluster.attached).WithSessionPeers(cluster)

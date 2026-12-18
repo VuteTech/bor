@@ -158,6 +158,28 @@ What counts as one setting, and what is combined instead, differs by type:
 
 The policy type pages describe the details for each type.
 
+### Objects that are managed centrally
+
+In Bor Enterprise, several independent servers can belong to a central one,
+which shares node groups with the policies bound to them, and
+[user groups with their roles](../user-guide/users-and-roles.md#user-groups-and-roles-from-a-central-site).
+At the other servers these objects have the label **Managed centrally**:
+
+- They can be viewed but not changed there. The administrators of a server
+  decide which of its nodes are in a shared node group, and can bind
+  policies of their own to it.
+- On a node that gets central policies, those go before all others of the
+  same type, whatever the priorities are. Local policies add to them. For
+  this the server sends other numbers to the agent than the priorities you
+  see; messages of the agent name those.
+- [Login times](../policy-types/session-access.md) cannot be ranked, because
+  the allowed times of several policies add up. A central policy of this
+  type therefore replaces the local ones, which are reported as
+  **Inapplicable**.
+- A shared policy whose secret has no value on this server yet is not
+  applied. Until then the node keeps the settings of this policy type as
+  they are.
+
 ## Revisions and streaming
 
 The server keeps a monotonic **revision** counter (stored in the database, so

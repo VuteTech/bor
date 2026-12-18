@@ -7,6 +7,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/VuteTech/Bor/server/internal/database"
@@ -43,15 +44,40 @@ func (s *PolicyService) ListPoliciesForNodeGroup(ctx context.Context, groupID st
 	return s.bindingRepo.ListPoliciesByGroupID(ctx, groupID)
 }
 
-// ListPoliciesForNodeGroups returns released policies with enabled bindings for any of the given groups.
+// ListPoliciesForNodeGroups returns the policies that apply to a node in the
+// given groups: released, with an enabled binding to any of them, and not
+// replaced by a central policy. Priority is the one for the agent.
 func (s *PolicyService) ListPoliciesForNodeGroups(ctx context.Context, groupIDs []string) ([]*models.Policy, error) {
+	apply, _, err := s.PoliciesForNode(ctx, groupIDs)
+	return apply, err
+}
+
+// PoliciesForNode is ListPoliciesForNodeGroups and the policies that do not
+// apply because a central one replaces them.
+func (s *PolicyService) PoliciesForNode(ctx context.Context, groupIDs []string) (apply, replaced []*models.Policy, err error) {
 	if len(groupIDs) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if s.bindingRepo == nil {
-		return nil, fmt.Errorf("binding repository not configured")
+		return nil, nil, fmt.Errorf("binding repository not configured")
 	}
-	return s.bindingRepo.ListPoliciesByGroupIDs(ctx, groupIDs)
+	policies, err := s.bindingRepo.ListPoliciesByGroupIDs(ctx, groupIDs)
+	if err != nil {
+		return nil, nil, err
+	}
+	apply, replaced = centralFirst(policies)
+	return apply, replaced, nil
+}
+
+// IsReplaced says whether a central policy keeps this one from a node in
+// these groups.
+func (s *PolicyService) IsReplaced(ctx context.Context, policyID string, groupIDs []string) (bool, error) {
+	p, err := s.policyRepo.GetByID(ctx, policyID)
+	if err != nil || p == nil || p.Type != typeLoginTimes || p.ManagedBy != "" {
+		return false, err
+	}
+	_, replaced, err := s.PoliciesForNode(ctx, groupIDs)
+	return slices.ContainsFunc(replaced, func(r *models.Policy) bool { return r.ID == policyID }), err
 }
 
 // ListAllPolicies returns all policies with their binding counts populated.
@@ -153,6 +179,9 @@ func (s *PolicyService) UpdatePolicy(ctx context.Context, id string, req *models
 	if policy == nil {
 		return nil, fmt.Errorf("policy not found")
 	}
+	if policy.ManagedBy != "" {
+		return nil, ErrManaged
+	}
 
 	if policy.State != models.PolicyStateDraft {
 		return nil, fmt.Errorf("policy can only be edited in draft state (current state: %s)", policy.State)
@@ -217,6 +246,9 @@ func (s *PolicyService) SetPolicyState(ctx context.Context, id, newState string)
 	}
 	if policy == nil {
 		return nil, fmt.Errorf("policy not found")
+	}
+	if policy.ManagedBy != "" {
+		return nil, ErrManaged
 	}
 
 	if err := validateStateTransition(policy.State, newState); err != nil {
@@ -297,6 +329,9 @@ func (s *PolicyService) DeletePolicy(ctx context.Context, id string) error {
 	if policy == nil {
 		return fmt.Errorf("policy not found")
 	}
+	if policy.ManagedBy != "" {
+		return ErrManaged
+	}
 
 	// Check for enabled bindings before allowing delete
 	if s.bindingRepo != nil {
@@ -321,50 +356,38 @@ func (s *PolicyService) DeletePolicy(ctx context.Context, id string) error {
 	return nil
 }
 
+// policyValidators holds the content check of every policy type.
+var policyValidators = map[string]func(content string) error{
+	"Firefox":        ValidateFirefoxContent,
+	"Kconfig":        ValidateKConfigPolicy,
+	"Chrome":         ValidateChromeContent,
+	"Dconf":          ValidateDConfPolicy,
+	"Package":        ValidatePackagePolicy,
+	"Thunderbird":    ValidateThunderbirdContent,
+	"Edge":           ValidateEdgeContent,
+	"Firewalld":      ValidateFirewalldContent,
+	"SessionAccess":  ValidateSessionAccessContent,
+	"Flatpak":        ValidateFlatpakContent,
+	"DiskEncryption": ValidateDiskEncryptionContent,
+	"Systemd":        ValidateSystemdContent,
+	"CryptoPolicy":   ValidateCryptoPolicyContent,
+	"SshServer":      ValidateSSHServerPolicyContent,
+	"Network":        ValidateNetworkContent,
+	"Selinux":        ValidateSelinuxContent,
+	"Apparmor":       ValidateApparmorContent,
+	"Updates":        ValidateUpdatesContent,
+	"Portals":        ValidatePortalsContent,
+	"Polkit":         ValidatePolkitContent,
+}
+
+// KnownPolicyType reports whether this server knows a policy type.
+func KnownPolicyType(policyType string) bool { return policyValidators[policyType] != nil }
+
 // validatePolicyContent dispatches to the type-specific validator.
 // Unknown types are accepted (no validator) to remain forward-compatible.
 func validatePolicyContent(policyType, content string) error {
-	switch policyType {
-	case "Firefox":
-		return ValidateFirefoxContent(content)
-	case "Kconfig":
-		return ValidateKConfigPolicy(content)
-	case "Chrome":
-		return ValidateChromeContent(content)
-	case "Dconf":
-		return ValidateDConfPolicy(content)
-	case "Package":
-		return ValidatePackagePolicy(content)
-	case "Thunderbird":
-		return ValidateThunderbirdContent(content)
-	case "Edge":
-		return ValidateEdgeContent(content)
-	case "Firewalld":
-		return ValidateFirewalldContent(content)
-	case "SessionAccess":
-		return ValidateSessionAccessContent(content)
-	case "Flatpak":
-		return ValidateFlatpakContent(content)
-	case "DiskEncryption":
-		return ValidateDiskEncryptionContent(content)
-	case "Systemd":
-		return ValidateSystemdContent(content)
-	case "CryptoPolicy":
-		return ValidateCryptoPolicyContent(content)
-	case "SshServer":
-		return ValidateSSHServerPolicyContent(content)
-	case "Network":
-		return ValidateNetworkContent(content)
-	case "Selinux":
-		return ValidateSelinuxContent(content)
-	case "Apparmor":
-		return ValidateApparmorContent(content)
-	case "Updates":
-		return ValidateUpdatesContent(content)
-	case "Portals":
-		return ValidatePortalsContent(content)
-	case "Polkit":
-		return ValidatePolkitContent(content)
+	if validate := policyValidators[policyType]; validate != nil {
+		return validate(content)
 	}
 	return nil
 }
@@ -377,6 +400,9 @@ func (s *PolicyService) DeprecatePolicy(ctx context.Context, id string, req *mod
 	}
 	if policy == nil {
 		return nil, fmt.Errorf("policy not found")
+	}
+	if policy.ManagedBy != "" {
+		return nil, ErrManaged
 	}
 
 	now := timeNow()

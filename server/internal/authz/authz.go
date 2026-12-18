@@ -74,6 +74,20 @@ func IsScopable(resource string) bool {
 	return scopableResources[resource]
 }
 
+// IsSensitive reports whether a permission opens recovery keys, secrets or
+// remote sessions. The central server cannot grant those unless this one
+// allows it (see models.EffectiveBinding.Restricted).
+func IsSensitive(resource, action string) bool {
+	switch resource {
+	case "secret", "remote_shell", "remote_desktop":
+		return true
+	case "disk_encryption":
+		return action != "view" && action != "rotate"
+	default:
+		return false
+	}
+}
+
 // PermKey is the canonical "resource:action" form of a permission.
 func PermKey(resource, action string) string {
 	return resource + ":" + action
@@ -256,6 +270,21 @@ func (g Grants) CanDelegate(perms []*models.Permission, target BindingTarget) (o
 	return true, ""
 }
 
+// Covers reports whether these grants include every one of other, each with
+// at least the same reach.
+func (g Grants) Covers(other Grants) (ok bool, missing string) {
+	for _, key := range other.Keys() {
+		held, want := g.perms[key], other.perms[key]
+		if held.global {
+			continue
+		}
+		if want.global || !held.AllowsAll(want.GroupIDs()) {
+			return false, key
+		}
+	}
+	return true, ""
+}
+
 // BindingSource yields the effective (role, scope) bindings of a user: direct
 // bindings plus bindings inherited through user-group membership.
 // Implemented by database.UserRoleBindingRepository.
@@ -304,6 +333,9 @@ func ComputeGrants(ctx context.Context, bindings BindingSource, roles Permission
 		}
 
 		for _, p := range perms {
+			if b.Restricted && IsSensitive(p.Resource, p.Action) {
+				continue
+			}
 			key := PermKey(p.Resource, p.Action)
 			s := g.perms[key]
 			switch {

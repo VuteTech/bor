@@ -176,14 +176,56 @@ func (h *UserGroupHandler) refuseManaged(w http.ResponseWriter, r *http.Request,
 	return true
 }
 
+// refuseShared answers 409 and returns true when another server keeps the
+// group up to date. Its members are decided here.
+func (h *UserGroupHandler) refuseShared(w http.ResponseWriter, r *http.Request, groupID, action string) bool {
+	group, err := h.userGroupSvc.GetUserGroup(r.Context(), groupID)
+	if err != nil {
+		log.Printf("Failed to look up user group: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "failed to look up the user group")
+		return true
+	}
+	if group == nil || group.SharedBy == "" {
+		return false
+	}
+	writeJSONError(w, http.StatusConflict, services.ErrManaged.Error())
+	auditDenial(r, "user_group", action, groupID, "the group is managed centrally")
+	return true
+}
+
+// mayGrantMembership answers 403 and returns false when the group gives
+// more than the caller holds.
+func (h *UserGroupHandler) mayGrantMembership(w http.ResponseWriter, r *http.Request, groupID, action string) bool {
+	if h.roleRepo == nil {
+		writeJSONError(w, http.StatusInternalServerError, "failed to verify role permissions")
+		return false
+	}
+	ok, missing, err := callerCanGrantGroupMembership(r, h.roleRepo, h.bindingRepo, groupID)
+	if err != nil {
+		log.Printf("user group: failed to check group roles: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "failed to verify role permissions")
+		return false
+	}
+	if !ok {
+		writeJSONError(w, http.StatusForbidden, "cannot grant a role with permissions you do not hold")
+		auditDenial(r, "user_group", action, groupID, "would grant "+missing+", which the caller does not hold")
+	}
+	return ok
+}
+
 // Update handles PUT /api/v1/user-groups/{id}
 func (h *UserGroupHandler) Update(w http.ResponseWriter, r *http.Request, id string) {
-	if h.refuseManaged(w, r, id, "update") {
+	if h.refuseManaged(w, r, id, "update") || h.refuseShared(w, r, id, "update") {
 		return
 	}
 	var req models.UpdateUserGroupRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		return
+	}
+
+	// The members of a directory group get the roles of this one.
+	if req.DirectoryGroups != nil && !h.mayGrantMembership(w, r, id, "set_directory_groups") {
 		return
 	}
 
@@ -207,7 +249,7 @@ func (h *UserGroupHandler) Update(w http.ResponseWriter, r *http.Request, id str
 
 // Delete handles DELETE /api/v1/user-groups/{id}
 func (h *UserGroupHandler) Delete(w http.ResponseWriter, r *http.Request, id string) {
-	if h.refuseManaged(w, r, id, "delete") {
+	if h.refuseManaged(w, r, id, "delete") || h.refuseShared(w, r, id, "delete") {
 		return
 	}
 	if err := h.userGroupSvc.DeleteUserGroup(r.Context(), id); err != nil {
@@ -283,19 +325,7 @@ func (h *UserGroupHandler) AddMember(w http.ResponseWriter, r *http.Request, gro
 
 	// Privilege-escalation guard: membership confers every role bound to the
 	// group, so the caller must be able to grant all of them.
-	if h.roleRepo == nil {
-		writeJSONError(w, http.StatusInternalServerError, "failed to verify role permissions")
-		return
-	}
-	ok, missing, err := callerCanGrantGroupMembership(r, h.roleRepo, h.bindingRepo, groupID)
-	if err != nil {
-		log.Printf("group member: failed to check group roles: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, "failed to verify role permissions")
-		return
-	}
-	if !ok {
-		writeJSONError(w, http.StatusForbidden, "cannot grant a role with permissions you do not hold")
-		auditDenial(r, "user_group", "add_member", groupID, "would grant "+missing+", which the caller does not hold")
+	if !h.mayGrantMembership(w, r, groupID, "add_member") {
 		return
 	}
 
@@ -445,6 +475,12 @@ func (h *UserGroupHandler) RemoveGroupRoleBinding(w http.ResponseWriter, r *http
 	if err != nil {
 		log.Printf("Failed to load group role binding before delete: %v", err)
 		http.Error(w, `{"error":"failed to delete role binding"}`, http.StatusInternalServerError)
+		return
+	}
+
+	if binding != nil && binding.ManagedBy != "" {
+		writeJSONError(w, http.StatusConflict, services.ErrManaged.Error())
+		auditDenial(r, "user_group", "remove_role", binding.GroupID, "the assignment is managed centrally")
 		return
 	}
 

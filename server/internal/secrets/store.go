@@ -405,6 +405,9 @@ func repoError(err error) error {
 
 // CreateInput describes a new secret.
 type CreateInput struct {
+	// ID is the id a policy refers to the secret by already, because the
+	// policy comes from another server. Empty for a new one.
+	ID          string
 	Name        string
 	Kind        string
 	Description string
@@ -434,9 +437,11 @@ func (s *Store) Create(ctx context.Context, acc Access, in *CreateInput) (*datab
 	if err != nil {
 		return nil, err
 	}
-	id, err := newID()
-	if err != nil {
-		return nil, fmt.Errorf("secrets: %w", err)
+	id := in.ID
+	if id == "" {
+		if id, err = newID(); err != nil {
+			return nil, fmt.Errorf("secrets: %w", err)
+		}
 	}
 	rec := &database.SecretRow{
 		ID: id, Name: name, Kind: kind, Description: strings.TrimSpace(in.Description),
@@ -469,6 +474,11 @@ func (s *Store) Create(ctx context.Context, acc Access, in *CreateInput) (*datab
 		if verr := checkValue(in.Value); verr != nil {
 			return nil, verr
 		}
+		if in.ID != "" {
+			if uerr := s.checkUsers(ctx, rec, in.Value); uerr != nil {
+				return nil, uerr
+			}
+		}
 		b := s.backends[s.def]
 		rec.Backend = b.Name()
 		if perr := b.Put(ctx, rec, in.Value); perr != nil {
@@ -482,6 +492,9 @@ func (s *Store) Create(ctx context.Context, acc Access, in *CreateInput) (*datab
 		return nil, repoError(err)
 	}
 	s.emit(ctx, acc, &Event{Action: "secret.create", ID: rec.ID, Name: rec.Name, Success: true, Detail: scopeDetail(rec)})
+	if in.ID != "" {
+		s.notifyUsers(ctx, rec.ID)
+	}
 	return rec, nil
 }
 

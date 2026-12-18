@@ -39,6 +39,8 @@ export interface Role {
   id: string;
   name: string;
   description: string;
+  /** Set when the central site manages the role; it is read-only then. */
+  managed_by?: string;
   permission_count: number;
   created_at: string;
   updated_at: string;

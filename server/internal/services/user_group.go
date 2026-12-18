@@ -7,6 +7,8 @@ package services
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
@@ -16,6 +18,9 @@ import (
 type UserGroupService struct {
 	repo *database.UserGroupRepository
 }
+
+// maxDirectoryGroups bounds the directory groups of a user group.
+const maxDirectoryGroups = 100
 
 // NewUserGroupService creates a new UserGroupService
 func NewUserGroupService(repo *database.UserGroupRepository) *UserGroupService {
@@ -49,6 +54,18 @@ func (s *UserGroupService) ListUserGroups(ctx context.Context) ([]*models.UserGr
 
 // UpdateUserGroup updates a user group
 func (s *UserGroupService) UpdateUserGroup(ctx context.Context, id string, req *models.UpdateUserGroupRequest) (*models.UserGroup, error) {
+	if req.DirectoryGroups != nil {
+		names := []string{}
+		for _, name := range *req.DirectoryGroups {
+			if name = strings.TrimSpace(name); name != "" && !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+		if len(names) > maxDirectoryGroups {
+			return nil, fmt.Errorf("at most %d directory groups are possible", maxDirectoryGroups)
+		}
+		req.DirectoryGroups = &names
+	}
 	if err := s.repo.Update(ctx, id, req); err != nil {
 		return nil, fmt.Errorf("failed to update user group: %w", err)
 	}

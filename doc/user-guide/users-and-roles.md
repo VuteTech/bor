@@ -81,7 +81,9 @@ The **Edit User** dialog has these tabs:
   new password**, then select **Set password**. The user does not need the
   old password. Use this to reset a forgotten password.
 
-Editing requires `user:edit`.
+Editing requires `user:edit`. Changing the password or the email address of
+somebody else also needs every permission that person has, see
+[Privilege-escalation guard](#privilege-escalation-guard).
 
 ### Disable or delete a user
 
@@ -133,7 +135,10 @@ User groups let you assign roles to many users at once.
    **Create**.
 3. Edit the group (pencil icon). The **Edit User Group** dialog has three
    tabs:
-    - **Details** - name and description.
+    - **Details** - name, description and **Directory groups**: groups of
+      your directory whose members join at sign-in, if the connection
+      allows it (see
+      [LDAP](../configuration/ldap.md#directory-groups-of-user-groups)).
     - **Members** - **Add Member** to pick a **User**; remove members from
       the list.
     - **Role Assignments** - **Add Role** to assign a role to the whole
@@ -144,6 +149,22 @@ role assignments; the member users are not deleted.
 
 Managing groups requires `user_group:view`, `user_group:create`,
 `user_group:edit` and `user_group:delete` as appropriate.
+
+### User groups and roles from a central site
+
+In Bor Enterprise, a central site can share user groups with the roles
+assigned to them. They have the label **Managed centrally** and cannot be
+changed on the other sites, whose administrators still decide on the members
+and can assign further roles.
+
+Until a site allows it, such a role or group opens no secrets, recovery keys,
+remote shells or remote desktops there, even if the role has these
+permissions. That also applies to a shared role you assign yourself, and to a
+role of your own that you assign to a shared group. Only a **Super Admin**
+appointed by the site itself can change this, under **Settings -> Sites**.
+
+An account can also be disabled because it is disabled at the central site.
+It then has the same label and can only be enabled there.
 
 ## Built-in roles
 
@@ -215,6 +236,12 @@ You can only hand out permissions you hold yourself:
 - **Adding a member to a user group** is refused unless you could assign
   every role the group carries yourself; otherwise anyone who can edit
   groups could join a group with more rights.
+- **Setting the directory groups of a user group** is refused in the same
+  case.
+- **Setting the password or changing the email address** of another user,
+  and allowing the account to be linked to single sign-on, is refused if
+  that user has a permission you do not hold. Otherwise you could sign in
+  as them.
 - **Setting the permissions of a custom role** is refused if it would add a
   permission you do not hold.
 - **Built-in roles** cannot be modified or deleted, so nobody can widen

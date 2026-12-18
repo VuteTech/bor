@@ -70,6 +70,9 @@ func (s *PolicyService) releasedPolicy(ctx context.Context, id string) (*models.
 	if policy == nil {
 		return nil, ErrPolicyNotFound
 	}
+	if policy.ManagedBy != "" {
+		return nil, ErrManaged
+	}
 	if policy.State != models.PolicyStateReleased {
 		return nil, ErrPolicyNotReleased
 	}

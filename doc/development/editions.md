@@ -210,13 +210,23 @@ Settings panels
     generic `ExtensionPanelTab` (`views/Settings/ExtensionPanelTab.tsx`).
     `DataURL` must be a `HandleAdmin` route of the module that returns an
     `ext.Panel` as JSON: sections with a status, read-only fields (with an
-    optional copy button), tables and actions. An action is a button that
+    optional copy button), tables and actions. A table with a `DataURL`
+    gets its rows from there page by page (`ext.PanelTablePage`, with the
+    query parameters `page`, `per_page` and `search`), for lists that can be
+    long. An action is a button that
     sends `Method` to a module URL and reloads the panel; a `Danger`
     action requires typing its `ConfirmPhrase`, and `Result: "secret"`
     shows a returned token once with a copy control. An action with an
-    `Input` (`ext.PanelInput{Label, Help, MaxBytes}`) first asks for a
-    multi-line value, typed, pasted or loaded from a local file, and sends
-    it as the JSON body `{"panel_input": "..."}`; its `Confirm` text is
+    `Input` (`ext.PanelInput{Label, Help, MaxBytes, Secret, Options}`)
+    first asks for a multi-line value, typed, pasted or loaded from a local
+    file, and sends it as the JSON body `{"panel_input": "..."}`. With
+    `Secret` it is one line that stays hidden, and with `Options` a list of
+    checkboxes whose chosen values are sent separated by commas. With
+    `Fields` (`ext.PanelInputField{Name, Label, Options, Help}`) it asks
+    for several short values instead, each one line of text or one of its
+    `Options`, and sends them as `{"panel_fields": {"name": "value"}}`;
+    every field has to be filled in. Its
+    `Confirm` text is
     shown in the same dialog, and a `Danger` action asks for its
     `ConfirmPhrase` there too. The generic audit log
     redacts `panel_input` (it may be a key or a certificate), so the module
@@ -312,6 +322,67 @@ the node. So nobody but the other servers may reach it.
 server does not listen, and starts no work in the background that
 concerns other servers, before every `Init` has returned. Register such a
 module before those that start work of their own.
+
+### Objects of another server: `Host.Sharing()`
+
+`ext.Sharing` copies node groups, with the released policies bound to them,
+and user groups, with the roles assigned to them but without members, from one server to another. `Export` reads them where they are managed.
+`Apply` makes the other server have exactly the given set: it creates and
+updates with the same IDs, withdraws what is not in the set any more, and
+returns what it cannot apply as `SharedProblem`s, for example a name that is
+taken, a policy type it does not know or a secret without a value. It does
+nothing when nothing changed, so a module can call it again at any time to
+see whether a problem is solved. Such objects are read-only in the API and
+the web UI, and go before all others on a node.
+
+`AdoptNodeGroup` gives a node group the ID of a shared one, for a group that
+exists on both servers. `Release` turns everything into ordinary objects of
+the server; what applies to the nodes stays the same.
+
+Roles and user groups of another server do not open what
+`authz.IsSensitive` lists until `SetSensitiveAccess` allows it. The
+restriction stays after `Release`. It applies to a role assignment when its
+role or its user group is shared, so that a later change on the other server
+cannot get around it. Built-in roles are those of this server.
+
+`SharedSet.BlockedIdentities` are hashes of the external identities whose
+accounts are disabled on the other server. Accounts with one of them are
+disabled here as well, except for the last Super Admin.
+
+The transport is the module's. Values of secrets are never exported: a
+`SharedSecret` has the ID, name and kind, and `SecretStore.Create` with that
+ID stores the value of this server.
+
+### Nodes that change servers: `Host.Moves()`
+
+`ext.Moves` moves a node from one independent server to another. The module
+talks to both servers and carries what they say to each other; each server
+does its own part:
+
+- Where the node goes: `Endpoint` says where agents reach the server and
+  which CA certificates verify it. `Expect` reserves the node name, with the
+  node groups the node joins (those that do not exist are left out), and
+  returns a one-time enrollment token for exactly this node. It returns
+  `ErrNodeNameTaken` when another node has the name; a node that left this
+  server by an earlier move gets its record back.
+- Where the node is: `Order` stores the endpoint and the token. The agent
+  gets them in the answer to its next heartbeat, which the server asks for
+  at once when the agent is connected.
+- `State` tells how far each side is: `pending`, `delivered`, `left` or
+  `failed` where the node is, `expected`, `enrolled` or `arrived` where it
+  goes. `arrived` means that the agent confirmed over its new certificate
+  that it stays.
+- `Complete`, called for the server the node left once the other one says
+  `arrived`, revokes the certificates of the node there and marks it as
+  moved. The node record stays, offline.
+- `Forget` gives a move up: the order is withdrawn, the token ends, and a
+  node that enrolled for the move but never connected is deleted. `Open`
+  lists the moves a server still works on, so that a module can forget
+  those that nobody leads any more.
+
+The agent keeps its old identity until the new one works, and switches by
+writing one file, so a move that fails halfway leaves it where it was.
+Recovery keys of encrypted volumes are not moved.
 
 ## Building a distribution
 

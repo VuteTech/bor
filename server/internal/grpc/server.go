@@ -58,6 +58,8 @@ type PolicyServer struct {
 	// updatesActions receives on-demand Software updates action results.
 	updatesActions updatesActionSink
 	hub            *PolicyHub
+	// moves delivers move orders; nil without moves.
+	moves nodeMoves
 	// connections records the streams of nodes for the other servers on
 	// the same database; nil when this server runs alone.
 	connections   nodeConnections
@@ -112,6 +114,9 @@ type caTrustSource interface {
 	ActiveIssuer() string
 	// PostQuantumIssuer identifies the post-quantum CA, "" without one.
 	PostQuantumIssuer() string
+	// IsPostQuantumIssuer reports whether a fingerprint is the
+	// post-quantum CA or one it replaced.
+	IsPostQuantumIssuer(fingerprint string) bool
 }
 
 // Key algorithms of HeartbeatResponse.renew_key_algorithm.
@@ -191,14 +196,15 @@ func (s *PolicyServer) syncCATrust(ctx context.Context, nodeID, nodeName, report
 	if s.pqIssuing && pqIssuer != "" && supportsMLDSA && reportedSHA == sha {
 		if issuer != pqIssuer {
 			resp.RenewCertificate, resp.RenewKeyAlgorithm = true, renewKeyMLDSA87
-			log.Printf("CA trust: moving %s to the post-quantum CA", nodeName)
+			log.Printf("CA trust: asking %s to renew from the post-quantum CA", nodeName)
 		}
 		return
 	}
+	onPostQuantum := s.caTrust.IsPostQuantumIssuer(issuer)
 	switch {
-	case issuer == pqIssuer && s.pqIssuing && supportsMLDSA:
-		// On the post-quantum CA, waiting for the trust update above.
-	case issuer == pqIssuer:
+	case onPostQuantum && s.pqIssuing && supportsMLDSA:
+		// On a post-quantum CA, waiting for the trust update above.
+	case onPostQuantum:
 		// Post-quantum issuing is off (or the agent was downgraded).
 		resp.RenewCertificate, resp.RenewKeyAlgorithm = true, renewKeyP384
 	case issuer != s.caTrust.ActiveIssuer():
@@ -549,15 +555,11 @@ func groupsOverlap(nodeGroups, eventGroups []string) bool {
 
 // sendSnapshot sends a full policy snapshot to the stream.
 func (s *PolicyServer) sendSnapshot(ctx context.Context, stream pb.PolicyService_SubscribePolicyUpdatesServer, node *models.Node) error {
-	var policies []*models.Policy
-	var err error
-
-	if len(node.NodeGroupIDs) > 0 {
-		policies, err = s.policySvc.ListPoliciesForNodeGroups(ctx, node.NodeGroupIDs)
-	}
+	policies, replaced, err := s.policySvc.PoliciesForNode(ctx, node.NodeGroupIDs)
 	if err != nil {
 		return status.Errorf(codes.Internal, "failed to list policies for snapshot: %v", err)
 	}
+	s.reportReplaced(ctx, node, replaced)
 
 	currentRev := s.hub.Revision()
 
@@ -591,6 +593,17 @@ func (s *PolicyServer) sendSnapshot(ctx context.Context, stream pb.PolicyService
 	return nil
 }
 
+// reportReplaced records for the policies a node does not get why: nobody
+// else would say it, because the agent does not know them.
+func (s *PolicyServer) reportReplaced(ctx context.Context, node *models.Node, replaced []*models.Policy) {
+	for _, p := range replaced {
+		if _, err := s.dconfRepo.UpsertComplianceResult(ctx, node.ID, p.ID, "inapplicable",
+			"Not applied: a central policy of this type applies to this node and replaces it.", nil); err != nil {
+			log.Printf("WARNING: failed to record that policy %s does not apply to node %s: %v", p.ID, node.ID, err)
+		}
+	}
+}
+
 // ReportCompliance accepts a compliance report from a client.
 func (s *PolicyServer) ReportCompliance(ctx context.Context, req *pb.ReportComplianceRequest) (*pb.ReportComplianceResponse, error) {
 	clientID, err := requireClientIdentity(ctx, req.GetClientId())
@@ -613,6 +626,16 @@ func (s *PolicyServer) ReportCompliance(ctx context.Context, req *pb.ReportCompl
 	if node == nil {
 		log.Printf("WARNING: ReportCompliance: unknown node %s", clientID)
 		return nil, status.Errorf(codes.NotFound, "node not found")
+	}
+
+	// A report that was on its way when a central policy replaced this one
+	// would stay for good: the agent does not know the policy any more.
+	replaced, err := s.policySvc.IsReplaced(ctx, req.GetPolicyId(), node.NodeGroupIDs)
+	if err != nil {
+		log.Printf("WARNING: ReportCompliance: failed to check whether policy %s is replaced on node %s: %v", req.GetPolicyId(), node.ID, err)
+	}
+	if replaced {
+		return &pb.ReportComplianceResponse{Success: true}, nil
 	}
 
 	// Map protobuf ComplianceStatus to VARCHAR string.
@@ -762,7 +785,83 @@ func (s *PolicyServer) Heartbeat(ctx context.Context, req *pb.HeartbeatRequest) 
 
 	resp := &pb.HeartbeatResponse{Accepted: true}
 	s.syncCATrust(ctx, node.ID, clientID, req.GetTrustBundleSha256(), req.GetSupportsMldsa(), resp)
+	if s.moves != nil {
+		order, moveErr := s.moves.OrderFor(ctx, node.ID, req.GetSupportsMove())
+		if moveErr != nil {
+			log.Printf("Move of %s: %v", clientID, moveErr)
+		} else if order != nil {
+			log.Printf("Move of %s to %s ordered", clientID, order.To)
+			resp.Move = &pb.MoveOrder{MoveId: order.MoveID, Address: order.Endpoint.Address,
+				EnrollmentPort: int32(order.Endpoint.EnrollmentPort), PolicyPort: int32(order.Endpoint.PolicyPort), //nolint:gosec // G115: port numbers
+				CaBundlePem: order.Endpoint.CABundlePEM, Token: order.Token}
+		}
+	}
 	return resp, nil
+}
+
+// nodeMoves is the part of moving nodes between servers that agents take
+// part in.
+type nodeMoves interface {
+	OrderFor(ctx context.Context, nodeID string, canMove bool) (*ext.MoveOrder, error)
+	Result(ctx context.Context, nodeID, moveID string, success bool, message string) error
+	Confirm(ctx context.Context, nodeID, moveID string) error
+}
+
+// WithNodeMoves lets nodes move to and from other servers.
+func (s *PolicyServer) WithNodeMoves(moves nodeMoves) *PolicyServer {
+	s.moves = moves
+	return s
+}
+
+// movingNode returns the node of the caller.
+func (s *PolicyServer) movingNode(ctx context.Context) (*models.Node, error) {
+	if s.moves == nil {
+		return nil, status.Error(codes.Unimplemented, "this server does not move nodes")
+	}
+	clientID, err := requireClientIdentity(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	node, err := s.nodeSvc.GetNodeByName(ctx, clientID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to look up node: %v", err)
+	}
+	if node == nil {
+		return nil, status.Errorf(codes.NotFound, "node not found for client_id: %s", clientID)
+	}
+	return node, nil
+}
+
+// ReportMoveResult records how the move of the calling node went.
+func (s *PolicyServer) ReportMoveResult(ctx context.Context, req *pb.ReportMoveResultRequest) (*pb.ReportMoveResultResponse, error) {
+	node, err := s.movingNode(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.moves.Result(ctx, node.ID, req.GetMoveId(), req.GetSuccess(), req.GetMessage()); err != nil {
+		log.Printf("Move of %s: %v", node.Name, err)
+		return nil, status.Error(codes.Internal, "failed to record the result")
+	}
+	log.Printf("Move of %s: success=%v %s", node.Name, req.GetSuccess(), req.GetMessage())
+	return &pb.ReportMoveResultResponse{}, nil
+}
+
+// ConfirmMove records that the calling node, which came from another
+// server, stays.
+func (s *PolicyServer) ConfirmMove(ctx context.Context, req *pb.ConfirmMoveRequest) (*pb.ConfirmMoveResponse, error) {
+	node, err := s.movingNode(ctx)
+	if err != nil {
+		return nil, err
+	}
+	switch err := s.moves.Confirm(ctx, node.ID, req.GetMoveId()); {
+	case errors.Is(err, ext.ErrNoSuchMove):
+		return nil, status.Error(codes.NotFound, "this node did not come by such a move")
+	case err != nil:
+		log.Printf("Move of %s: %v", node.Name, err)
+		return nil, status.Error(codes.Internal, "failed to confirm the move")
+	}
+	log.Printf("Node %s moved here", node.Name)
+	return &pb.ConfirmMoveResponse{}, nil
 }
 
 // tamperResourcePattern matches a non-file tamper resource, "<kind>:<name>"

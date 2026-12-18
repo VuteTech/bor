@@ -42,9 +42,9 @@ func (r *NodeGroupRepository) Create(ctx context.Context, ng *models.NodeGroup) 
 
 // GetByID retrieves a node group by ID
 func (r *NodeGroupRepository) GetByID(ctx context.Context, id string) (*models.NodeGroup, error) {
-	query := `SELECT id, name, description, created_at, updated_at FROM node_groups WHERE id = $1`
+	query := `SELECT id, name, description, created_at, updated_at, managed_by FROM node_groups WHERE id = $1`
 	ng := &models.NodeGroup{}
-	err := r.db.QueryRowContext(ctx, query, id).Scan(&ng.ID, &ng.Name, &ng.Description, &ng.CreatedAt, &ng.UpdatedAt)
+	err := r.db.QueryRowContext(ctx, query, id).Scan(&ng.ID, &ng.Name, &ng.Description, &ng.CreatedAt, &ng.UpdatedAt, &ng.ManagedBy)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -56,7 +56,7 @@ func (r *NodeGroupRepository) GetByID(ctx context.Context, id string) (*models.N
 
 // ListAll returns all node groups
 func (r *NodeGroupRepository) ListAll(ctx context.Context) ([]*models.NodeGroup, error) {
-	query := `SELECT id, name, description, created_at, updated_at FROM node_groups ORDER BY name`
+	query := `SELECT id, name, description, created_at, updated_at, managed_by FROM node_groups ORDER BY name`
 	rows, err := r.db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list node groups: %w", err)
@@ -66,7 +66,7 @@ func (r *NodeGroupRepository) ListAll(ctx context.Context) ([]*models.NodeGroup,
 	var groups []*models.NodeGroup
 	for rows.Next() {
 		ng := &models.NodeGroup{}
-		if err := rows.Scan(&ng.ID, &ng.Name, &ng.Description, &ng.CreatedAt, &ng.UpdatedAt); err != nil {
+		if err := rows.Scan(&ng.ID, &ng.Name, &ng.Description, &ng.CreatedAt, &ng.UpdatedAt, &ng.ManagedBy); err != nil {
 			return nil, fmt.Errorf("failed to scan node group: %w", err)
 		}
 		groups = append(groups, ng)

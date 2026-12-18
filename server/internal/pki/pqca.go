@@ -34,8 +34,9 @@ import (
 //     everyone else.
 //
 // It lives in the directory "pq" next to the classical CA certificate:
-// ca.crt and ca.key. The key is always a file; PKCS#11 tokens with ML-DSA
-// support are not used yet.
+// ca.crt and ca.key, and the directory "rotation" while it is replaced (see
+// CARotation). The key is always a file; PKCS#11 tokens with ML-DSA support
+// are not used yet.
 
 // PostQuantumCAName is the common name of a generated post-quantum CA.
 const PostQuantumCAName = "Bor Post-Quantum CA"
@@ -45,6 +46,27 @@ type PostQuantumCA struct {
 	Chain *CAChain
 	Key   crypto.Signer
 	Store CAStore
+}
+
+func (ca *PostQuantumCA) rotation() CARotation {
+	return CARotation{Store: ca.Store, PostQuantum: true}
+}
+
+// checkPostQuantumChain refuses a CA certificate bundle in which a
+// certificate is signed with a classical algorithm: whoever can break that
+// signature could put another CA in its place.
+func checkPostQuantumChain(bundlePEM []byte) error {
+	chain, err := ParseCAChain(bundlePEM)
+	if err != nil {
+		return err
+	}
+	for _, cert := range append([]*x509.Certificate{chain.Signing}, chain.Issuers...) {
+		if cert.SignatureAlgorithm != x509.MLDSA65 && cert.SignatureAlgorithm != x509.MLDSA87 {
+			return fmt.Errorf("the certificate of %s is signed with %s; the post-quantum CA needs ML-DSA-65 or ML-DSA-87 up to the root",
+				cert.Subject, cert.SignatureAlgorithm)
+		}
+	}
+	return nil
 }
 
 // PostQuantumCAStore returns where the post-quantum CA of the classical CA

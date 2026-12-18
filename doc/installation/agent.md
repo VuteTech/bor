@@ -311,6 +311,10 @@ enrollment:
 :   The node name. Empty means the machine's host name. It must be unique in
     your fleet and becomes the Common Name of the agent certificate.
 
+`agent.allow_move`
+:   Whether the server may move the node to another Bor server. Default
+    `true`. See [Moved to another server](#moved-to-another-server).
+
 `enrollment.data_dir`
 :   Where the certificate, key and CA certificate are stored. Default
     `/var/lib/bor/agent`.
@@ -421,6 +425,40 @@ deleted.
 To move a node to a different node group you do not need to re-enroll:
 change its group membership on the **Nodes** page and restart the agent so
 it picks up the new membership.
+
+## Moved to another server
+
+In an installation with several independent Bor servers, an administrator
+can move a node from one server to another. Nobody has to touch the
+desktop: the next time the agent is connected, its server tells it where
+to go, and the agent
+
+1. enrolls at the other server with a one-time token made for this node,
+   verifying that server with the CA certificates its current server
+   sent, and checks that the new certificate is accepted;
+2. writes `server.json` in its data directory, with the address and ports
+   of the other server and the directory of the new certificate
+   (`site-<id>` next to it);
+3. deletes its old certificate and key, and starts again.
+
+If anything fails before step 2, the agent stays with its server and
+reports why. From step 2 on the agent follows `server.json`; the `server`
+section of `/etc/bor/config.yaml` is no longer used and
+`insecure_skip_verify` counts as `false`. The agent log says so at every
+start.
+
+To go back to the configuration file, enroll again with a token
+(`bor-agent --token-file ...`): that removes `server.json` and the
+certificate that belongs to it.
+
+Set `agent.allow_move: false` to refuse being moved. The server that
+ordered the move then shows that the agent refused.
+
+!!! note
+    Recovery keys of encrypted volumes stay in escrow at the server the
+    node leaves, and a binding to a Tang server of that server stops
+    unlocking the volumes. Run `sudo bor-agent luks adopt` on the node
+    after the move, so that the new server holds a recovery key.
 
 ## Deploying many desktops
 

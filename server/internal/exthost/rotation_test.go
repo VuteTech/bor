@@ -168,3 +168,54 @@ func TestPKIHost_CARotator_Unavailable(t *testing.T) {
 		t.Errorf("status with a token key = %+v", st)
 	}
 }
+
+func TestPKIHost_PostQuantumCA(t *testing.T) {
+	if err := pki.MLDSAAvailable(); err != nil {
+		t.Skip(err)
+	}
+	ctx := context.Background()
+	_, deps, asked := newRotationHost(t)
+	p := &pkiHost{deps: deps, module: "test"}
+	if p.PostQuantumCA() != nil {
+		t.Fatal("PostQuantumCA() without a post-quantum CA is not nil")
+	}
+	ca, _, err := pki.EnsurePostQuantumCA(pki.PostQuantumCAStore(deps.CAManager.Store.CertPath), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = deps.CATrust.SetPostQuantum(ca); err != nil {
+		t.Fatal(err)
+	}
+	deps.PostQuantumCACert = ca.Chain.Signing
+
+	rot := p.PostQuantumCA()
+	if rot == nil {
+		t.Fatal("PostQuantumCA() is nil")
+	}
+	staged, err := rot.StageCA(ctx, 0)
+	if err != nil {
+		t.Fatalf("StageCA() error = %v", err)
+	}
+	if *asked != 1 {
+		t.Errorf("agents asked %d times, want 1", *asked)
+	}
+	st, err := rot.CARotationStatus(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Staged == nil || st.Staged.Fingerprint != staged.Fingerprint ||
+		st.Active == nil || st.Active.Fingerprint != pki.CertFingerprint(ca.Chain.Signing) ||
+		st.Root == nil || st.Root.Fingerprint != st.Active.Fingerprint {
+		t.Errorf("status = %+v", st)
+	}
+	// The classical CA is not affected.
+	if st, err = p.CARotationStatus(ctx); err != nil || st.Staged != nil || st.Active.Fingerprint != pki.CertFingerprint(deps.CACert) {
+		t.Errorf("classical status = %+v, %v", st, err)
+	}
+	if _, err = rot.ActivateStagedCA(ctx); err != nil {
+		t.Fatalf("ActivateStagedCA() error = %v", err)
+	}
+	if st, _ = rot.CARotationStatus(ctx); !st.ActivationPending {
+		t.Error("ActivationPending = false before the restart")
+	}
+}

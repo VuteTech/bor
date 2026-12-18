@@ -315,6 +315,7 @@ Directory](ldap.md) for complete examples and troubleshooting.
 | `ldap.group_member_attr` | `LDAP_GROUP_MEMBER_ATTR` | `member` | Group attribute that lists members. |
 | `ldap.page_size` | `LDAP_PAGE_SIZE` | `500` | Paged search size (RFC 2696). `0` disables paging. |
 | `ldap.group_role_map` | `BOR_LDAP_GROUP_ROLE_MAP` | none | Map of LDAP group common names to Bor role names. The environment form is `Group A=Role,Group B=Role` and replaces the YAML map. |
+| `ldap.sync_user_groups` | `BOR_LDAP_SYNC_USER_GROUPS` | `false` | Put users into the Bor user groups that name one of their LDAP groups, see [Directory groups of user groups](ldap.md#directory-groups-of-user-groups). |
 
 ## kerberos
 

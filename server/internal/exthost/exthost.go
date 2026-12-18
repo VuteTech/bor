@@ -78,18 +78,26 @@ type Deps struct {
 	SIEM ext.SIEM
 	// Agents acts on connected agents; nil in tests.
 	Agents ext.Agents
+	// ResyncGroups makes the nodes of node groups fetch their policies
+	// again; nil in tests.
+	ResyncGroups func(groupIDs ...string)
 	// Cluster lets a module connect the server to others; nil in tests.
 	Cluster ext.ClusterHost
 	// CACert and CAKey are the server's certificate authority, for
 	// certificates modules ask for through Host.PKI().
 	CACert *x509.Certificate
 	CAKey  crypto.Signer
+	// PostQuantumCACert is the post-quantum CA the server issues from; nil
+	// when that is off.
+	PostQuantumCACert *x509.Certificate
 	// CATrust is what the server trusts and tells agents to trust; nil
 	// means the signing certificate alone and no CA rotation.
 	CATrust *pki.TrustState
 	// CATrustStats counts nodes by the CA certificates they hold; nil in
 	// tests.
 	CATrustStats func(ctx context.Context, bundleSHA string, issuers []string) (*database.CATrustStats, error)
+	// Moves moves nodes to and from other servers; nil in tests.
+	Moves ext.Moves
 	// RequestMetadata asks every connected agent for a heartbeat, which is
 	// how they pick up changed CA certificates; nil in tests.
 	RequestMetadata func() int
@@ -227,6 +235,13 @@ func (h *host) RegisterScopableResource(resource string) error {
 	}
 	authz.RegisterScopable(resource)
 	return nil
+}
+
+func (h *host) Moves() ext.Moves {
+	if h.deps.Moves == nil {
+		return noMoves{}
+	}
+	return h.deps.Moves
 }
 
 func (h *host) Agents() ext.Agents {
@@ -465,7 +480,7 @@ func (i *identity) auditChange(ctx context.Context, action, resourceType, resour
 func toExt(u *models.User) *ext.User {
 	out := &ext.User{
 		ID: u.ID, Username: u.Username, Email: u.Email, FullName: u.FullName,
-		Enabled: u.Enabled, Source: u.Source,
+		Enabled: u.Enabled, DisabledCentrally: u.DisabledBy != "", Source: u.Source,
 	}
 	if u.FederationProvider != nil {
 		out.FederationProvider = *u.FederationProvider
@@ -551,6 +566,9 @@ func (i *identity) SetEnabled(ctx context.Context, userID string, enabled bool) 
 		if errors.Is(err, services.ErrLastSuperAdmin) {
 			return ext.ErrLastSuperAdmin
 		}
+		if errors.Is(err, services.ErrDisabledCentrally) {
+			return ext.ErrUserDisabled
+		}
 		return err
 	}
 	i.auditChange(ctx, "user.update", "users", userID, map[string]string{"enabled": fmt.Sprint(enabled)})
@@ -572,6 +590,23 @@ func (i *identity) UserGroupsByName(ctx context.Context) (map[string]string, err
 	out := make(map[string]string, len(groups))
 	for _, g := range groups {
 		out[g.Name] = g.ID
+	}
+	return out, nil
+}
+
+func (i *identity) DirectoryGroups(ctx context.Context) (map[string][]string, error) {
+	groups, err := i.deps.Groups.ListAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for _, g := range groups {
+		if g.ManagedBy != nil {
+			continue // a provisioning connection decides on the members
+		}
+		for _, name := range g.DirectoryGroups {
+			out[name] = append(out[name], g.ID)
+		}
 	}
 	return out, nil
 }
@@ -675,6 +710,15 @@ func (i *identity) StartSession(w http.ResponseWriter, r *http.Request, userID s
 	}
 	if !u.Enabled {
 		i.auditLogin(r, u, &ac, false, "account disabled")
+		return "", ext.ErrUserDisabled
+	}
+	// A new account, or a new identity of one, may not be disabled yet.
+	blocked, err := i.deps.Users.IsBlocked(ctx, u.ID)
+	if err != nil {
+		return "", err
+	}
+	if blocked {
+		i.auditLogin(r, u, &ac, false, "account disabled at the central server")
 		return "", ext.ErrUserDisabled
 	}
 	methods, err := i.deps.Auth.UserMFAMethods(ctx, u.ID)
@@ -1196,7 +1240,7 @@ func (s *secretStore) Create(ctx context.Context, in *ext.NewSecret) (string, er
 	name := in.Name
 	for attempt := 0; ; attempt++ {
 		rec, err := s.deps.SecretStore.Create(ctx, s.access(in.Actor), &secrets.CreateInput{
-			Name: name, Description: in.Description,
+			ID: in.ID, Kind: in.Kind, Name: name, Description: in.Description,
 			// The store keeps its own copy: the caller may wipe its value.
 			Value: secrets.NewValueBytes(bytes.Clone(in.Value)),
 		})

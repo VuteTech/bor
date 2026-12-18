@@ -5,6 +5,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { LiveAlert } from "../../components/LiveAlert";
+import { CentralLabel, blockedCentrally } from "../../components/CentralLabel";
 import { BorEmptyState } from "../../components/BorEmptyState";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { useBindingConflictGuard } from "../../components/BindingConflictGuard";
@@ -462,7 +463,7 @@ export const PolicyBindingsPage: React.FC = () => {
                 <DropdownList>
                   <DropdownItem
                     key="edit"
-                    isDisabled={selectedIds.size !== 1}
+                    isDisabled={selectedIds.size !== 1 || selectedBindings.some((b) => b.managed_by)}
                     onClick={() => {
                       const b = selectedBindings[0];
                       if (b) openEditModal(b);
@@ -473,6 +474,7 @@ export const PolicyBindingsPage: React.FC = () => {
                   <DropdownItem
                     key="delete"
                     isDanger
+                    isDisabled={selectedBindings.some((b) => b.managed_by)}
                     onClick={() => openDeleteModal(Array.from(selectedIds))}
                   >
                     Delete
@@ -542,11 +544,13 @@ export const PolicyBindingsPage: React.FC = () => {
                         aria-label={`${b.state === "enabled" ? "Disable" : "Enable"} binding ${b.policy_name} on ${b.group_name}`}
                         isChecked={b.state === "enabled"}
                         onChange={() => handleToggleState(b)}
-                        isDisabled={toggling}
+                        isDisabled={toggling || !!b.managed_by}
                         hasCheckIcon
                       />
                     </Td>
-                    <Td dataLabel="Priority">{b.priority}</Td>
+                    <Td dataLabel="Priority">
+                      {b.priority} {b.managed_by ? <CentralLabel /> : b.central && <Label isCompact>Before local ones</Label>}
+                    </Td>
                     <Td dataLabel="Affected Nodes">
                       <Label color={b.node_count > 0 ? "blue" : "grey"}>
                         {b.node_count}
@@ -556,9 +560,14 @@ export const PolicyBindingsPage: React.FC = () => {
                     <Td dataLabel="Actions" isActionCell>
                       <ActionsColumn
                         items={[
-                          { title: "Edit", onClick: () => openEditModal(b) },
+                          { title: "Edit", onClick: () => openEditModal(b), ...blockedCentrally(b.managed_by) },
                           { isSeparator: true },
-                          { title: "Delete", isDanger: true, onClick: () => openDeleteModal([b.id]) },
+                          {
+                            title: "Delete",
+                            isDanger: true,
+                            onClick: () => openDeleteModal([b.id]),
+                            ...blockedCentrally(b.managed_by),
+                          },
                         ] as IAction[]}
                         actionsToggle={({ onToggle, isOpen, isDisabled, toggleRef }) => (
                           <MenuToggle
@@ -600,7 +609,7 @@ export const PolicyBindingsPage: React.FC = () => {
                 aria-label="Select a policy"
               >
                 <FormSelectOption key="" value="" label="Select a policy…" isPlaceholder />
-                {policies.map((p) => (
+                {policies.filter((p) => !p.managed_by || p.id === formPolicyId).map((p) => (
                   <FormSelectOption key={p.id} value={p.id} label={`${p.name} (${p.state})`} />
                 ))}
               </FormSelect>

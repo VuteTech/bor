@@ -38,6 +38,10 @@ type Config struct {
 	Kerberos      KerberosConfig      `yaml:"kerberos"`
 
 	DiskEncryption DiskEncryptionConfig `yaml:"disk_encryption"`
+
+	// Site is set when the server moved the agent to another one: Server
+	// then describes that one, whatever the configuration file says.
+	Site *Site `yaml:"-"`
 }
 
 // DiskEncryptionConfig holds LUKS enforcement settings
@@ -76,6 +80,9 @@ func (s ServerConfig) PolicyAddr() string {
 // AgentConfig holds agent identification settings.
 type AgentConfig struct {
 	ClientID string `yaml:"client_id"`
+	// AllowMove lets the server move the agent to another server
+	// (default true). The agent then follows that one.
+	AllowMove bool `yaml:"allow_move"`
 }
 
 // FirefoxConfig holds Firefox policy file settings.
@@ -313,7 +320,7 @@ func DefaultConfig() *Config {
 			EnrollmentPort: 8443,
 			PolicyPort:     8444,
 		},
-		Agent: AgentConfig{},
+		Agent: AgentConfig{AllowMove: true},
 		Firefox: FirefoxConfig{
 			PoliciesPath:        "/etc/firefox/policies/policies.json",
 			FlatpakPoliciesPath: "/var/lib/flatpak/extension/org.mozilla.firefox.systemconfig/" + flatpakArch() + "/stable/policies/policies.json",
@@ -439,6 +446,10 @@ func Load(path string) (*Config, error) {
 			return nil, fmt.Errorf("client_id not set and failed to get hostname: %w", err)
 		}
 		cfg.Agent.ClientID = hostname
+	}
+
+	if err := applySite(cfg); err != nil {
+		return nil, err
 	}
 
 	return cfg, nil

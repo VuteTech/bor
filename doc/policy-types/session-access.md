@@ -199,6 +199,10 @@ directly or through a group, across all bound Session Access policies. Adding
 a rule can only grant more time, never less. Users not targeted by any rule
 are not restricted.
 
+The exception is a policy that is
+[managed centrally](../getting-started/concepts.md#objects-that-are-managed-centrally):
+on a node that gets one, the other Session Access policies do not apply.
+
 PAM enforcement (Layer 2) is applied if any bound policy has it enabled.
 
 ## Files and commands on the endpoint

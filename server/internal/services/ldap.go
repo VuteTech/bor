@@ -60,6 +60,9 @@ type LDAPConfig struct {
 	// based on their current LDAP group membership.
 	// Example: {"Domain Admins": "Super Admin", "IT Staff": "Org Admin"}
 	GroupRoleMap map[string]string `json:"group_role_map"`
+	// SyncUserGroups makes users join the Bor user groups that name one of
+	// their LDAP groups.
+	SyncUserGroups bool `json:"sync_user_groups"`
 }
 
 // LDAPUser represents user information retrieved from LDAP.

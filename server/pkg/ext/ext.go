@@ -95,6 +95,10 @@ type Host interface {
 	SIEM() SIEM
 	// Agents acts on connected agents.
 	Agents() Agents
+	// Sharing shares policies with other servers.
+	Sharing() Sharing
+	// Moves moves nodes to and from other servers.
+	Moves() Moves
 	// Cluster lets a module connect this server to others on the same
 	// database.
 	Cluster() ClusterHost
@@ -147,6 +151,9 @@ type User struct {
 	Email    string
 	FullName string
 	Enabled  bool
+	// DisabledCentrally says that the account is disabled only because it
+	// is at the central server. SetEnabled(false) makes it stay so.
+	DisabledCentrally bool
 	// Source is "local", "ldap" or "federated".
 	Source string
 	// FederationProvider is the login connection that owns a federated
@@ -307,6 +314,10 @@ type Identity interface {
 
 	// UserGroupsByName returns all user groups as name -> ID.
 	UserGroupsByName(ctx context.Context) (map[string]string, error)
+	// DirectoryGroups returns which user groups (IDs) the members of a
+	// directory group join, by the name of the directory group. Use it
+	// only for connections that the operator allowed to decide on them.
+	DirectoryGroups(ctx context.Context) (map[string][]string, error)
 	// SyncGroupMemberships makes the user a member of exactly the groups in
 	// wanted, among the groups in managed. Memberships in groups outside
 	// managed are left alone. Membership confers the groups' roles; it is
@@ -448,9 +459,14 @@ type SecretStore interface {
 
 // NewSecret is a named secret a module creates.
 type NewSecret struct {
+	// ID is the ID of a SharedSecret this is the value for; empty for a
+	// secret of the module.
+	ID          string
 	Name        string
 	Description string
-	Value       []byte
+	// Kind is the kind of a SharedSecret; empty for a secret of the module.
+	Kind  string
+	Value []byte
 	// Actor is the user the audit log names; empty means the module.
 	Actor string
 }
@@ -508,6 +524,18 @@ type PanelTable struct {
 	Rows    []PanelRow `json:"rows"`
 	// Empty is shown when there are no rows.
 	Empty string `json:"empty,omitempty"`
+	// DataURL, when set, makes it a table with a search and pages, for
+	// many rows: the UI gets a PanelTablePage from there (an admin route
+	// of the module) with the query parameters page (from 1), per_page
+	// and search. Rows is not used then.
+	DataURL string `json:"data_url,omitempty"`
+}
+
+// PanelTablePage is one page of a table with a DataURL.
+type PanelTablePage struct {
+	Rows []PanelRow `json:"rows"`
+	// Total is the number of rows that match the search.
+	Total int `json:"total"`
 }
 
 // PanelRow is a table row.
@@ -545,11 +573,39 @@ type PanelAction struct {
 // be loaded from a local file (a license, a certificate, IdP metadata).
 type PanelInput struct {
 	Label string `json:"label"`
+	// Secret makes it one line that is not shown while it is typed, for a
+	// password.
+	Secret bool `json:"secret,omitempty"`
+	// Options makes it a choice of any number of these; the value sent is
+	// that of the chosen ones, separated by commas.
+	Options []PanelOption `json:"options,omitempty"`
 	// Help is shown below the field.
 	Help string `json:"help,omitempty"`
 	// MaxBytes rejects larger values in the browser (0: no limit). The
 	// module must enforce its own limit as well.
 	MaxBytes int `json:"max_bytes,omitempty"`
+	// Fields asks for several short values in place of the one above.
+	// They are sent as the JSON body {"panel_fields": {name: value}}, and
+	// each of them has to be given.
+	Fields []PanelInputField `json:"fields,omitempty"`
+}
+
+// PanelInputField is one of several values an action asks for: one line
+// of text, or one of Options.
+type PanelInputField struct {
+	Name    string        `json:"name"`
+	Label   string        `json:"label"`
+	Options []PanelOption `json:"options,omitempty"`
+	Help    string        `json:"help,omitempty"`
+}
+
+// PanelOption is one choice of a PanelInput.
+type PanelOption struct {
+	// Value must not contain a comma.
+	Value string `json:"value"`
+	Label string `json:"label"`
+	// Selected says that it is chosen when the dialog opens.
+	Selected bool `json:"selected,omitempty"`
 }
 
 // ─── Compliance results, certificates, SIEM ─────────────────────────────
@@ -718,6 +774,12 @@ type CARotationStatus struct {
 	// UnsupportedReason says why.
 	Supported         bool
 	UnsupportedReason string
+	// Active is the signing certificate of the CA the server runs with.
+	Active *CACertificate
+	// Root is the self-signed certificate at the top of the CA the server
+	// runs with: Active itself, or the last issuer in the CA file. It is
+	// nil when the file does not list the issuers up to the root.
+	Root *CACertificate
 	// Staged is the new CA agents are being told to trust, nil when none.
 	Staged *CACertificate
 	// StagedRequestPending is true when a signing request was created for
@@ -741,8 +803,9 @@ type CARotationStatus struct {
 	// never connected, or their agent is too old to receive CA
 	// certificates.
 	NodesNeverReported int
-	// NodesOnOtherCA of them hold a certificate that the CA in use did not
-	// issue; they depend on a previous CA until they renew.
+	// NodesOnOtherCA of them hold a certificate that neither the classical
+	// nor the post-quantum CA in use issued; they depend on a previous CA
+	// until they renew.
 	NodesOnOtherCA int
 	// LaggingNodes names up to 20 nodes that do not hold the current CA
 	// certificates, most recently seen first.
@@ -782,4 +845,17 @@ type CARotator interface {
 	// CAs and returns how many CAs were retired. Agents still holding such
 	// a certificate must re-enroll.
 	RetirePreviousCAs(ctx context.Context) (int, error)
+}
+
+// PostQuantumPKI gives access to the post-quantum CA, which issues ML-DSA
+// certificates next to the classical one. The value returned by Host.PKI()
+// implements it:
+//
+//	pq, ok := host.PKI().(ext.PostQuantumPKI)
+type PostQuantumPKI interface {
+	// PostQuantumCA rotates the post-quantum CA, independently of the
+	// classical one. A CA staged from a request must be certified with
+	// ML-DSA up to the root. It is nil when the server does not issue
+	// post-quantum certificates.
+	PostQuantumCA() CARotator
 }

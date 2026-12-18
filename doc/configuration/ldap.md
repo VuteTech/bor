@@ -76,6 +76,7 @@ password in `/etc/bor/server.env`, and restart the server.
 | `group_member_attr` | `LDAP_GROUP_MEMBER_ATTR` | `member` | Member attribute of group objects. |
 | `page_size` | `LDAP_PAGE_SIZE` | `500` | Paged search size; `0` disables paging. |
 | `group_role_map` | `BOR_LDAP_GROUP_ROLE_MAP` | none | Group-to-role mapping, see [Map groups to roles](#map-groups-to-roles). |
+| `sync_user_groups` | `BOR_LDAP_SYNC_USER_GROUPS` | `false` | Put users into Bor user groups, see [Directory groups of user groups](#directory-groups-of-user-groups). |
 
 ### Example: FreeIPA
 
@@ -213,7 +214,8 @@ The connection uses TLS 1.2 or newer and checks the certificate against
 
 ## Group membership
 
-Bor needs a user's groups only for `group_role_map`. It reads them in one
+Bor needs a user's groups only for `group_role_map` and
+`sync_user_groups`. It reads them in one
 of two ways:
 
 1. **`memberOf` attribute** (default). With `attr_member_of: "memberOf"`
@@ -284,6 +286,22 @@ Users**.
     The syntax `"Group": "Role@Node Group"` grants a role for one node group
     only. Node-group-scoped roles are not enabled in the community edition;
     such entries create no role binding there.
+
+## Directory groups of user groups
+
+A Bor user group can name **Directory groups** (**Settings -> User
+Groups**, **Details** tab), by their CN. With `sync_user_groups: true`,
+every LDAP sign-in puts the user into the user groups that name one of
+their directory groups, and removes them from those that name only others.
+
+- User groups without directory groups are left alone.
+- In a user group with directory groups, a member added by hand is removed
+  at their next LDAP sign-in if they are in none of the directory groups.
+- When the user groups cannot be updated, the sign-in fails, so that nobody
+  keeps the roles of a group they left.
+
+The setting is off by default, because whoever can create or rename groups
+in the directory can then give themselves the roles of these user groups.
 
 ## Test with ldapsearch
 

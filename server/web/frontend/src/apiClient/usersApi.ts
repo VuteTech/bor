@@ -42,6 +42,8 @@ export interface User {
   full_name: string;
   source: string;
   enabled: boolean;
+  /** Set when the account is disabled because it is at the central site. */
+  disabled_by?: string;
   created_at: string;
   updated_at: string;
 }
