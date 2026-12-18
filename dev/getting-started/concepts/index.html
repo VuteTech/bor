@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -737,6 +737,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="How several policies of the same type are combined">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#objects-that-are-managed-centrally" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Objects that are managed centrally
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3635,6 +3652,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="How several policies of the same type are combined">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#objects-that-are-managed-centrally" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Objects that are managed centrally
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3955,6 +3989,27 @@ merges them into one result per type. One rule holds for every type:</p>
 </tbody>
 </table>
 <p>The policy type pages describe the details for each type.</p>
+<h3 id="objects-that-are-managed-centrally">Objects that are managed centrally<a class="headerlink" href="#objects-that-are-managed-centrally" title="Permanent link">&para;</a></h3>
+<p>In Bor Enterprise, several independent servers can belong to a central one,
+which shares node groups with the policies bound to them, and
+<a href="../../user-guide/users-and-roles/#user-groups-and-roles-from-a-central-site">user groups with their roles</a>.
+At the other servers these objects have the label <strong>Managed centrally</strong>:</p>
+<ul>
+<li>They can be viewed but not changed there. The administrators of a server
+  decide which of its nodes are in a shared node group, and can bind
+  policies of their own to it.</li>
+<li>On a node that gets central policies, those go before all others of the
+  same type, whatever the priorities are. Local policies add to them. For
+  this the server sends other numbers to the agent than the priorities you
+  see; messages of the agent name those.</li>
+<li><a href="../../policy-types/session-access/">Login times</a> cannot be ranked, because
+  the allowed times of several policies add up. A central policy of this
+  type therefore replaces the local ones, which are reported as
+  <strong>Inapplicable</strong>.</li>
+<li>A shared policy whose secret has no value on this server yet is not
+  applied. Until then the node keeps the settings of this policy type as
+  they are.</li>
+</ul>
 <h2 id="revisions-and-streaming">Revisions and streaming<a class="headerlink" href="#revisions-and-streaming" title="Permanent link">&para;</a></h2>
 <p>The server keeps a monotonic <strong>revision</strong> counter (stored in the database, so
 it survives restarts). Every policy or binding change bumps it and is pushed

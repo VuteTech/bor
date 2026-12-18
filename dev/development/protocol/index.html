@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3895,7 +3895,15 @@ field that disagrees with it is rejected with <code>PermissionDenied</code>.</p>
 </tr>
 <tr>
 <td><code>Heartbeat</code></td>
-<td>Node metadata (<code>NodeInfo</code>: FQDN, IP, OS name and version, desktop environments, agent version, machine ID) and the fingerprint of the agent's CA certificate file (<code>trust_bundle_sha256</code>). The answer carries new CA certificates (<code>ca_bundle_pem</code>) when the agent's are out of date, and <code>renew_certificate</code> when the agent's certificate was issued by a CA that is being replaced.</td>
+<td>Node metadata (<code>NodeInfo</code>: FQDN, IP, OS name and version, desktop environments, agent version, machine ID) and the fingerprint of the agent's CA certificate file (<code>trust_bundle_sha256</code>). The answer carries new CA certificates (<code>ca_bundle_pem</code>) when the agent's are out of date, and <code>renew_certificate</code> when the agent's certificate was issued by a CA that is being replaced. With <code>supports_move</code> the agent says that it can carry out a <code>MoveOrder</code>, which the answer contains (<code>move</code>) when the node is to belong to another server: its address and ports, the CA certificates to verify it with, and a one-time enrollment token for this node.</td>
+</tr>
+<tr>
+<td><code>ReportMoveResult</code></td>
+<td>To the server that sent a <code>MoveOrder</code>: the agent uses the other server now, or it stays and says why</td>
+</tr>
+<tr>
+<td><code>ConfirmMove</code></td>
+<td>To the server a node moved to, on its first connection: the agent stays. Until then the server treats the node as not arrived</td>
 </tr>
 <tr>
 <td><code>ReportTamperEvent</code></td>

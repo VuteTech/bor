@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3911,6 +3911,11 @@ number is evaluated earlier and therefore wins</strong>. This is the opposite of
   <code>50-default.rules</code>). A Bor file named <code>050-...</code> sorts before <code>49-...</code>,
   while <code>500-...</code> sorts after <code>50-default.rules</code>. Check the combined order
   with the command in <a href="#verify-on-the-node">Verify on the node</a>.</li>
+<li>On a node that gets <a href="../../getting-started/concepts/#objects-that-are-managed-centrally">central policies</a>,
+  the rules files of those start with a minus sign and a number from 1000
+  (<code>-1010-bor-...rules</code> for priority 10). They sort before every file that
+  starts with a digit, so they are evaluated before your own policies and
+  the rules of the distribution.</li>
 <li>Two policies with the same priority are ordered by their IDs, which is
   arbitrary. When such policies decide the same action differently (the
   same action ID, or an action under a prefix of the other policy, with

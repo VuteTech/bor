@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1150,6 +1150,17 @@
     <span class="md-ellipsis">
       
         Map groups to roles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#directory-groups-of-user-groups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Directory groups of user groups
       
     </span>
   </a>
@@ -3638,6 +3649,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#directory-groups-of-user-groups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Directory groups of user groups
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#test-with-ldapsearch" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3878,6 +3900,12 @@ password in <code>/etc/bor/server.env</code>, and restart the server.</p>
 <td>none</td>
 <td>Group-to-role mapping, see <a href="#map-groups-to-roles">Map groups to roles</a>.</td>
 </tr>
+<tr>
+<td><code>sync_user_groups</code></td>
+<td><code>BOR_LDAP_SYNC_USER_GROUPS</code></td>
+<td><code>false</code></td>
+<td>Put users into Bor user groups, see <a href="#directory-groups-of-user-groups">Directory groups of user groups</a>.</td>
+</tr>
 </tbody>
 </table>
 <h3 id="example-freeipa">Example: FreeIPA<a class="headerlink" href="#example-freeipa" title="Permanent link">&para;</a></h3>
@@ -4024,7 +4052,8 @@ sign in to the web UI with a directory account. The user appears under
   also put <code>BOR_ALLOW_INSECURE_LDAP=true</code> in <code>/etc/bor/server.env</code>.</li>
 </ul>
 <h2 id="group-membership">Group membership<a class="headerlink" href="#group-membership" title="Permanent link">&para;</a></h2>
-<p>Bor needs a user's groups only for <code>group_role_map</code>. It reads them in one
+<p>Bor needs a user's groups only for <code>group_role_map</code> and
+<code>sync_user_groups</code>. It reads them in one
 of two ways:</p>
 <ol>
 <li><strong><code>memberOf</code> attribute</strong> (default). With <code>attr_member_of: "memberOf"</code>
@@ -4088,6 +4117,20 @@ Users</strong>.</p>
 only. Node-group-scoped roles are not enabled in the community edition;
 such entries create no role binding there.</p>
 </div>
+<h2 id="directory-groups-of-user-groups">Directory groups of user groups<a class="headerlink" href="#directory-groups-of-user-groups" title="Permanent link">&para;</a></h2>
+<p>A Bor user group can name <strong>Directory groups</strong> (<strong>Settings -&gt; User
+Groups</strong>, <strong>Details</strong> tab), by their CN. With <code>sync_user_groups: true</code>,
+every LDAP sign-in puts the user into the user groups that name one of
+their directory groups, and removes them from those that name only others.</p>
+<ul>
+<li>User groups without directory groups are left alone.</li>
+<li>In a user group with directory groups, a member added by hand is removed
+  at their next LDAP sign-in if they are in none of the directory groups.</li>
+<li>When the user groups cannot be updated, the sign-in fails, so that nobody
+  keeps the roles of a group they left.</li>
+</ul>
+<p>The setting is off by default, because whoever can create or rename groups
+in the directory can then give themselves the roles of these user groups.</p>
 <h2 id="test-with-ldapsearch">Test with ldapsearch<a class="headerlink" href="#test-with-ldapsearch" title="Permanent link">&para;</a></h2>
 <p>Run the same search Bor runs, from the Bor server, with the <code>openldap</code>
 client tools:</p>

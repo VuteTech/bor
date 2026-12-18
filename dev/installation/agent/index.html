@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -998,6 +998,17 @@
     <span class="md-ellipsis">
       
         Re-enroll an agent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#moved-to-another-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moved to another server
       
     </span>
   </a>
@@ -3760,6 +3771,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#moved-to-another-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moved to another server
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#deploying-many-desktops" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4127,6 +4149,9 @@ keeps the file that is already installed.</dd>
 <dt><code>agent.client_id</code></dt>
 <dd>The node name. Empty means the machine's host name. It must be unique in
 your fleet and becomes the Common Name of the agent certificate.</dd>
+<dt><code>agent.allow_move</code></dt>
+<dd>Whether the server may move the node to another Bor server. Default
+<code>true</code>. See <a href="#moved-to-another-server">Moved to another server</a>.</dd>
 <dt><code>enrollment.data_dir</code></dt>
 <dd>Where the certificate, key and CA certificate are stored. Default
 <code>/var/lib/bor/agent</code>.</dd>
@@ -4223,6 +4248,37 @@ Generate a new token for the next attempt.</p>
 <p>To move a node to a different node group you do not need to re-enroll:
 change its group membership on the <strong>Nodes</strong> page and restart the agent so
 it picks up the new membership.</p>
+<h2 id="moved-to-another-server">Moved to another server<a class="headerlink" href="#moved-to-another-server" title="Permanent link">&para;</a></h2>
+<p>In an installation with several independent Bor servers, an administrator
+can move a node from one server to another. Nobody has to touch the
+desktop: the next time the agent is connected, its server tells it where
+to go, and the agent</p>
+<ol>
+<li>enrolls at the other server with a one-time token made for this node,
+   verifying that server with the CA certificates its current server
+   sent, and checks that the new certificate is accepted;</li>
+<li>writes <code>server.json</code> in its data directory, with the address and ports
+   of the other server and the directory of the new certificate
+   (<code>site-&lt;id&gt;</code> next to it);</li>
+<li>deletes its old certificate and key, and starts again.</li>
+</ol>
+<p>If anything fails before step 2, the agent stays with its server and
+reports why. From step 2 on the agent follows <code>server.json</code>; the <code>server</code>
+section of <code>/etc/bor/config.yaml</code> is no longer used and
+<code>insecure_skip_verify</code> counts as <code>false</code>. The agent log says so at every
+start.</p>
+<p>To go back to the configuration file, enroll again with a token
+(<code>bor-agent --token-file ...</code>): that removes <code>server.json</code> and the
+certificate that belongs to it.</p>
+<p>Set <code>agent.allow_move: false</code> to refuse being moved. The server that
+ordered the move then shows that the agent refused.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Recovery keys of encrypted volumes stay in escrow at the server the
+node leaves, and a binding to a Tang server of that server stops
+unlocking the volumes. Run <code>sudo bor-agent luks adopt</code> on the node
+after the move, so that the new server holds a recovery key.</p>
+</div>
 <h2 id="deploying-many-desktops">Deploying many desktops<a class="headerlink" href="#deploying-many-desktops" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>One token per desktop.</strong> Tokens are single-use and expire after 5

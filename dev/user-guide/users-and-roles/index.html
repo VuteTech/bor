@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1623,6 +1623,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="User groups">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#user-groups-and-roles-from-a-central-site" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        User groups and roles from a central site
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3730,6 +3747,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="User groups">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#user-groups-and-roles-from-a-central-site" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        User groups and roles from a central site
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3926,7 +3960,9 @@ trash icon (<strong>Delete</strong>).</p>
   new password</strong>, then select <strong>Set password</strong>. The user does not need the
   old password. Use this to reset a forgotten password.</li>
 </ul>
-<p>Editing requires <code>user:edit</code>.</p>
+<p>Editing requires <code>user:edit</code>. Changing the password or the email address of
+somebody else also needs every permission that person has, see
+<a href="#privilege-escalation-guard">Privilege-escalation guard</a>.</p>
 <h3 id="disable-or-delete-a-user">Disable or delete a user<a class="headerlink" href="#disable-or-delete-a-user" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Disable</strong> keeps the account and its role assignments but blocks
@@ -3969,7 +4005,10 @@ map (assigned by an administrator) are never touched.</p>
    <strong>Create</strong>.</li>
 <li>Edit the group (pencil icon). The <strong>Edit User Group</strong> dialog has three
    tabs:<ul>
-<li><strong>Details</strong> - name and description.</li>
+<li><strong>Details</strong> - name, description and <strong>Directory groups</strong>: groups of
+  your directory whose members join at sign-in, if the connection
+  allows it (see
+  <a href="../../configuration/ldap/#directory-groups-of-user-groups">LDAP</a>).</li>
 <li><strong>Members</strong> - <strong>Add Member</strong> to pick a <strong>User</strong>; remove members from
   the list.</li>
 <li><strong>Role Assignments</strong> - <strong>Add Role</strong> to assign a role to the whole
@@ -3981,6 +4020,18 @@ map (assigned by an administrator) are never touched.</p>
 role assignments; the member users are not deleted.</p>
 <p>Managing groups requires <code>user_group:view</code>, <code>user_group:create</code>,
 <code>user_group:edit</code> and <code>user_group:delete</code> as appropriate.</p>
+<h3 id="user-groups-and-roles-from-a-central-site">User groups and roles from a central site<a class="headerlink" href="#user-groups-and-roles-from-a-central-site" title="Permanent link">&para;</a></h3>
+<p>In Bor Enterprise, a central site can share user groups with the roles
+assigned to them. They have the label <strong>Managed centrally</strong> and cannot be
+changed on the other sites, whose administrators still decide on the members
+and can assign further roles.</p>
+<p>Until a site allows it, such a role or group opens no secrets, recovery keys,
+remote shells or remote desktops there, even if the role has these
+permissions. That also applies to a shared role you assign yourself, and to a
+role of your own that you assign to a shared group. Only a <strong>Super Admin</strong>
+appointed by the site itself can change this, under <strong>Settings -&gt; Sites</strong>.</p>
+<p>An account can also be disabled because it is disabled at the central site.
+It then has the same label and can only be enabled there.</p>
 <h2 id="built-in-roles">Built-in roles<a class="headerlink" href="#built-in-roles" title="Permanent link">&para;</a></h2>
 <p><img alt="Settings, Roles tab listing the built-in roles Auditor, Compliance Viewer, Org Admin, Policy Editor, Policy Reviewer and Super Admin with their permission counts" loading="lazy" src="../../images/screenshots/settings-roles.webp" /></p>
 <p>Bor ships six built-in roles. Their permissions are fixed: the server
@@ -4065,6 +4116,12 @@ and removing them requires <code>user_group:delete</code>.</p>
 <li><strong>Adding a member to a user group</strong> is refused unless you could assign
   every role the group carries yourself; otherwise anyone who can edit
   groups could join a group with more rights.</li>
+<li><strong>Setting the directory groups of a user group</strong> is refused in the same
+  case.</li>
+<li><strong>Setting the password or changing the email address</strong> of another user,
+  and allowing the account to be linked to single sign-on, is refused if
+  that user has a permission you do not hold. Otherwise you could sign in
+  as them.</li>
 <li><strong>Setting the permissions of a custom role</strong> is refused if it would add a
   permission you do not hold.</li>
 <li><strong>Built-in roles</strong> cannot be modified or deleted, so nobody can widen
