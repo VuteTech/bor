@@ -74,6 +74,16 @@ func RemoveEnrollmentCerts(paths EnrollmentPaths) error {
 //  4. Call EnrollmentService.Enroll with the token + CSR.
 //  5. Persist the signed cert, private key, and CA cert to disk.
 func Enroll(serverAddr, token, nodeName string, insecureSkipVerify bool, paths EnrollmentPaths) error {
+	return enroll(serverAddr, token, nodeName, insecureSkipVerify, nil, paths)
+}
+
+// EnrollWithRoots is Enroll for a server whose certificate has to chain to
+// one of roots.
+func EnrollWithRoots(serverAddr, token, nodeName string, roots *x509.CertPool, paths EnrollmentPaths) error {
+	return enroll(serverAddr, token, nodeName, false, roots, paths)
+}
+
+func enroll(serverAddr, token, nodeName string, insecureSkipVerify bool, roots *x509.CertPool, paths EnrollmentPaths) error {
 	if err := os.MkdirAll(filepath.Dir(paths.CertFile), 0o700); err != nil {
 		return fmt.Errorf("failed to create data dir: %w", err)
 	}
@@ -102,6 +112,7 @@ func Enroll(serverAddr, token, nodeName string, insecureSkipVerify bool, paths E
 		MinVersion:         tls.VersionTLS13,
 		CurvePreferences:   tlsprofile.AgentCurves(), // ML-KEM-1024 hybrid, P-384 fallback
 		InsecureSkipVerify: insecureSkipVerify,       //nolint:gosec // G402: controlled by admin config, only used for initial enrollment
+		RootCAs:            roots,                    // nil: those the system trusts
 	}
 	if insecureSkipVerify {
 		log.Println("WARNING: server certificate verification disabled for enrollment")

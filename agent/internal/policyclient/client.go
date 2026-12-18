@@ -307,6 +307,8 @@ type HeartbeatResult struct {
 	// RenewKeyAlgorithm is the key to renew with (a KeyAlgorithm
 	// constant), "" for the type of the current key.
 	RenewKeyAlgorithm string
+	// Move, when set, sends the agent to another server.
+	Move *MoveOrder
 }
 
 // Heartbeat sends a heartbeat with node metadata to the server.
@@ -321,6 +323,7 @@ func (c *Client) Heartbeat(ctx context.Context, info *NodeInfo, trustBundleSHA25
 		ClientId:          c.clientID,
 		TrustBundleSha256: trustBundleSHA256,
 		SupportsMldsa:     SupportsMLDSA(),
+		SupportsMove:      true,
 	}
 	// The node metadata travels in the system section of ReportNodeFacts;
 	// it is in the heartbeat only when a caller passes it.
@@ -345,11 +348,16 @@ func (c *Client) Heartbeat(ctx context.Context, info *NodeInfo, trustBundleSHA25
 	if !resp.GetAccepted() {
 		return nil, fmt.Errorf("server rejected heartbeat for client %s", c.clientID)
 	}
-	return &HeartbeatResult{
+	res := &HeartbeatResult{
 		TrustBundlePEM:    resp.GetCaBundlePem(),
 		RenewCertificate:  resp.GetRenewCertificate(),
 		RenewKeyAlgorithm: resp.GetRenewKeyAlgorithm(),
-	}, nil
+	}
+	if m := resp.GetMove(); m != nil {
+		res.Move = &MoveOrder{ID: m.GetMoveId(), Address: m.GetAddress(), EnrollmentPort: int(m.GetEnrollmentPort()),
+			PolicyPort: int(m.GetPolicyPort()), CABundlePEM: m.GetCaBundlePem(), Token: m.GetToken()}
+	}
+	return res, nil
 }
 
 // TamperProcess describes a process found holding a tampered file open.

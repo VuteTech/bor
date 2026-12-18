@@ -1088,6 +1088,24 @@ func Run(opts Options) {
 	if pqCA != nil && cfg.CA.PostQuantum {
 		pqCACert = pqCA.Chain.Signing
 	}
+	nodeMoves := exthost.NewMoves(exthost.MoveDeps{
+		DB: db.DB,
+		Endpoint: func() ext.AgentEndpoint {
+			e := ext.AgentEndpoint{EnrollmentPort: cfg.Server.EnrollmentPort, PolicyPort: cfg.Server.PolicyPort, CABundlePEM: enrollSvc.GetCACertPEM()}
+			if len(cfg.Server.Hostnames) > 0 {
+				e.Address = cfg.Server.Hostnames[0]
+			}
+			return e
+		},
+		RevokeNode: enrollSvc.RevokeNode,
+		Nudge: func(nodeName string) {
+			// The agent may be connected to another server.
+			if !policyHub.SendMetadataRefreshRequest(nodeName) && cluster.attached != nil {
+				policyHub.RequestMetadataFromAll()
+			}
+		},
+		Secrets: &exthost.Deps{SecretRoot: cfg.Security.JWTSecret, Keyring: escrowSvc},
+	})
 	if extErr := exthost.Init(context.Background(), &exthost.Deps{
 		Mux:               mux,
 		AuthMiddleware:    authMiddleware,
@@ -1106,6 +1124,7 @@ func Run(opts Options) {
 		Keyring:           escrowSvc,
 		SecretStore:       secretStore,
 		Agents:            hubAgents{policyHub},
+		Moves:             nodeMoves,
 		ResyncGroups:      policyHub.PublishResync,
 		Cluster:           cluster,
 		SIEM:              siem,
@@ -1243,6 +1262,7 @@ func Run(opts Options) {
 	}
 
 	enrollSrvImpl := grpcserver.NewEnrollmentServer(enrollSvc, cfg.Security.AdminToken)
+	enrollSrvImpl.WithNodeArrivals(nodeMoves)
 	if kerberosvc != nil {
 		enrollSrvImpl.WithKerberosService(kerberosvc)
 	}
@@ -1311,6 +1331,7 @@ func Run(opts Options) {
 		WithUpdatesActions(updatesActions).
 		WithComplianceListener(extLogins).
 		WithCATrust(caTrust, nodeRepo).
+		WithNodeMoves(nodeMoves).
 		WithPostQuantumIssuing(pqCA != nil && cfg.CA.PostQuantum)
 	if cluster.attached != nil {
 		policySrv.WithNodeConnections(cluster.attached).WithSessionPeers(cluster)

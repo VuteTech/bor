@@ -221,7 +221,11 @@ Settings panels
     first asks for a multi-line value, typed, pasted or loaded from a local
     file, and sends it as the JSON body `{"panel_input": "..."}`. With
     `Secret` it is one line that stays hidden, and with `Options` a list of
-    checkboxes whose chosen values are sent separated by commas. Its
+    checkboxes whose chosen values are sent separated by commas. With
+    `Fields` (`ext.PanelInputField{Name, Label, Options, Help}`) it asks
+    for several short values instead, each one line of text or one of its
+    `Options`, and sends them as `{"panel_fields": {"name": "value"}}`;
+    every field has to be filled in. Its
     `Confirm` text is
     shown in the same dialog, and a `Danger` action asks for its
     `ConfirmPhrase` there too. The generic audit log
@@ -348,6 +352,37 @@ disabled here as well, except for the last Super Admin.
 The transport is the module's. Values of secrets are never exported: a
 `SharedSecret` has the ID, name and kind, and `SecretStore.Create` with that
 ID stores the value of this server.
+
+### Nodes that change servers: `Host.Moves()`
+
+`ext.Moves` moves a node from one independent server to another. The module
+talks to both servers and carries what they say to each other; each server
+does its own part:
+
+- Where the node goes: `Endpoint` says where agents reach the server and
+  which CA certificates verify it. `Expect` reserves the node name, with the
+  node groups the node joins (those that do not exist are left out), and
+  returns a one-time enrollment token for exactly this node. It returns
+  `ErrNodeNameTaken` when another node has the name; a node that left this
+  server by an earlier move gets its record back.
+- Where the node is: `Order` stores the endpoint and the token. The agent
+  gets them in the answer to its next heartbeat, which the server asks for
+  at once when the agent is connected.
+- `State` tells how far each side is: `pending`, `delivered`, `left` or
+  `failed` where the node is, `expected`, `enrolled` or `arrived` where it
+  goes. `arrived` means that the agent confirmed over its new certificate
+  that it stays.
+- `Complete`, called for the server the node left once the other one says
+  `arrived`, revokes the certificates of the node there and marks it as
+  moved. The node record stays, offline.
+- `Forget` gives a move up: the order is withdrawn, the token ends, and a
+  node that enrolled for the move but never connected is deleted. `Open`
+  lists the moves a server still works on, so that a module can forget
+  those that nobody leads any more.
+
+The agent keeps its old identity until the new one works, and switches by
+writing one file, so a move that fails halfway leaves it where it was.
+Recovery keys of encrypted volumes are not moved.
 
 ## Building a distribution
 

@@ -56,6 +56,14 @@ service PolicyService {
   // Renew the calling agent's mTLS certificate (authenticated with the current cert).
   rpc RenewCertificate(RenewCertificateRequest) returns (RenewCertificateResponse);
 
+  // ReportMoveResult tells the server how the move to another server went
+  // that it ordered in a HeartbeatResponse.
+  rpc ReportMoveResult(ReportMoveResultRequest) returns (ReportMoveResultResponse);
+
+  // ConfirmMove tells the server a node moved to that the agent uses it
+  // from now on, and nothing else.
+  rpc ConfirmMove(ConfirmMoveRequest) returns (ConfirmMoveResponse);
+
   // ReportSchemaCatalogue is called by agents at startup to publish
   // the GSettings schemas installed on their node.
   rpc ReportSchemaCatalogue(ReportSchemaCatalogueRequest)
@@ -478,6 +486,8 @@ message HeartbeatRequest {
   // ML-DSA key, so the server may move it to the post-quantum CA. Agents
   // that do not set it stay on the classical CA.
   bool supports_mldsa = 4;
+  // The agent can carry out a MoveOrder. Agents that cannot are not moved.
+  bool supports_move = 5;
 }
 
 message HeartbeatResponse {
@@ -495,7 +505,41 @@ message HeartbeatResponse {
   // certificate, "ML-DSA-87" or "ECDSA-P384". Empty means the type of the
   // current key.
   string renew_key_algorithm = 4;
+  // The node belongs to another server from now on; unset otherwise.
+  MoveOrder move = 5;
 }
+
+// MoveOrder makes an agent enroll at another server and use it instead of
+// this one. The agent keeps its current identity until the new one works.
+message MoveOrder {
+  string move_id = 1;
+  // The server to move to: its name, and the ports for enrollment and for
+  // policies.
+  string address = 2;
+  int32 enrollment_port = 3;
+  int32 policy_port = 4;
+  // The CA certificates the enrollment port of that server may be verified
+  // with, in PEM, next to those the system trusts.
+  bytes ca_bundle_pem = 5;
+  // A one-time enrollment token of that server, for this node only.
+  string token = 6;
+}
+
+message ReportMoveResultRequest {
+  string move_id = 1;
+  // The agent uses the other server from now on. Otherwise it stays, and
+  // message says why.
+  bool success = 2;
+  string message = 3;
+}
+
+message ReportMoveResultResponse {}
+
+message ConfirmMoveRequest {
+  string move_id = 1;
+}
+
+message ConfirmMoveResponse {}
 
 // ─── Tamper event messages ───────────────────────────────────────────────────
 

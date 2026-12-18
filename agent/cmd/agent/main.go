@@ -387,11 +387,26 @@ func main() {
 		log.Fatalf("Failed to load configuration: %v", err)
 	}
 
+	// A token says where to enroll: the server of the configuration file,
+	// also for an agent that was moved to another one.
+	if resolvedToken != "" && cfg.Site != nil {
+		log.Printf("Enrollment token provided for an agent that was moved to %s - the configuration file counts again", cfg.Site.Address)
+		if removeErr := config.RemoveSite(cfg.Enrollment.DataDir); removeErr != nil {
+			log.Fatalf("Failed to remove the state of the move: %v", removeErr)
+		}
+		if cfg, err = config.Load(*configPath); err != nil {
+			log.Fatalf("Failed to load configuration: %v", err)
+		}
+	}
+	if cfg.Site != nil {
+		log.Printf("This node was moved to %s on %s; the server in the configuration file is not used", cfg.Site.Address, cfg.Site.MovedAt.Format("2006-01-02"))
+	}
+
 	log.Printf("Server enrollment: %s  policy: %s", cfg.Server.EnrollmentAddr(), cfg.Server.PolicyAddr())
 	log.Printf("Client ID: %s", cfg.Agent.ClientID)
 
 	// ─── Enrollment / mTLS bootstrap ──────────────────────────────────
-	paths := policyclient.DefaultPaths(cfg.Enrollment.DataDir)
+	paths := policyclient.DefaultPaths(cfg.CredentialsDir())
 
 	// If a token is supplied and the agent is already enrolled, remove the
 	// existing certificates so that re-enrollment proceeds cleanly. This
@@ -481,6 +496,7 @@ To follow the agent logs:
 	// (watchCertExpiry below).
 	agentCreds = &agentCredentials{serverAddr: agentAddr, paths: paths, renewBefore: cfg.Enrollment.RenewBefore}
 	agentCreds.renewIfExpiring()
+	mover = newNodeMover(cfg)
 
 	// ─── Connect with mTLS credentials ────────────────────────────────
 	client, err := policyclient.New(
@@ -689,6 +705,7 @@ func runStreamingLoop(ctx context.Context, client *policyclient.Client, cfg *con
 
 		// Send heartbeat on connect to report current metadata.
 		go sendHeartbeat(ctx, client)
+		go mover.confirm(ctx, client)
 
 		// Scan GSettings schemas and report the catalogue on first connect.
 		// This is best-effort; errors are logged but do not block policy streaming.
@@ -2320,6 +2337,9 @@ func sendHeartbeat(ctx context.Context, client *policyclient.Client) {
 		}
 	}
 	reportFacts(ctx, client, false, systemFacts)
+	if res.Move != nil {
+		mover.handle(ctx, client, res.Move)
+	}
 }
 
 // syncAllChrome re-merges all cached Chrome proto policies and syncs

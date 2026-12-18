@@ -18,6 +18,8 @@ import {
   CardHeader,
   CardTitle,
   Checkbox,
+  FormSelect,
+  FormSelectOption,
   ClipboardCopy,
   Content,
   DescriptionList,
@@ -80,6 +82,8 @@ export const ExtensionPanelTab: React.FC<{ dataUrl: string }> = ({ dataUrl }) =>
   const [inputValue, setInputValue] = useState("");
   const [inputFilename, setInputFilename] = useState("");
   const [inputPhrase, setInputPhrase] = useState("");
+  // The values of an action that asks for several, by field name.
+  const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const { addToast } = useToast();
 
   const reload = useCallback(() => {
@@ -95,7 +99,7 @@ export const ExtensionPanelTab: React.FC<{ dataUrl: string }> = ({ dataUrl }) =>
     reload();
   }, [reload]);
 
-  const run = async (action: PanelAction, value?: string) => {
+  const run = async (action: PanelAction, value?: string | Record<string, string>) => {
     setBusy(true);
     setActionError(null);
     try {
@@ -136,6 +140,11 @@ export const ExtensionPanelTab: React.FC<{ dataUrl: string }> = ({ dataUrl }) =>
     setActionError(null);
     if (action.input) {
       setInputValue((action.input.options ?? []).filter((o) => o.selected).map((o) => o.value).join(","));
+      setFieldValues(
+        Object.fromEntries(
+          (action.input.fields ?? []).map((f) => [f.name, f.options?.find((o) => o.selected)?.value ?? ""]),
+        ),
+      );
       setInputFilename("");
       setInputPhrase("");
       setInputAction(action);
@@ -262,10 +271,26 @@ export const ExtensionPanelTab: React.FC<{ dataUrl: string }> = ({ dataUrl }) =>
     setInputValue(Array.from(next).join(","));
     setActionError(null);
   };
-  // Nothing chosen is an answer as well.
-  const inputGiven = options !== undefined || inputValue.trim() !== "";
+  const fields = inputAction?.input?.fields;
+  const setField = (name: string, value: string) => {
+    setFieldValues((v) => ({ ...v, [name]: value }));
+    setActionError(null);
+  };
+  // Nothing chosen is an answer as well; of several values, each is needed.
+  const inputGiven = fields
+    ? fields.every((f) => (fieldValues[f.name] ?? "").trim() !== "")
+    : options !== undefined || inputValue.trim() !== "";
   const inputPhraseOK =
     !inputAction?.danger || !inputAction.confirm_phrase || inputPhrase === inputAction.confirm_phrase;
+
+  const submitInput = (action: PanelAction) => {
+    if (!inputGiven || inputTooLarge || !inputPhraseOK) return;
+    if (fields) {
+      void run(action, Object.fromEntries(fields.map((f) => [f.name, (fieldValues[f.name] ?? "").trim()])));
+    } else {
+      void run(action, inputValue);
+    }
+  };
 
   if (error) return <LiveAlert variant="danger" isInline message={error} />;
   if (!panel) return <Spinner size="lg" aria-label="Loading" />;
@@ -356,10 +381,43 @@ export const ExtensionPanelTab: React.FC<{ dataUrl: string }> = ({ dataUrl }) =>
               id="ext-input-form"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (inputGiven && !inputTooLarge && inputPhraseOK) void run(inputAction, inputValue);
+                submitInput(inputAction);
               }}
             >
-              <FormGroup
+              {fields?.map((f) => (
+                <FormGroup key={f.name} label={f.label} fieldId={`ext-input-field-${f.name}`} isRequired>
+                  {f.options ? (
+                    <FormSelect
+                      id={`ext-input-field-${f.name}`}
+                      value={fieldValues[f.name] ?? ""}
+                      onChange={(_e, v) => setField(f.name, v)}
+                      aria-describedby={f.help ? `ext-input-field-${f.name}-help` : undefined}
+                    >
+                      <FormSelectOption value="" label="Choose..." isPlaceholder />
+                      {f.options.map((o) => (
+                        <FormSelectOption key={o.value} value={o.value} label={o.label} />
+                      ))}
+                    </FormSelect>
+                  ) : (
+                    <TextInput
+                      id={`ext-input-field-${f.name}`}
+                      value={fieldValues[f.name] ?? ""}
+                      onChange={(_e, v) => setField(f.name, v)}
+                      autoComplete="off"
+                      isRequired
+                      aria-describedby={f.help ? `ext-input-field-${f.name}-help` : undefined}
+                    />
+                  )}
+                  {f.help && (
+                    <FormHelperText>
+                      <HelperText>
+                        <HelperTextItem id={`ext-input-field-${f.name}-help`}>{f.help}</HelperTextItem>
+                      </HelperText>
+                    </FormHelperText>
+                  )}
+                </FormGroup>
+              ))}
+              {!fields && <FormGroup
                 label={inputAction.input.label}
                 fieldId={options ? undefined : "ext-input-value"}
                 role={options ? "group" : undefined}
@@ -425,7 +483,7 @@ export const ExtensionPanelTab: React.FC<{ dataUrl: string }> = ({ dataUrl }) =>
                     </HelperText>
                   </FormHelperText>
                 )}
-              </FormGroup>
+              </FormGroup>}
               {inputAction.danger && inputAction.confirm_phrase && (
                 <FormGroup label={`Type ${inputAction.confirm_phrase} to confirm`} fieldId="ext-input-phrase" isRequired>
                   <TextInput

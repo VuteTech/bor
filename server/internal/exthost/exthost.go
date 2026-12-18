@@ -96,6 +96,8 @@ type Deps struct {
 	// CATrustStats counts nodes by the CA certificates they hold; nil in
 	// tests.
 	CATrustStats func(ctx context.Context, bundleSHA string, issuers []string) (*database.CATrustStats, error)
+	// Moves moves nodes to and from other servers; nil in tests.
+	Moves ext.Moves
 	// RequestMetadata asks every connected agent for a heartbeat, which is
 	// how they pick up changed CA certificates; nil in tests.
 	RequestMetadata func() int
@@ -233,6 +235,13 @@ func (h *host) RegisterScopableResource(resource string) error {
 	}
 	authz.RegisterScopable(resource)
 	return nil
+}
+
+func (h *host) Moves() ext.Moves {
+	if h.deps.Moves == nil {
+		return noMoves{}
+	}
+	return h.deps.Moves
 }
 
 func (h *host) Agents() ext.Agents {

@@ -291,6 +291,16 @@ func (s *EnrollmentService) CreateNodeOnEnroll(ctx context.Context, nodeName, no
 	return node.ID, nil
 }
 
+// AddNodeToGroups puts a node into further node groups.
+func (s *EnrollmentService) AddNodeToGroups(ctx context.Context, nodeID string, groupIDs []string) error {
+	for _, id := range groupIDs {
+		if err := s.nodeSvc.AddNodeToGroup(ctx, nodeID, id); err != nil {
+			return fmt.Errorf("failed to assign node to group: %w", err)
+		}
+	}
+	return nil
+}
+
 // SetReenrollClaim sets the check that lets a restored node enroll again
 // into its existing record. Call it before the service handles requests.
 func (s *EnrollmentService) SetReenrollClaim(claim func(ctx context.Context, nodeName string) (string, bool, error)) {

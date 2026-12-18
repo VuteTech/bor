@@ -61,6 +61,19 @@ export interface PanelInput {
   options?: PanelOption[];
   help?: string;
   max_bytes?: number;
+  /**
+   * Several short values in place of the one above, sent as
+   * {"panel_fields": {name: value}}.
+   */
+  fields?: PanelInputField[];
+}
+
+/** One line of text, or one of options. */
+export interface PanelInputField {
+  name: string;
+  label: string;
+  options?: PanelOption[];
+  help?: string;
 }
 
 export interface PanelField {
@@ -141,10 +154,11 @@ export async function fetchPanel(dataUrl: string): Promise<Panel> {
 
 export async function runPanelAction(
   action: PanelAction,
-  value?: string,
+  value?: string | Record<string, string>,
 ): Promise<PanelActionResult> {
   const init: RequestInit = { method: action.method, headers: authHeaders() };
-  if (value !== undefined) init.body = JSON.stringify({ panel_input: value });
+  if (typeof value === "string") init.body = JSON.stringify({ panel_input: value });
+  else if (value !== undefined) init.body = JSON.stringify({ panel_fields: value });
   const res = await apiRequest<PanelActionResult>(checkURL(action.url), init);
   // An extension action may change what the edition enables (a license, for
   // example); the shell re-reads the session to pick that up.

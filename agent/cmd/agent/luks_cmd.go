@@ -131,7 +131,7 @@ func keyslotKindLabel(k pb.LuksKeyslotKind) string {
 // escrow-first rotation for every volume Bor cannot unlock otherwise
 // . It shares the flock with any concurrently running daemon.
 func luksAdopt(ctx context.Context, cfg *config.Config, lcfg *luks.Config, device string) error {
-	paths := policyclient.DefaultPaths(cfg.Enrollment.DataDir)
+	paths := policyclient.DefaultPaths(cfg.CredentialsDir())
 	if !policyclient.IsEnrolled(paths) {
 		return fmt.Errorf("the agent is not enrolled; enroll it first")
 	}

@@ -97,6 +97,8 @@ type Host interface {
 	Agents() Agents
 	// Sharing shares policies with other servers.
 	Sharing() Sharing
+	// Moves moves nodes to and from other servers.
+	Moves() Moves
 	// Cluster lets a module connect this server to others on the same
 	// database.
 	Cluster() ClusterHost
@@ -582,6 +584,19 @@ type PanelInput struct {
 	// MaxBytes rejects larger values in the browser (0: no limit). The
 	// module must enforce its own limit as well.
 	MaxBytes int `json:"max_bytes,omitempty"`
+	// Fields asks for several short values in place of the one above.
+	// They are sent as the JSON body {"panel_fields": {name: value}}, and
+	// each of them has to be given.
+	Fields []PanelInputField `json:"fields,omitempty"`
+}
+
+// PanelInputField is one of several values an action asks for: one line
+// of text, or one of Options.
+type PanelInputField struct {
+	Name    string        `json:"name"`
+	Label   string        `json:"label"`
+	Options []PanelOption `json:"options,omitempty"`
+	Help    string        `json:"help,omitempty"`
 }
 
 // PanelOption is one choice of a PanelInput.

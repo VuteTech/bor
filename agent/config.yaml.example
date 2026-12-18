@@ -23,6 +23,10 @@ server:
 agent:
   # Unique client identifier (defaults to hostname if empty)
   client_id: ""
+  # Let the server move this node to another Bor server (default true). After
+  # a move the agent follows the server named in server.json in its data
+  # directory, not the one above; enrolling again with a token undoes that.
+  # allow_move: true
 
 # Enrollment settings for mTLS bootstrap
 enrollment:
