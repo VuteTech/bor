@@ -250,8 +250,28 @@ check-frontend-tokens:
 # Build packages (deb, rpm, apk, archlinux) using nfpm
 packages: packages-agent packages-server
 
+# A binary linked with cgo takes the x86-64 level of the C startup files of
+# the build host. On a host whose C library is built for x86-64-v2 or later
+# (RHEL 9 and 10, the amd64v3 variant of Ubuntu) the result is marked as
+# needing that level, and the dynamic loader of an older CPU, or of a virtual
+# machine with a basic CPU model, refuses it with "CPU ISA level is lower
+# than required". Packages must run on any x86-64 CPU, so packaging stops
+# when a binary asks for more than the baseline.
+define check-x86-64-baseline
+	@if [ "$(ARCH)" = "amd64" ]; then \
+		command -v readelf >/dev/null || { echo "ERROR: readelf (binutils) is needed to check $(1)"; exit 1; }; \
+		if readelf -n $(1) | grep 'x86 ISA needed' | grep -q 'x86-64-v[234]'; then \
+			echo "ERROR: $(1) needs more than the x86-64 baseline:"; \
+			readelf -n $(1) | grep 'x86 ISA needed'; \
+			echo "Build on a host with a baseline C library, or with CGO_ENABLED=0."; \
+			exit 1; \
+		fi; \
+	fi
+endef
+
 packages-agent: agent
 	@echo "Building bor-agent packages (version=$(VERSION) apk=$(APK_VERSION) arch=$(ARCH))..."
+	$(call check-x86-64-baseline,agent/bor-agent)
 	@mkdir -p builds
 	VERSION=$(VERSION)     ARCH=$(ARCH) nfpm package --config packaging/nfpm-agent.yaml --packager deb        --target builds/
 	VERSION=$(VERSION)     ARCH=$(ARCH) nfpm package --config packaging/nfpm-agent.yaml --packager rpm        --target builds/
@@ -261,6 +281,7 @@ packages-agent: agent
 
 packages-server: server frontend
 	@echo "Building bor-server packages (version=$(VERSION) apk=$(APK_VERSION) arch=$(ARCH))..."
+	$(call check-x86-64-baseline,server/server)
 	@mkdir -p builds
 	VERSION=$(VERSION)     ARCH=$(ARCH) nfpm package --config packaging/nfpm-server.yaml --packager deb        --target builds/
 	VERSION=$(VERSION)     ARCH=$(ARCH) nfpm package --config packaging/nfpm-server.yaml --packager rpm        --target builds/

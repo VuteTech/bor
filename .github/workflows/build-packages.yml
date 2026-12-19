@@ -249,7 +249,12 @@ jobs:
   # build-agent-packages -> assemble-agent-repo -> build-server-packages.
   build-agent-packages:
     name: Build Agent Packages (${{ matrix.arch }})
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: the amd64 binaries are linked with cgo, and a runner
+    # whose C library is the amd64v3 variant marks them as needing x86-64-v3,
+    # so they do not start on older CPUs. Ubuntu 24.04 has a baseline C
+    # library (and an older glibc, which older distributions can satisfy).
+    # make packages-* fails if a binary still asks for more than the baseline.
+    runs-on: ubuntu-24.04
     needs: [build-server-backend, build-agent, build-server-frontend]
     permissions:
       contents: write
@@ -399,7 +404,12 @@ jobs:
   # single bor-server package carries both the server and the agent files).
   build-server-packages:
     name: Build Server Packages (${{ matrix.arch }})
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: the amd64 binaries are linked with cgo, and a runner
+    # whose C library is the amd64v3 variant marks them as needing x86-64-v3,
+    # so they do not start on older CPUs. Ubuntu 24.04 has a baseline C
+    # library (and an older glibc, which older distributions can satisfy).
+    # make packages-* fails if a binary still asks for more than the baseline.
+    runs-on: ubuntu-24.04
     needs: assemble-agent-repo
     permissions:
       contents: write
