@@ -7,7 +7,7 @@ toolchain go1.27.5
 require (
 	github.com/VuteTech/Bor/server v0.0.0
 	github.com/coder/websocket v1.8.16
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.86.0
 )
 
 require (
