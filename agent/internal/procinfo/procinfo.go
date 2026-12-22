@@ -14,10 +14,11 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/VuteTech/Bor/server/pkg/userdb"
 )
 
 // ProcessInfo describes a process that has a file open.
@@ -136,10 +137,11 @@ func collectInfo(pid int) ProcessInfo {
 	}
 
 	if uid := readRealUID(pid); uid != "" {
-		if u, err := user.LookupId(uid); err == nil {
-			info.User = u.Username
-		} else {
-			info.User = uid
+		info.User = uid
+		if n, err := strconv.ParseUint(uid, 10, 32); err == nil {
+			if u, err := userdb.LookupUserID(uint32(n)); err == nil {
+				info.User = u.Name
+			}
 		}
 	}
 

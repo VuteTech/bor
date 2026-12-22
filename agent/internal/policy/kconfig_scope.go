@@ -7,12 +7,12 @@ package policy
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"os/exec"
-	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/VuteTech/Bor/server/pkg/userdb"
 )
 
 // Group-scoped KDE policies. A policy limited to Unix groups is rendered
@@ -97,15 +97,11 @@ func uniqueGroupNames(groups []string) []string {
 // LookupGroupGID resolves a group name through NSS (local files, LDAP,
 // SSSD, winbind) to its numeric id.
 func LookupGroupGID(name string) (uint32, error) {
-	g, err := user.LookupGroup(name)
+	g, err := userdb.LookupGroup(name)
 	if err != nil {
 		return 0, err
 	}
-	gid, err := strconv.ParseUint(g.Gid, 10, 32)
-	if err != nil {
-		return 0, fmt.Errorf("group %q has a non-numeric gid %q", name, g.Gid)
-	}
-	return uint32(gid), nil
+	return g.GID, nil
 }
 
 // ResolveGroupDirs turns the merge's group scopes into hook directories,

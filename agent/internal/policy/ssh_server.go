@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"os/user"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -18,6 +17,7 @@ import (
 	"strings"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/userdb"
 )
 
 const (
@@ -140,7 +140,7 @@ func DefaultSSHServerDeps() *SSHServerDeps {
 			return err == nil
 		},
 		GroupExists: func(name string) bool {
-			_, err := user.LookupGroup(name)
+			_, err := userdb.LookupGroup(name)
 			return err == nil
 		},
 	}

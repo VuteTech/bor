@@ -21,7 +21,6 @@ import (
 	"log"
 	"os"
 	"os/exec"
-	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -29,6 +28,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/VuteTech/Bor/server/pkg/userdb"
 	"github.com/godbus/dbus/v5"
 )
 
@@ -495,10 +495,8 @@ func graphicalSessionsIn(sessDir, runDir string) ([]session, error) {
 
 		// Look up primary GID for the user.
 		gid := uint32(uid) // fallback: assume GID == UID
-		if u, err := user.LookupId(uidStr); err == nil {
-			if g, err := strconv.ParseUint(u.Gid, 10, 32); err == nil {
-				gid = uint32(g)
-			}
+		if u, err := userdb.LookupUserID(uint32(uid)); err == nil {
+			gid = u.GID
 		}
 
 		sessions = append(sessions, session{

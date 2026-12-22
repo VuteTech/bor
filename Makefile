@@ -62,10 +62,16 @@ help:
 # To enforce FIPS-only algorithms at runtime: GODEBUG=fips140=on ./server
 FIPS_MODULE ?= v1.26.0
 
+# The server and the agent are built without cgo, so the binaries take
+# nothing from the C compiler and the C library of the build host: no x86-64
+# level, no minimum glibc version. Users and groups are looked up with the
+# userdb package instead of os/user, which needs cgo to see directory
+# accounts.
+
 # Build server
 server:
 	@echo "Building server (FIPS 140-3, version=$(VERSION), arch=$(ARCH))..."
-	cd server && GOFIPS140=$(FIPS_MODULE) GOARCH=$(ARCH) go build \
+	cd server && GOFIPS140=$(FIPS_MODULE) GOARCH=$(ARCH) CGO_ENABLED=0 go build \
 		-ldflags "-X main.Version=$(VERSION)" \
 		-o server ./cmd/server
 
@@ -85,7 +91,7 @@ frontend:
 # Build agent
 agent:
 	@echo "Building agent (FIPS 140-3, version=$(VERSION), arch=$(ARCH))..."
-	cd agent && GOFIPS140=$(FIPS_MODULE) GOARCH=$(ARCH) go build \
+	cd agent && GOFIPS140=$(FIPS_MODULE) GOARCH=$(ARCH) CGO_ENABLED=0 go build \
 		-ldflags "-X main.Version=$(VERSION)" \
 		-o bor-agent ./cmd/agent
 
@@ -255,15 +261,16 @@ packages: packages-agent packages-server
 # (RHEL 9 and 10, the amd64v3 variant of Ubuntu) the result is marked as
 # needing that level, and the dynamic loader of an older CPU, or of a virtual
 # machine with a basic CPU model, refuses it with "CPU ISA level is lower
-# than required". Packages must run on any x86-64 CPU, so packaging stops
-# when a binary asks for more than the baseline.
+# than required". The regular builds have no cgo and carry no such mark;
+# this check stops packaging if a binary built another way (server-pkcs11,
+# or cgo switched back on) asks for more than the baseline.
 define check-x86-64-baseline
 	@if [ "$(ARCH)" = "amd64" ]; then \
 		command -v readelf >/dev/null || { echo "ERROR: readelf (binutils) is needed to check $(1)"; exit 1; }; \
 		if readelf -n $(1) | grep 'x86 ISA needed' | grep -q 'x86-64-v[234]'; then \
 			echo "ERROR: $(1) needs more than the x86-64 baseline:"; \
 			readelf -n $(1) | grep 'x86 ISA needed'; \
-			echo "Build on a host with a baseline C library, or with CGO_ENABLED=0."; \
+			echo "Build with CGO_ENABLED=0 (make agent, make server), or on a host with a baseline C library."; \
 			exit 1; \
 		fi; \
 	fi

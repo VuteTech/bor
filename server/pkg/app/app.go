@@ -21,7 +21,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	osuser "os/user"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -51,6 +50,7 @@ import (
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 	"github.com/VuteTech/Bor/server/pkg/outboundtls"
 	"github.com/VuteTech/Bor/server/pkg/tlsprofile"
+	"github.com/VuteTech/Bor/server/pkg/userdb"
 	"github.com/VuteTech/Bor/server/web"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -1560,8 +1560,8 @@ func ResetMFA(username string) error {
 // Bor user is signed in.
 func resetMFAAuditEntry(target, stage string) *models.AuditLog {
 	osUser := "unknown"
-	if u, err := osuser.Current(); err == nil && u.Username != "" {
-		osUser = u.Username
+	if u, err := userdb.Current(); err == nil {
+		osUser = u.Name
 	}
 	host, _ := os.Hostname()
 	details, _ := json.Marshal(map[string]string{

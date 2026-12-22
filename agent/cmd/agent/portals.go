@@ -10,7 +10,6 @@ import (
 	"log"
 	"os"
 	"os/exec"
-	"os/user"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +23,7 @@ import (
 	"github.com/VuteTech/Bor/agent/internal/portals"
 	"github.com/VuteTech/Bor/agent/internal/systemd"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/userdb"
 )
 
 const (
@@ -114,7 +114,7 @@ func portalsCacheEntries() []policy.PortalsEntry {
 
 // portalsHome returns a user's home directory from the user database.
 func portalsHome(u systemd.UserSession) string {
-	acct, err := user.LookupId(strconv.FormatUint(uint64(u.UID), 10))
+	acct, err := userdb.LookupUserID(u.UID)
 	if err != nil {
 		return ""
 	}

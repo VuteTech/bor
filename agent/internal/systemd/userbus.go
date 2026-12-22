@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"os/user"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -19,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/VuteTech/Bor/server/pkg/userdb"
 	"github.com/godbus/dbus/v5"
 )
 
@@ -71,11 +71,9 @@ func ListUserSessions(runDir string) []UserSession {
 			continue
 		}
 		sess := UserSession{UID: uint32(uid), RuntimeDir: dir}
-		if u, err := user.LookupId(e.Name()); err == nil {
-			sess.User = u.Username
-			if gid, err := strconv.ParseUint(u.Gid, 10, 32); err == nil {
-				sess.GID = uint32(gid)
-			}
+		if u, err := userdb.LookupUserID(uint32(uid)); err == nil {
+			sess.User = u.Name
+			sess.GID = u.GID
 		}
 		out = append(out, sess)
 	}

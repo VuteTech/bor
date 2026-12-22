@@ -14,7 +14,14 @@ linters:
     - unconvert
     - unparam
     - bodyclose
+    - depguard
   settings:
+    depguard:
+      rules:
+        no-os-user:
+          deny:
+            - pkg: os/user
+              desc: without cgo it does not see directory accounts; use github.com/VuteTech/Bor/server/pkg/userdb
     govet:
       enable:
         - shadow
