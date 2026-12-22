@@ -2936,6 +2936,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Versions and architectures">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#builds-without-cgo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Builds without cgo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3611,6 +3628,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Versions and architectures">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#builds-without-cgo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Builds without cgo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3735,7 +3769,7 @@ image, and the CI pipeline that ties them together.</p>
 <tbody>
 <tr>
 <td><code>make server</code></td>
-<td>Builds the server with <code>GOFIPS140=$(FIPS_MODULE)</code> (v1.26.0 by default), <code>GOARCH=$(ARCH)</code> and <code>-ldflags "-X main.Version=$(VERSION)"</code></td>
+<td>Builds the server with <code>GOFIPS140=$(FIPS_MODULE)</code> (v1.26.0 by default), <code>GOARCH=$(ARCH)</code>, <code>CGO_ENABLED=0</code> and <code>-ldflags "-X main.Version=$(VERSION)"</code></td>
 <td><code>server/server</code></td>
 </tr>
 <tr>
@@ -3745,7 +3779,7 @@ image, and the CI pipeline that ties them together.</p>
 </tr>
 <tr>
 <td><code>make agent</code></td>
-<td>Builds the agent with the same FIPS and version flags</td>
+<td>Builds the agent with the same FIPS, cgo and version flags</td>
 <td><code>agent/bor-agent</code></td>
 </tr>
 <tr>
@@ -3870,9 +3904,35 @@ builds <code>amd64</code>, <code>arm64</code> and <code>ppc64le</code>.</dd>
 because Alpine requires purely numeric version components.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>make<span class="w"> </span>packages<span class="w"> </span><span class="nv">VERSION</span><span class="o">=</span><span class="m">1</span>.2.3<span class="w"> </span><span class="nv">ARCH</span><span class="o">=</span>arm64
 </code></pre></div>
-<p>Cross-compiling works for the regular targets because the Go code builds
-without cgo. <code>make server-pkcs11</code> enables cgo, so building it for another
+<p>Cross-compiling works for the regular targets because they build with
+<code>CGO_ENABLED=0</code>. <code>make server-pkcs11</code> enables cgo, so building it for another
 architecture also needs a C cross-compiler for that target.</p>
+<h3 id="builds-without-cgo">Builds without cgo<a class="headerlink" href="#builds-without-cgo" title="Permanent link">&para;</a></h3>
+<p><code>make server</code> and <code>make agent</code> switch cgo off, so the binaries take nothing
+from the C compiler and the C library of the build host. A binary linked
+with cgo inherits the x86-64 level of the host's C startup files: built on a
+host whose C library targets x86-64-v2 or later, it is refused by older CPUs
+and by virtual machines with a basic CPU model with <code>CPU ISA level is lower
+than required</code>. It also needs at least the glibc version of the build host.
+Without cgo neither applies, and the packages of all architectures are built
+the same way. <code>make packages-agent</code> and <code>make packages-server</code> check the
+amd64 binary with <code>readelf</code> and stop if it asks for more than the x86-64
+baseline.</p>
+<p>Two rules follow for the code:</p>
+<ul>
+<li><strong>Do not import <code>os/user</code>.</strong> Without cgo it reads only <code>/etc/passwd</code> and
+  <code>/etc/group</code> and does not see the accounts of a directory service (SSSD,
+  LDAP, winbind). Use <code>server/pkg/userdb</code>, which reads the local files first
+  and asks the name service switch through <code>getent</code> and <code>id</code> for the rest.
+  The linter rejects the import.</li>
+<li><strong>Host names are resolved by the Go resolver</strong>, which reads
+  <code>/etc/resolv.conf</code>, <code>/etc/hosts</code> and the <code>files</code> and <code>dns</code> sources of
+  <code>/etc/nsswitch.conf</code>. Sources that exist only as C library plugins, such as
+  mDNS (<code>mdns4_minimal</code>), are not used.</li>
+</ul>
+<p>The agent is still a dynamically linked program: remote desktop loads the
+PipeWire client library at run time, which needs the dynamic loader of the
+C library.</p>
 <h2 id="fips-140-3-builds">FIPS 140-3 builds<a class="headerlink" href="#fips-140-3-builds" title="Permanent link">&para;</a></h2>
 <p>Every Makefile Go build sets <code>GOFIPS140=$(FIPS_MODULE)</code>, which is <code>v1.26.0</code>
 by default. This selects a frozen snapshot of the Go Cryptographic Module
