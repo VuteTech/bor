@@ -20,6 +20,7 @@
 48f2fc15e6b62ec91290d9a71945a0feedde5cbb:dev/search/search_index.json:generic-api-key:1
 510409be38282ef1ebafbb782ca63b69dcbfa934:server/internal/services/firefox_test.go:generic-api-key:219
 54af4c402584877e15edd7dbecc2f4a8febeb2de:dev/search/search_index.json:generic-api-key:1
+5ce007e9cc0e7b0d3e2393388475876025a5888a:server/internal/pki/rotation.go:generic-api-key:78
 6235dd096461318f428f184d2ec8be95589d705f:dev/search/search_index.json:generic-api-key:1
 72e9e9985ca6d66907bcc196490502997f320304:doc/configuration/server.md:generic-api-key:185
 72e9e9985ca6d66907bcc196490502997f320304:doc/installation/server.md:generic-api-key:240
