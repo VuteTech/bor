@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"os/user"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,6 +19,7 @@ import (
 	"github.com/VuteTech/Bor/agent/internal/logind"
 	"github.com/VuteTech/Bor/agent/internal/notify"
 	"github.com/VuteTech/Bor/agent/internal/systemd"
+	"github.com/VuteTech/Bor/server/pkg/userdb"
 )
 
 const (
@@ -65,10 +65,8 @@ func (d *SystemDesktop) Sessions() []DesktopSession {
 			ID: s.ID, UID: s.UID, GID: s.UID, User: s.Name, Leader: s.Leader,
 			Active: s.Active, Locked: s.LockedHint, Wayland: s.Type == "wayland",
 		}
-		if u, lerr := user.LookupId(strconv.FormatUint(uint64(s.UID), 10)); lerr == nil {
-			if g, gerr := strconv.ParseUint(u.Gid, 10, 32); gerr == nil {
-				ds.GID = uint32(g)
-			}
+		if u, lerr := userdb.LookupUserID(s.UID); lerr == nil {
+			ds.GID = u.GID
 		}
 		out = append(out, ds)
 	}

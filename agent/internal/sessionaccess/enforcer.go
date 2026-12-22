@@ -15,13 +15,13 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os/user"
 	"sync"
 	"time"
 
 	"github.com/VuteTech/Bor/agent/internal/logind"
 	"github.com/VuteTech/Bor/agent/internal/policy"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
+	"github.com/VuteTech/Bor/server/pkg/userdb"
 )
 
 // Polling cadence. Far from any boundary the loop is lazy; near a boundary
@@ -312,19 +312,9 @@ func clampInterval(d time.Duration) time.Duration {
 
 // systemGroupsOf returns the group names the given username belongs to.
 func systemGroupsOf(username string) []string {
-	u, err := user.Lookup(username)
+	names, err := userdb.GroupNames(username)
 	if err != nil {
 		return nil
-	}
-	gids, err := u.GroupIds()
-	if err != nil {
-		return nil
-	}
-	names := make([]string, 0, len(gids))
-	for _, gid := range gids {
-		if g, err := user.LookupGroupId(gid); err == nil {
-			names = append(names, g.Name)
-		}
 	}
 	return names
 }

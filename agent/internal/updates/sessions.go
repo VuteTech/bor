@@ -6,12 +6,12 @@ package updates
 
 import (
 	"fmt"
-	"os/user"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/VuteTech/Bor/agent/internal/logind"
+	"github.com/VuteTech/Bor/server/pkg/userdb"
 )
 
 // UserSession is a logged-in user the reboot rule has to respect.
@@ -40,10 +40,8 @@ func Sessions(mgr logind.Manager) []UserSession {
 			continue
 		}
 		us := UserSession{UID: s.UID, GID: s.UID, User: s.Name, Graphical: s.IsGraphicalUser()}
-		if u, lerr := user.LookupId(strconv.FormatUint(uint64(s.UID), 10)); lerr == nil {
-			if g, gerr := strconv.ParseUint(u.Gid, 10, 32); gerr == nil {
-				us.GID = uint32(g)
-			}
+		if u, lerr := userdb.LookupUserID(s.UID); lerr == nil {
+			us.GID = u.GID
 		}
 		if us.Graphical || !seen[s.UID] {
 			out = append(out, us)

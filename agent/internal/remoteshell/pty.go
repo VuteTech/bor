@@ -10,11 +10,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"os/user"
 	"sync"
 	"syscall"
 	"time"
 
+	"github.com/VuteTech/Bor/server/pkg/userdb"
 	"github.com/creack/pty"
 )
 
@@ -45,7 +45,7 @@ func StartRootShell(sessionID string, cols, rows uint16) (Terminal, string, erro
 		shell = "/bin/sh"
 	}
 	home := "/root"
-	if u, err := user.LookupId("0"); err == nil && u.HomeDir != "" {
+	if u, err := userdb.LookupUserID(0); err == nil && u.HomeDir != "" {
 		home = u.HomeDir
 	}
 	lang := os.Getenv("LANG")

@@ -13,9 +13,9 @@ All commands run from the repository root.
 
 | Target | What it does | Output |
 |---|---|---|
-| `make server` | Builds the server with `GOFIPS140=$(FIPS_MODULE)` (v1.26.0 by default), `GOARCH=$(ARCH)` and `-ldflags "-X main.Version=$(VERSION)"` | `server/server` |
+| `make server` | Builds the server with `GOFIPS140=$(FIPS_MODULE)` (v1.26.0 by default), `GOARCH=$(ARCH)`, `CGO_ENABLED=0` and `-ldflags "-X main.Version=$(VERSION)"` | `server/server` |
 | `make server-pkcs11` | Same as `server`, plus `CGO_ENABLED=1` and `-tags pkcs11` for a CA key and a key-encryption key on a PKCS#11 HSM. Needs a C compiler | `server/server` |
-| `make agent` | Builds the agent with the same FIPS and version flags | `agent/bor-agent` |
+| `make agent` | Builds the agent with the same FIPS, cgo and version flags | `agent/bor-agent` |
 | `make frontend` | `npm install && npm run build` in `server/web/frontend` | `server/web/static/` |
 | `make proto` | Runs `proto-go`, `proto-ts` and `proto-ui` | see below |
 | `make proto-go` | Go code for `proto/bor/ui.proto`, `proto/policy/*.proto`, `proto/audit/audit.proto` and `proto/export/export.proto` | `server/pkg/grpc/{borui,policy,audit,export}/` |
@@ -75,9 +75,38 @@ because Alpine requires purely numeric version components.
 make packages VERSION=1.2.3 ARCH=arm64
 ```
 
-Cross-compiling works for the regular targets because the Go code builds
-without cgo. `make server-pkcs11` enables cgo, so building it for another
+Cross-compiling works for the regular targets because they build with
+`CGO_ENABLED=0`. `make server-pkcs11` enables cgo, so building it for another
 architecture also needs a C cross-compiler for that target.
+
+### Builds without cgo
+
+`make server` and `make agent` switch cgo off, so the binaries take nothing
+from the C compiler and the C library of the build host. A binary linked
+with cgo inherits the x86-64 level of the host's C startup files: built on a
+host whose C library targets x86-64-v2 or later, it is refused by older CPUs
+and by virtual machines with a basic CPU model with `CPU ISA level is lower
+than required`. It also needs at least the glibc version of the build host.
+Without cgo neither applies, and the packages of all architectures are built
+the same way. `make packages-agent` and `make packages-server` check the
+amd64 binary with `readelf` and stop if it asks for more than the x86-64
+baseline.
+
+Two rules follow for the code:
+
+- **Do not import `os/user`.** Without cgo it reads only `/etc/passwd` and
+  `/etc/group` and does not see the accounts of a directory service (SSSD,
+  LDAP, winbind). Use `server/pkg/userdb`, which reads the local files first
+  and asks the name service switch through `getent` and `id` for the rest.
+  The linter rejects the import.
+- **Host names are resolved by the Go resolver**, which reads
+  `/etc/resolv.conf`, `/etc/hosts` and the `files` and `dns` sources of
+  `/etc/nsswitch.conf`. Sources that exist only as C library plugins, such as
+  mDNS (`mdns4_minimal`), are not used.
+
+The agent is still a dynamically linked program: remote desktop loads the
+PipeWire client library at run time, which needs the dynamic loader of the
+C library.
 
 ## FIPS 140-3 builds
 

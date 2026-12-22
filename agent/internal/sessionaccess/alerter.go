@@ -6,12 +6,11 @@ package sessionaccess
 
 import (
 	"log"
-	"os/user"
-	"strconv"
 	"sync"
 
 	"github.com/VuteTech/Bor/agent/internal/logind"
 	"github.com/VuteTech/Bor/agent/internal/notify"
+	"github.com/VuteTech/Bor/server/pkg/userdb"
 )
 
 // NotifyAlerter is the production Alerter: it posts to the user's session bus
@@ -54,10 +53,8 @@ func (n *NotifyAlerter) Alert(sess *logind.Session, summary, body string, critic
 // gidOf resolves the primary GID for a session's user, falling back to the
 // UID (the common single-user-group layout) when lookup fails.
 func gidOf(sess *logind.Session) uint32 {
-	if u, err := user.LookupId(strconv.FormatUint(uint64(sess.UID), 10)); err == nil {
-		if gid, err := strconv.ParseUint(u.Gid, 10, 32); err == nil {
-			return uint32(gid)
-		}
+	if u, err := userdb.LookupUserID(sess.UID); err == nil {
+		return u.GID
 	}
 	return sess.UID
 }
