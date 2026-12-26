@@ -18,10 +18,10 @@ import (
 	"sync"
 	"time"
 
+	"dev.vute.tech/Bor/platform/userdb"
 	"github.com/VuteTech/Bor/agent/internal/logind"
 	"github.com/VuteTech/Bor/agent/internal/policy"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
-	"github.com/VuteTech/Bor/server/pkg/userdb"
 )
 
 // Polling cadence. Far from any boundary the loop is lazy; near a boundary

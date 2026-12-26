@@ -18,7 +18,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/VuteTech/Bor/server/pkg/userdb"
+	"dev.vute.tech/Bor/platform/userdb"
 )
 
 // ProcessInfo describes a process that has a file open.

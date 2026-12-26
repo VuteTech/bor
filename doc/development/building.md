@@ -96,8 +96,9 @@ Two rules follow for the code:
 
 - **Do not import `os/user`.** Without cgo it reads only `/etc/passwd` and
   `/etc/group` and does not see the accounts of a directory service (SSSD,
-  LDAP, winbind). Use `server/pkg/userdb`, which reads the local files first
-  and asks the name service switch through `getent` and `id` for the rest.
+  LDAP, winbind). Use `dev.vute.tech/Bor/platform/userdb`, which reads the
+  local files first and asks the name service switch through `getent` and
+  `id` for the rest.
   The linter rejects the import.
 - **Host names are resolved by the Go resolver**, which reads
   `/etc/resolv.conf`, `/etc/hosts` and the `files` and `dns` sources of

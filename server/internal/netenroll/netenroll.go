@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/VuteTech/Bor/server/pkg/outboundtls"
+	"dev.vute.tech/Bor/platform/outboundtls"
 	"github.com/smallstep/pkcs7"
 )
 

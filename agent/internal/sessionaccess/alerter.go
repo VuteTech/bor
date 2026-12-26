@@ -8,9 +8,9 @@ import (
 	"log"
 	"sync"
 
+	"dev.vute.tech/Bor/platform/userdb"
 	"github.com/VuteTech/Bor/agent/internal/logind"
 	"github.com/VuteTech/Bor/agent/internal/notify"
-	"github.com/VuteTech/Bor/server/pkg/userdb"
 )
 
 // NotifyAlerter is the production Alerter: it posts to the user's session bus

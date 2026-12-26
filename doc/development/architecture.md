@@ -24,6 +24,13 @@ code (`github.com/VuteTech/Bor/server/pkg/grpc/...`) through a `replace`
 directive in `agent/go.mod` (`github.com/VuteTech/Bor/server => ../server`),
 so both modules must always build from the same checkout.
 
+Code that Bor shares with other products is in a separate module,
+`dev.vute.tech/Bor/platform`: TLS profiles, outbound TLS, rate limits, the
+PROXY protocol and account lookup. Both modules require it at a tagged
+version, and a change there reaches Bor by raising that version. To try a
+local clone, create an uncommitted `go.work` with `server`, `agent` and the
+clone.
+
 PostgreSQL is the only external dependency of the server. All persistent
 state lives there: policies, bindings, nodes, users, RBAC, audit log,
 compliance results, enrollment tokens and the policy hub revision counter.
@@ -62,9 +69,9 @@ TLS settings on this port:
 - `ClientAuth: tls.VerifyClientCertIfGiven`. Browsers and enrolling agents
   have no client certificate, so the handshake must succeed without one;
   if a certificate is presented it must chain to the internal CA.
-- Key exchange from the `tlsprofile` package: the post-quantum hybrids
-  X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024, with ECDH P-384
-  as the only classical fallback. TLS 1.2 minimum, limited to ECDHE with
+- Key exchange from the `tlsprofile` package of the platform module: the
+  post-quantum hybrids X25519MLKEM768, SecP256r1MLKEM768 and
+  SecP384r1MLKEM1024, with ECDH P-384 as the only classical fallback. TLS 1.2 minimum, limited to ECDHE with
   AES-GCM (AES-128-GCM must stay: HTTP/2 requires it). `security.crypto_strict` removes the P-384 fallback
   and requires TLS 1.3.
 - The certificate comes either from a static file / the auto-generated

@@ -14,7 +14,7 @@ import (
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 
-	"github.com/VuteTech/Bor/server/internal/ratelimit"
+	"dev.vute.tech/Bor/platform/ratelimit"
 )
 
 // RateLimitInterceptor limits the given unary methods per client IP address

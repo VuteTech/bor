@@ -16,10 +16,10 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
+	"dev.vute.tech/Bor/platform/userdb"
 	"github.com/VuteTech/Bor/agent/internal/logind"
 	"github.com/VuteTech/Bor/agent/internal/notify"
 	"github.com/VuteTech/Bor/agent/internal/systemd"
-	"github.com/VuteTech/Bor/server/pkg/userdb"
 )
 
 const (

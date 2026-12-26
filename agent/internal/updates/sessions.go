@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"dev.vute.tech/Bor/platform/userdb"
 	"github.com/VuteTech/Bor/agent/internal/logind"
-	"github.com/VuteTech/Bor/server/pkg/userdb"
 )
 
 // UserSession is a logged-in user the reboot rule has to respect.
