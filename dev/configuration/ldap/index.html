@@ -3747,6 +3747,10 @@ on whether Bor already knows the user:</p>
 <li>Binds as the found user DN with the supplied password. A failed bind
    means a wrong password.</li>
 <li>Reads the user's groups (see <a href="#group-membership">Group membership</a>).</li>
+<li>Records the unique identifier of the directory entry (<code>objectGUID</code>,
+   <code>entryUUID</code>, <code>ipaUniqueID</code> or <code>nsUniqueId</code>, whichever is found first). An
+   account that is disabled in Bor stays closed when the entry gets another
+   user name.</li>
 <li>Synchronizes roles from <code>group_role_map</code>, then signs the user in.</li>
 </ol>
 <p>Bor stores no LDAP password. A user who is disabled in Bor (<strong>Settings -&gt;

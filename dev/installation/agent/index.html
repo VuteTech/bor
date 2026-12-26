@@ -4274,10 +4274,12 @@ certificate that belongs to it.</p>
 ordered the move then shows that the agent refused.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Recovery keys of encrypted volumes stay in escrow at the server the
-node leaves, and a binding to a Tang server of that server stops
-unlocking the volumes. Run <code>sudo bor-agent luks adopt</code> on the node
-after the move, so that the new server holds a recovery key.</p>
+<p>A binding to a Tang server of the server the node leaves stops
+unlocking its encrypted volumes, until a disk encryption policy of the
+new server binds them again. Recovery keys go along if the servers
+allow it. If the move says that they stayed, run
+<code>sudo bor-agent luks adopt</code> on the node, so that the new server holds
+a recovery key.</p>
 </div>
 <h2 id="deploying-many-desktops">Deploying many desktops<a class="headerlink" href="#deploying-many-desktops" title="Permanent link">&para;</a></h2>
 <ul>

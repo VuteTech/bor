@@ -3878,10 +3878,12 @@ route of the module.</dd>
 </dd>
 <dt>Settings panels</dt>
 <dd><code>RegisterSettingsPanel(ext.SettingsPanel{ID, Title, DataURL})</code> adds a
-tab to <strong>Settings</strong> for users with <code>settings:manage</code>. The web UI lists
+tab to <strong>Settings</strong> for users with <code>settings:manage</code>, or with the
+permission in <code>Resource</code> and <code>Action</code> of the panel. The web UI lists
 the panels from <code>GET /api/v1/ext-panels</code> and renders each one with the
 generic <code>ExtensionPanelTab</code> (<code>views/Settings/ExtensionPanelTab.tsx</code>).
-<code>DataURL</code> must be a <code>HandleAdmin</code> route of the module that returns an
+<code>DataURL</code> must be a <code>HandleAdmin</code> or <code>HandleUser</code> route of the module
+that needs the same permission and returns an
 <code>ext.Panel</code> as JSON: sections with a status, read-only fields (with an
 optional copy button), tables and actions. A table with a <code>DataURL</code>
 gets its rows from there page by page (<code>ext.PanelTablePage</code>, with the
@@ -3935,7 +3937,9 @@ route.</dd>
 handler checks each operation with <code>Authorize(w, r, resource, action,
 scoped)</code>, which returns where the user holds the permission (globally,
 or the node groups of a scoped role binding) and answers 403 with an
-audited denial otherwise. <code>RegisterScopableResource(resource)</code> lets
+audited denial otherwise. <code>Allowed(r, resource, action)</code> only says
+whether the user holds a permission, for leaving out buttons that would
+be refused. <code>RegisterScopableResource(resource)</code> lets
 node-group-scoped role bindings grant the module's permissions; the
 module must then confine every operation to the returned groups
 (<code>DenyOutOfScope</code> refuses and audits an object outside them).</dd>
@@ -4035,8 +4039,16 @@ does its own part:</p>
   those that nobody leads any more.</li>
 </ul>
 <p>The agent keeps its old identity until the new one works, and switches by
-writing one file, so a move that fails halfway leaves it where it was.
-Recovery keys of encrypted volumes are not moved.</p>
+writing one file, so a move that fails halfway leaves it where it was. It
+enrolls with an ML-DSA-87 key at once when the CA certificates of <code>Endpoint</code>
+have a post-quantum CA.</p>
+<p>Recovery keys of encrypted volumes move only when the module does it.
+<code>ExportVolumes</code> returns them, in plain text, for a node whose move was
+completed, and <code>ImportVolumes</code> takes them into escrow for a node that arrived.
+When a disk encryption policy with key escrow applies to the node there, the
+agent replaces the keys, which it can do with the imported ones, and binds the
+volumes as that policy says. The module has to encrypt the keys on their way
+so that only the other server can read them.</p>
 <h2 id="building-a-distribution">Building a distribution<a class="headerlink" href="#building-a-distribution" title="Permanent link">&para;</a></h2>
 <p>A distribution is a separate Go module with its own <code>main</code> package that
 imports <code>github.com/VuteTech/Bor/server/pkg/app</code>, supplies its own
