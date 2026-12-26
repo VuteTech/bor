@@ -85,3 +85,44 @@ func TestStepUpHandler_MethodWithoutSecurityKey(t *testing.T) {
 		t.Errorf("method = %+v, want no authenticator app and a required second factor", resp)
 	}
 }
+
+// A sign-in at the identity provider without a second factor opens remote
+// sessions; for a recovery key the web UI is told that repeating it cannot
+// help.
+func TestStepUpHandler_Collect(t *testing.T) {
+	svc := services.NewStepUpService(nil, nil, "test-secret", true)
+	hold := func(user, purpose string) string {
+		pending, err := svc.HoldFederated(user, purpose, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pending
+	}
+	tests := []struct {
+		name    string
+		pending string
+		want    int
+		body    string
+	}{
+		{"nothing held", "", http.StatusUnauthorized, "re-authenticate first"},
+		{"not a held step-up", "x", http.StatusUnauthorized, "re-authenticate first"},
+		{"held for another user", hold("u2", services.StepUpPurposeRemoteShell), http.StatusUnauthorized, "re-authenticate first"},
+		{"recovery key without a second factor", hold("u1", services.StepUpPurposeRevealRecoveryKey), http.StatusForbidden, "mfa_required"},
+		{"remote shell without a second factor", hold("u1", services.StepUpPurposeRemoteShell), http.StatusOK, "token"},
+		{"remote desktop without a second factor", hold("u1", services.StepUpPurposeRemoteDesktop), http.StatusOK, "token"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := NewStepUpHandler(svc).WithExternalStepUp(stepUpUsers(models.SourceFederated), nil)
+			r := stepUpRequest(http.MethodPost, "/api/v1/auth/step-up/collect", `{}`)
+			if tt.pending != "" {
+				r.AddCookie(&http.Cookie{Name: PendingStepUpCookieName, Value: tt.pending})
+			}
+			w := httptest.NewRecorder()
+			h.Collect(w, r)
+			if w.Code != tt.want || !strings.Contains(w.Body.String(), tt.body) {
+				t.Errorf("got %d %s, want %d with %q", w.Code, w.Body.String(), tt.want, tt.body)
+			}
+		})
+	}
+}

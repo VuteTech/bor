@@ -8,7 +8,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { StepUpModal } from "./StepUpModal";
-import { getStepUpMethod, issueStepUp } from "../apiClient/diskEncryptionApi";
+import { collectStepUp, getStepUpMethod, issueStepUp } from "../apiClient/diskEncryptionApi";
+import { reauthenticateInPopup } from "../utils/stepUpPopup";
 
 vi.mock("../apiClient/diskEncryptionApi", () => ({
   beginStepUp: vi.fn(),
@@ -18,6 +19,8 @@ vi.mock("../apiClient/diskEncryptionApi", () => ({
   issueStepUpWithKey: vi.fn(),
 }));
 vi.mock("@simplewebauthn/browser", () => ({ startAuthentication: vi.fn() }));
+vi.mock("../utils/stepUpPopup", () => ({ reauthenticateInPopup: vi.fn() }));
+
 vi.mock("../utils/stepUpPopup", () => ({ reauthenticateInPopup: vi.fn() }));
 
 describe("StepUpModal", () => {
@@ -77,5 +80,32 @@ describe("StepUpModal", () => {
     await user.type(document.getElementById("step-up-password") as HTMLInputElement, "secret");
     await user.click(screen.getByRole("button", { name: "Approve" }));
     expect(await screen.findByText(/cannot approve your own request/)).toBeTruthy();
+  });
+
+  it("does not ask to sign in again when the identity provider gives no second factor", async () => {
+    vi.mocked(getStepUpMethod).mockResolvedValue({ method: "redirect", url: "/stepup" } as never);
+    vi.mocked(reauthenticateInPopup).mockResolvedValue(undefined);
+    vi.mocked(collectStepUp).mockRejectedValue(new Error("mfa_required"));
+    const onConfirm = vi.fn();
+    const user = userEvent.setup();
+    open(onConfirm);
+    await user.click(await screen.findByRole("button", { name: "Re-authenticate and approve" }));
+    expect(await screen.findByText(/needs a second factor, and your account has none/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: /approve/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("signs in again when the action failed after the re-authentication", async () => {
+    vi.mocked(getStepUpMethod).mockResolvedValue({ method: "redirect", url: "/stepup" } as never);
+    vi.mocked(reauthenticateInPopup).mockResolvedValue(undefined);
+    vi.mocked(collectStepUp).mockResolvedValue({ token: "tok", expires_in: 300 });
+    const onConfirm = vi.fn().mockRejectedValueOnce(new Error("the node is offline")).mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    open(onConfirm);
+    await user.click(await screen.findByRole("button", { name: "Re-authenticate and approve" }));
+    expect(await screen.findByText(/the node is offline/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Re-authenticate and approve" }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(2));
+    expect(reauthenticateInPopup).toHaveBeenCalledTimes(2);
   });
 });
