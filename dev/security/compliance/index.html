@@ -4588,7 +4588,7 @@ not include PKCS#11 support</strong>. See
 </tr>
 <tr>
 <td>Step-up re-authentication</td>
-<td>Required to reveal a LUKS recovery key: password plus a TOTP code, or a WebAuthn assertion with user verification, when <code>BOR_ESCROW_REQUIRE_MFA</code> is true (default)</td>
+<td>Required to reveal a LUKS recovery key: password plus a TOTP code, or a WebAuthn assertion with user verification, when <code>BOR_ESCROW_REQUIRE_MFA</code> is true (default). Also required to open a remote shell or desktop session: password, a WebAuthn assertion or a fresh sign-in at the identity provider, plus a TOTP code from users who have an authenticator app enrolled</td>
 <td><code>services</code></td>
 </tr>
 </tbody>

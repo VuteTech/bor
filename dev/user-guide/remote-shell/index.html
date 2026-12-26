@@ -3695,7 +3695,9 @@ once</strong>:</p>
    session and, in the notice mode, shown to the user of the node.</li>
 <li>Select <strong>Open terminal</strong> and confirm who you are: with your password
    (and authenticator code), a security key, or your identity provider.
-   The confirmation is valid for this one session.</li>
+   The confirmation is valid for this one session. The password form asks
+   for a code only when you have an authenticator app set up; see
+   <a href="../../configuration/mfa/#step-up-authentication">Step-up authentication</a>.</li>
 <li>The server asks the node's agent to start the shell. The agent opens a
    connection of its own for the session, and the terminal appears.</li>
 <li>Work in the terminal. <strong>End session</strong> closes it; so does <code>exit</code> in the
@@ -4071,10 +4073,6 @@ the permission has to cover <strong>every</strong> group the node is in.</p>
 <tr>
 <td>A session is already open on this node</td>
 <td>Wait for it to end; the tab names the operator.</td>
-</tr>
-<tr>
-<td>Re-authentication fails with "enroll MFA"</td>
-<td>The server requires a second factor for privileged actions and your account has none. Set one up under <strong>Account security</strong>.</td>
 </tr>
 <tr>
 <td>The terminal opens and closes at once behind a reverse proxy</td>
