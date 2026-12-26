@@ -455,10 +455,12 @@ Set `agent.allow_move: false` to refuse being moved. The server that
 ordered the move then shows that the agent refused.
 
 !!! note
-    Recovery keys of encrypted volumes stay in escrow at the server the
-    node leaves, and a binding to a Tang server of that server stops
-    unlocking the volumes. Run `sudo bor-agent luks adopt` on the node
-    after the move, so that the new server holds a recovery key.
+    A binding to a Tang server of the server the node leaves stops
+    unlocking its encrypted volumes, until a disk encryption policy of the
+    new server binds them again. Recovery keys go along if the servers
+    allow it. If the move says that they stayed, run
+    `sudo bor-agent luks adopt` on the node, so that the new server holds
+    a recovery key.
 
 ## Deploying many desktops
 

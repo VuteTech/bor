@@ -1099,12 +1099,10 @@ func Run(opts Options) {
 			return e
 		},
 		RevokeNode: enrollSvc.RevokeNode,
-		Nudge: func(nodeName string) {
-			// The agent may be connected to another server.
-			if !policyHub.SendMetadataRefreshRequest(nodeName) && cluster.attached != nil {
-				policyHub.RequestMetadataFromAll()
-			}
-		},
+		// Reaches the agent also when it is connected to another server.
+		// One that is not connected gets the order with its first heartbeat.
+		Nudge:   func(nodeName string) { policyHub.SendMetadataRefreshRequest(nodeName) },
+		Volumes: diskEncSvc,
 		Secrets: &exthost.Deps{SecretRoot: cfg.Security.JWTSecret, Keyring: escrowSvc},
 	})
 	if extErr := exthost.Init(context.Background(), &exthost.Deps{

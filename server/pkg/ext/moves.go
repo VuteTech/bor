@@ -45,6 +45,36 @@ type Moves interface {
 
 	// Open returns the IDs of the moves that are not completed.
 	Open(ctx context.Context) ([]string, error)
+
+	// ExportVolumes returns the encrypted volumes of a node whose move is
+	// completed, with their recovery keys in plain text, and audits that.
+	// The caller has to encrypt them for the other server, and wipe them.
+	ExportVolumes(ctx context.Context, moveID string) ([]MovedVolume, error)
+
+	// ImportVolumes takes the recovery keys of a node that arrived into
+	// escrow and has its agent replace them, which also binds the volumes
+	// to what the policies of this server ask for. A key the agent escrowed
+	// here since the move began is newer and stays. Calling it again
+	// changes nothing. It returns ErrNoEscrow when this server cannot keep
+	// recovery keys.
+	ImportVolumes(ctx context.Context, moveID string, volumes []MovedVolume) error
+}
+
+// MovedVolume is an encrypted volume of a node that moves.
+type MovedVolume struct {
+	LuksUUID      string
+	MappingName   string
+	Mountpoints   []string
+	IsSystem      bool
+	LuksVersion   int
+	Cipher        string
+	VolumeKeyBits int
+	// EscrowID identifies the key, also in the header of the volume.
+	EscrowID string
+	// RecoveryKey opens Keyslot, which has the fingerprint.
+	RecoveryKey        []byte
+	Keyslot            int
+	KeyslotFingerprint string
 }
 
 // AgentEndpoint is where agents reach a server.
@@ -108,4 +138,8 @@ var (
 	ErrNoSuchNode    = errors.New("there is no node with this name")
 	ErrNoSuchMove    = errors.New("there is no such move")
 	ErrNodeNameTaken = errors.New("a node with this name exists already")
+	ErrNoEscrow      = errors.New("recovery key escrow is not configured")
+	// ErrInvalidVolume says that ImportVolumes got something that is no
+	// volume with a recovery key.
+	ErrInvalidVolume = errors.New("a volume or its recovery key is not valid")
 )

@@ -385,8 +385,17 @@ does its own part:
   those that nobody leads any more.
 
 The agent keeps its old identity until the new one works, and switches by
-writing one file, so a move that fails halfway leaves it where it was.
-Recovery keys of encrypted volumes are not moved.
+writing one file, so a move that fails halfway leaves it where it was. It
+enrolls with an ML-DSA-87 key at once when the CA certificates of `Endpoint`
+have a post-quantum CA.
+
+Recovery keys of encrypted volumes move only when the module does it.
+`ExportVolumes` returns them, in plain text, for a node whose move was
+completed, and `ImportVolumes` takes them into escrow for a node that arrived.
+When a disk encryption policy with key escrow applies to the node there, the
+agent replaces the keys, which it can do with the imported ones, and binds the
+volumes as that policy says. The module has to encrypt the keys on their way
+so that only the other server can read them.
 
 ## Building a distribution
 
