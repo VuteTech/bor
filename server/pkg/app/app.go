@@ -411,6 +411,7 @@ func Run(opts Options) {
 		WithAdminPassword(cfg.Security.AdminPassword).
 		WithNodeGroupScopes(nodeGroupRepo, nodeGroupScopes).
 		WithDirectoryGroups(database.NewUserGroupRepository(db), database.NewUserGroupMemberRepository(db)).
+		WithDirectoryIdentities(externalIdentityRepo).
 		WithExternalLogins(extLogins.Resolve)
 
 	// Initialize policy service
@@ -1077,7 +1078,7 @@ func Run(opts Options) {
 
 	// Extension modules mount their routes under /api/v1/ext/<module>/.
 	mux.Handle("/api/v1/sso-link-approvals/", authMiddleware(gate.Require("user", "edit")(auditMw(api.NewSSOLinkApprovalHandler(authSvc, userRepo)))))
-	mux.Handle("/api/v1/ext-panels", authMiddleware(gate.Require("settings", "manage")(http.HandlerFunc(extLogins.Panels))))
+	mux.Handle("/api/v1/ext-panels", authMiddleware(gate.Authenticated()(http.HandlerFunc(extLogins.Panels))))
 	var siem ext.SIEM
 	if syslogSink != nil {
 		siem = syslogSIEM{syslogSink}
@@ -1098,12 +1099,10 @@ func Run(opts Options) {
 			return e
 		},
 		RevokeNode: enrollSvc.RevokeNode,
-		Nudge: func(nodeName string) {
-			// The agent may be connected to another server.
-			if !policyHub.SendMetadataRefreshRequest(nodeName) && cluster.attached != nil {
-				policyHub.RequestMetadataFromAll()
-			}
-		},
+		// Reaches the agent also when it is connected to another server.
+		// One that is not connected gets the order with its first heartbeat.
+		Nudge:   func(nodeName string) { policyHub.SendMetadataRefreshRequest(nodeName) },
+		Volumes: diskEncSvc,
 		Secrets: &exthost.Deps{SecretRoot: cfg.Security.JWTSecret, Keyring: escrowSvc},
 	})
 	if extErr := exthost.Init(context.Background(), &exthost.Deps{

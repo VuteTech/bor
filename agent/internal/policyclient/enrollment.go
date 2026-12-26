@@ -28,7 +28,9 @@ import (
 	"github.com/jcmturner/gokrb5/v8/keytab"
 	"github.com/jcmturner/gokrb5/v8/spnego"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/status"
 )
 
 // EnrollmentPaths holds the paths to persisted enrollment artifacts.
@@ -74,24 +76,34 @@ func RemoveEnrollmentCerts(paths EnrollmentPaths) error {
 //  4. Call EnrollmentService.Enroll with the token + CSR.
 //  5. Persist the signed cert, private key, and CA cert to disk.
 func Enroll(serverAddr, token, nodeName string, insecureSkipVerify bool, paths EnrollmentPaths) error {
-	return enroll(serverAddr, token, nodeName, insecureSkipVerify, nil, paths)
+	return enroll(serverAddr, token, nodeName, KeyAlgorithmP384, insecureSkipVerify, nil, paths)
 }
 
 // EnrollWithRoots is Enroll for a server whose certificate has to chain to
-// one of roots.
-func EnrollWithRoots(serverAddr, token, nodeName string, roots *x509.CertPool, paths EnrollmentPaths) error {
-	return enroll(serverAddr, token, nodeName, false, roots, paths)
+// one of roots and whose CA certificates are known: when an ML-DSA CA is
+// among them, the agent asks for an ML-DSA-87 certificate at once. A server
+// that does not issue such certificates says so before it uses the token up,
+// and the agent gets a classical one.
+func EnrollWithRoots(serverAddr, token, nodeName string, caBundlePEM []byte, roots *x509.CertPool, paths EnrollmentPaths) error {
+	if SupportsMLDSA() && trustsMLDSACA(caBundlePEM) {
+		err := enroll(serverAddr, token, nodeName, KeyAlgorithmMLDSA87, false, roots, paths)
+		if status.Code(err) != codes.FailedPrecondition {
+			return err
+		}
+		log.Printf("The server does not issue ML-DSA certificates; enrolling with an ECDSA key")
+	}
+	return enroll(serverAddr, token, nodeName, KeyAlgorithmP384, false, roots, paths)
 }
 
-func enroll(serverAddr, token, nodeName string, insecureSkipVerify bool, roots *x509.CertPool, paths EnrollmentPaths) error {
+func enroll(serverAddr, token, nodeName, keyAlgorithm string, insecureSkipVerify bool, roots *x509.CertPool, paths EnrollmentPaths) error {
 	if err := os.MkdirAll(filepath.Dir(paths.CertFile), 0o700); err != nil {
 		return fmt.Errorf("failed to create data dir: %w", err)
 	}
 
-	// 1. Generate ECDSA P-384 key pair (CNSA 1.0; FIPS 140-3 and BSI TR-02102-1 approved).
-	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	// 1. Generate the key pair: ECDSA P-384 (CNSA 1.0; FIPS 140-3 and BSI TR-02102-1 approved) or ML-DSA-87 (CNSA 2.0).
+	key, _, err := newAgentKey(keyAlgorithm, "")
 	if err != nil {
-		return fmt.Errorf("failed to generate ECDSA P-384 key: %w", err)
+		return err
 	}
 
 	// 2. Create CSR

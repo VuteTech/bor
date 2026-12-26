@@ -205,10 +205,12 @@ Account claims and other login hooks
 
 Settings panels
 :   `RegisterSettingsPanel(ext.SettingsPanel{ID, Title, DataURL})` adds a
-    tab to **Settings** for users with `settings:manage`. The web UI lists
+    tab to **Settings** for users with `settings:manage`, or with the
+    permission in `Resource` and `Action` of the panel. The web UI lists
     the panels from `GET /api/v1/ext-panels` and renders each one with the
     generic `ExtensionPanelTab` (`views/Settings/ExtensionPanelTab.tsx`).
-    `DataURL` must be a `HandleAdmin` route of the module that returns an
+    `DataURL` must be a `HandleAdmin` or `HandleUser` route of the module
+    that needs the same permission and returns an
     `ext.Panel` as JSON: sections with a status, read-only fields (with an
     optional copy button), tables and actions. A table with a `DataURL`
     gets its rows from there page by page (`ext.PanelTablePage`, with the
@@ -266,7 +268,9 @@ Permissions for user routes
     handler checks each operation with `Authorize(w, r, resource, action,
     scoped)`, which returns where the user holds the permission (globally,
     or the node groups of a scoped role binding) and answers 403 with an
-    audited denial otherwise. `RegisterScopableResource(resource)` lets
+    audited denial otherwise. `Allowed(r, resource, action)` only says
+    whether the user holds a permission, for leaving out buttons that would
+    be refused. `RegisterScopableResource(resource)` lets
     node-group-scoped role bindings grant the module's permissions; the
     module must then confine every operation to the returned groups
     (`DenyOutOfScope` refuses and audits an object outside them).
@@ -381,8 +385,17 @@ does its own part:
   those that nobody leads any more.
 
 The agent keeps its old identity until the new one works, and switches by
-writing one file, so a move that fails halfway leaves it where it was.
-Recovery keys of encrypted volumes are not moved.
+writing one file, so a move that fails halfway leaves it where it was. It
+enrolls with an ML-DSA-87 key at once when the CA certificates of `Endpoint`
+have a post-quantum CA.
+
+Recovery keys of encrypted volumes move only when the module does it.
+`ExportVolumes` returns them, in plain text, for a node whose move was
+completed, and `ImportVolumes` takes them into escrow for a node that arrived.
+When a disk encryption policy with key escrow applies to the node there, the
+agent replaces the keys, which it can do with the imported ones, and binds the
+volumes as that policy says. The module has to encrypt the keys on their way
+so that only the other server can read them.
 
 ## Building a distribution
 

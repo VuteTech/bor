@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/lib/pq"
 
@@ -36,8 +37,19 @@ type MoveDeps struct {
 	// Nudge asks the agent of a node for a heartbeat, which delivers the
 	// order to it.
 	Nudge func(nodeName string)
+	// Volumes has the recovery keys of encrypted volumes.
+	Volumes MovedVolumes
 	// SecretRoot and Keyring protect the tokens at rest, as in Deps.
 	Secrets *Deps
+}
+
+// MovedVolumes hands the recovery keys of nodes over.
+type MovedVolumes interface {
+	// ExportVolumes returns the volumes of a node that have a recovery key.
+	ExportVolumes(ctx context.Context, nodeID, to string) ([]ext.MovedVolume, error)
+	// ImportVolumes takes them in for a node that arrived. Keys that were
+	// escrowed after since stay.
+	ImportVolumes(ctx context.Context, nodeID, from string, since time.Time, volumes []ext.MovedVolume) error
 }
 
 // Moves implements ext.Moves, and what the agent-facing services need for
@@ -211,6 +223,35 @@ func (m *Moves) Open(ctx context.Context) ([]string, error) {
 	return out, rows.Err()
 }
 
+// ExportVolumes implements ext.Moves.
+func (m *Moves) ExportVolumes(ctx context.Context, moveID string) ([]ext.MovedVolume, error) {
+	var nodeID, to string
+	err := m.deps.DB.QueryRowContext(ctx, `SELECT node_id, other_server FROM node_moves WHERE id = $1 AND direction = $2 AND state = $3`,
+		moveID, moveOut, ext.MoveStateDone).Scan(&nodeID, &to)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ext.ErrNoSuchMove
+	}
+	if err != nil {
+		return nil, fmt.Errorf("moves: find the node that left: %w", err)
+	}
+	return m.deps.Volumes.ExportVolumes(ctx, nodeID, to)
+}
+
+// ImportVolumes implements ext.Moves.
+func (m *Moves) ImportVolumes(ctx context.Context, moveID string, volumes []ext.MovedVolume) error {
+	var nodeID, from string
+	var since time.Time
+	err := m.deps.DB.QueryRowContext(ctx, `SELECT node_id, other_server, created_at FROM node_moves WHERE id = $1 AND direction = $2 AND state = $3`,
+		moveID, moveIn, ext.MoveStateArrived).Scan(&nodeID, &from, &since)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ext.ErrNoSuchMove
+	}
+	if err != nil {
+		return fmt.Errorf("moves: find the node that arrived: %w", err)
+	}
+	return m.deps.Volumes.ImportVolumes(ctx, nodeID, from, since, volumes)
+}
+
 // ─── For the services the agents talk to ───────────────────────────────
 
 // Claim uses up the enrollment token of an expected node. ok is false when
@@ -332,5 +373,9 @@ func (noMoves) State(context.Context, string) (ext.MoveState, error) {
 func (noMoves) Complete(context.Context, string) (bool, error) { return false, errNoMoves }
 func (noMoves) Forget(context.Context, string) error           { return errNoMoves }
 func (noMoves) Open(context.Context) ([]string, error)         { return nil, nil }
+func (noMoves) ExportVolumes(context.Context, string) ([]ext.MovedVolume, error) {
+	return nil, errNoMoves
+}
+func (noMoves) ImportVolumes(context.Context, string, []ext.MovedVolume) error { return errNoMoves }
 
 var _ ext.Moves = (*Moves)(nil)

@@ -6,6 +6,7 @@ import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import {
   PageSection,
+  Spinner,
   Title,
   Tabs,
   Tab,
@@ -34,13 +35,14 @@ export const SettingsPage: React.FC = () => {
   const canSecrets = hasPermission("secret:view");
 
   // Settings pages contributed by server extensions (e.g. single sign-on).
-  const [extPanels, setExtPanels] = useState<ExtSettingsPanel[]>([]);
+  // Each needs a permission of its own; the server lists those of the user.
+  const [extPanels, setExtPanels] = useState<ExtSettingsPanel[] | null>(null);
   useEffect(() => {
-    if (!canSettings) return;
     fetchExtPanels()
       .then(setExtPanels)
       .catch(() => setExtPanels([]));
-  }, [canSettings]);
+  }, []);
+  const canCore = canUsers || canRoles || canUserGroups || canSettings || canFlatpak || canTang || canSecrets;
 
   // Active tab is kept in the URL (?tab=) so it survives refresh, is
   // bookmarkable, and works with the browser Back button.
@@ -57,7 +59,9 @@ export const SettingsPage: React.FC = () => {
     ? "flatpak-repos"
     : canTang
     ? "tang-servers"
-    : "secrets";
+    : canSecrets || !extPanels?.length
+    ? "secrets"
+    : `ext-${extPanels[0].id}`;
   const activeTab = searchParams.get("tab") ?? defaultTab;
   const setActiveTab = (key: string) =>
     setSearchParams((prev) => {
@@ -65,7 +69,14 @@ export const SettingsPage: React.FC = () => {
       return prev;
     }, { replace: true });
 
-  if (!canUsers && !canRoles && !canUserGroups && !canSettings && !canFlatpak && !canTang && !canSecrets) {
+  if (!canCore && extPanels === null) {
+    return (
+      <PageSection>
+        <Spinner aria-label="Loading" />
+      </PageSection>
+    );
+  }
+  if (!canCore && !extPanels?.length) {
     return (
       <PageSection>
         <Title headingLevel="h1">Access Denied</Title>
@@ -144,7 +155,7 @@ export const SettingsPage: React.FC = () => {
               </div>
             </Tab>
           ),
-          ...extPanels.map((p) => (
+          ...(extPanels ?? []).map((p) => (
             <Tab key={p.id} eventKey={`ext-${p.id}`} title={<TabTitleText>{p.title}</TabTitleText>}>
               <div style={{ paddingTop: 16 }}>
                 <ExtensionPanelTab dataUrl={p.data_url} />

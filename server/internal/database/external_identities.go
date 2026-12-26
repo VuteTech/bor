@@ -60,6 +60,46 @@ func (r *ExternalIdentityRepository) Link(ctx context.Context, provider, subject
 	return nil
 }
 
+// directoryProvider is the provider of entries of an LDAP directory. Their
+// identifiers are unique by themselves, so it does not name the directory.
+const directoryProvider = "ldap"
+
+// ErrIdentityDisabled says that an identity belongs to a disabled account.
+var ErrIdentityDisabled = errors.New("the identity belongs to a disabled account")
+
+// LinkDirectory records that the LDAP account userID is the directory entry
+// entryID, and no other. An entry that got a new name gets a new account;
+// the link follows, unless the former account is disabled.
+func (r *ExternalIdentityRepository) LinkDirectory(ctx context.Context, entryID, userID string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to link the directory entry: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var disabled bool
+	err = tx.QueryRowContext(ctx, `SELECT NOT u.enabled FROM user_external_identities i JOIN users u ON u.id = i.user_id
+		WHERE i.provider = $1 AND i.subject = $2 AND i.user_id <> $3 FOR UPDATE OF i`, directoryProvider, entryID, userID).Scan(&disabled)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("failed to look up the directory entry: %w", err)
+	}
+	if disabled {
+		return ErrIdentityDisabled
+	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM user_external_identities WHERE provider = $1 AND user_id = $2 AND subject <> $3`,
+		directoryProvider, userID, entryID); err != nil {
+		return fmt.Errorf("failed to link the directory entry: %w", err)
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO user_external_identities (provider, subject, user_id, last_login_at) VALUES ($1, $2, $3, NOW())
+		ON CONFLICT (provider, subject) DO UPDATE SET user_id = EXCLUDED.user_id, last_login_at = NOW()`,
+		directoryProvider, entryID, userID); err != nil {
+		return fmt.Errorf("failed to link the directory entry: %w", err)
+	}
+	if err = tx.Commit(); err != nil {
+		return fmt.Errorf("failed to link the directory entry: %w", err)
+	}
+	return nil
+}
+
 // TouchLogin records a successful login through the identity.
 func (r *ExternalIdentityRepository) TouchLogin(ctx context.Context, provider, subject string) error {
 	_, err := r.db.ExecContext(ctx,

@@ -187,9 +187,15 @@ func (h *host) RunMigrations(fsys fs.FS, dir string) error {
 
 func (h *host) DB() *sql.DB { return h.deps.DB.DB }
 
-func (h *host) RegisterSettingsPanel(p ext.SettingsPanel) error {
+func (h *host) RegisterSettingsPanel(p ext.SettingsPanel) error { //nolint:gocritic // hugeParam: as the interface has it
 	if p.ID == "" || p.Title == "" {
 		return errors.New("settings panel needs an ID and a title")
+	}
+	if (p.Resource == "") != (p.Action == "") {
+		return errors.New("the permission of a settings panel needs a resource and an action")
+	}
+	if p.Resource == "" {
+		p.Resource, p.Action = "settings", "manage"
 	}
 	if !strings.HasPrefix(p.DataURL, h.prefix()) {
 		return fmt.Errorf("settings panel data URL must be under %s", h.prefix())
@@ -223,6 +229,10 @@ func (h *host) HandleUser(pattern string, handler http.Handler) error {
 func (h *host) Authorize(w http.ResponseWriter, r *http.Request, resource, action string, scoped bool) (ext.Scope, bool) {
 	held, ok := api.Authorize(w, r, resource, action, scoped)
 	return ext.Scope{Global: held.IsGlobal(), NodeGroupIDs: held.GroupIDs()}, ok
+}
+
+func (h *host) Allowed(r *http.Request, resource, action string) bool {
+	return api.HoldsGlobally(r, resource, action)
 }
 
 func (h *host) DenyOutOfScope(w http.ResponseWriter, r *http.Request, resource, action, objectID string) {
@@ -899,18 +909,26 @@ func (reg *Registry) ResolveLogout(federationProvider string) (string, bool) {
 	return url, ok
 }
 
-// Panels serves GET /api/v1/ext-panels: the modules' settings panels.
+func (reg *Registry) visiblePanels(allowed func(resource, action string) bool) []map[string]string {
+	reg.mu.RLock()
+	defer reg.mu.RUnlock()
+	out := make([]map[string]string, 0, len(reg.panels))
+	for _, p := range reg.panels {
+		if allowed(p.Resource, p.Action) {
+			out = append(out, map[string]string{"id": p.ID, "title": p.Title, "data_url": p.DataURL})
+		}
+	}
+	return out
+}
+
+// Panels serves GET /api/v1/ext-panels: the modules' settings panels the
+// user may see.
 func (reg *Registry) Panels(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
 		return
 	}
-	reg.mu.RLock()
-	out := make([]map[string]string, 0, len(reg.panels))
-	for _, p := range reg.panels {
-		out = append(out, map[string]string{"id": p.ID, "title": p.Title, "data_url": p.DataURL})
-	}
-	reg.mu.RUnlock()
+	out := reg.visiblePanels(func(resource, action string) bool { return api.HoldsGlobally(r, resource, action) })
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)
 }

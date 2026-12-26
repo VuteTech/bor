@@ -66,6 +66,13 @@ func (s *EnrollmentService) SetPostQuantumCA(cert *x509.Certificate, key crypto.
 	s.pqCert, s.pqKey = cert, key
 }
 
+// CanSign returns an error when no CA of this server signs the key of
+// csrPEM, so that a caller can refuse before it uses up a token.
+func (s *EnrollmentService) CanSign(csrPEM []byte) error {
+	_, _, err := s.issuerFor(csrPEM)
+	return err
+}
+
 // issuerFor returns the CA that signs csrPEM: the post-quantum CA for an
 // ML-DSA key, the classical CA otherwise. Malformed CSRs go to the
 // classical CA, whose SignCSR reports the error.

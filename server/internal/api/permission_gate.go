@@ -166,6 +166,12 @@ func Authorize(w http.ResponseWriter, r *http.Request, resource, action string, 
 	return held, false
 }
 
+// HoldsGlobally reports whether the caller of a request that passed a
+// permission gate holds resource:action for everything.
+func HoldsGlobally(r *http.Request, resource, action string) bool {
+	return requestScope(r, resource, action).IsGlobal()
+}
+
 // DenyOutOfScope answers 403 for an object outside the caller's node-group
 // scope and audits it.
 func DenyOutOfScope(w http.ResponseWriter, r *http.Request, resource, action, objectID string) {

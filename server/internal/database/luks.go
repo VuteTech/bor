@@ -619,6 +619,79 @@ func (r *LuksRepository) ConfirmKey(ctx context.Context, escrowID, volumeID stri
 	return nil
 }
 
+// ImportedKey is a recovery key that came from another server with its node.
+type ImportedKey struct {
+	EscrowID, KEKID        string
+	WrappedDEK, Ciphertext []byte
+	Keyslot                int
+	Fingerprint            string
+}
+
+// ImportKey makes a key from another server the ACTIVE one of a volume and
+// requests its rotation. seal encrypts it for the volume. It returns "" and
+// changes nothing when the volume has the key already, or one that was
+// escrowed here after since, which is newer.
+func (r *LuksRepository) ImportKey(ctx context.Context, nodeID, nodeName string, v *models.LuksVolume, since time.Time, escrowID, reason string,
+	seal func(volumeID string) (*ImportedKey, error)) (volumeID string, err error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", fmt.Errorf("luks: begin import: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// What the agent reported itself is newer.
+	if _, err = tx.ExecContext(ctx, `
+		INSERT INTO luks_volumes
+		  (node_id, node_name, luks_uuid, mapping_name, mountpoints, is_system, luks_version, cipher, volume_key_bits, state_json)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, '{}')
+		ON CONFLICT (node_id, luks_uuid) WHERE node_id IS NOT NULL DO NOTHING`,
+		nodeID, nodeName, v.LuksUUID, v.MappingName, pq.Array(v.Mountpoints), v.IsSystem, v.LuksVersion, v.Cipher, v.VolumeKeyBits); err != nil {
+		return "", fmt.Errorf("luks: import volume: %w", err)
+	}
+	if err = tx.QueryRowContext(ctx, `SELECT id FROM luks_volumes WHERE node_id = $1 AND luks_uuid = $2 FOR UPDATE`,
+		nodeID, v.LuksUUID).Scan(&volumeID); err != nil {
+		return "", fmt.Errorf("luks: import volume: %w", err)
+	}
+	var newer bool
+	if err = tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM luks_recovery_keys
+		WHERE volume_id = $1 AND status = 'active' AND (id = $2 OR created_at > $3))`, volumeID, escrowID, since).Scan(&newer); err != nil {
+		return "", fmt.Errorf("luks: compare keys: %w", err)
+	}
+	if newer {
+		return "", nil
+	}
+	key, err := seal(volumeID)
+	if err != nil {
+		return "", err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE luks_recovery_keys SET status = 'superseded' WHERE volume_id = $1 AND status = 'active'`, volumeID); err != nil {
+		return "", fmt.Errorf("luks: supersede active key: %w", err)
+	}
+	// The row exists when the node was here before, and took the key along.
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO luks_recovery_keys (id, volume_id, status, reason, kek_id, wrapped_dek, ciphertext, keyslot, keyslot_fingerprint, confirmed_at)
+		VALUES ($1, $2, 'active', $3, $4, $5, $6, $7, $8, NOW())
+		ON CONFLICT (id) DO UPDATE SET status = 'active', kek_id = EXCLUDED.kek_id, wrapped_dek = EXCLUDED.wrapped_dek,
+		  ciphertext = EXCLUDED.ciphertext, keyslot = EXCLUDED.keyslot, keyslot_fingerprint = EXCLUDED.keyslot_fingerprint,
+		  confirmed_at = NOW(), retired_at = NULL, destroy_after = NULL
+		WHERE luks_recovery_keys.volume_id = EXCLUDED.volume_id`,
+		escrowID, volumeID, reason, key.KEKID, key.WrappedDEK, key.Ciphertext, key.Keyslot, key.Fingerprint)
+	if err != nil {
+		return "", fmt.Errorf("luks: import key: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return "", fmt.Errorf("luks: escrow id %s already used by another volume", escrowID)
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE luks_volumes SET rotation_requested_at = COALESCE(rotation_requested_at, NOW()), rotation_reason = $2
+		WHERE id = $1`, volumeID, reason); err != nil {
+		return "", fmt.Errorf("luks: request rotation: %w", err)
+	}
+	if err = tx.Commit(); err != nil {
+		return "", fmt.Errorf("luks: commit import: %w", err)
+	}
+	return volumeID, nil
+}
+
 // MarkReleased records a server-assisted release of the ACTIVE key.
 func (r *LuksRepository) MarkReleased(ctx context.Context, escrowID, rotationID string) error {
 	_, err := r.db.ExecContext(ctx, `

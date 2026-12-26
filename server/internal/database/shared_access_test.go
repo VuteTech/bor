@@ -6,6 +6,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -177,5 +178,41 @@ func TestBlockedIdentities(t *testing.T) {
 	d.apply(&ext.SharedSet{})
 	if d.value(`SELECT enabled FROM users WHERE id = $1`, person) != "false" {
 		t.Error("an account that was disabled here got enabled")
+	}
+}
+
+func TestLinkDirectory(t *testing.T) {
+	d := newAccessDB(t)
+	ctx := context.Background()
+	repo := NewExternalIdentityRepository(d.db)
+	link := func(entry, user string) {
+		t.Helper()
+		if err := repo.LinkDirectory(ctx, entry, user); err != nil {
+			t.Fatal(err)
+		}
+	}
+	links := func() string {
+		return d.value(`SELECT string_agg(i.subject || '=' || u.username, ',' ORDER BY i.subject) FROM user_external_identities i JOIN users u ON u.id = i.user_id`)
+	}
+	link("entryuuid:1", person)
+	link("entryuuid:1", person)
+	d.exec(`INSERT INTO user_external_identities (provider, subject, user_id) VALUES ('oidc:https://idp.example', 'p', $1)`, person)
+	// The name was given to somebody else in the directory.
+	link("entryuuid:2", person)
+	if got := links(); got != "entryuuid:2=person,p=person" {
+		t.Errorf("after another entry got the name: %s", got)
+	}
+	// The entry got the name of another account.
+	link("entryuuid:2", localAdmin)
+	if got := links(); got != "entryuuid:2=admin,p=person" {
+		t.Errorf("after the entry was renamed: %s", got)
+	}
+	// Renaming the entry does not open a disabled account again.
+	d.exec(`UPDATE users SET enabled = FALSE WHERE id = $1`, localAdmin)
+	if err := repo.LinkDirectory(ctx, "entryuuid:2", person); !errors.Is(err, ErrIdentityDisabled) {
+		t.Errorf("a disabled entry under another name: %v", err)
+	}
+	if got := links(); got != "entryuuid:2=admin,p=person" {
+		t.Errorf("after it was refused: %s", got)
 	}
 }

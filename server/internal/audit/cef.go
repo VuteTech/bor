@@ -116,7 +116,7 @@ func cefSeverity(action string) int {
 		return 8
 	case "recoverykey.reveal_denied", "luks.clone_suspected":
 		return 7
-	case "delete", "recoverykey.release":
+	case "delete", "recoverykey.release", "recoverykey.handed_over":
 		return 6
 	case "luks.drift":
 		return 5
@@ -124,7 +124,7 @@ func cefSeverity(action string) int {
 		"recoverykey.rotate_request", "recoverykey.destroy", "luks.tpm_reseal":
 		return 3
 	case "flatpakrepo.refresh", "flatpakrepo.upload",
-		"recoverykey.escrow", "recoverykey.confirm", "tangserver.check":
+		"recoverykey.escrow", "recoverykey.confirm", "recoverykey.taken_over", "tangserver.check":
 		return 2
 	default:
 		return 1

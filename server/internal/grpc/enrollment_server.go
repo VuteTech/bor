@@ -136,6 +136,11 @@ func (s *EnrollmentServer) Enroll(ctx context.Context, req *pb.EnrollRequest) (*
 		nodeName = "unnamed-agent"
 	}
 
+	// The agent can try again with another key and the same token.
+	if err := s.enrollSvc.CanSign(req.GetCsrPem()); err != nil {
+		return nil, status.Error(codes.FailedPrecondition, err.Error())
+	}
+
 	moveID, groupIDs, err := s.consumeToken(ctx, req.GetEnrollmentToken(), nodeName)
 	if err != nil {
 		return nil, status.Errorf(codes.Unauthenticated, "enrollment failed: %v", err)

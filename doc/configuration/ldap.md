@@ -33,7 +33,11 @@ For an LDAP authentication Bor:
 5. Binds as the found user DN with the supplied password. A failed bind
    means a wrong password.
 6. Reads the user's groups (see [Group membership](#group-membership)).
-7. Synchronizes roles from `group_role_map`, then signs the user in.
+7. Records the unique identifier of the directory entry (`objectGUID`,
+   `entryUUID`, `ipaUniqueID` or `nsUniqueId`, whichever is found first). An
+   account that is disabled in Bor stays closed when the entry gets another
+   user name.
+8. Synchronizes roles from `group_role_map`, then signs the user in.
 
 Bor stores no LDAP password. A user who is disabled in Bor (**Settings ->
 Users**) cannot sign in even if the directory accepts the password. LDAP
