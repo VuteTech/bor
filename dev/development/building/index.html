@@ -3922,8 +3922,9 @@ baseline.</p>
 <ul>
 <li><strong>Do not import <code>os/user</code>.</strong> Without cgo it reads only <code>/etc/passwd</code> and
   <code>/etc/group</code> and does not see the accounts of a directory service (SSSD,
-  LDAP, winbind). Use <code>server/pkg/userdb</code>, which reads the local files first
-  and asks the name service switch through <code>getent</code> and <code>id</code> for the rest.
+  LDAP, winbind). Use <code>dev.vute.tech/Bor/platform/userdb</code>, which reads the
+  local files first and asks the name service switch through <code>getent</code> and
+  <code>id</code> for the rest.
   The linter rejects the import.</li>
 <li><strong>Host names are resolved by the Go resolver</strong>, which reads
   <code>/etc/resolv.conf</code>, <code>/etc/hosts</code> and the <code>files</code> and <code>dns</code> sources of
