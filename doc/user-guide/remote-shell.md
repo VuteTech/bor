@@ -29,7 +29,9 @@ once**:
    session and, in the notice mode, shown to the user of the node.
 3. Select **Open terminal** and confirm who you are: with your password
    (and authenticator code), a security key, or your identity provider.
-   The confirmation is valid for this one session.
+   The confirmation is valid for this one session. The password form asks
+   for a code only when you have an authenticator app set up; see
+   [Step-up authentication](../configuration/mfa.md#step-up-authentication).
 4. The server asks the node's agent to start the shell. The agent opens a
    connection of its own for the session, and the terminal appears.
 5. Work in the terminal. **End session** closes it; so does `exit` in the
@@ -297,5 +299,4 @@ the permission has to cover **every** group the node is in.
 | The session ends with "the node has no approval on record" | The agent restarted since the user allowed the request. The user is asked again. |
 | The node is not connected | The agent is offline. |
 | A session is already open on this node | Wait for it to end; the tab names the operator. |
-| Re-authentication fails with "enroll MFA" | The server requires a second factor for privileged actions and your account has none. Set one up under **Account security**. |
 | The terminal opens and closes at once behind a reverse proxy | The proxy does not pass WebSocket upgrades. |

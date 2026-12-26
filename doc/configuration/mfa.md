@@ -174,9 +174,17 @@ Some actions are sensitive enough that a valid session is not sufficient.
 For these, Bor asks the user to re-authenticate and issues a single-use
 token that is valid for 5 minutes and only for that one action.
 
-Currently this applies to **revealing a LUKS recovery key** (see [Disk
-encryption](../policy-types/disk-encryption.md)). The **Reveal recovery
-key** dialog asks for:
+This applies to:
+
+- **revealing a LUKS recovery key** and approving another person's request
+  for one (see [Disk encryption](../policy-types/disk-encryption.md)),
+- **opening a remote shell or desktop session** (see [Remote
+  shell](../user-guide/remote-shell.md)). `require_mfa_for_reveal` does
+  not cover these sessions: users without a second factor confirm with
+  their password or at their identity provider, and users with an
+  authenticator app also enter its code.
+
+The **Reveal recovery key** dialog asks for:
 
 - **Reason or ticket number**, stored in the audit log,
 - and then one of:
@@ -188,7 +196,7 @@ When the account has a security key, the dialog offers it first: click
 **Confirm with security key and reveal** and answer the browser prompt.
 **Use your password instead** switches to the password form.
 
-The rules for the password form are:
+The rules for the password form, for recovery keys, are:
 
 | User has an authenticator app | `disk_encryption.require_mfa_for_reveal` | Result |
 |-------------------------------|------------------------------------------|--------|
@@ -196,7 +204,7 @@ The rules for the password form are:
 | No | `true` (default) | Refused with `enroll MFA (TOTP or a security key) to perform this action`. |
 | No | `false` | Password alone is enough. |
 
-The rules for a security key are:
+The rules for a security key, for recovery keys, are:
 
 | `disk_encryption.require_mfa_for_reveal` | Result |
 |------------------------------------------|--------|
@@ -209,7 +217,9 @@ The rules for a security key are:
     PIN on the key first (the browser or the vendor's tool offers this).
 
 Accounts that sign in through an identity provider re-authenticate there;
-the security key option is not offered to them.
+the security key option is not offered to them. When a second factor is
+required and the identity provider does not report one, the user needs an
+authenticator app set up in Bor under **Account security**.
 
 ## Reset MFA for a locked-out user
 

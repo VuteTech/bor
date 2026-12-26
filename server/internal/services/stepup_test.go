@@ -7,6 +7,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -258,6 +259,46 @@ func TestStepUp_WebAuthnUserVerification(t *testing.T) {
 			_, err = svc.IssueWebAuthn(ctx, userID, purpose, key.assert(t, options, userID))
 			if tt.wantErr != errors.Is(err, ErrStepUpInvalid) || (!tt.wantErr && err != nil) {
 				t.Errorf("IssueWebAuthn = %v, want error %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+// The second factor recovery keys demand does not extend to remote
+// sessions: a user whose identity provider reports none could never open one.
+func TestStepUp_SecondFactorByPurpose(t *testing.T) {
+	tests := []struct {
+		purpose    string
+		requireMFA bool
+		wantErr    error
+	}{
+		{StepUpPurposeRemoteShell, true, nil},
+		{StepUpPurposeRemoteDesktop, true, nil},
+		{StepUpPurposeRevealRecoveryKey, true, ErrStepUpMFARequired},
+		{StepUpPurposeApproveReveal, true, ErrStepUpMFARequired},
+		{"another_purpose", true, ErrStepUpMFARequired},
+		{StepUpPurposeRevealRecoveryKey, false, nil},
+	}
+	for _, tt := range tests {
+		t.Run(fmt.Sprintf("%s/%v", tt.purpose, tt.requireMFA), func(t *testing.T) {
+			ctx := context.Background()
+			s := NewStepUpService(nil, nil, "step-up-test-secret", tt.requireMFA)
+			if got := s.RequiresMFA(tt.purpose); got != (tt.wantErr != nil) {
+				t.Errorf("RequiresMFA = %v", got)
+			}
+			pending, err := s.HoldFederated("user-1", tt.purpose, false)
+			if err != nil {
+				t.Fatalf("HoldFederated: %v", err)
+			}
+			token, _, err := s.CollectFederated(ctx, pending, "user-1", "")
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("CollectFederated = %v, want %v", err, tt.wantErr)
+			}
+			if err != nil {
+				return
+			}
+			if err := s.Consume(ctx, token, "user-1", tt.purpose); err != nil {
+				t.Errorf("Consume: %v", err)
 			}
 		})
 	}

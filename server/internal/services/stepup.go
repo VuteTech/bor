@@ -116,7 +116,7 @@ func (m *memoryUsedTokens) IsUsed(_ context.Context, id string) (bool, error) {
 // NewStepUpService creates a StepUpService. requireMFA enforces a second
 // factor during step-up: a TOTP code with the password, or a security key
 // that verifies the user (BOR_ESCROW_REQUIRE_MFA, default true - NIS2: MFA
-// for privileged access).
+// for privileged access). RequiresMFA tells which purposes it covers.
 func NewStepUpService(authSvc *AuthService, mfaSvc *MFAService, jwtSecret string, requireMFA bool) *StepUpService {
 	return &StepUpService{
 		authSvc:    authSvc,
@@ -161,9 +161,17 @@ func (s *StepUpService) HasTOTP(ctx context.Context, userID string) bool {
 	return err == nil && enrolled
 }
 
-// RequiresMFA reports whether re-authentication demands a second factor.
-func (s *StepUpService) RequiresMFA() bool {
-	return s.requireMFA
+// RequiresMFA reports whether re-authentication for purpose demands a
+// second factor. The requirement is about recovery keys. A remote session
+// needs a fresh sign-in, and a second factor only from users who have one
+// enrolled: an identity provider that reports none could never satisfy it.
+func (s *StepUpService) RequiresMFA(purpose string) bool {
+	switch purpose {
+	case StepUpPurposeRemoteShell, StepUpPurposeRemoteDesktop:
+		return false
+	default:
+		return s.requireMFA
+	}
 }
 
 // BeginWebAuthn starts a security key re-authentication for purpose and
@@ -177,7 +185,7 @@ func (s *StepUpService) BeginWebAuthn(ctx context.Context, userID, purpose strin
 	if s.webauthn == nil {
 		return nil, ErrStepUpWebAuthnUnavailable
 	}
-	options, err := s.webauthn.BeginStepUp(ctx, userID, purpose, s.requireMFA)
+	options, err := s.webauthn.BeginStepUp(ctx, userID, purpose, s.RequiresMFA(purpose))
 	if errors.Is(err, ErrWebAuthnNoCredentials) {
 		return nil, ErrStepUpWebAuthnUnavailable
 	}
@@ -215,7 +223,7 @@ func (s *StepUpService) Issue(ctx context.Context, userID, username, purpose, pa
 		return "", ErrStepUpInvalid
 	}
 
-	if err := s.checkMFA(ctx, userID, totpCode, false); err != nil {
+	if err := s.checkMFA(ctx, userID, purpose, totpCode, false); err != nil {
 		return "", err
 	}
 	return s.issueToken(userID, purpose)
@@ -224,7 +232,7 @@ func (s *StepUpService) Issue(ctx context.Context, userID, username, purpose, pa
 // checkMFA applies the step-up second-factor rules. factorDone reports that
 // the re-authentication already included a second factor (asserted by an
 // identity provider).
-func (s *StepUpService) checkMFA(ctx context.Context, userID, totpCode string, factorDone bool) error {
+func (s *StepUpService) checkMFA(ctx context.Context, userID, purpose, totpCode string, factorDone bool) error {
 	if factorDone {
 		return nil
 	}
@@ -246,7 +254,7 @@ func (s *StepUpService) checkMFA(ctx context.Context, userID, totpCode string, f
 		if verifyErr := s.mfaSvc.VerifyCode(ctx, userID, totpCode); verifyErr != nil {
 			return ErrStepUpInvalid
 		}
-	case s.requireMFA:
+	case s.RequiresMFA(purpose):
 		return ErrStepUpMFARequired
 	}
 	return nil
@@ -327,7 +335,7 @@ func (s *StepUpService) CollectFederated(ctx context.Context, pending, userID, t
 	if s.isUsed(ctx, claims.ID) {
 		return "", "", ErrStepUpTokenInvalid
 	}
-	if mfaErr := s.checkMFA(ctx, userID, totpCode, claims.FactorDone); mfaErr != nil {
+	if mfaErr := s.checkMFA(ctx, userID, claims.Purpose, totpCode, claims.FactorDone); mfaErr != nil {
 		return "", "", mfaErr
 	}
 	if !s.markUsed(ctx, claims.ID, claims.ExpiresAt) {

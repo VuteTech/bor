@@ -53,6 +53,9 @@ export const StepUpModal: React.FC<Props> = ({ isOpen, purpose, title, confirmLa
   const [usePassword, setUsePassword] = useState(false);
   const [reauthDone, setReauthDone] = useState(false);
   const [totpNeeded, setTotpNeeded] = useState(false);
+  // The identity provider reported no second factor and Bor knows none:
+  // signing in again would end the same way.
+  const [mfaRefused, setMfaRefused] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,7 +65,7 @@ export const StepUpModal: React.FC<Props> = ({ isOpen, purpose, title, confirmLa
   // user needs an authenticator app with it, or a security key instead.
   const passwordUsable = isRedirect || method?.totp !== false || method?.mfa_required !== true;
   const useKey = keyAvailable && (!usePassword || !passwordUsable);
-  const mfaMissing = method !== null && !passwordUsable && !keyAvailable;
+  const mfaMissing = mfaRefused || (method !== null && !passwordUsable && !keyAvailable);
   const askTotp = method?.totp !== false;
 
   useEffect(() => {
@@ -73,6 +76,7 @@ export const StepUpModal: React.FC<Props> = ({ isOpen, purpose, title, confirmLa
     setUsePassword(false);
     setReauthDone(false);
     setTotpNeeded(false);
+    setMfaRefused(false);
     setBusy(false);
     setError(null);
     getStepUpMethod(purpose)
@@ -93,10 +97,17 @@ export const StepUpModal: React.FC<Props> = ({ isOpen, purpose, title, confirmLa
         }
         try {
           stepUp = await collectStepUp(totpCode || undefined);
+          // A re-authentication is collected once; a retry needs a new one.
+          setReauthDone(false);
+          setTotpNeeded(false);
         } catch (e: unknown) {
           if (e instanceof Error && e.message === "totp_required") {
             setTotpNeeded(true);
             setError("Enter your authenticator code to finish.");
+            return;
+          }
+          if (e instanceof Error && e.message === "mfa_required") {
+            setMfaRefused(true);
             return;
           }
           setReauthDone(false);

@@ -144,7 +144,7 @@ func (h *StepUpHandler) Method(w http.ResponseWriter, r *http.Request) {
 	if resp.Method == "password" {
 		resp.WebAuthn = h.svc.HasWebAuthn(r.Context(), claims.UserID)
 		resp.TOTP = h.svc.HasTOTP(r.Context(), claims.UserID)
-		resp.MFARequired = h.svc.RequiresMFA()
+		resp.MFARequired = h.svc.RequiresMFA(r.URL.Query().Get("purpose"))
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	diskEncJSON(w, http.StatusOK, &resp)
@@ -152,7 +152,8 @@ func (h *StepUpHandler) Method(w http.ResponseWriter, r *http.Request) {
 
 // Collect handles POST /api/v1/auth/step-up/collect: after a federated
 // re-authentication it returns the step-up token, asking for a TOTP code
-// first when one is still needed (409 "totp_required").
+// first when one is still needed (409 "totp_required"), or refusing with
+// 403 "mfa_required" when signing in again cannot help.
 func (h *StepUpHandler) Collect(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		diskEncHTTPError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -184,7 +185,7 @@ func (h *StepUpHandler) Collect(w http.ResponseWriter, r *http.Request) {
 		return
 	case errors.Is(err, services.ErrStepUpMFARequired):
 		clearPendingStepUpCookie(w)
-		diskEncHTTPError(w, http.StatusForbidden, err.Error())
+		diskEncHTTPError(w, http.StatusForbidden, "mfa_required")
 		return
 	case errors.Is(err, services.ErrStepUpTokenInvalid):
 		clearPendingStepUpCookie(w)

@@ -77,6 +77,9 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
   // Identity provider re-authentication done; collecting may need TOTP.
   const [reauthDone, setReauthDone] = useState(false);
   const [totpNeeded, setTotpNeeded] = useState(false);
+  // The identity provider reported no second factor and Bor knows none:
+  // signing in again would end the same way.
+  const [mfaRefused, setMfaRefused] = useState(false);
   const hideTimer = useRef<number | null>(null);
   const isRedirect = method?.method === "redirect";
   // The account has a security key; the password form stays as a fallback.
@@ -86,7 +89,7 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
   // user needs an authenticator app with it, or a security key instead.
   const passwordUsable = isRedirect || method?.totp !== false || method?.mfa_required !== true;
   const useKey = keyAvailable && (!usePassword || !passwordUsable);
-  const mfaMissing = method !== null && !passwordUsable && !keyAvailable;
+  const mfaMissing = mfaRefused || (method !== null && !passwordUsable && !keyAvailable);
   const askTotp = method?.totp !== false;
   // Approval by a second person: null until the server answered.
   const [approvalRequired, setApprovalRequired] = useState<boolean | null>(null);
@@ -106,6 +109,7 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
     setMethod(null);
     setReauthDone(false);
     setTotpNeeded(false);
+    setMfaRefused(false);
     setUsePassword(false);
     setApprovalRequired(null);
     setRequest(null);
@@ -170,10 +174,17 @@ export const RevealKeyModal: React.FC<Props> = ({ volume, escrowId, onClose }) =
         }
         try {
           stepUp = await collectStepUp(totpCode || undefined);
+          // A re-authentication is collected once; a retry needs a new one.
+          setReauthDone(false);
+          setTotpNeeded(false);
         } catch (e: unknown) {
           if (e instanceof Error && e.message === "totp_required") {
             setTotpNeeded(true);
             setError("Enter your authenticator code to finish.");
+            return;
+          }
+          if (e instanceof Error && e.message === "mfa_required") {
+            setMfaRefused(true);
             return;
           }
           setReauthDone(false);
