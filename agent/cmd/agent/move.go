@@ -128,7 +128,7 @@ func (m *nodeMover) enrollElsewhere(order *policyclient.MoveOrder) (*config.Site
 	}
 	paths := policyclient.DefaultPaths(staged)
 	enrollAddr := net.JoinHostPort(order.Address, strconv.Itoa(order.EnrollmentPort))
-	if err = policyclient.EnrollWithRoots(enrollAddr, order.Token, m.cfg.Agent.ClientID, roots, paths); err != nil {
+	if err = policyclient.EnrollWithRoots(enrollAddr, order.Token, m.cfg.Agent.ClientID, order.CABundlePEM, roots, paths); err != nil {
 		return nil, fmt.Errorf("enrollment at %s: %w", enrollAddr, err)
 	}
 	policyAddr := net.JoinHostPort(order.Address, strconv.Itoa(order.PolicyPort))
