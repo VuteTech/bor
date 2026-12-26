@@ -141,6 +141,7 @@ type AuthService struct {
 	nodeGroupRepo   *database.NodeGroupRepository
 	nodeGroupScopes func() bool
 	userGroupRepo   *database.UserGroupRepository
+	identityRepo    *database.ExternalIdentityRepository
 	memberRepo      *database.UserGroupMemberRepository
 	// externalLogin resolves where a federated account signs in (see
 	// WithExternalLogins); nil when no extension owns federated accounts.
@@ -164,6 +165,24 @@ var ErrFederatedAccount = errors.New("this account signs in through its identity
 func (s *AuthService) WithExternalLogins(resolve func(federationProvider, username string) (string, bool)) *AuthService {
 	s.externalLogin = resolve
 	return s
+}
+
+// WithDirectoryIdentities records which entry of the directory an LDAP
+// account belongs to, so that servers with the same directory can tell that
+// two accounts are the same person.
+func (s *AuthService) WithDirectoryIdentities(repo *database.ExternalIdentityRepository) *AuthService {
+	s.identityRepo = repo
+	return s
+}
+
+// linkDirectoryIdentity records the directory entry of an LDAP account. It
+// returns database.ErrIdentityDisabled when the entry belongs to an account
+// that was disabled: a new name in the directory does not open it again.
+func (s *AuthService) linkDirectoryIdentity(ctx context.Context, userID, entryID string) error {
+	if s.identityRepo == nil || entryID == "" {
+		return nil
+	}
+	return s.identityRepo.LinkDirectory(ctx, entryID, userID)
 }
 
 // WithNodeGroupScopes enables node-group-scoped role bindings while enabled
@@ -729,6 +748,20 @@ func (s *AuthService) authenticateLDAP(ctx context.Context, username, password s
 		}
 		user.Email = email
 		user.FullName = fullName
+	}
+
+	if linkErr := s.linkDirectoryIdentity(ctx, user.ID, ldapUser.ID); linkErr != nil {
+		if errors.Is(linkErr, database.ErrIdentityDisabled) {
+			return nil, fmt.Errorf("user account is disabled")
+		}
+		return nil, linkErr
+	}
+	blocked, err := s.userRepo.IsBlocked(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	if blocked {
+		return nil, fmt.Errorf("user account is disabled")
 	}
 
 	// Sync role bindings based on LDAP group membership.
@@ -1527,6 +1560,25 @@ func (s *AuthService) ListUsers(ctx context.Context, limit, offset int) ([]*mode
 	return s.userRepo.List(ctx, limit, offset)
 }
 
+// identifyDisabled looks up the directory entry of an LDAP account that was
+// disabled, for one that has not signed in since entries are recorded.
+func (s *AuthService) identifyDisabled(ctx context.Context, id string) {
+	if s.ldapSvc == nil || s.identityRepo == nil || !s.ldapSvc.IsEnabled() {
+		return
+	}
+	user, err := s.userRepo.GetByID(ctx, id)
+	if err != nil || user == nil || user.Source != models.SourceLDAP {
+		return
+	}
+	entry, err := s.ldapSvc.LookupID(user.Username)
+	if err == nil {
+		err = s.linkDirectoryIdentity(ctx, id, entry)
+	}
+	if err != nil && !errors.Is(err, database.ErrIdentityDisabled) {
+		log.Printf("LDAP: the directory entry of the disabled account %s was not found, so other servers may not disable it: %v", user.Username, err)
+	}
+}
+
 // UpdateUser updates a user
 func (s *AuthService) UpdateUser(ctx context.Context, id string, req *models.UpdateUserRequest) error {
 	// Refuse to disable the last Super Admin — that would lock the system out.
@@ -1553,6 +1605,7 @@ func (s *AuthService) UpdateUser(ctx context.Context, id string, req *models.Upd
 	}
 	// Revoke outstanding sessions when an account is disabled.
 	if req.Enabled != nil && !*req.Enabled {
+		s.identifyDisabled(ctx, id)
 		return s.userRepo.InvalidateTokens(ctx, id)
 	}
 	return nil

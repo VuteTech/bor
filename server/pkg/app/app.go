@@ -411,6 +411,7 @@ func Run(opts Options) {
 		WithAdminPassword(cfg.Security.AdminPassword).
 		WithNodeGroupScopes(nodeGroupRepo, nodeGroupScopes).
 		WithDirectoryGroups(database.NewUserGroupRepository(db), database.NewUserGroupMemberRepository(db)).
+		WithDirectoryIdentities(externalIdentityRepo).
 		WithExternalLogins(extLogins.Resolve)
 
 	// Initialize policy service

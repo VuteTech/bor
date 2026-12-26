@@ -7,6 +7,7 @@ package services
 import (
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"strings"
@@ -72,6 +73,30 @@ type LDAPUser struct {
 	FullName string
 	// Groups contains the CNs of the groups the user is a member of.
 	Groups []string
+	// ID is what the directory never changes about the entry, "" when it
+	// does not say.
+	ID string
+}
+
+// ldapIDAttributes are the unique identifiers directories give an entry:
+// Active Directory, RFC 4530 (OpenLDAP), FreeIPA and 389 Directory Server.
+// Most are returned only when they are asked for.
+var ldapIDAttributes = []string{"objectGUID", "entryUUID", "ipaUniqueID", "nsUniqueId"}
+
+// entryID returns the first unique identifier of an entry, with the name
+// of its attribute.
+func entryID(entry *ldap.Entry) string {
+	for _, attr := range ldapIDAttributes {
+		raw := entry.GetEqualFoldRawAttributeValue(attr)
+		switch {
+		case len(raw) == 0:
+		case attr == "objectGUID": // 16 bytes
+			return strings.ToLower(attr) + ":" + hex.EncodeToString(raw)
+		default:
+			return strings.ToLower(attr) + ":" + strings.ToLower(string(raw))
+		}
+	}
+	return ""
 }
 
 // LDAPService handles LDAP authentication.
@@ -124,6 +149,7 @@ func (s *LDAPService) Authenticate(username, password string) (*LDAPUser, error)
 	if s.config.AttrMemberOf != "" {
 		searchAttrs = append(searchAttrs, s.config.AttrMemberOf)
 	}
+	searchAttrs = append(searchAttrs, ldapIDAttributes...)
 
 	filter := fmt.Sprintf(s.config.UserFilter, ldap.EscapeFilter(username))
 
@@ -162,6 +188,24 @@ func (s *LDAPService) Authenticate(username, password string) (*LDAPUser, error)
 
 	// ── Step 5: build user with group info ───────────────────────────────────
 	return s.buildUser(conn, entry, username), nil
+}
+
+// LookupID returns the unique identifier the directory has for a user, ""
+// when there is no such user or the directory does not say.
+func (s *LDAPService) LookupID(username string) (string, error) {
+	conn, err := s.connect()
+	if err != nil {
+		return "", fmt.Errorf("failed to connect to LDAP: %w", err)
+	}
+	defer func() { _ = conn.Close() }()
+	if err = conn.Bind(s.config.BindDN, s.config.BindPassword); err != nil {
+		return "", fmt.Errorf("failed to bind with service account: %w", err)
+	}
+	entry, err := s.searchUser(conn, fmt.Sprintf(s.config.UserFilter, ldap.EscapeFilter(username)), ldapIDAttributes)
+	if err != nil || entry == nil {
+		return "", err
+	}
+	return entryID(entry), nil
 }
 
 // searchUser runs a paged (or non-paged) LDAP search and returns the first
@@ -212,6 +256,7 @@ func (s *LDAPService) buildUser(conn *ldap.Conn, entry *ldap.Entry, fallbackUser
 		Username: username,
 		Email:    entry.GetAttributeValue(s.config.AttrEmail),
 		FullName: entry.GetAttributeValue(s.config.AttrFullName),
+		ID:       entryID(entry),
 	}
 
 	// ── Group resolution ─────────────────────────────────────────────────────
