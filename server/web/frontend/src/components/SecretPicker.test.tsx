@@ -73,6 +73,8 @@ describe("SecretPicker", () => {
     await user.click(screen.getByRole("button", { name: "Add secret" }));
     await waitFor(() => expect(onChoose).toHaveBeenCalledWith(`bor-secret:${ID_NEW}`));
     expect(createSecret).toHaveBeenCalledWith(expect.objectContaining({ name: "Printer", value: "hunter2", scoped: false }));
+    // The focus moves with a delay; the test must not end before it did.
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById("f")));
   });
 
   it("offers only secrets for all node groups when asked to", async () => {
