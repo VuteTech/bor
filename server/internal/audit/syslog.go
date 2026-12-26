@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/VuteTech/Bor/server/pkg/outboundtls"
+	"dev.vute.tech/Bor/platform/outboundtls"
 
 	auditpb "github.com/VuteTech/Bor/server/pkg/grpc/audit"
 )

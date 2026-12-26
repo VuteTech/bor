@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"dev.vute.tech/Bor/platform/ratelimit"
 	"github.com/VuteTech/Bor/server/internal/authz"
-	"github.com/VuteTech/Bor/server/internal/ratelimit"
 	"github.com/VuteTech/Bor/server/internal/services"
 )
 

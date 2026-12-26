@@ -22,8 +22,8 @@ import (
 	"sync"
 	"time"
 
+	"dev.vute.tech/Bor/platform/outboundtls"
 	"github.com/VuteTech/Bor/server/internal/database"
-	"github.com/VuteTech/Bor/server/pkg/outboundtls"
 )
 
 // VaultConfig is how the server reaches a HashiCorp Vault or OpenBao

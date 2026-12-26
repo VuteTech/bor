@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/VuteTech/Bor/server/pkg/outboundtls"
+	"dev.vute.tech/Bor/platform/outboundtls"
 )
 
 // maxRedirects caps redirect chains for catalog fetches.

@@ -16,8 +16,8 @@ import (
 	"strconv"
 	"strings"
 
+	"dev.vute.tech/Bor/platform/userdb"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
-	"github.com/VuteTech/Bor/server/pkg/userdb"
 )
 
 const (

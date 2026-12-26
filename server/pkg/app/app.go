@@ -26,6 +26,11 @@ import (
 	"syscall"
 	"time"
 
+	"dev.vute.tech/Bor/platform/outboundtls"
+	"dev.vute.tech/Bor/platform/proxyproto"
+	"dev.vute.tech/Bor/platform/ratelimit"
+	platformtls "dev.vute.tech/Bor/platform/tlsprofile"
+	"dev.vute.tech/Bor/platform/userdb"
 	"github.com/VuteTech/Bor/server/internal/api"
 	auditsink "github.com/VuteTech/Bor/server/internal/audit"
 	"github.com/VuteTech/Bor/server/internal/authz"
@@ -39,8 +44,6 @@ import (
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/pki"
 	"github.com/VuteTech/Bor/server/internal/policysecret"
-	"github.com/VuteTech/Bor/server/internal/proxyproto"
-	"github.com/VuteTech/Bor/server/internal/ratelimit"
 	"github.com/VuteTech/Bor/server/internal/secrets"
 	"github.com/VuteTech/Bor/server/internal/services"
 	"github.com/VuteTech/Bor/server/pkg/cryptoinventory"
@@ -48,9 +51,7 @@ import (
 	"github.com/VuteTech/Bor/server/pkg/ext"
 	enrollpb "github.com/VuteTech/Bor/server/pkg/grpc/enrollment"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
-	"github.com/VuteTech/Bor/server/pkg/outboundtls"
 	"github.com/VuteTech/Bor/server/pkg/tlsprofile"
-	"github.com/VuteTech/Bor/server/pkg/userdb"
 	"github.com/VuteTech/Bor/server/web"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -1345,15 +1346,15 @@ func Run(opts Options) {
 	// Key exchange prefers post-quantum hybrids (ML-KEM); the only
 	// classical fallback is P-384, and BOR_CRYPTO_STRICT removes it and
 	// requires TLS 1.3. TLS 1.2 is limited to ECDHE + AES-GCM.
-	// See the tlsprofile package for the rationale.
+	// See the tlsprofile package of the platform module for the rationale.
 	uiTLSConfig := &tls.Config{
 		GetCertificate:   uiGetCertificate, // ACME or static, set above
 		ClientCAs:        caTrust.ClientCAs(),
 		ClientAuth:       tls.VerifyClientCertIfGiven,
-		MinVersion:       tlsprofile.WebMinVersion(strictCrypto),
+		MinVersion:       platformtls.WebMinVersion(strictCrypto),
 		NextProtos:       uiNextProtos, // includes ACME ALPNProto when ACME is enabled
-		CipherSuites:     tlsprofile.TLS12CipherSuites(),
-		CurvePreferences: tlsprofile.WebCurves(strictCrypto),
+		CipherSuites:     platformtls.TLS12CipherSuites(),
+		CurvePreferences: platformtls.WebCurves(strictCrypto),
 	}
 
 	// Count what clients negotiate, to tell when strict cryptography can

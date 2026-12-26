@@ -18,7 +18,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/VuteTech/Bor/server/pkg/userdb"
+	"dev.vute.tech/Bor/platform/userdb"
 	"github.com/godbus/dbus/v5"
 )
 

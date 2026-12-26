@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/VuteTech/Bor/server/pkg/outboundtls"
+	"dev.vute.tech/Bor/platform/outboundtls"
 )
 
 // packageMetadataTransport returns the transport of the package-metadata

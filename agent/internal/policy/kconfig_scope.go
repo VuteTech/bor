@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/VuteTech/Bor/server/pkg/userdb"
+	"dev.vute.tech/Bor/platform/userdb"
 )
 
 // Group-scoped KDE policies. A policy limited to Unix groups is rendered

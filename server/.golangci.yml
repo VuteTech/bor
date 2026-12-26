@@ -21,7 +21,7 @@ linters:
         no-os-user:
           deny:
             - pkg: os/user
-              desc: without cgo it does not see directory accounts; use github.com/VuteTech/Bor/server/pkg/userdb
+              desc: without cgo it does not see directory accounts; use dev.vute.tech/Bor/platform/userdb
     govet:
       enable:
         - shadow

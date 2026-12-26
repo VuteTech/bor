@@ -12,7 +12,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/VuteTech/Bor/server/pkg/outboundtls"
+	"dev.vute.tech/Bor/platform/outboundtls"
 
 	"github.com/go-ldap/ldap/v3"
 )

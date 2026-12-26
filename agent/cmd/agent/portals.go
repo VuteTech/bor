@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"dev.vute.tech/Bor/platform/userdb"
 	"github.com/VuteTech/Bor/agent/internal/config"
 	"github.com/VuteTech/Bor/agent/internal/notify"
 	"github.com/VuteTech/Bor/agent/internal/policy"
@@ -23,7 +24,6 @@ import (
 	"github.com/VuteTech/Bor/agent/internal/portals"
 	"github.com/VuteTech/Bor/agent/internal/systemd"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
-	"github.com/VuteTech/Bor/server/pkg/userdb"
 )
 
 const (
