@@ -208,3 +208,17 @@ func TestAuditDenial_WithoutGateIsANoOp(_ *testing.T) {
 	// Must not panic or emit anything when no gate is in the context.
 	auditDenial(reqWithUser(http.MethodPost, "/x"), "user_group", "create", "", "test")
 }
+
+func TestHoldsGlobally(t *testing.T) {
+	gate, _ := newAuditingGate(map[string]authz.Scope{"site:view": authz.GlobalScope(), "node:view": authz.GroupScope("berlin")})
+	r := httptest.NewRequest(http.MethodGet, "/", http.NoBody)
+	if HoldsGlobally(r, "site", "view") {
+		t.Error("a request that passed no gate holds a permission")
+	}
+	r = r.WithContext(context.WithValue(r.Context(), userContextKey, &services.Claims{UserID: "u"}))
+	serve(gate.Authenticated(), func(_ http.ResponseWriter, r *http.Request) {
+		if !HoldsGlobally(r, "site", "view") || HoldsGlobally(r, "node", "view") || HoldsGlobally(r, "site", "manage") {
+			t.Error("wrong answer")
+		}
+	}, r)
+}

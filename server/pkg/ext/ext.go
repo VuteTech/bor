@@ -72,9 +72,14 @@ type Host interface {
 	// RequestUser returns the signed-in user of a request to an admin
 	// route ("" outside HandleAdmin routes).
 	RequestUser(r *http.Request) (userID, username string)
-	// RegisterSettingsPanel adds a page to the web UI's Settings for
-	// administrators (settings:manage). The UI renders the Panel JSON the
-	// module serves at panel.DataURL, a HandleAdmin route.
+	// Allowed reports whether the user of a HandleAdmin or HandleUser
+	// request holds resource:action globally. It answers nothing and
+	// audits nothing: it is for showing only what the user can do.
+	Allowed(r *http.Request, resource, action string) bool
+
+	// RegisterSettingsPanel adds a page to the web UI's Settings for the
+	// users who hold the permission of the panel. The UI renders the Panel
+	// JSON the module serves at panel.DataURL, an admin or user route.
 	RegisterSettingsPanel(panel SettingsPanel) error
 	Identity() Identity
 	Logins() LoginRegistry
@@ -486,6 +491,9 @@ type SettingsPanel struct {
 	Title string
 	// DataURL serves the Panel JSON, e.g. "/api/v1/ext/sso/admin/panel".
 	DataURL string
+	// Resource and Action are the permission to see the panel. Without
+	// them it is settings:manage.
+	Resource, Action string
 }
 
 // Panel is the content of a settings panel. The community web UI renders it

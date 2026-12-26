@@ -44,6 +44,7 @@ import { checkSession, logout, getMFAStatus, getPublicConfig, EditionNoticeInfo,
 import { SESSION_CHANGED_EVENT } from "./apiClient/extPanelsApi";
 import { LiveAlert } from "./components/LiveAlert";
 import { getServerVersion } from "./apiClient/systemApi";
+import { fetchExtPanels } from "./apiClient/extPanelsApi";
 import { setPermissions, clearPermissions, hasPermission, hasFeature, FEATURE_COMPLIANCE_REPORTS } from "./apiClient/permissions";
 import { onSessionExpired } from "./apiClient/session";
 import { PageHeader } from "./components/PageHeader";
@@ -200,6 +201,19 @@ export const Shell: React.FC = () => {
   // state, so the navigation would otherwise not re-render.
   const [, setSessionVersion] = useState(0);
   const [authChecked, setAuthChecked] = useState(false);
+
+  // Somebody without any other settings permission may still have that of a
+  // page which a server extension adds.
+  const [hasExtPanels, setHasExtPanels] = useState(false);
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setHasExtPanels(false);
+      return;
+    }
+    fetchExtPanels()
+      .then((panels) => setHasExtPanels(panels.length > 0))
+      .catch(() => setHasExtPanels(false));
+  }, [isLoggedIn]);
 
   /* ── Update document title on screen change (WCAG 2.4.2) ── */
   useEffect(() => {
@@ -504,13 +518,15 @@ export const Shell: React.FC = () => {
             hasPermission("user_group:view") ||
             hasPermission("settings:manage") ||
             hasPermission("secret:view") ||
-            hasPermission("flatpak_repo:view")) && (
+            hasPermission("flatpak_repo:view") ||
+            hasExtPanels) && (
             <NavGroup title="System">
               {(hasPermission("remote_shell:audit") || hasPermission("remote_shell:approve")) &&
                 navItem("remote-access", "Remote Access", <PendingApprovalBadge />)}
               {hasPermission("audit_log:view") && navItem("audit-logs", "Audit Logs")}
               {(hasPermission("user:view") || hasPermission("role:view") || hasPermission("user_group:view") ||
-                hasPermission("settings:manage") || hasPermission("flatpak_repo:view") || hasPermission("secret:view")) &&
+                hasPermission("settings:manage") || hasPermission("flatpak_repo:view") || hasPermission("secret:view") ||
+                hasExtPanels) &&
                 navItem("settings", "Settings")}
             </NavGroup>
           )}

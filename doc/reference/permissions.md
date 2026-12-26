@@ -77,7 +77,7 @@ hold yourself.
 
 | Permission | Allows |
 |---|---|
-| `settings:manage` | The **Agent Notifications** and **MFA Policy** settings tabs, and settings tabs added by server extensions. |
+| `settings:manage` | The **Agent Notifications** and **MFA Policy** settings tabs, and settings tabs added by server extensions, unless an extension has permissions of its own for its tab. |
 | `flatpak_repo:view` | View the **Flatpak Repositories** tab. |
 | `flatpak_repo:create` | Add Flatpak repositories. |
 | `flatpak_repo:edit` | Edit Flatpak repositories. |

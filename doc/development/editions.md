@@ -205,10 +205,12 @@ Account claims and other login hooks
 
 Settings panels
 :   `RegisterSettingsPanel(ext.SettingsPanel{ID, Title, DataURL})` adds a
-    tab to **Settings** for users with `settings:manage`. The web UI lists
+    tab to **Settings** for users with `settings:manage`, or with the
+    permission in `Resource` and `Action` of the panel. The web UI lists
     the panels from `GET /api/v1/ext-panels` and renders each one with the
     generic `ExtensionPanelTab` (`views/Settings/ExtensionPanelTab.tsx`).
-    `DataURL` must be a `HandleAdmin` route of the module that returns an
+    `DataURL` must be a `HandleAdmin` or `HandleUser` route of the module
+    that needs the same permission and returns an
     `ext.Panel` as JSON: sections with a status, read-only fields (with an
     optional copy button), tables and actions. A table with a `DataURL`
     gets its rows from there page by page (`ext.PanelTablePage`, with the
@@ -266,7 +268,9 @@ Permissions for user routes
     handler checks each operation with `Authorize(w, r, resource, action,
     scoped)`, which returns where the user holds the permission (globally,
     or the node groups of a scoped role binding) and answers 403 with an
-    audited denial otherwise. `RegisterScopableResource(resource)` lets
+    audited denial otherwise. `Allowed(r, resource, action)` only says
+    whether the user holds a permission, for leaving out buttons that would
+    be refused. `RegisterScopableResource(resource)` lets
     node-group-scoped role bindings grant the module's permissions; the
     module must then confine every operation to the returned groups
     (`DenyOutOfScope` refuses and audits an object outside them).

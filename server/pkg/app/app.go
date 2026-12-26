@@ -1078,7 +1078,7 @@ func Run(opts Options) {
 
 	// Extension modules mount their routes under /api/v1/ext/<module>/.
 	mux.Handle("/api/v1/sso-link-approvals/", authMiddleware(gate.Require("user", "edit")(auditMw(api.NewSSOLinkApprovalHandler(authSvc, userRepo)))))
-	mux.Handle("/api/v1/ext-panels", authMiddleware(gate.Require("settings", "manage")(http.HandlerFunc(extLogins.Panels))))
+	mux.Handle("/api/v1/ext-panels", authMiddleware(gate.Authenticated()(http.HandlerFunc(extLogins.Panels))))
 	var siem ext.SIEM
 	if syslogSink != nil {
 		siem = syslogSIEM{syslogSink}
