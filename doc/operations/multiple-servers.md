@@ -257,8 +257,9 @@ nothing has to be set per pod.
   and the audit log shows the address of the balancer.
 - **Metrics** about nodes and policies come from the database and are the
   same on every server. Do not add them up.
-- **Automatic renewal of the CA certificate** (`ca_renewal`) runs on each
-  server by itself. Enable it on one of them.
+- **Automatic renewal of the CA certificate** (`ca_renewal`) needs the same
+  configuration on every server. One asks the authority and all install the
+  certificate, but each has to be restarted to use it.
 - **ACME** certificates (`acme.*`) are ordered by each server, and the check
   of the authority may reach another one. Use a certificate from elsewhere
   (`tls.cert_file`).
