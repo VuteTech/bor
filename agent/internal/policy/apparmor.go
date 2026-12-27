@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -150,6 +151,17 @@ func MergeApparmorPolicies(entries []ApparmorEntry) *ApparmorDesired {
 			d.Rules = append(d.Rules, ApparmorModeRule{Match: pm.GetMatch(), Mode: pm.GetMode(), EditFlags: pm.GetEditVendorFlags(), By: src, exact: !macrules.IsGlob(pm.GetMatch()), spec: macrules.GlobSpecificity(pm.GetMatch())})
 		}
 		for _, c := range p.GetCustomProfiles() {
+			// The name becomes a file name and the text a profile that
+			// the agent loads: both are checked here as on the server,
+			// which this agent does not have to believe.
+			err := macrules.ValidateCustomName(c.GetName())
+			if err == nil {
+				err = macrules.CheckProfileText(c.GetName(), c.GetText())
+			}
+			if err != nil {
+				skipMACItem(src, "custom profile", c.GetName(), err)
+				continue
+			}
 			cur, ok := d.Custom[c.GetName()]
 			switch {
 			case !ok:
@@ -160,6 +172,17 @@ func MergeApparmorPolicies(entries []ApparmorEntry) *ApparmorDesired {
 			}
 		}
 		for _, o := range p.GetLocalOverrides() {
+			err := macrules.ValidateProfileFile(o.GetProfileFile())
+			if err == nil && strings.HasPrefix(o.GetProfileFile(), macrules.BorPrefix) {
+				err = errors.New("a Bor profile is not edited by a local override")
+			}
+			if err == nil {
+				err = macrules.CheckLocalOverrideText(o.GetText())
+			}
+			if err != nil {
+				skipMACItem(src, "local override", o.GetProfileFile(), err)
+				continue
+			}
 			cur, ok := d.Overrides[o.GetProfileFile()]
 			switch {
 			case !ok:
@@ -170,6 +193,10 @@ func MergeApparmorPolicies(entries []ApparmorEntry) *ApparmorDesired {
 			}
 		}
 		for _, h := range p.GetExtraHomeDirs() {
+			if err := macrules.ValidateHomeDir(h); err != nil {
+				skipMACItem(src, "home directory", h, err)
+				continue
+			}
 			homes[h] = struct{}{}
 		}
 	}
@@ -1284,4 +1311,11 @@ func ScanApparmorInventory(ctx context.Context, deps *ApparmorDeps, state *Appar
 	}
 	sort.Slice(inv.Profiles, func(i, j int) bool { return inv.Profiles[i].Name < inv.Profiles[j].Name })
 	return inv
+}
+
+// skipMACItem logs an item of a SELinux or AppArmor policy that is left
+// out because it does not pass the checks that the server applies too. A
+// server that works as it should never sends one.
+func skipMACItem(src macSource, kind, name string, err error) {
+	log.Printf("policy %q: %s %q is not applied: %v", src.Name, kind, name, err)
 }

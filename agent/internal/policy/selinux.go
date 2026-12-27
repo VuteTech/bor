@@ -157,7 +157,14 @@ func MergeSelinuxPolicies(entries []SelinuxEntry) *SelinuxDesired {
 		}
 		d.RequireActive = d.RequireActive || p.GetRequireActive()
 		d.PrepareDisabled = d.PrepareDisabled || p.GetPrepareDisabledNodes()
+		// Names and values become file names and arguments of the SELinux
+		// tools: they are checked here as on the server, which this agent
+		// does not have to believe.
 		for _, b := range p.GetBooleans() {
+			if err := macrules.ValidateBooleanName(b.GetName()); err != nil {
+				skipMACItem(src, "boolean", b.GetName(), err)
+				continue
+			}
 			cur, ok := d.Booleans[b.GetName()]
 			switch {
 			case !ok:
@@ -168,11 +175,19 @@ func MergeSelinuxPolicies(entries []SelinuxEntry) *SelinuxDesired {
 			}
 		}
 		for _, dom := range p.GetPermissiveDomains() {
+			if err := macrules.ValidateDomain(dom); err != nil {
+				skipMACItem(src, "permissive domain", dom, err)
+				continue
+			}
 			if _, ok := d.Permissive[dom]; !ok {
 				d.Permissive[dom] = src
 			}
 		}
 		for _, m := range p.GetModules() {
+			if err := macrules.ValidateModuleName(m.GetName()); err != nil {
+				skipMACItem(src, "module", m.GetName(), err)
+				continue
+			}
 			cur, ok := d.Modules[m.GetName()]
 			switch {
 			case !ok:
@@ -183,6 +198,14 @@ func MergeSelinuxPolicies(entries []SelinuxEntry) *SelinuxDesired {
 			}
 		}
 		for _, c := range p.GetCustomModules() {
+			err := macrules.ValidateCustomName(c.GetName())
+			if err == nil {
+				err = macrules.CheckCIL(c.GetCil())
+			}
+			if err != nil {
+				skipMACItem(src, "custom module", c.GetName(), err)
+				continue
+			}
 			cur, ok := d.Custom[c.GetName()]
 			switch {
 			case !ok:
@@ -193,6 +216,17 @@ func MergeSelinuxPolicies(entries []SelinuxEntry) *SelinuxDesired {
 			}
 		}
 		for _, fc := range p.GetFileContexts() {
+			_, err := macrules.ValidateFileContextRegex(fc.GetPathRegex())
+			if err == nil {
+				err = macrules.ValidateDomain(fc.GetType())
+			}
+			if _, known := pb.SelinuxFileKind_name[int32(fc.GetKind())]; err == nil && !known {
+				err = fmt.Errorf("unknown file kind %d", fc.GetKind())
+			}
+			if err != nil {
+				skipMACItem(src, "file context", fc.GetPathRegex(), err)
+				continue
+			}
 			key := fcontextKey(fc.GetPathRegex(), fc.GetKind())
 			cur, ok := d.FileContexts[key]
 			switch {
@@ -204,6 +238,17 @@ func MergeSelinuxPolicies(entries []SelinuxEntry) *SelinuxDesired {
 			}
 		}
 		for _, l := range p.GetLogins() {
+			err := macrules.ValidateLogin(l.GetLogin())
+			if err == nil {
+				err = macrules.ValidateSeuser(l.GetSeuser())
+			}
+			if err == nil {
+				err = macrules.ValidateRange(l.GetRange())
+			}
+			if err != nil {
+				skipMACItem(src, "login mapping", l.GetLogin(), err)
+				continue
+			}
 			cur, ok := d.Logins[l.GetLogin()]
 			switch {
 			case !ok:
