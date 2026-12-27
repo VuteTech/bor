@@ -11,7 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/VuteTech/Bor/server/internal/pki"
+	platformpki "dev.vute.tech/Bor/platform/pki"
+	"github.com/VuteTech/Bor/server/internal/product"
 	"github.com/VuteTech/Bor/server/pkg/tlsprofile"
 )
 
@@ -19,35 +20,35 @@ import (
 // with real handshakes: the ML-DSA certificate only for clients that send
 // the trust marker, the classical one for everyone else.
 func TestAgentServerCertificate(t *testing.T) {
-	if err := pki.MLDSAAvailable(); err != nil {
+	if err := platformpki.MLDSAAvailable(); err != nil {
 		t.Skip(err)
 	}
 	caDir, tlsDir := t.TempDir(), t.TempDir()
-	caCertPath, caKeyPath, err := pki.EnsureCA(caDir)
+	caCertPath, caKeyPath, err := platformpki.EnsureCA(product.Brand, caDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	caCert, caKey, err := pki.LoadCA(caCertPath, caKeyPath)
+	caCert, caKey, err := platformpki.LoadCA(caCertPath, caKeyPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pq, _, err := pki.EnsurePostQuantumCA(pki.PostQuantumCAStore(caCertPath), 0)
+	pq, _, err := platformpki.EnsurePostQuantumCA(platformpki.PostQuantumCAStore(product.Brand, caCertPath), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	classicalPath, classicalKey, err := pki.EnsureServerCert(tlsDir, caCert, caKey, nil)
+	classicalPath, classicalKey, err := platformpki.EnsureServerCert(product.Brand, tlsDir, caCert, caKey, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pqPath, pqKey, err := pki.EnsurePostQuantumServerCert(tlsDir, pq, nil)
+	pqPath, pqKey, err := platformpki.EnsurePostQuantumServerCert(tlsDir, pq, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	classical, err := pki.LoadTLSCert(classicalPath, classicalKey)
+	classical, err := platformpki.LoadTLSCert(classicalPath, classicalKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pqCert, err := pki.LoadTLSCert(pqPath, pqKey)
+	pqCert, err := platformpki.LoadTLSCert(pqPath, pqKey)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
+	platformaudit "dev.vute.tech/Bor/platform/audit"
 	"github.com/VuteTech/Bor/server/internal/authz"
 	"github.com/VuteTech/Bor/server/internal/services"
-	auditpb "github.com/VuteTech/Bor/server/pkg/grpc/audit"
 )
 
 // scopeAuthorizer returns fixed grants for every user.
@@ -33,10 +33,10 @@ func (a *scopeAuthorizer) HasPermission(ctx context.Context, userID, resource, a
 
 // captureSink records emitted audit events.
 type captureSink struct {
-	events []*auditpb.AuditEvent
+	events []*platformaudit.Event
 }
 
-func (c *captureSink) Emit(_ context.Context, e *auditpb.AuditEvent) {
+func (c *captureSink) Emit(_ context.Context, e *platformaudit.Event) {
 	c.events = append(c.events, e)
 }
 
@@ -68,7 +68,7 @@ func TestGate_GlobalRouteRejectsScopedGrant(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "global role binding") {
 		t.Errorf("body = %q, want a hint that a global binding is needed", rec.Body.String())
 	}
-	if len(sink.events) != 1 || sink.events[0].GetAction() != "access_denied" {
+	if len(sink.events) != 1 || sink.events[0].Action != "access_denied" {
 		t.Fatalf("audit events = %v, want one access_denied", sink.events)
 	}
 }
@@ -110,14 +110,14 @@ func TestGate_ScopedRouteStillRejectsNoGrant(t *testing.T) {
 		t.Fatalf("got %d audit events, want 1", len(sink.events))
 	}
 	var details map[string]string
-	if err := json.Unmarshal([]byte(sink.events[0].GetHttpChange().GetBodyJson()), &details); err != nil {
+	if err := json.Unmarshal([]byte(sink.events[0].Payload.Details()), &details); err != nil {
 		t.Fatalf("audit details not JSON: %v", err)
 	}
 	if details["permission"] != "node:delete" {
 		t.Errorf("audited permission = %q, want node:delete", details["permission"])
 	}
-	if sink.events[0].GetOutcome() != auditpb.Outcome_OUTCOME_FAILURE {
-		t.Errorf("outcome = %v, want FAILURE", sink.events[0].GetOutcome())
+	if sink.events[0].Outcome != platformaudit.OutcomeFailure {
+		t.Errorf("outcome = %v, want FAILURE", sink.events[0].Outcome)
 	}
 }
 
@@ -153,7 +153,7 @@ func TestDenyOutOfScope_AuditsWithObjectID(t *testing.T) {
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want 403", rec.Code)
 	}
-	if len(sink.events) != 1 || sink.events[0].GetResource().GetId() != "n42" {
+	if len(sink.events) != 1 || sink.events[0].Resource.ID != "n42" {
 		t.Fatalf("audit events = %v, want one naming n42", sink.events)
 	}
 }
@@ -173,11 +173,11 @@ func TestPermissionGate_DeniedWriteIsAudited(t *testing.T) {
 		t.Fatalf("got %d audit events, want 1", len(sink.events))
 	}
 	ev := sink.events[0]
-	if ev.GetAction() != "access_denied" || ev.GetOutcome() != auditpb.Outcome_OUTCOME_FAILURE {
-		t.Errorf("event = %s/%v, want access_denied/FAILURE", ev.GetAction(), ev.GetOutcome())
+	if ev.Action != "access_denied" || ev.Outcome != platformaudit.OutcomeFailure {
+		t.Errorf("event = %s/%v, want access_denied/FAILURE", ev.Action, ev.Outcome)
 	}
-	if ev.GetActor().GetUsername() != "tester" || ev.GetActor().GetUserId() != "test-user" {
-		t.Errorf("actor = %+v, want tester/test-user", ev.GetActor())
+	if ev.Actor.Username != "tester" || ev.Actor.UserID != "test-user" {
+		t.Errorf("actor = %+v, want tester/test-user", ev.Actor)
 	}
 }
 
@@ -199,7 +199,7 @@ func TestPermissionGate_HandlerDenialHonorsIPAnonymization(t *testing.T) {
 	if len(sink.events) != 1 {
 		t.Fatalf("got %d audit events, want 1", len(sink.events))
 	}
-	if got := sink.events[0].GetSrcIp(); got != "203.0.113.0" {
+	if got := sink.events[0].SourceIP; got != "203.0.113.0" {
 		t.Errorf("src ip = %q, want anonymized 203.0.113.0", got)
 	}
 }

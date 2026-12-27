@@ -19,7 +19,9 @@ import (
 	"testing"
 	"time"
 
+	platformpki "dev.vute.tech/Bor/platform/pki"
 	"github.com/VuteTech/Bor/server/internal/pki"
+	"github.com/VuteTech/Bor/server/internal/product"
 )
 
 func TestFullTLSChain(t *testing.T) {
@@ -28,22 +30,22 @@ func TestFullTLSChain(t *testing.T) {
 	agentDir := t.TempDir()
 
 	// Step 1: Generate CA
-	caCertPath, caKeyPath, err := pki.EnsureCA(caDir)
+	caCertPath, caKeyPath, err := platformpki.EnsureCA(product.Brand, caDir)
 	if err != nil {
 		t.Fatal("EnsureCA:", err)
 	}
-	caCert, caKey, err := pki.LoadCA(caCertPath, caKeyPath)
+	caCert, caKey, err := platformpki.LoadCA(caCertPath, caKeyPath)
 	if err != nil {
 		t.Fatal("LoadCA:", err)
 	}
-	caChain, err := pki.LoadCAChain(caCertPath)
+	caChain, err := platformpki.LoadCAChain(caCertPath)
 	if err != nil {
 		t.Fatal("LoadCAChain:", err)
 	}
 	caCertPool := caChain.ClientCAPool()
 
 	// Step 2: Generate server cert signed by CA
-	certPath, keyPath, err := pki.EnsureServerCert(uiDir, caCert, caKey, nil)
+	certPath, keyPath, err := platformpki.EnsureServerCert(product.Brand, uiDir, caCert, caKey, nil)
 	if err != nil {
 		t.Fatal("EnsureServerCert:", err)
 	}
@@ -80,13 +82,13 @@ func TestFullTLSChain(t *testing.T) {
 	if err = os.WriteFile(agentKeyFile, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: agentKeyDER}), 0o600); err != nil {
 		t.Fatal("WriteFile agent key:", err)
 	}
-	caCertPEM := pki.EncodeCertPEM(caCert)
+	caCertPEM := platformpki.EncodeCertPEM(caCert)
 	if err = os.WriteFile(agentCACertFile, caCertPEM, 0o644); err != nil {
 		t.Fatal("WriteFile CA cert:", err)
 	}
 
 	// Step 4: Create server
-	serverTLSCert, err := pki.LoadTLSCert(certPath, keyPath)
+	serverTLSCert, err := platformpki.LoadTLSCert(certPath, keyPath)
 	if err != nil {
 		t.Fatal("LoadTLSCert:", err)
 	}

@@ -18,7 +18,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/VuteTech/Bor/server/internal/pki"
+	platformpki "dev.vute.tech/Bor/platform/pki"
+	"github.com/VuteTech/Bor/server/internal/product"
 	"github.com/VuteTech/Bor/server/internal/services"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/enrollment"
 )
@@ -36,11 +37,11 @@ func (c *countingTokens) Consume(context.Context, string) (group string, expires
 // post-quantum issuing for an ML-DSA certificate can try again with the
 // same token.
 func TestEnrollKeepsTheTokenForAnotherKey(t *testing.T) {
-	certPath, keyPath, err := pki.EnsureCA(t.TempDir())
+	certPath, keyPath, err := platformpki.EnsureCA(product.Brand, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	caCert, caKey, err := pki.LoadCA(certPath, keyPath)
+	caCert, caKey, err := platformpki.LoadCA(certPath, keyPath)
 	if err != nil {
 		t.Fatal(err)
 	}

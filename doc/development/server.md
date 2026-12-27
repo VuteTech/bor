@@ -95,8 +95,8 @@ Any error before the listeners start ends the process with `log.Fatalf`.
 | `server/internal/models` | Data models and request / response DTOs |
 | `server/internal/grpc` | `PolicyServer`, `EnrollmentServer`, interceptors, `PolicyHub` |
 | `server/internal/authz` | Grant computation and scopes |
-| `server/internal/pki` | Internal CA, CSR signing, ACME, PKCS#11 |
-| `server/internal/audit` | Audit sink interface, database and syslog sinks, CEF and OCSF formatters |
+| `server/internal/pki` | Signing of agent and network certificates, CA trust of the agents. The CA itself, ACME and PKCS#11 are in the `pki` package of the platform module (`dev.vute.tech/Bor/platform`) |
+| `server/internal/audit` | The audit actions of Bor and their severities. The outputs (syslog, CEF and OCSF) are in the `audit` package of the platform module |
 | `server/internal/metrics` | Prometheus collector and metrics server |
 | `server/internal/escrow` | Envelope encryption of LUKS recovery keys under a KEK |
 | `server/internal/export` | Policy and binding export / import |
@@ -319,7 +319,7 @@ services, extensions ----/                                           (CEF or OCS
   not block and must not return errors to the caller.
 - `DatabaseSink` flattens the event into `models.AuditLog` and writes
   `audit_logs`.
-- `SyslogSink` (`server/internal/audit/syslog.go`) queues events in a
+- `SyslogSink` (in the `audit` package of the platform module) queues events in a
   buffered channel and sends them over UDP, TCP or TLS with RFC 5424
   framing. The body is CEF (`FormatCEF`) or OCSF JSON (`FormatOCSF`). If the
   queue is full, events are dropped with a warning, so a slow SIEM never

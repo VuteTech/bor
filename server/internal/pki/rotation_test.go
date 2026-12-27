@@ -9,9 +9,11 @@ import (
 	"encoding/pem"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
+
+	platformpki "dev.vute.tech/Bor/platform/pki"
+	"github.com/VuteTech/Bor/server/internal/product"
 )
 
 func pemCount(data []byte) int {
@@ -27,20 +29,25 @@ func pemCount(data []byte) int {
 }
 
 // runningCA loads the CA on disk the way a server does at startup.
-func runningCA(t *testing.T, store CAStore) (*CAChain, *testCA) {
+func runningCA(t *testing.T, store platformpki.CAStore) (*platformpki.CAChain, *testCA) {
 	t.Helper()
-	chain, err := LoadCAChain(store.CertPath)
+	chain, err := platformpki.LoadCAChain(store.CertPath)
 	if err != nil {
-		t.Fatalf("LoadCAChain() error = %v", err)
+		t.Fatalf("platformpki.LoadCAChain() error = %v", err)
 	}
-	_, key, err := LoadCA(store.CertPath, store.KeyPath)
+	_, key, err := platformpki.LoadCA(store.CertPath, store.KeyPath)
 	if err != nil {
-		t.Fatalf("LoadCA() error = %v", err)
+		t.Fatalf("platformpki.LoadCA() error = %v", err)
 	}
 	if err = chain.Validate(key); err != nil {
 		t.Fatalf("CA on disk is not usable: %v", err)
 	}
 	return chain, &testCA{cert: chain.Signing, key: key}
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 func accepts(pool *x509.CertPool, cert *x509.Certificate) bool {
@@ -52,12 +59,12 @@ func accepts(pool *x509.CertPool, cert *x509.Certificate) bool {
 // the restart.
 func TestCARotation_SelfSigned(t *testing.T) {
 	dir := t.TempDir()
-	certPath, keyPath, err := EnsureCA(dir)
+	certPath, keyPath, err := platformpki.EnsureCA(product.Brand, dir)
 	if err != nil {
-		t.Fatalf("EnsureCA() error = %v", err)
+		t.Fatalf("platformpki.EnsureCA(product.Brand, ) error = %v", err)
 	}
-	store := CAStore{CertPath: certPath, KeyPath: keyPath}
-	rot := CARotation{Store: store}
+	store := platformpki.CAStore{Product: product.Brand, CertPath: certPath, KeyPath: keyPath}
+	rot := platformpki.CARotation{Store: store}
 
 	oldChain, oldCA := runningCA(t, store)
 	trust, err := NewTrustState(oldChain, store, false)
@@ -92,9 +99,9 @@ func TestCARotation_SelfSigned(t *testing.T) {
 	if pemCount(bundle) != 2 || shaStaged == shaBefore {
 		t.Errorf("agent trust after staging: %d certificates, fingerprint changed = %v", pemCount(bundle), shaStaged != shaBefore)
 	}
-	_, stagedKey, err := LoadCA(rot.stagedStore().CertPath, rot.stagedStore().KeyPath)
+	_, stagedKey, err := platformpki.LoadCA(filepath.Join(dir, "rotation", "next.crt"), filepath.Join(dir, "rotation", "next.key"))
 	if err != nil {
-		t.Fatalf("LoadCA(staged) error = %v", err)
+		t.Fatalf("platformpki.LoadCA(staged) error = %v", err)
 	}
 	stagedCA := &testCA{cert: staged.Signing, key: stagedKey}
 	if accepts(trust.ClientCAs(), issueLeaf(t, stagedCA, "node-1")) {
@@ -115,7 +122,7 @@ func TestCARotation_SelfSigned(t *testing.T) {
 	if shaActivated != shaStaged {
 		t.Error("activation changed what agents must trust; agents would fetch it again for nothing")
 	}
-	if trust.ActiveIssuer() != CertFingerprint(oldChain.Signing) || !accepts(trust.ClientCAs(), oldAgent) {
+	if trust.ActiveIssuer() != platformpki.CertFingerprint(oldChain.Signing) || !accepts(trust.ClientCAs(), oldAgent) {
 		t.Error("the running server stopped using the old CA before its restart")
 	}
 
@@ -155,7 +162,7 @@ func TestCARotation_SelfSigned(t *testing.T) {
 	if accepts(trust.ClientCAs(), oldAgent) || !accepts(trust.ClientCAs(), newAgent) {
 		t.Error("after retiring only certificates of the new CA must be accepted")
 	}
-	entries, _ := os.ReadDir(rot.previousDir())
+	entries, _ := os.ReadDir(filepath.Join(dir, "rotation", "previous"))
 	if len(entries) != 0 {
 		t.Errorf("%d files of retired CAs are left, their keys among them", len(entries))
 	}
@@ -163,17 +170,17 @@ func TestCARotation_SelfSigned(t *testing.T) {
 
 // A rotation to a CA certified by an external authority, and discarding.
 func TestCARotation_ExternalAndDiscard(t *testing.T) {
-	root := newTestCA(t, "Corp Root", nil, nil)
+	root := newTestCA(t, "Corp Root", nil)
 	dir := t.TempDir()
-	certPath, keyPath, err := EnsureCA(dir)
+	certPath, keyPath, err := platformpki.EnsureCA(product.Brand, dir)
 	if err != nil {
-		t.Fatalf("EnsureCA() error = %v", err)
+		t.Fatalf("platformpki.EnsureCA(product.Brand, ) error = %v", err)
 	}
-	store := CAStore{CertPath: certPath, KeyPath: keyPath}
-	rot := CARotation{Store: store}
+	store := platformpki.CAStore{Product: product.Brand, CertPath: certPath, KeyPath: keyPath}
+	rot := platformpki.CARotation{Store: store}
 	active, _ := runningCA(t, store)
 
-	if _, err = rot.StageInstall(EncodeCertPEM(root.cert)); err == nil {
+	if _, err = rot.StageInstall(platformpki.EncodeCertPEM(root.cert)); err == nil {
 		t.Error("StageInstall() without a request succeeded")
 	}
 	csrPEM, err := rot.StageRequest("")
@@ -186,10 +193,10 @@ func TestCARotation_ExternalAndDiscard(t *testing.T) {
 	if staged, _ := rot.Staged(); staged != nil {
 		t.Error("a CA is staged before its certificate is installed")
 	}
-	if _, err = rot.StageInstall(EncodeCertPEM(newTestCA(t, "Other", root, nil).cert)); err == nil {
+	if _, err = rot.StageInstall(platformpki.EncodeCertPEM(newTestCA(t, "Other", root).cert)); err == nil {
 		t.Error("StageInstall() accepted a certificate for another key")
 	}
-	issued := append(signCARequest(t, csrPEM, root), EncodeCertPEM(root.cert)...)
+	issued := append(signCARequest(t, csrPEM, root), platformpki.EncodeCertPEM(root.cert)...)
 	chain, err := rot.StageInstall(issued)
 	if err != nil {
 		t.Fatalf("StageInstall() error = %v", err)
@@ -218,26 +225,10 @@ func TestCARotation_ExternalAndDiscard(t *testing.T) {
 	if staged, _ := rot.Staged(); staged != nil || rot.StagedRequestPending() {
 		t.Error("the staged CA survived Discard")
 	}
-	if fileExists(rot.stagedStore().KeyPath) {
+	if exists(filepath.Join(dir, "rotation", "next.key")) {
 		t.Error("the staged key survived Discard")
 	}
-	if _, err = LoadCAChain(certPath); err != nil {
+	if _, err = platformpki.LoadCAChain(certPath); err != nil {
 		t.Errorf("Discard() touched the active CA: %v", err)
-	}
-}
-
-func TestCARotation_UnsupportedWithoutKeyFile(t *testing.T) {
-	rot := CARotation{Store: CAStore{CertPath: filepath.Join(t.TempDir(), "ca.crt")}}
-	if rot.Supported() {
-		t.Fatal("Supported() = true without a key file")
-	}
-	if _, err := rot.StageSelfSigned(0); err == nil || !strings.Contains(err.Error(), "PKCS#11") {
-		t.Errorf("StageSelfSigned() error = %v", err)
-	}
-	if _, err := rot.StageRequest("x"); err == nil {
-		t.Error("StageRequest() succeeded")
-	}
-	if _, err := rot.Activate(); err == nil {
-		t.Error("Activate() succeeded")
 	}
 }

@@ -19,7 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/VuteTech/Bor/server/internal/pki"
+	platformpki "dev.vute.tech/Bor/platform/pki"
+	"github.com/VuteTech/Bor/server/internal/product"
 )
 
 // fakeTokenStore is an in-memory EnrollmentTokenStore for tests. It mirrors
@@ -54,11 +55,11 @@ func (f *fakeTokenStore) Consume(_ context.Context, tokenHash string) (nodeGroup
 func newTestCA(t *testing.T) (*x509.Certificate, crypto.Signer) {
 	t.Helper()
 	dir := t.TempDir()
-	certPath, keyPath, err := pki.EnsureCA(dir)
+	certPath, keyPath, err := platformpki.EnsureCA(product.Brand, dir)
 	if err != nil {
 		t.Fatalf("EnsureCA() error = %v", err)
 	}
-	cert, key, err := pki.LoadCA(certPath, keyPath)
+	cert, key, err := platformpki.LoadCA(certPath, keyPath)
 	if err != nil {
 		t.Fatalf("LoadCA() error = %v", err)
 	}
@@ -255,15 +256,15 @@ func TestEnrollmentService_SignCSR_StrictKeys(t *testing.T) {
 }
 
 func TestEnrollmentService_SignCSR_PostQuantumIssuer(t *testing.T) {
-	if err := pki.MLDSAAvailable(); err != nil {
+	if err := platformpki.MLDSAAvailable(); err != nil {
 		t.Skip(err)
 	}
 	caCert, caKey := newTestCA(t)
-	classicalPath, _, err := pki.EnsureCA(t.TempDir())
+	classicalPath, _, err := platformpki.EnsureCA(product.Brand, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	pq, _, err := pki.EnsurePostQuantumCA(pki.PostQuantumCAStore(classicalPath), 0)
+	pq, _, err := platformpki.EnsurePostQuantumCA(platformpki.PostQuantumCAStore(product.Brand, classicalPath), 0)
 	if err != nil {
 		t.Fatal(err)
 	}

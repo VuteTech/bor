@@ -13,6 +13,9 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"testing"
+
+	platformpki "dev.vute.tech/Bor/platform/pki"
+	"github.com/VuteTech/Bor/server/internal/product"
 )
 
 func makeCSR(t *testing.T, key any, cn string) []byte {
@@ -29,8 +32,8 @@ func makeCSR(t *testing.T, key any, cn string) []byte {
 // an RSA-2048 key must be rejected (minimum is 3072).
 func TestSignCSR_RejectsWeakRSAKey(t *testing.T) {
 	dir := t.TempDir()
-	caCertPath, caKeyPath, _ := EnsureCA(dir)
-	caCert, caKey, _ := LoadCA(caCertPath, caKeyPath)
+	caCertPath, caKeyPath, _ := platformpki.EnsureCA(product.Brand, dir)
+	caCert, caKey, _ := platformpki.LoadCA(caCertPath, caKeyPath)
 
 	weak, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -48,8 +51,8 @@ func TestSignCSR_RejectsWeakRSAKey(t *testing.T) {
 // This prevents identity takeover via an attacker-chosen CSR subject.
 func TestSignCSR_OverridesCommonName(t *testing.T) {
 	dir := t.TempDir()
-	caCertPath, caKeyPath, _ := EnsureCA(dir)
-	caCert, caKey, _ := LoadCA(caCertPath, caKeyPath)
+	caCertPath, caKeyPath, _ := platformpki.EnsureCA(product.Brand, dir)
+	caCert, caKey, _ := platformpki.LoadCA(caCertPath, caKeyPath)
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -76,8 +79,8 @@ func TestSignCSR_OverridesCommonName(t *testing.T) {
 // TestSignCSR_AcceptsP256 confirms a compliant ECDSA P-256 key is accepted.
 func TestSignCSR_AcceptsP256(t *testing.T) {
 	dir := t.TempDir()
-	caCertPath, caKeyPath, _ := EnsureCA(dir)
-	caCert, caKey, _ := LoadCA(caCertPath, caKeyPath)
+	caCertPath, caKeyPath, _ := platformpki.EnsureCA(product.Brand, dir)
+	caCert, caKey, _ := platformpki.LoadCA(caCertPath, caKeyPath)
 
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	csr := makeCSR(t, key, "good-agent")

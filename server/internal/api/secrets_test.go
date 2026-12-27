@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -59,7 +60,7 @@ func (a *secretsAPI) call(grants map[string]authz.Scope, method, path, body stri
 	gate.RequireScopedMethod(secretMethods)(a.h).ServeHTTP(rec, req)
 	a.seen.WriteString(rec.Body.String())
 	for _, e := range sink.events {
-		a.seen.WriteString(e.String())
+		fmt.Fprintf(&a.seen, "%+v %+v", e, e.Payload)
 	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &out)
 	return rec.Code, out

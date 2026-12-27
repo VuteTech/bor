@@ -16,6 +16,7 @@ import (
 
 	"google.golang.org/grpc"
 
+	platformpki "dev.vute.tech/Bor/platform/pki"
 	"github.com/VuteTech/Bor/server/internal/api"
 	"github.com/VuteTech/Bor/server/internal/database"
 	grpcserver "github.com/VuteTech/Bor/server/internal/grpc"
@@ -62,7 +63,7 @@ func (h *clusterHost) Identity() (ext.ServerIdentity, error) {
 		KEKID:           h.kekID,
 	}
 	for _, cert := range previous {
-		id.PreviousCAs = append(id.PreviousCAs, pki.CertFingerprint(cert))
+		id.PreviousCAs = append(id.PreviousCAs, platformpki.CertFingerprint(cert))
 	}
 	return id, nil
 }
