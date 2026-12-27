@@ -99,19 +99,37 @@ func OpenHSMKey(lib, tokenLabel, keyLabel, pin string) (crypto.Signer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("PKCS#11 configure (lib=%s token=%s): %w", lib, tokenLabel, err)
 	}
-	// ctx is not deferred-closed: the returned signer needs it alive.
-
-	signer, err := ctx.FindKeyPair(nil, []byte(keyLabel))
+	// On success ctx stays open: the returned signer needs it.
+	signer, err := findOrGenerateHSMKey(ctx, tokenLabel, keyLabel)
 	if err != nil {
-		return nil, fmt.Errorf("PKCS#11 FindKeyPair (label=%s): %w", keyLabel, err)
+		_ = ctx.Close()
+		return nil, err
 	}
-	if signer == nil {
-		// Key not present on token: generate a new P-384 key.
-		log.Printf("pki: key %q not found on HSM token %q, generating new ECDSA P-384 CA key", keyLabel, tokenLabel)
-		signer, err = ctx.GenerateECDSAKeyPairWithLabel(nil, []byte(keyLabel), elliptic.P384())
-		if err != nil {
-			return nil, fmt.Errorf("PKCS#11 GenerateECDSAKeyPairWithLabel (label=%s): %w", keyLabel, err)
-		}
+	return signer, nil
+}
+
+// findOrGenerateHSMKey returns the key pair with the label keyLabel, and
+// generates it when the token has none.
+func findOrGenerateHSMKey(ctx *crypto11.Context, tokenLabel, keyLabel string) (crypto.Signer, error) {
+	// FindKeyPair reports a missing key as an error like any other, so the
+	// key pairs are listed.
+	found, err := ctx.FindKeyPairs(nil, []byte(keyLabel))
+	if err != nil {
+		return nil, fmt.Errorf("PKCS#11 FindKeyPairs (label=%s): %w", keyLabel, err)
+	}
+	if len(found) > 0 {
+		return found[0], nil
+	}
+
+	log.Printf("pki: key %q not found on HSM token %q, generating new ECDSA P-384 CA key", keyLabel, tokenLabel) //nolint:gosec // G706: %q escapes the values, which are operator configuration
+	// A key pair is found again only when it has an ID.
+	id := make([]byte, 16)
+	if _, err = rand.Read(id); err != nil {
+		return nil, fmt.Errorf("failed to generate the ID of the CA key: %w", err)
+	}
+	signer, err := ctx.GenerateECDSAKeyPairWithLabel(id, []byte(keyLabel), elliptic.P384())
+	if err != nil {
+		return nil, fmt.Errorf("PKCS#11 GenerateECDSAKeyPairWithLabel (label=%s): %w", keyLabel, err)
 	}
 	return signer, nil
 }
