@@ -32,7 +32,7 @@ type diskEncCacheEntry struct {
 
 // diskEncCache maps policy ID -> DiskEncryption policy for all active
 // DiskEncryption policies.
-var diskEncCache = make(map[string]diskEncCacheEntry)
+var diskEncCache policyCache[diskEncCacheEntry]
 
 // diskEncSnapshotStaging accumulates DiskEncryption policies during a SNAPSHOT.
 var diskEncSnapshotStaging map[string]diskEncCacheEntry
@@ -84,9 +84,9 @@ func syncAllDiskEncryption(ctx context.Context, client *policyclient.Client, cfg
 	if policyTypeFrozen("DiskEncryption") {
 		return // a policy came without content: nothing is changed
 	}
-	entries := make([]diskEncCacheEntry, 0, len(diskEncCache))
-	ids := make([]string, 0, len(diskEncCache))
-	for _, e := range diskEncCache {
+	entries := make([]diskEncCacheEntry, 0, diskEncCache.Len())
+	ids := make([]string, 0, diskEncCache.Len())
+	for _, e := range diskEncCache.Snapshot() {
 		entries = append(entries, e)
 		ids = append(ids, e.id)
 	}
@@ -236,7 +236,7 @@ func reportDiskEncryptionInventory(ctx context.Context, client *policyclient.Cli
 		return
 	}
 	log.Printf("disk encryption: inventory reported (%d volumes)", len(inv.Volumes))
-	if len(tasks) > 0 && len(diskEncCache) > 0 {
+	if len(tasks) > 0 && diskEncCache.Len() > 0 {
 		go triggerDiskEncryptionSync(ctx, client, cfg)
 	}
 }
@@ -287,7 +287,7 @@ func runDiskEncTicker(ctx context.Context, client *policyclient.Client, cfg *con
 func diskEncInventoryTick(ctx context.Context, client *policyclient.Client, cfg *config.Config) {
 	diskEncSyncMu.Lock()
 	defer diskEncSyncMu.Unlock()
-	if len(diskEncCache) == 0 {
+	if diskEncCache.Len() == 0 {
 		return
 	}
 	lcfg := luksConfig(cfg)
@@ -296,8 +296,8 @@ func diskEncInventoryTick(ctx context.Context, client *policyclient.Client, cfg 
 		log.Printf("disk encryption: ticker inventory failed: %v", err)
 		return
 	}
-	entries := make([]diskEncCacheEntry, 0, len(diskEncCache))
-	for _, e := range diskEncCache {
+	entries := make([]diskEncCacheEntry, 0, diskEncCache.Len())
+	for _, e := range diskEncCache.Snapshot() {
 		entries = append(entries, e)
 	}
 	merged, _ := diskencmerge.Merge(diskEncSources(entries))
@@ -322,11 +322,11 @@ func stopDiskEncTicker() {
 // diskEncManagedPaths returns the watcher paths for MANAGE-mode policies:
 // the Bor dracut drop-in (when present) and /etc/crypttab.
 func diskEncManagedPaths() []string {
-	if len(diskEncCache) == 0 {
+	if diskEncCache.Len() == 0 {
 		return nil
 	}
 	manage := false
-	for _, e := range diskEncCache {
+	for _, e := range diskEncCache.Snapshot() {
 		if e.policy.GetInitramfsMode() == pb.InitramfsMode_INITRAMFS_MODE_MANAGE {
 			manage = true
 			break

@@ -53,7 +53,7 @@ type kconfigCacheEntry struct {
 // kconfigCache maps policy ID -> KConfig policy + priority for all active Kconfig policies.
 // It is maintained across streaming events so that a full re-merge and
 // sync can be performed whenever any single policy changes or is deleted.
-var kconfigCache = make(map[string]kconfigCacheEntry)
+var kconfigCache policyCache[kconfigCacheEntry]
 
 // kconfigSnapshotStaging accumulates KConfig policies during a SNAPSHOT.
 // It is nil when not inside a snapshot sequence.
@@ -75,7 +75,7 @@ var notifyConfig = notify.Config{
 }
 
 // firefoxCache maps policy ID -> proto policy for all active Firefox policies.
-var firefoxCache = make(map[string]*pb.FirefoxPolicy)
+var firefoxCache policyCache[*pb.FirefoxPolicy]
 
 // firefoxSnapshotStaging accumulates Firefox proto policies during a SNAPSHOT.
 var firefoxSnapshotStaging map[string]*pb.FirefoxPolicy
@@ -91,7 +91,7 @@ var firefoxNotifyConfig = notify.Config{
 }
 
 // thunderbirdCache maps policy ID -> proto policy for all active Thunderbird policies.
-var thunderbirdCache = make(map[string]*pb.ThunderbirdPolicy)
+var thunderbirdCache policyCache[*pb.ThunderbirdPolicy]
 
 // thunderbirdSnapshotStaging accumulates Thunderbird proto policies during a SNAPSHOT.
 var thunderbirdSnapshotStaging map[string]*pb.ThunderbirdPolicy
@@ -107,7 +107,7 @@ var thunderbirdNotifyConfig = notify.Config{
 }
 
 // chromeCache maps policy ID -> proto policy for all active Chrome policies.
-var chromeCache = make(map[string]*pb.ChromePolicy)
+var chromeCache policyCache[*pb.ChromePolicy]
 
 // chromeSnapshotStaging accumulates Chrome proto policies during a SNAPSHOT.
 // It is nil when not inside a snapshot sequence.
@@ -124,7 +124,7 @@ var chromeNotifyConfig = notify.Config{
 }
 
 // edgeCache maps policy ID -> proto policy for all active Edge policies.
-var edgeCache = make(map[string]*pb.EdgePolicy)
+var edgeCache policyCache[*pb.EdgePolicy]
 
 // edgeSnapshotStaging accumulates Edge proto policies during a SNAPSHOT.
 // It is nil when not inside a snapshot sequence.
@@ -149,7 +149,7 @@ type dconfCacheEntry struct {
 }
 
 // dconfCache maps policy ID -> DConf policy + priority for all active Dconf policies.
-var dconfCache = make(map[string]dconfCacheEntry)
+var dconfCache policyCache[dconfCacheEntry]
 
 // dconfSnapshotStaging accumulates DConf policies during a SNAPSHOT.
 var dconfSnapshotStaging map[string]dconfCacheEntry
@@ -167,7 +167,7 @@ type polkitCacheEntry struct {
 }
 
 // polkitCache maps policy ID -> Polkit policy + priority for all active Polkit policies.
-var polkitCache = make(map[string]polkitCacheEntry)
+var polkitCache policyCache[polkitCacheEntry]
 
 // polkitSnapshotStaging accumulates Polkit policies during a SNAPSHOT.
 var polkitSnapshotStaging map[string]polkitCacheEntry
@@ -181,7 +181,7 @@ type firewalldCacheEntry struct {
 }
 
 // firewalldCache maps policy ID -> Firewalld policy + priority for all active Firewalld policies.
-var firewalldCache = make(map[string]firewalldCacheEntry)
+var firewalldCache policyCache[firewalldCacheEntry]
 
 // firewalldSnapshotStaging accumulates Firewalld policies during a SNAPSHOT.
 var firewalldSnapshotStaging map[string]firewalldCacheEntry
@@ -195,7 +195,7 @@ type flatpakCacheEntry struct {
 }
 
 // flatpakCache maps policy ID -> Flatpak policy + priority for all active Flatpak policies.
-var flatpakCache = make(map[string]flatpakCacheEntry)
+var flatpakCache policyCache[flatpakCacheEntry]
 
 // flatpakSnapshotStaging accumulates Flatpak policies during a SNAPSHOT.
 var flatpakSnapshotStaging map[string]flatpakCacheEntry
@@ -310,7 +310,7 @@ type packageCacheEntry struct {
 }
 
 // packageCache maps policy ID -> PackagePolicy + priority for all active Package policies.
-var packageCache = make(map[string]packageCacheEntry)
+var packageCache policyCache[packageCacheEntry]
 
 // packageSnapshotStaging accumulates Package policies during a SNAPSHOT.
 var packageSnapshotStaging map[string]packageCacheEntry
@@ -914,32 +914,32 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 			if snapshotComplete {
 				log.Println("Received empty snapshot (no policies assigned)")
 				snapshotReceived()
-				firefoxChanged := len(firefoxCache) > 0
-				thunderbirdChanged := len(thunderbirdCache) > 0
-				hadKconfigPolicies := len(kconfigCache) > 0
-				chromeChanged := len(chromeCache) > 0
-				edgeChanged := len(edgeCache) > 0
-				kconfigCache = make(map[string]kconfigCacheEntry)
+				firefoxChanged := firefoxCache.Len() > 0
+				thunderbirdChanged := thunderbirdCache.Len() > 0
+				hadKconfigPolicies := kconfigCache.Len() > 0
+				chromeChanged := chromeCache.Len() > 0
+				edgeChanged := edgeCache.Len() > 0
+				kconfigCache.Replace(nil)
 				kconfigSnapshotStaging = nil
-				firefoxCache = make(map[string]*pb.FirefoxPolicy)
+				firefoxCache.Replace(nil)
 				firefoxSnapshotStaging = nil
-				thunderbirdCache = make(map[string]*pb.ThunderbirdPolicy)
+				thunderbirdCache.Replace(nil)
 				thunderbirdSnapshotStaging = nil
-				chromeCache = make(map[string]*pb.ChromePolicy)
+				chromeCache.Replace(nil)
 				chromeSnapshotStaging = nil
-				edgeCache = make(map[string]*pb.EdgePolicy)
+				edgeCache.Replace(nil)
 				edgeSnapshotStaging = nil
-				dconfCache = make(map[string]dconfCacheEntry)
+				dconfCache.Replace(nil)
 				dconfSnapshotStaging = nil
-				polkitCache = make(map[string]polkitCacheEntry)
+				polkitCache.Replace(nil)
 				polkitSnapshotStaging = nil
-				packageCache = make(map[string]packageCacheEntry)
+				packageCache.Replace(nil)
 				packageSnapshotStaging = nil
-				firewalldCache = make(map[string]firewalldCacheEntry)
+				firewalldCache.Replace(nil)
 				firewalldSnapshotStaging = nil
-				flatpakCache = make(map[string]flatpakCacheEntry)
+				flatpakCache.Replace(nil)
 				flatpakSnapshotStaging = nil
-				diskEncCache = make(map[string]diskEncCacheEntry)
+				diskEncCache.Replace(nil)
 				diskEncSnapshotStaging = nil
 				systemdCacheReplace(nil)
 				systemdSnapshotStaging = nil
@@ -1128,96 +1128,96 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 
 		if snapshotComplete {
 			// Compare Firefox, Thunderbird, Chrome and Edge content before swapping to detect changes.
-			firefoxChanged := !firefoxCachesEqual(firefoxCache, firefoxSnapshotStaging)
-			thunderbirdChanged := !thunderbirdCachesEqual(thunderbirdCache, thunderbirdSnapshotStaging)
-			chromeChanged := !chromeCachesEqual(chromeCache, chromeSnapshotStaging)
-			edgeChanged := !edgeCachesEqual(edgeCache, edgeSnapshotStaging)
+			firefoxChanged := !firefoxCachesEqual(firefoxCache.Snapshot(), firefoxSnapshotStaging)
+			thunderbirdChanged := !thunderbirdCachesEqual(thunderbirdCache.Snapshot(), thunderbirdSnapshotStaging)
+			chromeChanged := !chromeCachesEqual(chromeCache.Snapshot(), chromeSnapshotStaging)
+			edgeChanged := !edgeCachesEqual(edgeCache.Snapshot(), edgeSnapshotStaging)
 
 			// Swap KConfig staging into cache.
 			if kconfigSnapshotStaging != nil {
-				kconfigCache = kconfigSnapshotStaging
+				kconfigCache.Replace(kconfigSnapshotStaging)
 			} else {
-				kconfigCache = make(map[string]kconfigCacheEntry)
+				kconfigCache.Replace(nil)
 			}
 			kconfigSnapshotStaging = nil
 
 			// Swap Firefox staging into cache.
 			if firefoxSnapshotStaging != nil {
-				firefoxCache = firefoxSnapshotStaging
+				firefoxCache.Replace(firefoxSnapshotStaging)
 			} else {
-				firefoxCache = make(map[string]*pb.FirefoxPolicy)
+				firefoxCache.Replace(nil)
 			}
 			firefoxSnapshotStaging = nil
 
 			// Swap Thunderbird staging into cache.
 			if thunderbirdSnapshotStaging != nil {
-				thunderbirdCache = thunderbirdSnapshotStaging
+				thunderbirdCache.Replace(thunderbirdSnapshotStaging)
 			} else {
-				thunderbirdCache = make(map[string]*pb.ThunderbirdPolicy)
+				thunderbirdCache.Replace(nil)
 			}
 			thunderbirdSnapshotStaging = nil
 
 			// Swap Chrome staging into cache.
 			if chromeSnapshotStaging != nil {
-				chromeCache = chromeSnapshotStaging
+				chromeCache.Replace(chromeSnapshotStaging)
 			} else {
-				chromeCache = make(map[string]*pb.ChromePolicy)
+				chromeCache.Replace(nil)
 			}
 			chromeSnapshotStaging = nil
 
 			// Swap Edge staging into cache.
 			if edgeSnapshotStaging != nil {
-				edgeCache = edgeSnapshotStaging
+				edgeCache.Replace(edgeSnapshotStaging)
 			} else {
-				edgeCache = make(map[string]*pb.EdgePolicy)
+				edgeCache.Replace(nil)
 			}
 			edgeSnapshotStaging = nil
 
 			// Swap DConf staging into cache.
 			if dconfSnapshotStaging != nil {
-				dconfCache = dconfSnapshotStaging
+				dconfCache.Replace(dconfSnapshotStaging)
 			} else {
-				dconfCache = make(map[string]dconfCacheEntry)
+				dconfCache.Replace(nil)
 			}
 			dconfSnapshotStaging = nil
 
 			// Swap Polkit staging into cache.
 			if polkitSnapshotStaging != nil {
-				polkitCache = polkitSnapshotStaging
+				polkitCache.Replace(polkitSnapshotStaging)
 			} else {
-				polkitCache = make(map[string]polkitCacheEntry)
+				polkitCache.Replace(nil)
 			}
 			polkitSnapshotStaging = nil
 
 			// Swap Package staging into cache.
 			if packageSnapshotStaging != nil {
-				packageCache = packageSnapshotStaging
+				packageCache.Replace(packageSnapshotStaging)
 			} else {
-				packageCache = make(map[string]packageCacheEntry)
+				packageCache.Replace(nil)
 			}
 			packageSnapshotStaging = nil
 
 			// Swap Firewalld staging into cache.
 			if firewalldSnapshotStaging != nil {
-				firewalldCache = firewalldSnapshotStaging
+				firewalldCache.Replace(firewalldSnapshotStaging)
 			} else {
-				firewalldCache = make(map[string]firewalldCacheEntry)
+				firewalldCache.Replace(nil)
 			}
 			firewalldSnapshotStaging = nil
 
 			// Swap Flatpak staging into cache.
 			if flatpakSnapshotStaging != nil {
-				flatpakCache = flatpakSnapshotStaging
+				flatpakCache.Replace(flatpakSnapshotStaging)
 			} else {
-				flatpakCache = make(map[string]flatpakCacheEntry)
+				flatpakCache.Replace(nil)
 			}
 			flatpakSnapshotStaging = nil
 
 			// Swap DiskEncryption staging into cache.
 			if diskEncSnapshotStaging != nil {
-				diskEncCache = diskEncSnapshotStaging
+				diskEncCache.Replace(diskEncSnapshotStaging)
 			} else {
-				diskEncCache = make(map[string]diskEncCacheEntry)
+				diskEncCache.Replace(nil)
 			}
 			diskEncSnapshotStaging = nil
 
@@ -1309,50 +1309,50 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 
 		switch pi.Type {
 		case "Firefox":
-			firefoxCache[pi.ID] = pi.FirefoxPolicy
+			firefoxCache.Put(pi.ID, pi.FirefoxPolicy)
 			if syncAllFirefox(ctx, client, cfg) {
 				firefoxNotifier.ScheduleNotification(firefoxNotifyConfig, map[string]bool{"policies.json": true})
 			}
 		case "Thunderbird":
-			thunderbirdCache[pi.ID] = pi.ThunderbirdPolicy
+			thunderbirdCache.Put(pi.ID, pi.ThunderbirdPolicy)
 			if syncAllThunderbird(ctx, client, cfg) {
 				thunderbirdNotifier.ScheduleNotification(thunderbirdNotifyConfig, map[string]bool{"policies.json": true})
 			}
 		case "Chrome":
-			chromeCache[pi.ID] = pi.ChromePolicy
+			chromeCache.Put(pi.ID, pi.ChromePolicy)
 			if syncAllChrome(ctx, client, cfg) {
 				chromeNotifier.ScheduleNotification(chromeNotifyConfig, map[string]bool{"bor_managed.json": true})
 			}
 		case "Edge":
-			edgeCache[pi.ID] = pi.EdgePolicy
+			edgeCache.Put(pi.ID, pi.EdgePolicy)
 			if syncAllEdge(ctx, client, cfg) {
 				edgeNotifier.ScheduleNotification(edgeNotifyConfig, map[string]bool{"bor_managed.json": true})
 			}
 		case "Kconfig":
-			kconfigCache[pi.ID] = kconfigCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.KConfigPolicy}
+			kconfigCache.Put(pi.ID, kconfigCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.KConfigPolicy})
 			if changed := syncAllKConfig(ctx, client, cfg); len(changed) > 0 {
 				kdeNotifier.ScheduleNotification(notifyConfig, changed)
 			}
 		case "Dconf":
-			dconfCache[pi.ID] = dconfCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.DConfPolicy}
+			dconfCache.Put(pi.ID, dconfCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.DConfPolicy})
 			syncAllDConf(ctx, client, cfg)
 		case "Polkit":
-			polkitCache[pi.ID] = polkitCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.PolkitPolicy}
+			polkitCache.Put(pi.ID, polkitCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.PolkitPolicy})
 			syncAllPolkit(ctx, client, cfg)
 		case "Package":
-			packageCache[pi.ID] = packageCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.PackagePolicy}
+			packageCache.Put(pi.ID, packageCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.PackagePolicy})
 			go triggerPackageSync(ctx, client, cfg)
 		case "Firewalld":
-			firewalldCache[pi.ID] = firewalldCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.FirewalldPolicy}
+			firewalldCache.Put(pi.ID, firewalldCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.FirewalldPolicy})
 			syncAllFirewalld(ctx, client, cfg)
 		case "SessionAccess":
 			sessionAccessPut(sessionAccessCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SessionAccessPolicy})
 			syncAllSessionAccess(ctx, client, cfg)
 		case "Flatpak":
-			flatpakCache[pi.ID] = flatpakCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.FlatpakPolicy}
+			flatpakCache.Put(pi.ID, flatpakCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.FlatpakPolicy})
 			go triggerFlatpakSync(ctx, client, cfg)
 		case "DiskEncryption":
-			diskEncCache[pi.ID] = diskEncCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.DiskEncryptionPolicy}
+			diskEncCache.Put(pi.ID, diskEncCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.DiskEncryptionPolicy})
 			go triggerDiskEncryptionSync(ctx, client, cfg)
 		case "Systemd":
 			systemdCachePut(systemdCacheEntry{id: pi.ID, name: pi.Name, priority: pi.Priority, policy: pi.SystemdPolicy})
@@ -1393,50 +1393,40 @@ func handlePolicyUpdate(ctx context.Context, client *policyclient.Client, cfg *c
 
 		thawed := forgetPolicy(pi.ID)
 		defer forgetPolicySource(pi.ID)
-		if _, ok := kconfigCache[pi.ID]; ok {
-			delete(kconfigCache, pi.ID)
+		switch {
+		case kconfigCache.Remove(pi.ID):
 			if changed := syncAllKConfig(ctx, client, cfg); len(changed) > 0 {
 				kdeNotifier.ScheduleNotification(notifyConfig, changed)
 			}
-		} else if _, ok := firefoxCache[pi.ID]; ok {
-			delete(firefoxCache, pi.ID)
+		case firefoxCache.Remove(pi.ID):
 			if syncAllFirefox(ctx, client, cfg) {
 				firefoxNotifier.ScheduleNotification(firefoxNotifyConfig, map[string]bool{"policies.json": true})
 			}
-		} else if _, ok := thunderbirdCache[pi.ID]; ok {
-			delete(thunderbirdCache, pi.ID)
+		case thunderbirdCache.Remove(pi.ID):
 			if syncAllThunderbird(ctx, client, cfg) {
 				thunderbirdNotifier.ScheduleNotification(thunderbirdNotifyConfig, map[string]bool{"policies.json": true})
 			}
-		} else if _, ok := chromeCache[pi.ID]; ok {
-			delete(chromeCache, pi.ID)
+		case chromeCache.Remove(pi.ID):
 			if syncAllChrome(ctx, client, cfg) {
 				chromeNotifier.ScheduleNotification(chromeNotifyConfig, map[string]bool{"bor_managed.json": true})
 			}
-		} else if _, ok := edgeCache[pi.ID]; ok {
-			delete(edgeCache, pi.ID)
+		case edgeCache.Remove(pi.ID):
 			if syncAllEdge(ctx, client, cfg) {
 				edgeNotifier.ScheduleNotification(edgeNotifyConfig, map[string]bool{"bor_managed.json": true})
 			}
-		} else if _, ok := dconfCache[pi.ID]; ok {
-			delete(dconfCache, pi.ID)
+		case dconfCache.Remove(pi.ID):
 			syncAllDConf(ctx, client, cfg)
-		} else if _, ok := polkitCache[pi.ID]; ok {
-			delete(polkitCache, pi.ID)
+		case polkitCache.Remove(pi.ID):
 			syncAllPolkit(ctx, client, cfg)
-		} else if _, ok := packageCache[pi.ID]; ok {
-			delete(packageCache, pi.ID)
+		case packageCache.Remove(pi.ID):
 			go triggerPackageSync(ctx, client, cfg)
-		} else if _, ok := firewalldCache[pi.ID]; ok {
-			delete(firewalldCache, pi.ID)
+		case firewalldCache.Remove(pi.ID):
 			syncAllFirewalld(ctx, client, cfg)
-		} else if _, ok := flatpakCache[pi.ID]; ok {
-			delete(flatpakCache, pi.ID)
+		case flatpakCache.Remove(pi.ID):
 			go triggerFlatpakSync(ctx, client, cfg)
-		} else if _, ok := diskEncCache[pi.ID]; ok {
-			delete(diskEncCache, pi.ID)
+		case diskEncCache.Remove(pi.ID):
 			go triggerDiskEncryptionSync(ctx, client, cfg)
-		} else {
+		default:
 			switch {
 			case systemdCacheRemove(pi.ID):
 				go triggerSystemdSync(ctx, client, cfg)
@@ -1582,7 +1572,7 @@ func syncAllEdge(ctx context.Context, client *policyclient.Client, cfg *config.C
 	if policyTypeFrozen("Edge") {
 		return false // a policy came without content: nothing is changed
 	}
-	policies, ids := browserEntries(edgeCache)
+	policies, ids := browserEntries(edgeCache.Snapshot())
 
 	dir := cfg.Edge.EdgePoliciesPath
 	var managedFiles []string
@@ -1617,9 +1607,9 @@ func syncAllFirewalld(ctx context.Context, client *policyclient.Client, cfg *con
 	if policyTypeFrozen("Firewalld") {
 		return // a policy came without content: nothing is changed
 	}
-	entries := make([]policy.FirewalldEntry, 0, len(firewalldCache))
-	ids := make([]string, 0, len(firewalldCache))
-	for _, e := range firewalldCache {
+	entries := make([]policy.FirewalldEntry, 0, firewalldCache.Len())
+	ids := make([]string, 0, firewalldCache.Len())
+	for _, e := range firewalldCache.Snapshot() {
 		entries = append(entries, policy.FirewalldEntry{ID: e.id, Name: e.name, Priority: e.priority, Policy: e.policy})
 		ids = append(ids, e.id)
 	}
@@ -1897,8 +1887,8 @@ func syncAllKConfig(ctx context.Context, client *policyclient.Client, cfg *confi
 	kconfigSyncMu.Lock()
 	defer kconfigSyncMu.Unlock()
 
-	sources := make([]policy.KConfigPolicySource, 0, len(kconfigCache))
-	for _, e := range kconfigCache {
+	sources := make([]policy.KConfigPolicySource, 0, kconfigCache.Len())
+	for _, e := range kconfigCache.Snapshot() {
 		sources = append(sources, policy.KConfigPolicySource{ID: e.id, Name: e.name, Priority: e.priority, Policy: e.policy, Groups: e.policy.GetUnixGroups()})
 	}
 
@@ -2229,7 +2219,7 @@ func syncAllFirefox(ctx context.Context, client *policyclient.Client, cfg *confi
 	if policyTypeFrozen("Firefox") {
 		return false // a policy came without content: nothing is changed
 	}
-	policies, ids := browserEntries(firefoxCache)
+	policies, ids := browserEntries(firefoxCache.Snapshot())
 
 	suppressManagedWrites(cfg, cfg.Firefox.PoliciesPath, cfg.Firefox.FlatpakPoliciesPath)
 	defer updateWatcher(cfg)
@@ -2289,7 +2279,7 @@ func syncAllThunderbird(ctx context.Context, client *policyclient.Client, cfg *c
 	if policyTypeFrozen("Thunderbird") {
 		return false // a policy came without content: nothing is changed
 	}
-	policies, ids := browserEntries(thunderbirdCache)
+	policies, ids := browserEntries(thunderbirdCache.Snapshot())
 
 	suppressManagedWrites(cfg, cfg.Thunderbird.PoliciesPath, cfg.Thunderbird.FlatpakPoliciesPath)
 	defer updateWatcher(cfg)
@@ -2349,7 +2339,7 @@ func syncAllChrome(ctx context.Context, client *policyclient.Client, cfg *config
 	if policyTypeFrozen("Chrome") {
 		return false // a policy came without content: nothing is changed
 	}
-	policies, ids := browserEntries(chromeCache)
+	policies, ids := browserEntries(chromeCache.Snapshot())
 
 	// Collect active (non-empty) Chrome/Chromium paths.
 	chromePaths := []string{
@@ -2404,8 +2394,8 @@ func syncAllDConf(ctx context.Context, client *policyclient.Client, cfg *config.
 	if policyTypeFrozen("Dconf") {
 		return // a policy came without content: nothing is changed
 	}
-	entries := make([]dconfCacheEntry, 0, len(dconfCache))
-	for _, e := range dconfCache {
+	entries := make([]dconfCacheEntry, 0, dconfCache.Len())
+	for _, e := range dconfCache.Snapshot() {
 		entries = append(entries, e)
 	}
 	sources := make([]policy.DConfPolicySource, 0, len(entries))
@@ -2519,8 +2509,8 @@ func syncAllPolkit(ctx context.Context, client *policyclient.Client, cfg *config
 	if policyTypeFrozen("Polkit") {
 		return // a policy came without content: nothing is changed
 	}
-	entries := make([]polkitCacheEntry, 0, len(polkitCache))
-	for _, e := range polkitCache {
+	entries := make([]polkitCacheEntry, 0, polkitCache.Len())
+	for _, e := range polkitCache.Snapshot() {
 		entries = append(entries, e)
 	}
 
@@ -2631,8 +2621,8 @@ func syncAllPackages(ctx context.Context, client *policyclient.Client, cfg *conf
 	}
 	// Snapshot the cache under a short-lived read - the global maps are only
 	// mutated by the stream goroutine, which never blocks on pkgSyncMu.
-	entries := make([]packageCacheEntry, 0, len(packageCache))
-	for _, e := range packageCache {
+	entries := make([]packageCacheEntry, 0, packageCache.Len())
+	for _, e := range packageCache.Snapshot() {
 		entries = append(entries, e)
 	}
 	sources := make([]policy.PackagePolicySource, 0, len(entries))
@@ -2763,9 +2753,9 @@ func syncAllFlatpak(ctx context.Context, client *policyclient.Client, cfg *confi
 	if policyTypeFrozen("Flatpak") {
 		return // a policy came without content: nothing is changed
 	}
-	entries := make([]policy.FlatpakEntry, 0, len(flatpakCache))
-	ids := make([]string, 0, len(flatpakCache))
-	for _, e := range flatpakCache {
+	entries := make([]policy.FlatpakEntry, 0, flatpakCache.Len())
+	ids := make([]string, 0, flatpakCache.Len())
+	for _, e := range flatpakCache.Snapshot() {
 		entries = append(entries, policy.FlatpakEntry{ID: e.id, Name: e.name, Priority: e.priority, Policy: e.policy})
 		ids = append(ids, e.id)
 	}
@@ -3067,7 +3057,7 @@ func getManagedPaths(cfg *config.Config) []string {
 	var paths []string
 
 	// Firefox.
-	if len(firefoxCache) > 0 {
+	if firefoxCache.Len() > 0 {
 		if cfg.Firefox.PoliciesPath != "" {
 			paths = append(paths, cfg.Firefox.PoliciesPath)
 		}
@@ -3077,7 +3067,7 @@ func getManagedPaths(cfg *config.Config) []string {
 	}
 
 	// Thunderbird.
-	if len(thunderbirdCache) > 0 {
+	if thunderbirdCache.Len() > 0 {
 		if cfg.Thunderbird.PoliciesPath != "" {
 			paths = append(paths, cfg.Thunderbird.PoliciesPath)
 		}
@@ -3087,7 +3077,7 @@ func getManagedPaths(cfg *config.Config) []string {
 	}
 
 	// Chrome.
-	if len(chromeCache) > 0 {
+	if chromeCache.Len() > 0 {
 		for _, dir := range []string{
 			cfg.Chrome.ChromePoliciesPath,
 			cfg.Chrome.ChromiumPoliciesPath,
@@ -3101,7 +3091,7 @@ func getManagedPaths(cfg *config.Config) []string {
 	}
 
 	// Edge.
-	if len(edgeCache) > 0 && cfg.Edge.EdgePoliciesPath != "" {
+	if edgeCache.Len() > 0 && cfg.Edge.EdgePoliciesPath != "" {
 		paths = append(paths, filepath.Join(cfg.Edge.EdgePoliciesPath, policy.EdgeManagedFilename))
 	}
 
@@ -3113,12 +3103,12 @@ func getManagedPaths(cfg *config.Config) []string {
 	}
 	// Hook scripts, generated data files and the optional /etc/kde5rc
 	// mirror, while policies apply.
-	if len(kconfigCache) > 0 {
+	if kconfigCache.Len() > 0 {
 		paths = append(paths, policy.EnvScriptPaths()...)
 		paths = append(paths, policy.ListDataFiles(cfg.KConfig.DataPath)...)
 		paths = append(paths, policy.ListGroupOverlayFiles(cfg.KConfig.ConfigPath)...)
 		if cfg.KConfig.WriteKde5rc {
-			for _, e := range kconfigCache {
+			for _, e := range kconfigCache.Snapshot() {
 				if len(e.policy.GetKcmRestrictions()) > 0 {
 					paths = append(paths, policy.Kde5rcPath())
 					break
@@ -3130,7 +3120,7 @@ func getManagedPaths(cfg *config.Config) []string {
 	// DConf: keyfile and locks file for each active db name.
 	// Multiple policies may target different db names; collect the unique set.
 	dconfDBs := make(map[string]bool)
-	for _, e := range dconfCache {
+	for _, e := range dconfCache.Snapshot() {
 		db := e.policy.GetDbName()
 		if db == "" {
 			db = "local"
@@ -3162,7 +3152,7 @@ func getManagedPaths(cfg *config.Config) []string {
 
 	// Flatpak: rendered remote definitions under /etc/bor/flatpak/, watched
 	// only while Flatpak policies are active.
-	if len(flatpakCache) > 0 {
+	if flatpakCache.Len() > 0 {
 		if fpFiles, err := policy.ListBorManagedFlatpakFiles(cfg.Flatpak.StateDir); err == nil {
 			paths = append(paths, fpFiles...)
 		}
