@@ -95,3 +95,94 @@ func TestSetManaged_WatchesDirectoryCreatedLater(t *testing.T) {
 		t.Error("directory still watched after its last file was released")
 	}
 }
+
+// startWatcher returns a running watcher and the paths it reports.
+func startWatcher(t *testing.T) (fw *FileWatcher, tampered chan string) {
+	t.Helper()
+	tampered = make(chan string, 16)
+	fw, err := New(func(p string) { tampered <- p })
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = fw.Close() })
+	go fw.Run(t.Context())
+	return fw, tampered
+}
+
+func expectTampered(t *testing.T, tampered <-chan string, want, what string) {
+	t.Helper()
+	for {
+		select {
+		case got := <-tampered:
+			if got == want {
+				return
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("no tamper event after %s", what)
+		}
+	}
+}
+
+// Moving a managed file out of its directory removes it like rm does.
+func TestRenameAwayIsTampering(t *testing.T) {
+	fw, tampered := startWatcher(t)
+	dir := t.TempDir()
+	file := filepath.Join(dir, "50-bor.rules")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fw.SetManaged([]string{file})
+
+	if err := os.Rename(file, filepath.Join(t.TempDir(), "taken-away")); err != nil {
+		t.Fatal(err)
+	}
+	expectTampered(t, tampered, file, "the file was moved away")
+}
+
+// A directory that is moved away or removed takes the watch along. The
+// files in it are reported, and the directory that the restore creates in
+// its place is watched again.
+func TestReplacedDirectoryIsWatchedAgain(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		lose func(dir string) error
+	}{
+		{"moved away", func(dir string) error { return os.Rename(dir, dir+".bak") }},
+		{"removed", os.RemoveAll},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			fw, tampered := startWatcher(t)
+			dir := filepath.Join(t.TempDir(), "rules.d")
+			file := filepath.Join(dir, "50-bor.rules")
+			restore := func() {
+				t.Helper()
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				fw.SetManaged([]string{file})
+			}
+			restore()
+
+			if err := tt.lose(dir); err != nil {
+				t.Fatal(err)
+			}
+			expectTampered(t, tampered, file, "its directory was lost")
+
+			// What the sync does after the report.
+			restore()
+			if !fw.watching(dir) {
+				t.Fatal("the directory created in place of the lost one is not watched")
+			}
+			for len(tampered) > 0 {
+				<-tampered
+			}
+			if err := os.WriteFile(file, []byte("tampered"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			expectTampered(t, tampered, file, "a write in the new directory")
+		})
+	}
+}
