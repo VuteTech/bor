@@ -60,14 +60,14 @@ func FormatCEF(event *auditpb.AuditEvent) string {
 		writeExt(&ext, "requestMethod", p.HttpChange.GetMethod())
 		writeExt(&ext, "request", p.HttpChange.GetPath())
 		if body := flattenBodyJSON(p.HttpChange.GetBodyJson()); body != "" {
-			writeExt(&ext, "msg", cefEscapeVal(body))
+			writeExt(&ext, "msg", body)
 		}
 
 	case *auditpb.AuditEvent_Tamper:
-		writeExt(&ext, "filePath", cefEscapeVal(p.Tamper.GetFilePath()))
+		writeExt(&ext, "filePath", p.Tamper.GetFilePath())
 		if res := p.Tamper.GetResource(); res != "" {
 			writeExt(&ext, "cs1Label", "resource")
-			writeExt(&ext, "cs1", cefEscapeVal(res))
+			writeExt(&ext, "cs1", res)
 		}
 		var parts []string
 		if d := p.Tamper.GetDescription(); d != "" {
@@ -77,7 +77,7 @@ func FormatCEF(event *auditpb.AuditEvent) string {
 			parts = append(parts, fmt.Sprintf("%s(pid=%d,user=%s)", pr.GetComm(), pr.GetPid(), pr.GetUser()))
 		}
 		if len(parts) > 0 {
-			writeExt(&ext, "msg", cefEscapeVal(strings.Join(parts, "; ")))
+			writeExt(&ext, "msg", strings.Join(parts, "; "))
 		}
 	}
 
@@ -93,7 +93,10 @@ func FormatCEF(event *auditpb.AuditEvent) string {
 	)
 }
 
-// writeExt appends a key=value pair to the CEF extension string.
+// writeExt appends a key=value pair to the CEF extension string. The value
+// is escaped here, for every field: many of them come from outside, the
+// user name of a failed login among them, and a line break in one would
+// start a forged event in the log collector, "=" a forged field.
 func writeExt(b *strings.Builder, key, value string) {
 	if value == "" {
 		return
@@ -103,7 +106,7 @@ func writeExt(b *strings.Builder, key, value string) {
 	}
 	b.WriteString(key)
 	b.WriteByte('=')
-	b.WriteString(value)
+	b.WriteString(cefEscapeVal(value))
 }
 
 // cefSeverity maps Bor action names to CEF severity (0–10).
@@ -173,10 +176,13 @@ func flattenBodyJSON(bodyJSON string) string {
 	return strings.Join(parts, " ")
 }
 
-// cefEscape escapes pipe characters in CEF header fields.
+// cefEscape escapes pipe characters in CEF header fields. A header field
+// has no escape for a line break, which becomes a space.
 func cefEscape(s string) string {
 	s = strings.ReplaceAll(s, "\\", "\\\\")
 	s = strings.ReplaceAll(s, "|", "\\|")
+	s = strings.ReplaceAll(s, "\r", " ")
+	s = strings.ReplaceAll(s, "\n", " ")
 	return s
 }
 
@@ -184,6 +190,7 @@ func cefEscape(s string) string {
 func cefEscapeVal(s string) string {
 	s = strings.ReplaceAll(s, "\\", "\\\\")
 	s = strings.ReplaceAll(s, "=", "\\=")
+	s = strings.ReplaceAll(s, "\r", "\\r")
 	s = strings.ReplaceAll(s, "\n", "\\n")
 	return s
 }
