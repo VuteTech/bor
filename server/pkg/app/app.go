@@ -602,12 +602,13 @@ func Run(opts Options) {
 	}
 	// A node moved between groups gets the policies of its new groups (and
 	// loses those of the old ones) without waiting for a reconnect.
+	// A node that is offline now gets them when it connects.
 	nodeHandler.OnMembershipChange = func(nodeID string) {
 		n, lookupErr := nodeSvc.GetNode(context.Background(), nodeID)
 		if lookupErr != nil || n == nil {
 			return
 		}
-		policyHub.SendResync(n.Name)
+		policyHub.PublishNodeResync(n.Name)
 	}
 
 	// Agent package repository — local downloads, the deploy wizard manifest
@@ -1491,7 +1492,7 @@ func Run(opts Options) {
 // hubAgents lets extension modules ask connected agents to re-sync.
 type hubAgents struct{ hub *grpcserver.PolicyHub }
 
-func (a hubAgents) Resync(nodeName string) bool { return a.hub.SendResync(nodeName) }
+func (a hubAgents) Resync(nodeName string) bool { return a.hub.PublishNodeResync(nodeName) }
 
 // syslogSIEM forwards extension module messages through the audit syslog
 // sink.
