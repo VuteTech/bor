@@ -14,11 +14,14 @@ package cryptoinv
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 )
@@ -78,6 +81,29 @@ func (c *Collector) path(p string) string {
 
 func (c *Collector) readFile(p string) ([]byte, error) {
 	return os.ReadFile(c.path(p))
+}
+
+// maxUserFileSize bounds what is read of a file that a user controls.
+const maxUserFileSize = 1 << 20
+
+// readUserFile reads a file from a place that a user can write to. The
+// agent reads as root: a link is not followed, and only a regular file is
+// read, up to maxUserFileSize. A link to an endless device would otherwise
+// use up the memory, and a pipe would block the collector for good.
+func (c *Collector) readUserFile(p string) ([]byte, error) {
+	f, err := os.OpenFile(c.path(p), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0) //nolint:gosec // G304: a fixed name below a home directory from /etc/passwd
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close() //nolint:errcheck // read-only
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file", p)
+	}
+	return io.ReadAll(io.LimitReader(f, maxUserFileSize))
 }
 
 func (c *Collector) glob(pattern string) []string {
