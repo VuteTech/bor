@@ -19,8 +19,10 @@ import (
 	"testing"
 	"time"
 
+	platformpki "dev.vute.tech/Bor/platform/pki"
 	"github.com/VuteTech/Bor/server/internal/config"
 	"github.com/VuteTech/Bor/server/internal/pki"
+	"github.com/VuteTech/Bor/server/internal/product"
 )
 
 func countCerts(pemBytes []byte) int {
@@ -93,36 +95,36 @@ func (r *externalRoot) sign(t *testing.T, csrPEM []byte) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return append(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), pki.EncodeCertPEM(r.cert)...)
+	return append(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), platformpki.EncodeCertPEM(r.cert)...)
 }
 
 func TestCAStore(t *testing.T) {
 	tests := []struct {
 		name string
 		ca   config.CAConfig
-		want pki.CAStore
+		want platformpki.CAStore
 	}{
 		{
 			name: "auto-generated",
 			ca:   config.CAConfig{AutogenDir: "/var/lib/bor/pki/ca"},
-			want: pki.CAStore{CertPath: "/var/lib/bor/pki/ca/ca.crt", KeyPath: "/var/lib/bor/pki/ca/ca.key"},
+			want: platformpki.CAStore{Product: product.Brand, CertPath: "/var/lib/bor/pki/ca/ca.crt", KeyPath: "/var/lib/bor/pki/ca/ca.key"},
 		},
 		{
 			name: "operator files",
 			ca:   config.CAConfig{AutogenDir: "/var/lib/bor/pki/ca", CertFile: "/etc/bor/pki/bor-ca.crt", KeyFile: "/etc/bor/pki/bor-ca.key"},
-			want: pki.CAStore{CertPath: "/etc/bor/pki/bor-ca.crt", KeyPath: "/etc/bor/pki/bor-ca.key"},
+			want: platformpki.CAStore{Product: product.Brand, CertPath: "/etc/bor/pki/bor-ca.crt", KeyPath: "/etc/bor/pki/bor-ca.key"},
 		},
 		{
 			name: "PKCS#11 with default certificate path",
 			ca: config.CAConfig{AutogenDir: "/var/lib/bor/pki/ca",
 				PKCS11: config.PKCS11Config{Lib: "lib.so", TokenLabel: "t", KeyLabel: "k"}},
-			want: pki.CAStore{CertPath: "/var/lib/bor/pki/ca/ca.crt"},
+			want: platformpki.CAStore{Product: product.Brand, CertPath: "/var/lib/bor/pki/ca/ca.crt"},
 		},
 		{
 			name: "PKCS#11 with certificate file",
 			ca: config.CAConfig{AutogenDir: "/var/lib/bor/pki/ca", CertFile: "/etc/bor/pki/hsm-ca.crt",
 				PKCS11: config.PKCS11Config{Lib: "lib.so", TokenLabel: "t", KeyLabel: "k"}},
-			want: pki.CAStore{CertPath: "/etc/bor/pki/hsm-ca.crt"},
+			want: platformpki.CAStore{Product: product.Brand, CertPath: "/etc/bor/pki/hsm-ca.crt"},
 		},
 	}
 	for _, tt := range tests {
@@ -132,7 +134,7 @@ func TestCAStore(t *testing.T) {
 			}
 		})
 	}
-	if got := (pki.CAStore{CertPath: "/etc/bor/pki/bor-ca.crt"}).RequestPath(); got != "/etc/bor/pki/bor-ca.csr" {
+	if got := (platformpki.CAStore{Product: product.Brand, CertPath: "/etc/bor/pki/bor-ca.crt"}).RequestPath(); got != "/etc/bor/pki/bor-ca.csr" {
 		t.Errorf("RequestPath() = %q", got)
 	}
 }
@@ -196,7 +198,7 @@ func TestCACommand(t *testing.T) {
 		t.Error("request still pending after ca import")
 	}
 
-	chain, err := pki.LoadCAChain(certPath)
+	chain, err := platformpki.LoadCAChain(certPath)
 	if err != nil {
 		t.Fatalf("LoadCAChain() error = %v", err)
 	}
@@ -204,7 +206,7 @@ func TestCACommand(t *testing.T) {
 		t.Errorf("installed chain: subject %q, %d issuers", chain.Signing.Subject.CommonName, len(chain.Issuers))
 	}
 	store := caStore(cfg)
-	trustOf := func(c *pki.CAChain, mode string) []byte {
+	trustOf := func(c *platformpki.CAChain, mode string) []byte {
 		state, stateErr := pki.NewTrustState(c, store, agentTrustIncludesIssuers(c, mode))
 		if stateErr != nil {
 			t.Fatalf("NewTrustState() error = %v", stateErr)
@@ -217,7 +219,7 @@ func TestCACommand(t *testing.T) {
 	if n := countCerts(trustOf(chain, config.AgentTrustChain)); n != 2 {
 		t.Errorf("agent trust chain holds %d certificates, want 2", n)
 	}
-	if agentTrustIncludesIssuers(&pki.CAChain{Signing: chain.Signing}, config.AgentTrustChain) {
+	if agentTrustIncludesIssuers(&platformpki.CAChain{Signing: chain.Signing}, config.AgentTrustChain) {
 		t.Error("agent trust chain without issuers claims to include issuers")
 	}
 

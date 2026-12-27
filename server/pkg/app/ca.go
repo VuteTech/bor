@@ -16,30 +16,32 @@ import (
 	"path/filepath"
 	"time"
 
+	platformpki "dev.vute.tech/Bor/platform/pki"
 	"github.com/VuteTech/Bor/server/internal/config"
 	"github.com/VuteTech/Bor/server/internal/pki"
+	"github.com/VuteTech/Bor/server/internal/product"
 	"github.com/VuteTech/Bor/server/pkg/tlsprofile"
 )
 
 // caStore returns where the configured CA keeps its certificate and key.
-func caStore(cfg *config.Config) pki.CAStore {
+func caStore(cfg *config.Config) platformpki.CAStore {
 	autogenCert := filepath.Join(cfg.CA.AutogenDir, "ca.crt")
 	if cfg.CA.PKCS11.IsConfigured() {
-		store := pki.CAStore{CertPath: cfg.CA.CertFile}
+		store := platformpki.CAStore{Product: product.Brand, CertPath: cfg.CA.CertFile}
 		if store.CertPath == "" {
 			store.CertPath = autogenCert
 		}
 		return store
 	}
 	if cfg.CA.CertFile == "" && cfg.CA.KeyFile == "" {
-		return pki.CAStore{CertPath: autogenCert, KeyPath: filepath.Join(cfg.CA.AutogenDir, "ca.key")}
+		return platformpki.CAStore{Product: product.Brand, CertPath: autogenCert, KeyPath: filepath.Join(cfg.CA.AutogenDir, "ca.key")}
 	}
-	return pki.CAStore{CertPath: cfg.CA.CertFile, KeyPath: cfg.CA.KeyFile}
+	return platformpki.CAStore{Product: product.Brand, CertPath: cfg.CA.CertFile, KeyPath: cfg.CA.KeyFile}
 }
 
 // agentTrustIncludesIssuers reports whether agents receive the authorities
 // above the Bor CA as well ("chain" mode), and logs what that means.
-func agentTrustIncludesIssuers(chain *pki.CAChain, mode string) bool {
+func agentTrustIncludesIssuers(chain *platformpki.CAChain, mode string) bool {
 	if mode != config.AgentTrustChain {
 		return false
 	}
@@ -68,20 +70,20 @@ func withCurrentClientCAs(base *tls.Config, trust *pki.TrustState) func(*tls.Cli
 // setupPostQuantumCA loads the post-quantum CA next to the classical CA
 // certificate at caCertFile, creating it when cfg.CA.PostQuantum is set,
 // and adds it to trust. It returns nil when there is none.
-func setupPostQuantumCA(cfg *config.Config, caCertFile string, trust *pki.TrustState) (*pki.PostQuantumCA, error) {
-	store := pki.PostQuantumCAStore(caCertFile)
-	var ca *pki.PostQuantumCA
+func setupPostQuantumCA(cfg *config.Config, caCertFile string, trust *pki.TrustState) (*platformpki.PostQuantumCA, error) {
+	store := platformpki.PostQuantumCAStore(product.Brand, caCertFile)
+	var ca *platformpki.PostQuantumCA
 	var err error
 	if cfg.CA.PostQuantum {
 		var created bool
-		ca, created, err = pki.EnsurePostQuantumCA(store, cfg.CA.Lifetime)
+		ca, created, err = platformpki.EnsurePostQuantumCA(store, cfg.CA.Lifetime)
 		if err != nil {
 			return nil, err
 		}
 		if created {
 			log.Printf("Created the post-quantum CA (ML-DSA-87) in %s", filepath.Dir(store.CertPath))
 		}
-	} else if ca, err = pki.LoadPostQuantumCA(store); err != nil {
+	} else if ca, err = platformpki.LoadPostQuantumCA(store); err != nil {
 		return nil, err
 	}
 	if ca == nil {
@@ -171,25 +173,25 @@ func CACommand(args []string, stdout io.Writer) error {
 }
 
 // openCAManager opens the CA key (creating it when the CA has none yet).
-func openCAManager(cfg *config.Config, store pki.CAStore, stdout io.Writer) (*pki.CAManager, error) {
+func openCAManager(cfg *config.Config, store platformpki.CAStore, stdout io.Writer) (*platformpki.CAManager, error) {
 	if p := cfg.CA.PKCS11; p.IsConfigured() {
-		key, err := pki.OpenHSMKey(p.Lib, p.TokenLabel, p.KeyLabel, p.PIN)
+		key, err := platformpki.OpenHSMKey(p.Lib, p.TokenLabel, p.KeyLabel, p.PIN)
 		if err != nil {
 			return nil, err
 		}
-		return &pki.CAManager{Store: store, Key: key}, nil
+		return &platformpki.CAManager{Store: store, Key: key}, nil
 	}
-	key, created, err := pki.LoadOrCreateCAKey(store.KeyPath)
+	key, created, err := platformpki.LoadOrCreateCAKey(store.KeyPath)
 	if err != nil {
 		return nil, err
 	}
 	if created {
 		_, _ = fmt.Fprintf(stdout, "Generated a new ECDSA P-384 CA key: %s\n", store.KeyPath)
 	}
-	return &pki.CAManager{Store: store, Key: key}, nil
+	return &platformpki.CAManager{Store: store, Key: key}, nil
 }
 
-func caCSR(cfg *config.Config, store pki.CAStore, cn, out string, stdout io.Writer) error {
+func caCSR(cfg *config.Config, store platformpki.CAStore, cn, out string, stdout io.Writer) error {
 	mgr, err := openCAManager(cfg, store, stdout)
 	if err != nil {
 		return err
@@ -211,7 +213,7 @@ func caCSR(cfg *config.Config, store pki.CAStore, cn, out string, stdout io.Writ
 	return nil
 }
 
-func caImport(cfg *config.Config, store pki.CAStore, in string, stdout io.Writer) error {
+func caImport(cfg *config.Config, store platformpki.CAStore, in string, stdout io.Writer) error {
 	bundle, err := os.ReadFile(in) //nolint:gosec // the path is the operator's choice
 	if err != nil {
 		return fmt.Errorf("read %s: %w", in, err)
@@ -240,8 +242,8 @@ func caImport(cfg *config.Config, store pki.CAStore, in string, stdout io.Writer
 	return nil
 }
 
-func caStatus(store pki.CAStore, stdout io.Writer) error {
-	mgr := &pki.CAManager{Store: store}
+func caStatus(store platformpki.CAStore, stdout io.Writer) error {
+	mgr := &platformpki.CAManager{Store: store}
 	chain, err := mgr.Current()
 	if err != nil {
 		return err
@@ -255,7 +257,7 @@ func caStatus(store pki.CAStore, stdout io.Writer) error {
 			kind = "self-signed CA"
 		}
 		_, _ = fmt.Fprintf(stdout, "CA certificate  %s (%s)\n  subject       %s\n  issuer        %s\n  key           %s\n  valid until   %s\n",
-			store.CertPath, kind, s.Subject, s.Issuer, pki.KeyAlgorithm(s.PublicKey), s.NotAfter.UTC().Format(time.RFC3339))
+			store.CertPath, kind, s.Subject, s.Issuer, platformpki.KeyAlgorithm(s.PublicKey), s.NotAfter.UTC().Format(time.RFC3339))
 		for i, issuer := range chain.Issuers {
 			_, _ = fmt.Fprintf(stdout, "  issuer %d      %s (valid until %s)\n", i+1, issuer.Subject, issuer.NotAfter.UTC().Format(time.RFC3339))
 		}

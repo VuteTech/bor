@@ -15,8 +15,6 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"math/big"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 )
@@ -108,72 +106,5 @@ func TestSignCSR_RSACASignsWithSHA384(t *testing.T) {
 	}
 	if cert.SignatureAlgorithm != x509.SHA384WithRSA {
 		t.Fatalf("signature algorithm %v, want SHA384-RSA", cert.SignatureAlgorithm)
-	}
-}
-
-// TestEnsureServerCert_P384AndUpgradesP256 checks that the generated
-// server certificate uses P-384 and that a P-256 certificate left by an
-// earlier release is regenerated.
-func TestEnsureServerCert_P384AndUpgradesP256(t *testing.T) {
-	caDir := t.TempDir()
-	caCertPath, caKeyPath, err := EnsureCA(caDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	caCert, caKey, err := LoadCA(caCertPath, caKeyPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	dir := t.TempDir()
-	certPath, keyPath, err := EnsureServerCert(dir, caCert, caKey, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !certHasP384Key(certPath) {
-		t.Fatal("generated server certificate does not use P-384")
-	}
-
-	// Replace it with a P-256 certificate from the same CA and the same
-	// SANs, as an earlier release would have left it.
-	oldKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dnsNames, ips := ServerCertSANs(nil)
-	tmpl := &x509.Certificate{
-		SerialNumber: big.NewInt(42),
-		Subject:      pkix.Name{CommonName: "Bor UI"},
-		NotBefore:    time.Now().Add(-time.Minute),
-		NotAfter:     time.Now().Add(time.Hour),
-		KeyUsage:     x509.KeyUsageDigitalSignature,
-		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-		DNSNames:     dnsNames,
-		IPAddresses:  ips,
-	}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, caCert, oldKey.Public(), caKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	keyDER, err := x509.MarshalECPrivateKey(oldKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = os.WriteFile(certPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err = os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if certHasP384Key(certPath) {
-		t.Fatal("test setup: expected a P-256 certificate")
-	}
-
-	certPath2, _, err := EnsureServerCert(dir, caCert, caKey, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if certPath2 != filepath.Join(dir, "ui.crt") || !certHasP384Key(certPath2) {
-		t.Fatal("P-256 server certificate was not regenerated with P-384")
 	}
 }

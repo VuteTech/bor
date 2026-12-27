@@ -17,7 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/VuteTech/Bor/server/internal/pki"
+	platformpki "dev.vute.tech/Bor/platform/pki"
+	"github.com/VuteTech/Bor/server/internal/product"
 	"github.com/VuteTech/Bor/server/pkg/ext"
 )
 
@@ -25,18 +26,18 @@ import (
 // and the "restart required" state that follows.
 func TestPKIHost_CAManager(t *testing.T) {
 	dir := t.TempDir()
-	certPath, keyPath, err := pki.EnsureCA(dir)
+	certPath, keyPath, err := platformpki.EnsureCA(product.Brand, dir)
 	if err != nil {
 		t.Fatalf("EnsureCA() error = %v", err)
 	}
-	caCert, caKey, err := pki.LoadCA(certPath, keyPath)
+	caCert, caKey, err := platformpki.LoadCA(certPath, keyPath)
 	if err != nil {
 		t.Fatalf("LoadCA() error = %v", err)
 	}
 	deps := &Deps{
 		CACert:       caCert,
 		CAKey:        caKey,
-		CAManager:    &pki.CAManager{Store: pki.CAStore{CertPath: certPath, KeyPath: keyPath}, Key: caKey},
+		CAManager:    &platformpki.CAManager{Store: platformpki.CAStore{Product: product.Brand, CertPath: certPath, KeyPath: keyPath}, Key: caKey},
 		CAAgentTrust: "signing",
 		CAKeyStorage: "file",
 	}
@@ -65,11 +66,11 @@ func TestPKIHost_CAManager(t *testing.T) {
 
 	// An external root issues the certificate for the request.
 	rootDir := t.TempDir()
-	rootCertPath, rootKeyPath, err := pki.EnsureCA(rootDir)
+	rootCertPath, rootKeyPath, err := platformpki.EnsureCA(product.Brand, rootDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rootCert, rootKey, err := pki.LoadCA(rootCertPath, rootKeyPath)
+	rootCert, rootKey, err := platformpki.LoadCA(rootCertPath, rootKeyPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +94,7 @@ func TestPKIHost_CAManager(t *testing.T) {
 	}
 	// The self-generated root in this test has path length 0, so it cannot
 	// have a subordinate CA: the install must refuse the chain.
-	bundle := append(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), pki.EncodeCertPEM(rootCert)...)
+	bundle := append(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), platformpki.EncodeCertPEM(rootCert)...)
 	if _, err = ca.InstallCACertificate(context.Background(), bundle); err == nil {
 		t.Fatal("InstallCACertificate() accepted a chain whose root forbids a subordinate CA")
 	}
@@ -134,17 +135,17 @@ func TestPKIHost_CAManager(t *testing.T) {
 // caTestHost is a host PKI over a new CA in a temporary directory.
 func caTestHost(t *testing.T, serverName string) (*pkiHost, *Deps) {
 	t.Helper()
-	certPath, keyPath, err := pki.EnsureCA(t.TempDir())
+	certPath, keyPath, err := platformpki.EnsureCA(product.Brand, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	caCert, caKey, err := pki.LoadCA(certPath, keyPath)
+	caCert, caKey, err := platformpki.LoadCA(certPath, keyPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	deps := &Deps{
 		CACert: caCert, CAKey: caKey,
-		CAManager:   &pki.CAManager{Store: pki.CAStore{CertPath: certPath, KeyPath: keyPath}, Key: caKey},
+		CAManager:   &platformpki.CAManager{Store: platformpki.CAStore{Product: product.Brand, CertPath: certPath, KeyPath: keyPath}, Key: caKey},
 		ServerNames: func() ([]string, []net.IP) { return []string{serverName}, nil },
 	}
 	return &pkiHost{deps: deps, module: "test"}, deps
@@ -154,11 +155,11 @@ func caTestHost(t *testing.T, serverName string) (*pkiHost, *Deps) {
 // would stop the server at its next start: it is refused at the install.
 func TestPKIHost_InstallChecksTheNamesOfTheServer(t *testing.T) {
 	host, deps := caTestHost(t, "bor.corp.example")
-	rootCertPath, rootKeyPath, err := pki.EnsureCA(t.TempDir())
+	rootCertPath, rootKeyPath, err := platformpki.EnsureCA(product.Brand, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	rootCert, rootKey, err := pki.LoadCA(rootCertPath, rootKeyPath)
+	rootCert, rootKey, err := platformpki.LoadCA(rootCertPath, rootKeyPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +192,7 @@ func TestPKIHost_InstallChecksTheNamesOfTheServer(t *testing.T) {
 func TestPKIHost_NoRequestOrInstallOverAReplacedKey(t *testing.T) {
 	host, deps := caTestHost(t, "bor.corp.example")
 	// Another CA takes the place of the one on disk, as an activation does.
-	otherCertPath, _, err := pki.EnsureCA(t.TempDir())
+	otherCertPath, _, err := platformpki.EnsureCA(product.Brand, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

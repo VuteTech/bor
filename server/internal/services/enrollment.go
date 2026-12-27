@@ -16,6 +16,7 @@ import (
 	"log"
 	"time"
 
+	platformpki "dev.vute.tech/Bor/platform/pki"
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/pki"
@@ -60,7 +61,7 @@ type EnrollmentService struct {
 var ErrNoPostQuantumCA = errors.New("ML-DSA keys are not accepted: the post-quantum CA is not enabled")
 
 // SetPostQuantumCA makes requests with an ML-DSA key be signed by the
-// post-quantum CA (see pki.PostQuantumCA). Requests with classical keys
+// post-quantum CA (see platformpki.PostQuantumCA). Requests with classical keys
 // stay with the classical CA.
 func (s *EnrollmentService) SetPostQuantumCA(cert *x509.Certificate, key crypto.Signer) {
 	s.pqCert, s.pqKey = cert, key
@@ -78,7 +79,7 @@ func (s *EnrollmentService) CanSign(csrPEM []byte) error {
 // classical CA, whose SignCSR reports the error.
 func (s *EnrollmentService) issuerFor(csrPEM []byte) (*x509.Certificate, crypto.Signer, error) {
 	pub, err := pki.CSRPublicKey(csrPEM)
-	if err != nil || !pki.IsMLDSA(pub) {
+	if err != nil || !platformpki.IsMLDSA(pub) {
 		return s.caCert, s.caKey, nil //nolint:nilerr // pki.SignCSR reports the parse error
 	}
 	if s.pqCert == nil || s.pqKey == nil {
@@ -231,7 +232,7 @@ func (s *EnrollmentService) RenewCertificate(ctx context.Context, nodeID, nodeNa
 	for _, r := range revoked {
 		log.Printf("Revoked superseded certificate %s of node %s", r, nodeName)
 	}
-	return certPEM, pki.CertFingerprint(caCert), nil
+	return certPEM, platformpki.CertFingerprint(caCert), nil
 }
 
 // ConfirmCertificateInUse is called when a node connects with the
@@ -330,7 +331,7 @@ func (s *EnrollmentService) GetCACertPEM() []byte {
 			return trust
 		}
 	}
-	return pki.EncodeCertPEM(s.caCert)
+	return platformpki.EncodeCertPEM(s.caCert)
 }
 
 // IssueNetworkCertificate signs a node's request for a device
@@ -344,5 +345,5 @@ func (s *EnrollmentService) IssueNetworkCertificate(csrPEM []byte, commonName st
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	return certPEM, pki.EncodeCertPEM(s.caCert), cert, nil
+	return certPEM, platformpki.EncodeCertPEM(s.caCert), cert, nil
 }

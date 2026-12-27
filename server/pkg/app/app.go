@@ -26,13 +26,15 @@ import (
 	"syscall"
 	"time"
 
+	platformaudit "dev.vute.tech/Bor/platform/audit"
 	"dev.vute.tech/Bor/platform/outboundtls"
+	platformpki "dev.vute.tech/Bor/platform/pki"
 	"dev.vute.tech/Bor/platform/proxyproto"
 	"dev.vute.tech/Bor/platform/ratelimit"
 	platformtls "dev.vute.tech/Bor/platform/tlsprofile"
 	"dev.vute.tech/Bor/platform/userdb"
 	"github.com/VuteTech/Bor/server/internal/api"
-	auditsink "github.com/VuteTech/Bor/server/internal/audit"
+	auditevent "github.com/VuteTech/Bor/server/internal/audit"
 	"github.com/VuteTech/Bor/server/internal/authz"
 	"github.com/VuteTech/Bor/server/internal/config"
 	"github.com/VuteTech/Bor/server/internal/database"
@@ -44,6 +46,7 @@ import (
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/pki"
 	"github.com/VuteTech/Bor/server/internal/policysecret"
+	"github.com/VuteTech/Bor/server/internal/product"
 	"github.com/VuteTech/Bor/server/internal/secrets"
 	"github.com/VuteTech/Bor/server/internal/services"
 	"github.com/VuteTech/Bor/server/pkg/cryptoinventory"
@@ -184,8 +187,7 @@ func Run(opts Options) {
 		}
 		log.Printf("Loading CA key from PKCS#11 HSM (token=%q key=%q)",
 			cfg.CA.PKCS11.TokenLabel, cfg.CA.PKCS11.KeyLabel)
-		caCert, caKey, err = pki.EnsureCAWithHSM(
-			caCertFile,
+		caCert, caKey, err = platformpki.EnsureCAWithHSM(product.Brand, caCertFile,
 			cfg.CA.PKCS11.Lib, cfg.CA.PKCS11.TokenLabel,
 			cfg.CA.PKCS11.KeyLabel, cfg.CA.PKCS11.PIN,
 			cfg.CA.Lifetime,
@@ -200,13 +202,13 @@ func Run(opts Options) {
 		caKeyFile := cfg.CA.KeyFile
 		if caCertFile == "" && caKeyFile == "" {
 			log.Println("BOR_CA_CERT_FILE/KEY not set – generating internal CA")
-			caCertFile, caKeyFile, err = pki.EnsureCAWithLifetime(cfg.CA.AutogenDir, cfg.CA.Lifetime)
+			caCertFile, caKeyFile, err = platformpki.EnsureCAWithLifetime(product.Brand, cfg.CA.AutogenDir, cfg.CA.Lifetime)
 			if err != nil {
 				log.Fatalf("Failed to generate internal CA: %v", err)
 			}
 			log.Printf("Internal CA stored in %s", cfg.CA.AutogenDir)
 		}
-		caCert, caKey, err = pki.LoadCA(caCertFile, caKeyFile)
+		caCert, caKey, err = platformpki.LoadCA(caCertFile, caKeyFile)
 		if err != nil {
 			log.Fatalf("Failed to load internal CA: %v", err)
 		}
@@ -215,7 +217,7 @@ func Run(opts Options) {
 	// The CA file may hold a bundle: the Bor signing certificate followed by
 	// the external authorities above it. Only the signing certificate is
 	// trusted for agent client certificates.
-	caChain, err := pki.LoadCAChain(caCertFile)
+	caChain, err := platformpki.LoadCAChain(caCertFile)
 	if err != nil {
 		log.Fatalf("Failed to load CA certificate chain: %v", err)
 	}
@@ -228,7 +230,7 @@ func Run(opts Options) {
 	}
 	// What the server trusts and tells agents to trust follows the CA
 	// rotation state on disk and can change while the server runs.
-	caStoreInUse := pki.CAStore{CertPath: caCertFile, KeyPath: caFiles.KeyPath}
+	caStoreInUse := platformpki.CAStore{Product: product.Brand, CertPath: caCertFile, KeyPath: caFiles.KeyPath}
 	caTrust, err := pki.NewTrustState(caChain, caStoreInUse, agentTrustIncludesIssuers(caChain, cfg.CA.AgentTrust))
 	if err != nil {
 		log.Fatalf("Failed to load the CA rotation state: %v", err)
@@ -257,13 +259,13 @@ func Run(opts Options) {
 	var serverNames func() ([]string, []net.IP)
 	if tlsCertFile == "" && tlsKeyFile == "" {
 		log.Println("BOR_TLS_CERT_FILE/KEY not set – ensuring server certificate (signed by internal CA)")
-		dnsNames, ipAddresses := pki.ServerCertSANs(cfg.Server.Hostnames)
+		dnsNames, ipAddresses := platformpki.ServerCertSANs(cfg.Server.Hostnames)
 		serverNames = func() ([]string, []net.IP) { return dnsNames, ipAddresses }
 		if err = caChain.CheckServerNames(caKey, dnsNames, ipAddresses); err != nil {
 			log.Fatalf("Cannot issue the server certificate from the configured CA: %v. "+
 				"If the CA carries name constraints, supply a server certificate with BOR_TLS_CERT_FILE/BOR_TLS_KEY_FILE", err)
 		}
-		tlsCertFile, tlsKeyFile, err = pki.EnsureServerCertWithChain(
+		tlsCertFile, tlsKeyFile, err = platformpki.EnsureServerCertWithChain(product.Brand,
 			cfg.TLS.AutogenDir, caCert, caKey, cfg.Server.Hostnames, caChain.ServedIssuers())
 		if err != nil {
 			log.Fatalf("Failed to ensure server certificate: %v", err)
@@ -463,7 +465,7 @@ func Run(opts Options) {
 	migrateSealedPolicySecrets(context.Background(), secretRepo)
 
 	// Register DatabaseSink so all Emit() calls persist to the DB.
-	dbSink := auditsink.NewDatabaseSink(func(ctx context.Context, entry *auditsink.DBEntry) error {
+	dbSink := platformaudit.NewDatabaseSink(func(ctx context.Context, entry *platformaudit.Entry) error {
 		return auditLogRepo.Create(ctx, &models.AuditLog{
 			UserID:       entry.UserID,
 			Username:     entry.Username,
@@ -477,13 +479,12 @@ func Run(opts Options) {
 	auditSvc.AddSink(dbSink)
 
 	// Register SyslogSink if configured.
-	var syslogSink *auditsink.SyslogSink
+	var syslogSink *platformaudit.SyslogSink
 	if cfg.Audit.Syslog.Enabled {
-		syslogSink = auditsink.NewSyslogSink(&auditsink.SyslogConfig{
-			Enabled:   cfg.Audit.Syslog.Enabled,
+		syslogSink = platformaudit.NewSyslogSink(auditevent.Profile(), &platformaudit.SyslogConfig{
 			Network:   cfg.Audit.Syslog.Network,
 			Addr:      cfg.Audit.Syslog.Addr,
-			Format:    auditsink.SyslogFormat(cfg.Audit.Syslog.Format),
+			Format:    platformaudit.SyslogFormat(cfg.Audit.Syslog.Format),
 			Facility:  cfg.Audit.Syslog.Facility,
 			TLSCAFile: cfg.Audit.Syslog.TLSCAFile,
 		})
@@ -1136,7 +1137,7 @@ func Run(opts Options) {
 		CAKey:             caKey,
 		CATrust:           caTrust,
 		PostQuantumCACert: pqCACert,
-		CAManager:         &pki.CAManager{Store: caStoreInUse, Key: caKey},
+		CAManager:         &platformpki.CAManager{Store: caStoreInUse, Key: caKey},
 		ServerNames:       serverNames,
 		CATrustStats:      nodeRepo.CATrustStats,
 		RequestMetadata:   policyHub.RequestMetadataFromAll,
@@ -1160,17 +1161,17 @@ func Run(opts Options) {
 	// When ACME is enabled, tlsCertFile/tlsKeyFile point to the internal
 	// CA-signed cert (auto-generated above); the UI port (:8443) will use
 	// a dynamically obtained ACME certificate instead.
-	serverCert, err := pki.LoadTLSCert(tlsCertFile, tlsKeyFile)
+	serverCert, err := platformpki.LoadTLSCert(tlsCertFile, tlsKeyFile)
 	if err != nil {
 		log.Fatalf("Failed to load TLS certificate: %v", err) //nolint:gocritic // process is exiting, deferred cleanup not needed
 	}
 	var pqServerCert *tls.Certificate
 	if pqCA != nil && cfg.CA.PostQuantum {
-		pqCertFile, pqKeyFile, pqErr := pki.EnsurePostQuantumServerCert(cfg.TLS.AutogenDir, pqCA, cfg.Server.Hostnames)
+		pqCertFile, pqKeyFile, pqErr := platformpki.EnsurePostQuantumServerCert(cfg.TLS.AutogenDir, pqCA, cfg.Server.Hostnames)
 		if pqErr != nil {
 			log.Fatalf("Failed to ensure the ML-DSA server certificate: %v", pqErr)
 		}
-		cert, pqErr := pki.LoadTLSCert(pqCertFile, pqKeyFile)
+		cert, pqErr := platformpki.LoadTLSCert(pqCertFile, pqKeyFile)
 		if pqErr != nil {
 			log.Fatalf("Failed to load the ML-DSA server certificate: %v", pqErr)
 		}
@@ -1186,7 +1187,7 @@ func Run(opts Options) {
 	uiNextProtos := []string{"h2", "http/1.1"}
 
 	if cfg.ACME.Enabled {
-		acmeMgr, acmeErr := pki.NewACMEManager(pki.ACMEManagerConfig{
+		acmeMgr, acmeErr := platformpki.NewACMEManager(platformpki.ACMEManagerConfig{
 			DirectoryURL: cfg.ACME.DirectoryURL,
 			Email:        cfg.ACME.Email,
 			Domains:      cfg.ACME.Domains,
@@ -1207,7 +1208,7 @@ func Run(opts Options) {
 		}
 		// Include TLS-ALPN-01 protocol so the ACME CA can validate ownership
 		// via a TLS handshake in addition to the HTTP-01 challenge.
-		uiNextProtos = append(uiNextProtos, pki.ALPNProto)
+		uiNextProtos = append(uiNextProtos, platformpki.ALPNProto)
 
 		caLabel := cfg.ACME.DirectoryURL
 		if caLabel == "" {
@@ -1500,7 +1501,7 @@ func (a hubAgents) Resync(nodeName string) bool { return a.hub.PublishNodeResync
 
 // syslogSIEM forwards extension module messages through the audit syslog
 // sink.
-type syslogSIEM struct{ sink *auditsink.SyslogSink }
+type syslogSIEM struct{ sink *platformaudit.SyslogSink }
 
 func (s syslogSIEM) Format() string                    { return string(s.sink.Format()) }
 func (s syslogSIEM) Forward(body string, severity int) { s.sink.ForwardRaw(body, severity) }

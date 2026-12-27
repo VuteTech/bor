@@ -6,6 +6,7 @@ package pki
 
 import (
 	"crypto"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -14,12 +15,15 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	platformpki "dev.vute.tech/Bor/platform/pki"
+	"github.com/VuteTech/Bor/server/internal/product"
 )
 
 // newMLDSARoot is an ML-DSA-87 authority above the Bor CAs.
 func newMLDSARoot(t *testing.T) *testCA {
 	t.Helper()
-	key, err := newMLDSA87Key()
+	key, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,19 +64,19 @@ func signSubCA(t *testing.T, csrPEM []byte, root *testCA) []byte {
 		t.Fatal(err)
 	}
 	out := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
-	return append(out, EncodeCertPEM(root.cert)...)
+	return append(out, platformpki.EncodeCertPEM(root.cert)...)
 }
 
-func pqLeaf(t *testing.T, ca *PostQuantumCA) *x509.Certificate {
+func pqLeaf(t *testing.T, ca *platformpki.PostQuantumCA) *x509.Certificate {
 	t.Helper()
-	key, err := newMLDSA87Key()
+	key, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	if err != nil {
 		t.Fatal(err)
 	}
 	return pqLeafFor(t, ca, key)
 }
 
-func pqLeafFor(t *testing.T, ca *PostQuantumCA, key crypto.Signer) *x509.Certificate {
+func pqLeafFor(t *testing.T, ca *platformpki.PostQuantumCA, key crypto.Signer) *x509.Certificate {
 	t.Helper()
 	tmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(3), Subject: pkix.Name{CommonName: "node-1"},
@@ -95,12 +99,12 @@ func pqLeafFor(t *testing.T, ca *PostQuantumCA, key crypto.Signer) *x509.Certifi
 // change.
 func TestCARotation_PostQuantumUnderRoot(t *testing.T) {
 	pq, classicalCert := newPQCA(t)
-	classical, err := LoadCAChain(classicalCert)
+	classical, err := platformpki.LoadCAChain(classicalCert)
 	if err != nil {
 		t.Fatal(err)
 	}
-	classicalStore := CAStore{CertPath: classicalCert, KeyPath: strings.TrimSuffix(classicalCert, ".crt") + ".key"}
-	start := func(ca *PostQuantumCA) *TrustState {
+	classicalStore := platformpki.CAStore{Product: product.Brand, CertPath: classicalCert, KeyPath: strings.TrimSuffix(classicalCert, ".crt") + ".key"}
+	start := func(ca *platformpki.PostQuantumCA) *TrustState {
 		t.Helper()
 		trust, trustErr := NewTrustState(classical, classicalStore, false)
 		if trustErr != nil {
@@ -126,7 +130,7 @@ func TestCARotation_PostQuantumUnderRoot(t *testing.T) {
 	if rotClassical := trust.Rotation(); rotClassical.StagedRequestPending() {
 		t.Error("the request of the post-quantum CA shows up in the rotation of the classical one")
 	}
-	if _, err = rot.StageInstall(signSubCA(t, csrPEM, newTestCA(t, "Classical Root", nil, nil))); err == nil ||
+	if _, err = rot.StageInstall(signSubCA(t, csrPEM, newTestCA(t, "Classical Root", nil))); err == nil ||
 		!strings.Contains(err.Error(), "ML-DSA") {
 		t.Errorf("StageInstall() with a classical authority: error = %v", err)
 	}
@@ -148,12 +152,12 @@ func TestCARotation_PostQuantumUnderRoot(t *testing.T) {
 	if err = trust.Reload(); err != nil {
 		t.Fatal(err)
 	}
-	if trust.PostQuantumIssuer() != CertFingerprint(pq.Chain.Signing) {
+	if trust.PostQuantumIssuer() != platformpki.CertFingerprint(pq.Chain.Signing) {
 		t.Error("the running server switched before its restart")
 	}
 
 	// Restart.
-	next, err := LoadPostQuantumCA(pq.Store)
+	next, err := platformpki.LoadPostQuantumCA(pq.Store)
 	if err != nil || !next.Chain.Signing.Equal(staged.Signing) {
 		t.Fatalf("the CA after the restart is not the staged one (%v)", err)
 	}
@@ -162,7 +166,7 @@ func TestCARotation_PostQuantumUnderRoot(t *testing.T) {
 		t.Error("the restart changed what agents must trust")
 	}
 	for name, cert := range map[string]*x509.Certificate{"old": pq.Chain.Signing, "new": next.Chain.Signing} {
-		if !trust.IsPostQuantumIssuer(CertFingerprint(cert)) {
+		if !trust.IsPostQuantumIssuer(platformpki.CertFingerprint(cert)) {
 			t.Errorf("the %s CA is not known as a post-quantum CA", name)
 		}
 	}
@@ -174,7 +178,7 @@ func TestCARotation_PostQuantumUnderRoot(t *testing.T) {
 		t.Error("certificates of the old and the new post-quantum CA must both be accepted")
 	}
 	// Another CA under the same root is not this server's.
-	siblingKey, err := newMLDSA87Key()
+	siblingKey, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +199,7 @@ func TestCARotation_PostQuantumUnderRoot(t *testing.T) {
 	}
 }
 
-func siblingCA(t *testing.T, root *testCA, key crypto.Signer) *PostQuantumCA {
+func siblingCA(t *testing.T, root *testCA, key crypto.Signer) *platformpki.PostQuantumCA {
 	t.Helper()
 	tmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(4), Subject: pkix.Name{CommonName: "Other site"},
@@ -210,16 +214,5 @@ func siblingCA(t *testing.T, root *testCA, key crypto.Signer) *PostQuantumCA {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &PostQuantumCA{Chain: &CAChain{Signing: cert, Issuers: []*x509.Certificate{root.cert}}, Key: key}
-}
-
-func TestCARotation_PostQuantumSelfSigned(t *testing.T) {
-	pq, _ := newPQCA(t)
-	chain, err := pq.rotation().StageSelfSigned(0)
-	if err != nil {
-		t.Fatalf("StageSelfSigned() error = %v", err)
-	}
-	if chain.Signing.SignatureAlgorithm != x509.MLDSA87 || !strings.HasPrefix(chain.Signing.Subject.CommonName, PostQuantumCAName) {
-		t.Errorf("staged CA %s is signed with %s", chain.Signing.Subject, chain.Signing.SignatureAlgorithm)
-	}
+	return &platformpki.PostQuantumCA{Chain: &platformpki.CAChain{Signing: cert, Issuers: []*x509.Certificate{root.cert}}, Key: key}
 }

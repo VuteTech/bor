@@ -9,29 +9,31 @@ import (
 	"strings"
 	"testing"
 
+	platformpki "dev.vute.tech/Bor/platform/pki"
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/pki"
+	"github.com/VuteTech/Bor/server/internal/product"
 	"github.com/VuteTech/Bor/server/pkg/ext"
 )
 
 // newRotationHost is a server running with a fresh self-generated CA.
 func newRotationHost(t *testing.T) (ext.CARotator, *Deps, *int) {
 	t.Helper()
-	certPath, keyPath, err := pki.EnsureCA(t.TempDir())
+	certPath, keyPath, err := platformpki.EnsureCA(product.Brand, t.TempDir())
 	if err != nil {
 		t.Fatalf("EnsureCA() error = %v", err)
 	}
-	return rotationHostFor(t, pki.CAStore{CertPath: certPath, KeyPath: keyPath})
+	return rotationHostFor(t, platformpki.CAStore{Product: product.Brand, CertPath: certPath, KeyPath: keyPath})
 }
 
 // rotationHostFor starts (or restarts) a server on the CA in store.
-func rotationHostFor(t *testing.T, store pki.CAStore) (ext.CARotator, *Deps, *int) {
+func rotationHostFor(t *testing.T, store platformpki.CAStore) (ext.CARotator, *Deps, *int) {
 	t.Helper()
-	chain, err := pki.LoadCAChain(store.CertPath)
+	chain, err := platformpki.LoadCAChain(store.CertPath)
 	if err != nil {
 		t.Fatalf("LoadCAChain() error = %v", err)
 	}
-	_, key, err := pki.LoadCA(store.CertPath, store.KeyPath)
+	_, key, err := platformpki.LoadCA(store.CertPath, store.KeyPath)
 	if err != nil {
 		t.Fatalf("LoadCA() error = %v", err)
 	}
@@ -42,7 +44,7 @@ func rotationHostFor(t *testing.T, store pki.CAStore) (ext.CARotator, *Deps, *in
 	asked := new(int)
 	deps := &Deps{
 		CACert: chain.Signing, CAKey: key, CATrust: trust,
-		CAManager: &pki.CAManager{Store: store, Key: key},
+		CAManager: &platformpki.CAManager{Store: store, Key: key},
 		CATrustStats: func(_ context.Context, bundleSHA string, issuers []string) (*database.CATrustStats, error) {
 			return &database.CATrustStats{Nodes: 5, HoldingBundle: 3, NeverReported: 1, OtherIssuer: 2, Lagging: []string{bundleSHA[:4], issuers[0][:4]}}, nil
 		},
@@ -128,7 +130,7 @@ func TestPKIHost_CARotator(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CARotationStatus() after restart error = %v", err)
 	}
-	if st.ActivationPending || len(st.Previous) != 1 || pki.CertFingerprint(deps.CACert) != staged.Fingerprint {
+	if st.ActivationPending || len(st.Previous) != 1 || platformpki.CertFingerprint(deps.CACert) != staged.Fingerprint {
 		t.Errorf("status after restart = %+v", st)
 	}
 	n, err := rot.RetirePreviousCAs(ctx)
@@ -155,7 +157,7 @@ func TestPKIHost_CARotator_Unavailable(t *testing.T) {
 
 	// A CA whose key is not a file reports why it cannot be rotated.
 	rot, deps, _ := newRotationHost(t)
-	hsm, err := pki.NewTrustState(&pki.CAChain{Signing: deps.CACert}, pki.CAStore{CertPath: deps.CAManager.Store.CertPath}, false)
+	hsm, err := pki.NewTrustState(&platformpki.CAChain{Signing: deps.CACert}, platformpki.CAStore{Product: product.Brand, CertPath: deps.CAManager.Store.CertPath}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +172,7 @@ func TestPKIHost_CARotator_Unavailable(t *testing.T) {
 }
 
 func TestPKIHost_PostQuantumCA(t *testing.T) {
-	if err := pki.MLDSAAvailable(); err != nil {
+	if err := platformpki.MLDSAAvailable(); err != nil {
 		t.Skip(err)
 	}
 	ctx := context.Background()
@@ -179,7 +181,7 @@ func TestPKIHost_PostQuantumCA(t *testing.T) {
 	if p.PostQuantumCA() != nil {
 		t.Fatal("PostQuantumCA() without a post-quantum CA is not nil")
 	}
-	ca, _, err := pki.EnsurePostQuantumCA(pki.PostQuantumCAStore(deps.CAManager.Store.CertPath), 0)
+	ca, _, err := platformpki.EnsurePostQuantumCA(platformpki.PostQuantumCAStore(product.Brand, deps.CAManager.Store.CertPath), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,12 +206,12 @@ func TestPKIHost_PostQuantumCA(t *testing.T) {
 		t.Fatal(err)
 	}
 	if st.Staged == nil || st.Staged.Fingerprint != staged.Fingerprint ||
-		st.Active == nil || st.Active.Fingerprint != pki.CertFingerprint(ca.Chain.Signing) ||
+		st.Active == nil || st.Active.Fingerprint != platformpki.CertFingerprint(ca.Chain.Signing) ||
 		st.Root == nil || st.Root.Fingerprint != st.Active.Fingerprint {
 		t.Errorf("status = %+v", st)
 	}
 	// The classical CA is not affected.
-	if st, err = p.CARotationStatus(ctx); err != nil || st.Staged != nil || st.Active.Fingerprint != pki.CertFingerprint(deps.CACert) {
+	if st, err = p.CARotationStatus(ctx); err != nil || st.Staged != nil || st.Active.Fingerprint != platformpki.CertFingerprint(deps.CACert) {
 		t.Errorf("classical status = %+v, %v", st, err)
 	}
 	if _, err = rot.ActivateStagedCA(ctx); err != nil {

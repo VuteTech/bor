@@ -12,7 +12,8 @@ import (
 	"io"
 	"log"
 
-	auditsink "github.com/VuteTech/Bor/server/internal/audit"
+	platformaudit "dev.vute.tech/Bor/platform/audit"
+	auditevent "github.com/VuteTech/Bor/server/internal/audit"
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
 	auditpb "github.com/VuteTech/Bor/server/pkg/grpc/audit"
@@ -21,7 +22,7 @@ import (
 // AuditService provides audit logging functionality
 type AuditService struct {
 	repo  *database.AuditLogRepository
-	sinks []auditsink.Sink
+	sinks []platformaudit.Sink
 }
 
 const exportBatchSize = 100
@@ -32,14 +33,15 @@ func NewAuditService(repo *database.AuditLogRepository) *AuditService {
 }
 
 // AddSink registers an additional Sink that receives every emitted event.
-func (s *AuditService) AddSink(sink auditsink.Sink) {
+func (s *AuditService) AddSink(sink platformaudit.Sink) {
 	s.sinks = append(s.sinks, sink)
 }
 
 // Emit fans an AuditEvent out to all registered sinks.
 func (s *AuditService) Emit(ctx context.Context, event *auditpb.AuditEvent) {
+	converted := auditevent.Event(event)
 	for _, sink := range s.sinks {
-		sink.Emit(ctx, event)
+		sink.Emit(ctx, converted)
 	}
 }
 

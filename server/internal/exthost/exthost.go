@@ -39,6 +39,7 @@ import (
 	"golang.org/x/crypto/hkdf"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	platformpki "dev.vute.tech/Bor/platform/pki"
 	"github.com/VuteTech/Bor/server/internal/api"
 	"github.com/VuteTech/Bor/server/internal/authz"
 	"github.com/VuteTech/Bor/server/internal/database"
@@ -103,7 +104,7 @@ type Deps struct {
 	// how they pick up changed CA certificates; nil in tests.
 	RequestMetadata func() int
 	// CAManager re-certifies the CA; nil when that is unavailable.
-	CAManager *pki.CAManager
+	CAManager *platformpki.CAManager
 	// ServerNames are the names and addresses of the server certificate
 	// that the CA issues; nil when the certificate of the server comes
 	// from elsewhere.
@@ -332,7 +333,7 @@ func (p *pkiHost) CACertificatePEM() []byte {
 	if p.deps.CACert == nil {
 		return nil
 	}
-	return pki.EncodeCertPEM(p.deps.CACert)
+	return platformpki.EncodeCertPEM(p.deps.CACert)
 }
 
 var errNoCAManager = errors.New("ext: the certificate authority cannot be managed on this server")
@@ -349,7 +350,7 @@ func (p *pkiHost) CAStatus() (ext.CAStatus, error) {
 		NotBefore:      cert.NotBefore,
 		NotAfter:       cert.NotAfter,
 		SerialNumber:   cert.SerialNumber.Text(16),
-		KeyAlgorithm:   pki.KeyAlgorithm(cert.PublicKey),
+		KeyAlgorithm:   platformpki.KeyAlgorithm(cert.PublicKey),
 		KeyStorage:     p.deps.CAKeyStorage,
 		AgentTrust:     p.deps.CAAgentTrust,
 		RequestPending: fileExists(p.deps.CAManager.Store.RequestPath()),
@@ -450,7 +451,7 @@ func (p *pkiHost) servesItsNames(bundlePEM []byte) error {
 	if p.deps.ServerNames == nil {
 		return nil
 	}
-	chain, err := pki.ParseCAChain(bundlePEM)
+	chain, err := platformpki.ParseCAChain(bundlePEM)
 	if err != nil {
 		return nil //nolint:nilerr // the install reports it
 	}
@@ -477,7 +478,7 @@ func (p *pkiHost) IssueCertificate(_ context.Context, req ext.CertificateRequest
 	}
 	switch req.Usage {
 	case ext.CertificateUsageDocumentSigning:
-		certPEM, err := pki.IssueDocumentSigningCert(req.PublicKey, p.deps.CACert, p.deps.CAKey, req.CommonName, req.Validity)
+		certPEM, err := platformpki.IssueDocumentSigningCert(req.PublicKey, p.deps.CACert, p.deps.CAKey, req.CommonName, req.Validity)
 		if err != nil {
 			return nil, err
 		}

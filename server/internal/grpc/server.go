@@ -17,9 +17,9 @@ import (
 	"sync"
 	"time"
 
+	platformpki "dev.vute.tech/Bor/platform/pki"
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
-	"github.com/VuteTech/Bor/server/internal/pki"
 	"github.com/VuteTech/Bor/server/internal/policysecret"
 	"github.com/VuteTech/Bor/server/internal/services"
 	"github.com/VuteTech/Bor/server/pkg/ext"
@@ -78,7 +78,7 @@ type PolicyServer struct {
 	caTrust      caTrustSource
 	caTrustStore nodeCATrustStore
 	// pqIssuing: agents that support ML-DSA are moved to the post-quantum
-	// CA (see pki.PostQuantumCA). Without it, agents holding a certificate
+	// CA (see platformpki.PostQuantumCA). Without it, agents holding a certificate
 	// of that CA are moved back to the classical one.
 	pqIssuing bool
 	// networkRepo keeps WireGuard peers, issued device certificates and
@@ -225,7 +225,7 @@ func peerIssuerFingerprint(ctx context.Context) string {
 		return ""
 	}
 	chain := tlsInfo.State.VerifiedChains[0]
-	return pki.CertFingerprint(chain[len(chain)-1])
+	return platformpki.CertFingerprint(chain[len(chain)-1])
 }
 
 // peerConnectionCrypto describes the TLS connection of the calling agent,
@@ -247,7 +247,7 @@ func peerConnectionCrypto(ctx context.Context) *models.ConnectionCrypto {
 	return &models.ConnectionCrypto{
 		TLSVersion:       tls.VersionName(state.Version),
 		Group:            group,
-		CertKeyAlgorithm: pki.KeyAlgorithm(state.PeerCertificates[0].PublicKey),
+		CertKeyAlgorithm: platformpki.KeyAlgorithm(state.PeerCertificates[0].PublicKey),
 	}
 }
 

@@ -13,7 +13,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/VuteTech/Bor/server/internal/pki"
+	platformpki "dev.vute.tech/Bor/platform/pki"
 	"github.com/VuteTech/Bor/server/pkg/ext"
 )
 
@@ -29,7 +29,7 @@ func caCertificate(cert *x509.Certificate) ext.CACertificate {
 		SelfSigned:  bytes.Equal(cert.RawSubject, cert.RawIssuer),
 		NotBefore:   cert.NotBefore,
 		NotAfter:    cert.NotAfter,
-		Fingerprint: pki.CertFingerprint(cert),
+		Fingerprint: platformpki.CertFingerprint(cert),
 	}
 }
 
@@ -69,24 +69,24 @@ func (c caRotator) name() string {
 
 // rotation returns the rotation state, or an error when the server has
 // none.
-func (c caRotator) rotation() (pki.CARotation, error) {
+func (c caRotator) rotation() (platformpki.CARotation, error) {
 	if c.deps.CATrust == nil || c.running() == nil {
-		return pki.CARotation{}, errNoCARotation
+		return platformpki.CARotation{}, errNoCARotation
 	}
 	if !c.postQuantum {
 		return c.deps.CATrust.Rotation(), nil
 	}
 	rot, ok := c.deps.CATrust.PostQuantumRotation()
 	if !ok {
-		return pki.CARotation{}, errNoCARotation
+		return platformpki.CARotation{}, errNoCARotation
 	}
 	return rot, nil
 }
 
 // restartPending reports whether the CA on disk differs from the one the
 // server runs with.
-func (c caRotator) restartPending(rot pki.CARotation) (bool, error) {
-	onDisk, err := pki.LoadCAChain(rot.Store.CertPath)
+func (c caRotator) restartPending(rot platformpki.CARotation) (bool, error) {
+	onDisk, err := platformpki.LoadCAChain(rot.Store.CertPath)
 	if err != nil {
 		return false, fmt.Errorf("ext: reading the CA certificate file: %w", err)
 	}
@@ -94,9 +94,9 @@ func (c caRotator) restartPending(rot pki.CARotation) (bool, error) {
 }
 
 // root is the top of the CA the server runs with, nil when it is unknown.
-func (c caRotator) root(rot pki.CARotation) *ext.CACertificate {
+func (c caRotator) root(rot platformpki.CARotation) *ext.CACertificate {
 	top := c.running()
-	if chain, err := pki.LoadCAChain(rot.Store.CertPath); err == nil && chain.Signing.Equal(top) && len(chain.Issuers) > 0 {
+	if chain, err := platformpki.LoadCAChain(rot.Store.CertPath); err == nil && chain.Signing.Equal(top) && len(chain.Issuers) > 0 {
 		top = chain.Issuers[len(chain.Issuers)-1]
 	}
 	cert := caCertificate(top)
@@ -128,7 +128,7 @@ func (c caRotator) CARotationStatus(ctx context.Context) (ext.CARotationStatus, 
 	active := caCertificate(c.running())
 	st := ext.CARotationStatus{Supported: rot.Supported(), Active: &active, Root: c.root(rot)}
 	if !st.Supported {
-		st.UnsupportedReason = pki.ErrRotationUnsupported.Error()
+		st.UnsupportedReason = platformpki.ErrRotationUnsupported.Error()
 		return st, nil
 	}
 	staged, err := rot.Staged()
@@ -173,7 +173,7 @@ func (c caRotator) CARotationStatus(ctx context.Context) (ext.CARotationStatus, 
 }
 
 // stageable checks that a new CA may be staged now.
-func (c caRotator) stageable() (pki.CARotation, error) {
+func (c caRotator) stageable() (platformpki.CARotation, error) {
 	rot, err := c.rotation()
 	if err != nil {
 		return rot, err
