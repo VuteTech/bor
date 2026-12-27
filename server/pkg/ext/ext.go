@@ -242,6 +242,9 @@ var (
 	// provider did not provide it and the user has no Bor second factor.
 	ErrMFASetupRequired = errors.New("ext: a Bor second factor is required but none is set up")
 	ErrNotFederated     = errors.New("ext: not a federated account")
+	// ErrIdentityLinked says that the account is linked to another identity
+	// at the same provider already.
+	ErrIdentityLinked = errors.New("ext: the account has another identity at this provider")
 	// ErrGroupNameTaken means another user group already has the name.
 	ErrGroupNameTaken = errors.New("ext: a user group with this name already exists")
 	// ErrNotOwner means the group is not managed by the caller.
@@ -275,7 +278,10 @@ type Identity interface {
 	// LinkFederatedIdentity links (provider, subject) to an existing
 	// federated account, e.g. when an account provisioned by SCIM signs in
 	// for the first time. It fails when the identity is linked to another
-	// user. Only federated accounts can be linked (ErrNotFederated).
+	// user, and with ErrIdentityLinked when the account has another
+	// identity at the provider already: a name that matches is not proof
+	// that it is the same person. Only federated accounts can be linked
+	// (ErrNotFederated).
 	LinkFederatedIdentity(ctx context.Context, userID, provider, subject string) error
 	// LinkAccountByEmail converts the existing local or LDAP account with
 	// this email address into a federated account of connection, linked to

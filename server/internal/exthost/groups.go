@@ -16,6 +16,7 @@ import (
 	"github.com/lib/pq"
 
 	"github.com/VuteTech/Bor/server/internal/api"
+	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/services"
 	"github.com/VuteTech/Bor/server/pkg/ext"
@@ -29,7 +30,15 @@ func (i *identity) LinkFederatedIdentity(ctx context.Context, userID, provider, 
 	if provider == "" || subject == "" {
 		return errors.New("ext: provider and subject are required")
 	}
-	if err := i.deps.Identities.Link(ctx, provider, subject, u.ID); err != nil {
+	if err := i.deps.Identities.LinkFirst(ctx, provider, subject, u.ID); err != nil {
+		if errors.Is(err, database.ErrIdentityOfProviderExists) {
+			(&auditor{deps: i.deps}).Record(ctx, nil, &ext.Event{
+				Action: "user.link_identity", ResourceType: "users", ResourceID: u.ID,
+				ActorUsername: "ext:" + i.module, Success: false,
+				Details: map[string]string{"username": u.Username, "provider": provider, "reason": "the account has another identity at this provider"},
+			})
+			return ext.ErrIdentityLinked
+		}
 		return err
 	}
 	i.auditChange(ctx, "user.link_identity", "users", u.ID, map[string]string{"username": u.Username, "provider": provider})
