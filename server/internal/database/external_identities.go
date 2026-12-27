@@ -43,6 +43,56 @@ func (r *ExternalIdentityRepository) FindUserID(ctx context.Context, provider, s
 	return userID, nil
 }
 
+// ErrIdentityOfProviderExists says that the user has another identity at the
+// provider already.
+var ErrIdentityOfProviderExists = errors.New("the user has another identity at this provider")
+
+// LinkFirst records that (provider, subject) is userID, like Link, but only
+// when the user has no other subject at this provider yet: otherwise
+// ErrIdentityOfProviderExists. The user row is locked meanwhile, so that
+// two sign-ins cannot both be the first.
+func (r *ExternalIdentityRepository) LinkFirst(ctx context.Context, provider, subject, userID string) (err error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to link external identity: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			_ = tx.Rollback()
+		}
+	}()
+	var locked string
+	if err = tx.QueryRowContext(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, userID).Scan(&locked); err != nil {
+		return fmt.Errorf("failed to link external identity: %w", err)
+	}
+	var other bool
+	if err = tx.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM user_external_identities WHERE user_id = $1 AND provider = $2 AND subject <> $3)`,
+		userID, provider, subject).Scan(&other); err != nil {
+		return fmt.Errorf("failed to link external identity: %w", err)
+	}
+	if other {
+		err = ErrIdentityOfProviderExists
+		return err
+	}
+	res, err := tx.ExecContext(ctx,
+		`INSERT INTO user_external_identities (provider, subject, user_id) VALUES ($1, $2, $3)
+		 ON CONFLICT (provider, subject) DO UPDATE SET user_id = EXCLUDED.user_id
+		 WHERE user_external_identities.user_id = EXCLUDED.user_id`,
+		provider, subject, userID)
+	if err != nil {
+		return fmt.Errorf("failed to link external identity: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		err = errors.New("external identity is already linked to another user")
+		return err
+	}
+	if err = tx.Commit(); err != nil {
+		return fmt.Errorf("failed to link external identity: %w", err)
+	}
+	return nil
+}
+
 // Link records that (provider, subject) is userID. Linking an identity that
 // is already linked to a different user fails.
 func (r *ExternalIdentityRepository) Link(ctx context.Context, provider, subject, userID string) error {

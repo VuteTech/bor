@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -406,5 +407,35 @@ func TestSecretStore_NamedSecrets(t *testing.T) {
 	}
 	if strings.Contains(joined, "hook-secret") || strings.Contains(joined, "rotated") {
 		t.Fatalf("an audit event carries a value: %s", joined)
+	}
+}
+
+func TestHost_SignInRoutesAreLimitedPerAddress(t *testing.T) {
+	deps := testDeps()
+	h := &host{name: "sso", deps: deps, reg: NewRegistry()}
+	served := 0
+	if err := h.HandleSignIn("/api/v1/ext/sso/limited/start", http.HandlerFunc(func(http.ResponseWriter, *http.Request) { served++ })); err != nil {
+		t.Fatal(err)
+	}
+	call := func(addr string) int {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/ext/sso/limited/start", http.NoBody)
+		req.RemoteAddr = addr
+		rec := httptest.NewRecorder()
+		deps.Mux.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	for range signInLimit {
+		if code := call("192.0.2.1:1000"); code != http.StatusOK {
+			t.Fatalf("status = %d within the limit", code)
+		}
+	}
+	if code := call("192.0.2.1:1000"); code != http.StatusTooManyRequests {
+		t.Errorf("status = %d past the limit, want 429", code)
+	}
+	if code := call("192.0.2.2:1000"); code != http.StatusOK {
+		t.Errorf("another address got %d", code)
+	}
+	if served != signInLimit+1 {
+		t.Errorf("the handler ran %d times, want %d", served, signInLimit+1)
 	}
 }
