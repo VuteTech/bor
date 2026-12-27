@@ -113,12 +113,19 @@ func (h *DiskEncryptionHandler) Volumes(w http.ResponseWriter, r *http.Request) 
 // (used by the route wiring to apply the reveal permission and skip the
 // generic audit middleware - the handler emits explicit events).
 func IsRevealPath(r *http.Request) bool {
-	return r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/reveal")
+	return r.Method == http.MethodPost && HasPathSuffix(r, "/reveal")
+}
+
+// HasPathSuffix reports whether the request path ends with suffix. Slashes
+// at the end do not count: the handlers ignore them when they pick the
+// action, so the route wiring must do the same when it picks the permission.
+func HasPathSuffix(r *http.Request, suffix string) bool {
+	return strings.HasSuffix(strings.TrimRight(r.URL.Path, "/"), suffix)
 }
 
 // IsRotatePath reports whether the request targets the rotate action.
 func IsRotatePath(r *http.Request) bool {
-	return r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/rotate")
+	return r.Method == http.MethodPost && HasPathSuffix(r, "/rotate")
 }
 
 func (h *DiskEncryptionHandler) list(w http.ResponseWriter, r *http.Request) {
@@ -215,7 +222,7 @@ func (h *DiskEncryptionHandler) reveal(w http.ResponseWriter, r *http.Request, v
 // reveal request (the route wiring applies the approval permission).
 func IsRevealDecisionPath(r *http.Request) bool {
 	return r.Method == http.MethodPost &&
-		(strings.HasSuffix(r.URL.Path, "/approve") || strings.HasSuffix(r.URL.Path, "/deny"))
+		(HasPathSuffix(r, "/approve") || HasPathSuffix(r, "/deny"))
 }
 
 // RevealRequests serves /api/v1/disk-encryption/reveal-requests:
