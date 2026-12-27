@@ -5,11 +5,15 @@
 package exthost
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"math/big"
+	"net"
+	"os"
 	"testing"
 	"time"
 
@@ -124,5 +128,91 @@ func TestPKIHost_CAManager(t *testing.T) {
 	}
 	if _, err = bare.InstallCACertificate(context.Background(), nil); err == nil {
 		t.Error("InstallCACertificate() without a CA manager succeeded")
+	}
+}
+
+// caTestHost is a host PKI over a new CA in a temporary directory.
+func caTestHost(t *testing.T, serverName string) (*pkiHost, *Deps) {
+	t.Helper()
+	certPath, keyPath, err := pki.EnsureCA(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	caCert, caKey, err := pki.LoadCA(certPath, keyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps := &Deps{
+		CACert: caCert, CAKey: caKey,
+		CAManager:   &pki.CAManager{Store: pki.CAStore{CertPath: certPath, KeyPath: keyPath}, Key: caKey},
+		ServerNames: func() ([]string, []net.IP) { return []string{serverName}, nil },
+	}
+	return &pkiHost{deps: deps, module: "test"}, deps
+}
+
+// A CA certificate whose name constraints leave the names of the server out
+// would stop the server at its next start: it is refused at the install.
+func TestPKIHost_InstallChecksTheNamesOfTheServer(t *testing.T) {
+	host, deps := caTestHost(t, "bor.corp.example")
+	rootCertPath, rootKeyPath, err := pki.EnsureCA(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootCert, rootKey, err := pki.LoadCA(rootCertPath, rootKeyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issue := func(permitted string) []byte {
+		der, issueErr := x509.CreateCertificate(rand.Reader, &x509.Certificate{
+			SerialNumber: big.NewInt(7), Subject: deps.CACert.Subject,
+			NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+			KeyUsage: x509.KeyUsageCertSign, BasicConstraintsValid: true, IsCA: true,
+			PermittedDNSDomainsCritical: true, PermittedDNSDomains: []string{permitted},
+		}, rootCert, deps.CAKey.Public(), rootKey)
+		if issueErr != nil {
+			t.Fatal(issueErr)
+		}
+		return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	}
+	if _, err = host.InstallCACertificate(context.Background(), issue("other.example")); err == nil {
+		t.Fatal("a CA certificate that cannot issue the certificate of the server was installed")
+	}
+	if st, _ := host.CAStatus(); st.RestartRequired {
+		t.Error("the refused certificate changed the CA on disk")
+	}
+	if _, err = host.InstallCACertificate(context.Background(), issue("corp.example")); err != nil {
+		t.Errorf("a CA certificate that permits the names of the server: %v", err)
+	}
+}
+
+// After a new CA is activated the files hold another key than the server
+// runs with, until it restarts. A request or a certificate for the old key
+// must not be written next to the new key.
+func TestPKIHost_NoRequestOrInstallOverAReplacedKey(t *testing.T) {
+	host, deps := caTestHost(t, "bor.corp.example")
+	// Another CA takes the place of the one on disk, as an activation does.
+	otherCertPath, _, err := pki.EnsureCA(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := os.ReadFile(otherCertPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := os.ReadFile(deps.CAManager.Store.CertPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(deps.CAManager.Store.CertPath, other, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = host.CreateCARequest(context.Background(), ""); !errors.Is(err, errCAKeyReplaced) {
+		t.Errorf("CreateCARequest() error = %v, want errCAKeyReplaced", err)
+	}
+	if _, err = host.InstallCACertificate(context.Background(), old); !errors.Is(err, errCAKeyReplaced) {
+		t.Errorf("InstallCACertificate() error = %v, want errCAKeyReplaced", err)
+	}
+	if now, _ := os.ReadFile(deps.CAManager.Store.CertPath); !bytes.Equal(now, other) {
+		t.Error("the certificate of the new CA was replaced")
 	}
 }

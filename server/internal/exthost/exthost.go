@@ -25,6 +25,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"regexp"
@@ -103,6 +104,10 @@ type Deps struct {
 	RequestMetadata func() int
 	// CAManager re-certifies the CA; nil when that is unavailable.
 	CAManager *pki.CAManager
+	// ServerNames are the names and addresses of the server certificate
+	// that the CA issues; nil when the certificate of the server comes
+	// from elsewhere.
+	ServerNames func() (dnsNames []string, ips []net.IP)
 	// CALifetime is the validity of a new self-signed CA when a module
 	// asks for the default.
 	CALifetime time.Duration
@@ -373,6 +378,9 @@ func (p *pkiHost) CreateCARequest(_ context.Context, commonName string) ([]byte,
 	if p.deps.CAManager == nil {
 		return nil, errNoCAManager
 	}
+	if err := p.caKeyInUse(); err != nil {
+		return nil, err
+	}
 	csrPEM, err := p.deps.CAManager.CreateRequest(commonName)
 	if err != nil {
 		return nil, err
@@ -384,6 +392,12 @@ func (p *pkiHost) CreateCARequest(_ context.Context, commonName string) ([]byte,
 func (p *pkiHost) InstallCACertificate(_ context.Context, bundlePEM []byte) (ext.CAInstallResult, error) {
 	if p.deps.CAManager == nil {
 		return ext.CAInstallResult{}, errNoCAManager
+	}
+	if err := p.caKeyInUse(); err != nil {
+		return ext.CAInstallResult{}, err
+	}
+	if err := p.servesItsNames(bundlePEM); err != nil {
+		return ext.CAInstallResult{}, err
 	}
 	res, err := p.deps.CAManager.Install(bundlePEM)
 	if err != nil {
@@ -400,6 +414,51 @@ func (p *pkiHost) InstallCACertificate(_ context.Context, bundlePEM []byte) (ext
 		Replaced:     res.Replaced,
 		SameIdentity: res.SameIdentity,
 	}, nil
+}
+
+// errCAKeyReplaced says that the CA on disk has another key than the one
+// the server runs with.
+var errCAKeyReplaced = errors.New("ext: a new CA was activated and the server has not been restarted yet; restart it first")
+
+// caKeyInUse checks that the CA certificate on disk belongs to the key
+// this server runs with. After a new CA was activated the files hold the
+// new key, while the server signs with the old one until it restarts: a
+// request or a certificate for the old key would leave a certificate on
+// disk that does not belong to the key next to it, and the server would
+// not start again.
+func (p *pkiHost) caKeyInUse() error {
+	onDisk, err := p.deps.CAManager.Current()
+	if err != nil {
+		return fmt.Errorf("ext: reading the CA certificate file: %w", err)
+	}
+	if onDisk == nil || p.deps.CAManager.Key == nil {
+		return nil
+	}
+	pub, ok := onDisk.Signing.PublicKey.(interface{ Equal(crypto.PublicKey) bool })
+	if !ok || !pub.Equal(p.deps.CAManager.Key.Public()) {
+		return errCAKeyReplaced
+	}
+	return nil
+}
+
+// servesItsNames checks that the CA of bundlePEM may issue the certificate
+// of this server. The server checks this when it starts and does not start
+// with a CA whose name constraints leave its own names out, so such a
+// certificate is refused before it is installed. A bundle that cannot be
+// read is left to the install, which says why.
+func (p *pkiHost) servesItsNames(bundlePEM []byte) error {
+	if p.deps.ServerNames == nil {
+		return nil
+	}
+	chain, err := pki.ParseCAChain(bundlePEM)
+	if err != nil {
+		return nil //nolint:nilerr // the install reports it
+	}
+	dnsNames, ips := p.deps.ServerNames()
+	if err := chain.CheckServerNames(p.deps.CAManager.Key, dnsNames, ips); err != nil {
+		return fmt.Errorf("this CA certificate cannot issue the certificate of the server: %w", err)
+	}
+	return nil
 }
 
 func fileExists(path string) bool {

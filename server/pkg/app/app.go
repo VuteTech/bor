@@ -253,9 +253,12 @@ func Run(opts Options) {
 	// ─── TLS: UI HTTPS certificate (signed by the CA when auto-generated) ──
 	tlsCertFile := cfg.TLS.CertFile
 	tlsKeyFile := cfg.TLS.KeyFile
+	// serverNames is set when the CA issues the certificate of the server.
+	var serverNames func() ([]string, []net.IP)
 	if tlsCertFile == "" && tlsKeyFile == "" {
 		log.Println("BOR_TLS_CERT_FILE/KEY not set – ensuring server certificate (signed by internal CA)")
 		dnsNames, ipAddresses := pki.ServerCertSANs(cfg.Server.Hostnames)
+		serverNames = func() ([]string, []net.IP) { return dnsNames, ipAddresses }
 		if err = caChain.CheckServerNames(caKey, dnsNames, ipAddresses); err != nil {
 			log.Fatalf("Cannot issue the server certificate from the configured CA: %v. "+
 				"If the CA carries name constraints, supply a server certificate with BOR_TLS_CERT_FILE/BOR_TLS_KEY_FILE", err)
@@ -1134,6 +1137,7 @@ func Run(opts Options) {
 		CATrust:           caTrust,
 		PostQuantumCACert: pqCACert,
 		CAManager:         &pki.CAManager{Store: caStoreInUse, Key: caKey},
+		ServerNames:       serverNames,
 		CATrustStats:      nodeRepo.CATrustStats,
 		RequestMetadata:   policyHub.RequestMetadataFromAll,
 		CALifetime:        cfg.CA.Lifetime,
