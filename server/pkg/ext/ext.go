@@ -753,6 +753,10 @@ type CAInstallResult struct {
 	// SameIdentity is true when the replaced certificate had the same key
 	// and subject, so agents that pin it keep working while it is valid.
 	SameIdentity bool
+	// Warnings are what an administrator should know about the certificate
+	// although it was accepted: an issuer whose key is below the
+	// cryptographic baseline, for example. Show them.
+	Warnings []string
 }
 
 // CAManager has the server's certificate authority certified by an external
