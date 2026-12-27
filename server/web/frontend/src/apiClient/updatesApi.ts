@@ -3,9 +3,10 @@
 // Copyright (C) 2026 Bor contributors
 
 import { authHeaders } from "./authApi";
+import { apiFetch } from "./apiFetch";
 
 async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { credentials: "same-origin", ...init });
+  const res = await apiFetch(url, { credentials: "same-origin", ...init });
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -125,7 +126,7 @@ export async function downloadUpdatesExport(opts: { security?: boolean; nodeId?:
   if (opts.nodeId) qs.set("node", opts.nodeId);
   if (opts.group) qs.set("group", opts.group);
   if (opts.q) qs.set("q", opts.q);
-  const res = await fetch(`/api/v1/updates/export?${qs.toString()}`, { credentials: "same-origin", headers: authHeaders() });
+  const res = await apiFetch(`/api/v1/updates/export?${qs.toString()}`, { credentials: "same-origin", headers: authHeaders() });
   if (!res.ok) {
     let detail = res.statusText;
     try {

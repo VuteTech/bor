@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -47,7 +48,7 @@ const (
 
 // MFAService handles TOTP setup, verification, and settings.
 type MFAService struct {
-	mfaRepo      *database.MFARepository
+	mfaRepo      mfaStore
 	settingsRepo *database.SettingsRepository
 	aesKey       []byte
 	// previousAESKeys read secrets encrypted by earlier releases: the
@@ -150,18 +151,35 @@ func (s *MFAService) reprotect(ctx context.Context, row *database.UserMFARow, se
 	log.Printf("mfa: TOTP secret for user %s re-encrypted with current key", row.UserID)
 }
 
+// mfaStore is where the second factor of each user is kept.
+type mfaStore interface {
+	GetByUserID(ctx context.Context, userID string) (*database.UserMFARow, error)
+	Upsert(ctx context.Context, row *database.UserMFARow) error
+	UpdateSecret(ctx context.Context, userID, encSecret string) error
+	Delete(ctx context.Context, userID string) error
+	SetEnabled(ctx context.Context, userID string, enabled bool, backupCodes []string) error
+}
+
+// ErrTOTPAlreadyEnabled is returned when a setup is started for a user whose
+// authenticator app is active.
+var ErrTOTPAlreadyEnabled = errors.New("an authenticator app is already set up: disable it first")
+
 // NewMFAService creates a new MFAService.
 func NewMFAService(mfaRepo *database.MFARepository, settingsRepo *database.SettingsRepository, jwtSecret string) *MFAService {
 	secret := os.Getenv("BOR_MFA_SECRET")
 	if secret == "" {
 		secret = jwtSecret
 	}
-	return &MFAService{
-		mfaRepo:         mfaRepo,
+	s := &MFAService{
 		settingsRepo:    settingsRepo,
 		aesKey:          deriveAESKey(secret),
 		previousAESKeys: [][]byte{deriveSHA256AESKey(secret), deriveLegacyAESKey(secret)},
 	}
+	// A nil repository must stay a nil interface.
+	if mfaRepo != nil {
+		s.mfaRepo = mfaRepo
+	}
+	return s
 }
 
 // GetStatus returns the MFA status for the given user, including the global
@@ -182,7 +200,19 @@ func (s *MFAService) GetStatus(ctx context.Context, userID string) (*models.MFAS
 }
 
 // BeginSetup generates a new TOTP secret for the user (not yet enabled).
+//
+// An active authenticator app is not replaced: a new setup would switch it
+// off and drop the backup codes before anything proved who asks. It has to
+// be disabled first, which asks for the password.
 func (s *MFAService) BeginSetup(ctx context.Context, userID, username string) (*models.MFASetupBeginResponse, error) {
+	existing, err := s.mfaRepo.GetByUserID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if existing != nil && existing.TOTPEnabled {
+		return nil, ErrTOTPAlreadyEnabled
+	}
+
 	algorithm := s.getTOTPAlgorithm(ctx)
 
 	key, err := totp.Generate(totp.GenerateOpts{
@@ -499,9 +529,11 @@ func (s *MFAService) decryptSecret(ctx context.Context, row *database.UserMFARow
 }
 
 func (s *MFAService) getTOTPAlgorithm(ctx context.Context) otp.Algorithm {
-	algStr, err := s.settingsRepo.Get(ctx, "totp_algorithm")
-	if err != nil || algStr == "" {
-		algStr = "SHA256"
+	algStr := "SHA256"
+	if s.settingsRepo != nil {
+		if stored, err := s.settingsRepo.Get(ctx, "totp_algorithm"); err == nil && stored != "" {
+			algStr = stored
+		}
 	}
 	return stringToOTPAlgorithm(algStr)
 }

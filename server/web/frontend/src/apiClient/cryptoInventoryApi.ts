@@ -3,6 +3,7 @@
 // Copyright (C) 2026 Bor contributors
 
 import { authHeaders } from "./authApi";
+import { apiFetch } from "./apiFetch";
 
 /** Classification of a reported cryptography asset. */
 export type CryptoStatus = "pq" | "interim" | "vulnerable" | "legacy" | "info" | "unknown";
@@ -136,7 +137,7 @@ export function findingKey(f: Pick<CryptoFinding, "category" | "component" | "us
 }
 
 async function getJSON<T>(url: string): Promise<T> {
-  const res = await fetch(url, { credentials: "same-origin", headers: authHeaders() });
+  const res = await apiFetch(url, { credentials: "same-origin", headers: authHeaders() });
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -165,7 +166,7 @@ export function fetchFleetCryptoInventory(filter: FleetCryptoFilter = {}): Promi
 
 /** The node's cryptography inventory, or null when it has not reported one. */
 export async function fetchNodeCryptoInventory(nodeId: string): Promise<NodeCryptoInventory | null> {
-  const res = await fetch(`/api/v1/nodes/${encodeURIComponent(nodeId)}/crypto`, {
+  const res = await apiFetch(`/api/v1/nodes/${encodeURIComponent(nodeId)}/crypto`, {
     credentials: "same-origin",
     headers: authHeaders(),
   });
@@ -197,7 +198,7 @@ export type CryptoExportFormat = "csv" | "json" | "cyclonedx" | "poam";
  * returns the file name.
  */
 export async function downloadCryptoInventory(format: CryptoExportFormat): Promise<string> {
-  const res = await fetch(`/api/v1/ext/reports/crypto-inventory/export?format=${format}`, {
+  const res = await apiFetch(`/api/v1/ext/reports/crypto-inventory/export?format=${format}`, {
     credentials: "same-origin",
     headers: authHeaders(),
   });
@@ -270,7 +271,7 @@ export interface CryptoPlan {
 const PLAN_URL = "/api/v1/ext/reports/crypto-inventory/plan";
 
 async function planRequest(url: string, init: RequestInit): Promise<Response> {
-  const res = await fetch(url, { credentials: "same-origin", ...init });
+  const res = await apiFetch(url, { credentials: "same-origin", ...init });
   if (!res.ok) {
     let detail = res.statusText;
     try {

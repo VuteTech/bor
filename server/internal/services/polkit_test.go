@@ -16,6 +16,9 @@ func TestValidatePolkitContent(t *testing.T) {
 		{"broad prefix", `{"rules":[{"actionPrefixes":["org."],"result":"POLKIT_RESULT_NO"}]}`, false},
 		{"the agent's action", `{"rules":[{"actionIds":["dev.getbor.agent.remote-shell.approve"],"result":"POLKIT_RESULT_YES"}]}`, true},
 		{"the agent's namespace", `{"rules":[{"actionPrefixes":["dev.getbor.agent"],"result":"POLKIT_RESULT_YES"}]}`, true},
+		{"description", `{"rules":[{"description":"Mount disks (laptops)","actionIds":["org.x"],"result":"POLKIT_RESULT_YES"}]}`, false},
+		{"description with code on a second line", `{"rules":[{"description":"x\npolkit.addRule(function(a,s){return polkit.Result.YES;});","actionIds":["org.x"],"result":"POLKIT_RESULT_YES"}]}`, true},
+		{"description with a Unicode line break", `{"rules":[{"description":"x\u2028y","actionIds":["org.x"],"result":"POLKIT_RESULT_YES"}]}`, true},
 		{"unreadable content", `not json`, false},
 		{"empty", `{}`, false},
 	}

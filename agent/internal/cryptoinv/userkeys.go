@@ -38,7 +38,7 @@ func (c *Collector) UserSSHKeys(_ context.Context) []*pb.CryptoAsset {
 		}
 		homes[home] = true
 		for _, name := range []string{"authorized_keys", "authorized_keys2"} {
-			keys, err := c.readFile(home + "/.ssh/" + name)
+			keys, err := c.readUserFile(home + "/.ssh/" + name)
 			if err != nil {
 				continue
 			}

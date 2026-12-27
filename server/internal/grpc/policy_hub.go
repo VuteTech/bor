@@ -7,6 +7,7 @@ package grpc
 import (
 	"context"
 	"log"
+	"strings"
 	"sync"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
@@ -387,6 +388,46 @@ func (h *PolicyHub) SendRemoteShellAccess(clientID string, access *pb.RemoteShel
 // Returns false if the client is not connected.
 func (h *PolicyHub) SendResync(clientID string) bool {
 	return h.sendNodeEvent(clientID, pb.PolicyUpdate_SNAPSHOT)
+}
+
+// PublishNodeResync is SendResync for a change that must also reach a node
+// that is not connected now. The revision is raised with a scope that
+// matches no node group, so no connected agent takes a snapshot for it,
+// and a node that connects later is behind and gets one. Without that, a
+// node that was offline during the change would come back "up to date"
+// with what it had.
+// It reports whether the node is connected.
+func (h *PolicyHub) PublishNodeResync(clientID string) bool {
+	h.PublishResync(nodeResyncScope + clientID)
+	return h.SendResync(clientID)
+}
+
+// isNodeResync reports whether a resync was published for single nodes
+// only, which get their own signal.
+func isNodeResync(ev *hubEvent) bool {
+	if len(ev.affectedGroupIDs) == 0 {
+		return false
+	}
+	for _, id := range ev.affectedGroupIDs {
+		if !strings.HasPrefix(id, nodeResyncScope) {
+			return false
+		}
+	}
+	return true
+}
+
+// nodeResyncScope starts the scope of a resync for one node. A node group
+// ID is a UUID, so no group matches it.
+const nodeResyncScope = "node:"
+
+// IsCurrent reports whether updates, as Subscribe returned it, is still
+// the stream of clientID: a client that connects again replaces the stream
+// it had, which may end much later.
+func (h *PolicyHub) IsCurrent(clientID string, updates <-chan *hubEvent) bool { //nolint:revive // hubEvent is intentionally unexported
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	var current <-chan *hubEvent = h.clients[clientID]
+	return current != nil && current == updates
 }
 
 // sendNodeEvent sends a policy-less targeted event to one client's stream.

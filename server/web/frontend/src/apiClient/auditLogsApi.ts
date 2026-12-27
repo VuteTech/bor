@@ -3,9 +3,10 @@
 // Copyright (C) 2026 Bor contributors
 
 import { authHeaders } from "./authApi";
+import { apiFetch } from "./apiFetch";
 
 async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { credentials: "same-origin", ...init });
+  const res = await apiFetch(url, { credentials: "same-origin", ...init });
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -82,7 +83,7 @@ export async function exportAuditLogs(
   if (params?.sort_field) qp.set("sort_field", params.sort_field);
   if (params?.sort_order) qp.set("sort_order", params.sort_order);
 
-  const res = await fetch(`/api/v1/audit-logs/export?${qp.toString()}`, {
+  const res = await apiFetch(`/api/v1/audit-logs/export?${qp.toString()}`, {
     credentials: "same-origin",
   });
 

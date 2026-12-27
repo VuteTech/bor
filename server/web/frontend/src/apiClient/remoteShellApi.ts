@@ -3,6 +3,7 @@
 // Copyright (C) 2026 Bor contributors
 
 import { authHeaders } from "./authApi";
+import { apiFetch } from "./apiFetch";
 
 /** What the person at the node experiences when a terminal is opened. */
 export type RemoteShellConsent = "silent" | "notify" | "approval" | "approval_password";
@@ -144,7 +145,7 @@ export class RemoteShellApiError extends Error {
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { credentials: "same-origin", ...init });
+  const res = await apiFetch(url, { credentials: "same-origin", ...init });
   if (!res.ok) {
     let detail = res.statusText;
     let code = "";
@@ -263,7 +264,7 @@ export function parseRecording(text: string): RemoteShellRecording {
 
 /** Fetches the recorded terminal output of a session. Every read is audit-logged. */
 export async function fetchRemoteShellRecording(sessionId: string): Promise<RemoteShellRecording> {
-  const res = await fetch(`/api/v1/remote-shell/sessions/${encodeURIComponent(sessionId)}/recording`, {
+  const res = await apiFetch(`/api/v1/remote-shell/sessions/${encodeURIComponent(sessionId)}/recording`, {
     credentials: "same-origin",
     headers: authHeaders(),
   });

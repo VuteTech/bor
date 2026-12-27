@@ -7,6 +7,7 @@ package api
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 
@@ -80,6 +81,10 @@ func (h *AuthHandler) EnrollTOTPBegin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setup, err := h.mfaSvc.BeginSetup(r.Context(), user.ID, user.Username)
+	if errors.Is(err, services.ErrTOTPAlreadyEnabled) {
+		writeJSONError(w, http.StatusConflict, err.Error())
+		return
+	}
 	if err != nil {
 		log.Printf("MFA enrollment begin failed for user %s: %v", user.ID, err)
 		http.Error(w, `{"error":"failed to begin MFA setup"}`, http.StatusInternalServerError)

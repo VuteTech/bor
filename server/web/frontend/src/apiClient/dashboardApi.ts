@@ -4,9 +4,10 @@
 
 import { authHeaders } from "./authApi";
 import { fetchUpdatesSummary, type UpdatesFleetSummary } from "./updatesApi";
+import { apiFetch } from "./apiFetch";
 
 async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { credentials: "same-origin", ...init });
+  const res = await apiFetch(url, { credentials: "same-origin", ...init });
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -15,9 +16,18 @@ async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
     } catch {
       /* swallow */
     }
-    throw new Error(detail);
+    throw Object.assign(new Error(detail), { status: res.status });
   }
   return res.json();
+}
+
+// sectionOrEmpty returns what a request of the dashboard loaded. A section
+// that the user may not see (403) is empty. Any other failure is thrown:
+// shown as empty, it would say that the fleet has no nodes or policies.
+function sectionOrEmpty<T>(result: PromiseSettledResult<T[]>): T[] {
+  if (result.status === "fulfilled") return result.value;
+  if ((result.reason as { status?: number } | null)?.status === 403) return [];
+  throw result.reason instanceof Error ? result.reason : new Error("Failed to load dashboard data");
 }
 
 /* ── Raw API types ── */
@@ -170,10 +180,10 @@ export async function fetchDashboardData(): Promise<DashboardData> {
   ]);
   const updates: UpdatesFleetSummary | undefined = updatesRes.status === "fulfilled" ? updatesRes.value : undefined;
 
-  const rawNodes: RawNode[] = nodesRes.status === "fulfilled" ? nodesRes.value : [];
-  const rawGroups: RawNodeGroup[] = groupsRes.status === "fulfilled" ? groupsRes.value : [];
-  const rawPolicies: RawPolicy[] = policiesRes.status === "fulfilled" ? policiesRes.value : [];
-  const rawBindings: RawBinding[] = bindingsRes.status === "fulfilled" ? bindingsRes.value : [];
+  const rawNodes: RawNode[] = sectionOrEmpty(nodesRes);
+  const rawGroups: RawNodeGroup[] = sectionOrEmpty(groupsRes);
+  const rawPolicies: RawPolicy[] = sectionOrEmpty(policiesRes);
+  const rawBindings: RawBinding[] = sectionOrEmpty(bindingsRes);
 
   /* Fleet */
   const totalNodes = rawNodes.length;

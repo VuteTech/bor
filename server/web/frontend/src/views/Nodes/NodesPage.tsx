@@ -68,6 +68,7 @@ import {
 import { fetchNodeGroups, NodeGroup } from "../../apiClient/nodeGroupsApi";
 import { ChangeGroupsModal } from "./ChangeGroupsModal";
 import { NodeStatusLabel, lastSeenDisplay, macDisplay, osDisplay, timeAgo } from "./nodeDisplay";
+import { decommissionPrompt, visibleSelection } from "./nodeSelection";
 import { macLsmLabel } from "../../apiClient/macApi";
 import { NODE_REMOTE_SHELL_FILTERS, NODE_UPDATES_FILTERS } from "../../apiClient/nodesApi";
 import { downloadUpdatesExport } from "../../apiClient/updatesApi";
@@ -239,6 +240,12 @@ export const NodesPage: React.FC = () => {
     loadNodes();
   }, [loadNodes]);
 
+  // The selection follows what is shown: a bulk action must not reach rows
+  // that another page or filter has taken out of view.
+  useEffect(() => {
+    setSelectedIds((prev) => visibleSelection(prev, nodes));
+  }, [nodes]);
+
   // Reset to the first page whenever the filters/search/sort change, so the
   // user never lands on an out-of-range page.
   useEffect(() => {
@@ -390,15 +397,14 @@ export const NodesPage: React.FC = () => {
   };
 
   // For single node: must type the node name. For multiple: must type "Yes".
-  const decommPrompt = decommTargetIds.length === 1
-    ? nodes.find((n) => n.id === decommTargetIds[0])?.name ?? ""
-    : "Yes";
+  const decommCheck = decommissionPrompt(nodes, decommTargetIds);
+  const decommPrompt = decommCheck.text;
 
   const decommConfirmLabel = decommTargetIds.length === 1
     ? `Type the node name "${decommPrompt}" to confirm`
     : `Type "Yes" to confirm decommissioning ${decommTargetIds.length} nodes`;
 
-  const decommValid = decommConfirmText === decommPrompt;
+  const decommValid = decommCheck.accepts(decommConfirmText);
 
   const handleDecommission = async () => {
     if (!decommValid) return;

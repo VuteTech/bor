@@ -608,3 +608,87 @@ func TestPolicyHub_Bus(t *testing.T) {
 		t.Errorf("metadata requested from %d agents, want 3", n)
 	}
 }
+
+// A change for one node must reach it also when it is offline: the revision
+// is raised, so the node is behind when it connects, and the delta it would
+// get holds a resync signal, which makes the server send a snapshot.
+func TestPolicyHub_PublishNodeResync(t *testing.T) {
+	hub := NewPolicyHub()
+	ctx := t.Context()
+	other, unsub := hub.Subscribe(ctx, "node-b")
+	defer unsub()
+
+	before := hub.Revision()
+	if hub.PublishNodeResync("node-a") {
+		t.Error("PublishNodeResync reports an offline node as connected")
+	}
+	if hub.Revision() != before+1 {
+		t.Fatalf("revision = %d, want %d", hub.Revision(), before+1)
+	}
+	events := hub.EventsSince(before)
+	if len(events) != 1 || !IsResyncSignal(events[0]) {
+		t.Fatalf("events since the change = %v, want one resync signal", events)
+	}
+
+	// Other nodes see the event and know that it is not theirs.
+	select {
+	case ev := <-other:
+		if !isNodeResync(ev) || groupsOverlap([]string{"3f0c0d7e-6f0e-4d3c-9d55-0a4f3b3e9d10"}, ev.affectedGroupIDs) {
+			t.Errorf("another node would take a snapshot for %v", ev.affectedGroupIDs)
+		}
+	default:
+		t.Fatal("no event")
+	}
+
+	// A connected node gets its own signal after it.
+	own, unsubOwn := hub.Subscribe(ctx, "node-a")
+	defer unsubOwn()
+	if !hub.PublishNodeResync("node-a") {
+		t.Fatal("PublishNodeResync reports a connected node as offline")
+	}
+	first, second := <-own, <-own
+	if !isNodeResync(first) || isNodeResync(second) || !IsResyncSignal(second.update) {
+		t.Errorf("node-a got %v then %v, want the scoped event and then its own signal", first, second)
+	}
+	if second.update.GetRevision() != hub.Revision() {
+		t.Errorf("the signal has revision %d, want %d", second.update.GetRevision(), hub.Revision())
+	}
+}
+
+func TestIsNodeResync(t *testing.T) {
+	for _, tt := range []struct {
+		groups []string
+		want   bool
+	}{
+		{nil, false},
+		{[]string{"node:a"}, true},
+		{[]string{"node:a", "node:b"}, true},
+		{[]string{"node:a", "3f0c0d7e-6f0e-4d3c-9d55-0a4f3b3e9d10"}, false},
+	} {
+		if got := isNodeResync(&hubEvent{affectedGroupIDs: tt.groups}); got != tt.want {
+			t.Errorf("isNodeResync(%v) = %v, want %v", tt.groups, got, tt.want)
+		}
+	}
+}
+
+// The stream that a client replaced must not count as its stream any more.
+func TestPolicyHub_IsCurrent(t *testing.T) {
+	hub := NewPolicyHub()
+	ctx := t.Context()
+	old, cancelOld := hub.Subscribe(ctx, "node-a")
+	if !hub.IsCurrent("node-a", old) {
+		t.Fatal("the only stream is not current")
+	}
+	replacement, cancelNew := hub.Subscribe(ctx, "node-a")
+	if hub.IsCurrent("node-a", old) || !hub.IsCurrent("node-a", replacement) {
+		t.Error("after a reconnect the old stream is current, or the new one is not")
+	}
+	cancelOld()
+	if !hub.IsCurrent("node-a", replacement) {
+		t.Error("the end of the old stream took the new one away")
+	}
+	cancelNew()
+	if hub.IsCurrent("node-a", replacement) {
+		t.Error("an ended stream is current")
+	}
+}

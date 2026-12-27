@@ -209,26 +209,41 @@ func (fw *FileWatcher) watching(dir string) bool {
 }
 
 func (fw *FileWatcher) handleEvent(event fsnotify.Event) {
-	// Only react to writes, atomic renames (Create = MOVED_TO), and removals.
-	if event.Op&(fsnotify.Write|fsnotify.Create|fsnotify.Remove) == 0 {
+	// React to writes, atomic renames into place (Create = MOVED_TO),
+	// removals, and renames away (Rename = MOVED_FROM): a managed file that
+	// is moved out of its directory is gone like a removed one.
+	if event.Op&(fsnotify.Write|fsnotify.Create|fsnotify.Remove|fsnotify.Rename) == 0 {
 		return
 	}
 
 	path := filepath.Clean(event.Name)
+	now := time.Now()
 
 	fw.mu.Lock()
-	managed := fw.managed[path]
-	until := fw.suppress[path]
+	var tampered []string
+	if fw.managed[path] && !now.Before(fw.suppress[path]) {
+		tampered = append(tampered, path)
+	}
+	// A watched directory that was removed or moved away takes its watch
+	// along, and a directory created in its place is not watched. The
+	// watch is given up here and set again by SetManaged, which the sync
+	// that restores the files calls.
+	if st, ok := fw.dirs[path]; ok && event.Op&(fsnotify.Remove|fsnotify.Rename) != 0 {
+		if st.watched {
+			_ = fw.watcher.Remove(path) // gone already when the directory was removed
+			st.watched = false
+		}
+		fw.watchDir(path, st)
+		for file := range fw.managed {
+			if filepath.Dir(file) == path && !now.Before(fw.suppress[file]) {
+				tampered = append(tampered, file)
+			}
+		}
+	}
 	fw.mu.Unlock()
 
-	if !managed {
-		return
+	for _, file := range tampered {
+		log.Printf("filewatcher: external modification detected: %s (%s)", file, event.Op)
+		go fw.onTampered(file)
 	}
-	if time.Now().Before(until) {
-		// Event is within the suppress window — originated from Bor itself.
-		return
-	}
-
-	log.Printf("filewatcher: external modification detected: %s (%s)", path, event.Op)
-	go fw.onTampered(path)
 }

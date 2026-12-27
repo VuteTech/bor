@@ -602,12 +602,13 @@ func Run(opts Options) {
 	}
 	// A node moved between groups gets the policies of its new groups (and
 	// loses those of the old ones) without waiting for a reconnect.
+	// A node that is offline now gets them when it connects.
 	nodeHandler.OnMembershipChange = func(nodeID string) {
 		n, lookupErr := nodeSvc.GetNode(context.Background(), nodeID)
 		if lookupErr != nil || n == nil {
 			return
 		}
-		policyHub.SendResync(n.Name)
+		policyHub.PublishNodeResync(n.Name)
 	}
 
 	// Agent package repository — local downloads, the deploy wizard manifest
@@ -783,7 +784,7 @@ func Run(opts Options) {
 	policyEditPerm := gate.RequireScoped("policy", "edit")
 	mux.Handle("/api/v1/policies/all/", authMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		next := auditMw(http.HandlerFunc(policyHandler.ServeHTTP))
-		if r.Method != http.MethodGet && (strings.HasSuffix(r.URL.Path, "/revision") || strings.HasSuffix(r.URL.Path, "/revision/publish")) {
+		if r.Method != http.MethodGet && (api.HasPathSuffix(r, "/revision") || api.HasPathSuffix(r, "/revision/publish")) {
 			policyEditPerm(next).ServeHTTP(w, r)
 			return
 		}
@@ -951,7 +952,7 @@ func Run(opts Options) {
 	flatpakRepoActionPerms := gate.Require("flatpak_repo", "refresh")
 	mux.Handle("/api/v1/flatpak-repos", authMiddleware(flatpakRepoPerms(auditMw(flatpakReposHandler))))
 	mux.Handle("/api/v1/flatpak-repos/", authMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/refresh") || strings.HasSuffix(r.URL.Path, "/catalog-upload")) {
+		if r.Method == http.MethodPost && (api.HasPathSuffix(r, "/refresh") || api.HasPathSuffix(r, "/catalog-upload")) {
 			flatpakRepoActionPerms(auditMw(flatpakReposHandler)).ServeHTTP(w, r)
 			return
 		}
@@ -1015,7 +1016,7 @@ func Run(opts Options) {
 	tangCheckPerm := gate.Require("tang_server", "edit")
 	mux.Handle("/api/v1/tang-servers", authMiddleware(tangServerPerms(auditMw(tangServersHandler))))
 	mux.Handle("/api/v1/tang-servers/", authMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/check") {
+		if r.Method == http.MethodPost && api.HasPathSuffix(r, "/check") {
 			tangCheckPerm(auditMw(tangServersHandler)).ServeHTTP(w, r)
 			return
 		}
@@ -1491,7 +1492,7 @@ func Run(opts Options) {
 // hubAgents lets extension modules ask connected agents to re-sync.
 type hubAgents struct{ hub *grpcserver.PolicyHub }
 
-func (a hubAgents) Resync(nodeName string) bool { return a.hub.SendResync(nodeName) }
+func (a hubAgents) Resync(nodeName string) bool { return a.hub.PublishNodeResync(nodeName) }
 
 // syslogSIEM forwards extension module messages through the audit syslog
 // sink.

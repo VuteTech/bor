@@ -447,6 +447,13 @@ func (s *PolicyServer) SubscribePolicyUpdates(req *pb.SubscribePolicyUpdatesRequ
 			log.Printf("Failed to set node %s online: %v", clientID, err)
 		}
 		defer func() {
+			// A node that connected again has a newer stream, and that
+			// one has set it online: the end of this one, which may come
+			// much later for a connection that died silently, must not
+			// set it offline.
+			if !s.hub.IsCurrent(clientID, updates) {
+				return
+			}
 			if err := s.nodeSvc.UpdateNodeStatus(context.Background(), node.ID, "offline"); err != nil {
 				log.Printf("Failed to set node %s offline: %v", clientID, err)
 			}
@@ -477,6 +484,9 @@ func (s *PolicyServer) SubscribePolicyUpdates(req *pb.SubscribePolicyUpdatesRequ
 			}
 		case ev := <-updates:
 			if IsResyncSignal(ev.update) {
+				if isNodeResync(ev) {
+					continue
+				}
 				// The node's group membership may have changed since the
 				// stream started (an administrator moved the node); the
 				// overlap check and the snapshot must see the current set.
@@ -555,13 +565,16 @@ func groupsOverlap(nodeGroups, eventGroups []string) bool {
 
 // sendSnapshot sends a full policy snapshot to the stream.
 func (s *PolicyServer) sendSnapshot(ctx context.Context, stream pb.PolicyService_SubscribePolicyUpdatesServer, node *models.Node) error {
+	// The revision is read before the policies: a change made in between
+	// is then in the snapshot or after its revision, never before it with
+	// the old content.
+	currentRev := s.hub.Revision()
+
 	policies, replaced, err := s.policySvc.PoliciesForNode(ctx, node.NodeGroupIDs)
 	if err != nil {
 		return status.Errorf(codes.Internal, "failed to list policies for snapshot: %v", err)
 	}
 	s.reportReplaced(ctx, node, replaced)
-
-	currentRev := s.hub.Revision()
 
 	for i, p := range policies {
 		isLast := i == len(policies)-1

@@ -4,9 +4,10 @@
 
 import { authHeaders } from "./authApi";
 import type { NetworkConnection, NetworkTrustAnchor } from "../views/Policies/networkModel";
+import { apiFetch } from "./apiFetch";
 
 async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { credentials: "same-origin", ...init });
+  const res = await apiFetch(url, { credentials: "same-origin", ...init });
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -94,7 +95,7 @@ export async function fetchWireguardPeers(policyId: string): Promise<NetworkWire
 export async function fetchWireguardPeersConf(policyId: string, connections: string[]): Promise<string> {
   const qs = new URLSearchParams({ format: "conf" });
   for (const c of connections) qs.append("connection", c);
-  const res = await fetch(`/api/v1/network/policies/${policyId}/wireguard-peers?${qs.toString()}`, { credentials: "same-origin", headers: authHeaders() });
+  const res = await apiFetch(`/api/v1/network/policies/${policyId}/wireguard-peers?${qs.toString()}`, { credentials: "same-origin", headers: authHeaders() });
   if (!res.ok) throw new Error(res.statusText);
   return res.text();
 }

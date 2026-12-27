@@ -4,9 +4,10 @@
 
 import { authHeaders } from "./authApi";
 import type { KConfigCatalogueEntry } from "../views/Policies/editors/kconfigCatalogue";
+import { apiFetch } from "./apiFetch";
 
 async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { credentials: "same-origin", ...init });
+  const res = await apiFetch(url, { credentials: "same-origin", ...init });
   if (!res.ok) {
     let detail = res.statusText;
     try {

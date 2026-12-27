@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
@@ -203,6 +204,18 @@ func PolkitPoliciesToJS(pol *pb.PolkitPolicy) ([]byte, error) {
 // place.
 const polkitAgentNamespace = "dev.getbor.agent."
 
+// commentText makes text fit for a one-line JavaScript comment. Every
+// line break ends such a comment, the Unicode ones included, and what
+// follows it would be code of the rules file.
+func commentText(text string) string {
+	return strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			return ' '
+		}
+		return r
+	}, text))
+}
+
 // writeRuleJS writes a single polkit.addRule(...) call to buf.
 func writeRuleJS(buf *bytes.Buffer, rule *pb.PolkitRule) error {
 	if len(rule.GetActionIds()) == 0 && len(rule.GetActionPrefixes()) == 0 {
@@ -217,8 +230,8 @@ func writeRuleJS(buf *bytes.Buffer, rule *pb.PolkitRule) error {
 		}
 	}
 
-	if rule.GetDescription() != "" {
-		fmt.Fprintf(buf, "// %s\n", rule.GetDescription())
+	if description := commentText(rule.GetDescription()); description != "" {
+		fmt.Fprintf(buf, "// %s\n", description)
 	}
 
 	buf.WriteString("polkit.addRule(function(action, subject) {\n")

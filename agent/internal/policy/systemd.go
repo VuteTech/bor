@@ -389,12 +389,24 @@ func MergeSystemdPolicies(entries []SystemdEntry) *SystemdDesired {
 					cur.ActivityBy = src
 				}
 			}
+			// Like the raw directives above, the typed settings are checked
+			// again before they become lines of a unit file: a line break
+			// in a value would add a directive that nobody reviewed, such
+			// as a command to run.
 			if t := u.GetDropIn().GetTimer(); !systemdTimerEmpty(t) {
-				m.timer.Set("timer settings", src, t)
-				m.hasTimer = true
+				if systemdTimerSettingsWellFormed(t) {
+					m.timer.Set("timer settings", src, t)
+					m.hasTimer = true
+				} else {
+					log.Printf("policy %q: the timer settings of %s are not applied: not valid calendar expressions and time spans", e.Name, name)
+				}
 			}
 			if s := u.GetDropIn().GetService(); !systemdServiceEmpty(s) {
-				mergeSystemdService(m, s, src)
+				if systemdServiceSettingsWellFormed(s) {
+					mergeSystemdService(m, s, src)
+				} else {
+					log.Printf("policy %q: the service settings of %s are not applied: a value is not a single line", e.Name, name)
+				}
 			}
 			cur.RestartOnChange = cur.RestartOnChange || u.GetRestartOnChange()
 			cur.RequireLastRunSuccess = cur.RequireLastRunSuccess || u.GetRequireLastRunSuccess()
@@ -2318,4 +2330,19 @@ func rollupSystemdItems(items []*pb.ComplianceItemResult) (status pb.ComplianceS
 	default:
 		return pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT, "Deployed"
 	}
+}
+
+// systemdServiceSettingsWellFormed reports whether every typed [Service]
+// setting can be written as one line of a unit file.
+func systemdServiceSettingsWellFormed(s *pb.SystemdServiceSettings) bool {
+	values := []string{
+		s.GetRestart(), s.GetRestartSec(), s.GetTimeoutStartSec(), s.GetTimeoutStopSec(),
+		s.GetMemoryMax(), s.GetCpuQuota(), s.GetTasksMax(), s.GetNice(), s.GetProtectSystem(), s.GetProtectHome(),
+	}
+	for _, v := range append(values, s.GetEnvironment()...) {
+		if systemdunits.ValidateDirectiveValue(v) != nil {
+			return false
+		}
+	}
+	return true
 }
