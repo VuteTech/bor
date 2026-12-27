@@ -9,8 +9,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -20,6 +22,7 @@ import (
 	"github.com/VuteTech/Bor/agent/internal/updates"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
+	"github.com/VuteTech/Bor/server/pkg/systemdunits"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -199,8 +202,15 @@ func MergeUpdatesPolicies(entries []UpdatesEntry) *UpdatesDesired {
 				d.Mode, d.ModeBy = m, src
 			}
 		}
+		// The schedule and the holds become lines of unit and package
+		// manager files and arguments of tools: they are checked here as
+		// on the server, which this agent does not have to believe.
 		if s := p.GetSchedule(); s != nil && s.GetOnCalendar() != "" {
-			schedules.Set("schedule", src, s)
+			if updatesScheduleWellFormed(s) {
+				schedules.Set("schedule", src, s)
+			} else {
+				log.Printf("policy %q: the update schedule is not applied: it is not a valid calendar expression and delay", e.Name)
+			}
 		}
 		if r := p.GetReboot(); r != nil && r.GetPolicy() != pb.UpdatesRebootPolicy_UPDATES_REBOOT_UNSPECIFIED {
 			if e.Priority == rebootTop && updatesRebootRank(r.GetPolicy()) == rebootRank {
@@ -208,6 +218,10 @@ func MergeUpdatesPolicies(entries []UpdatesEntry) *UpdatesDesired {
 			}
 		}
 		for _, h := range p.GetHold() {
+			if !updatesHoldRE.MatchString(h) {
+				log.Printf("policy %q: the hold %q is not applied: it is not a package name or pattern", e.Name, h)
+				continue
+			}
 			if _, ok := d.Holds[h]; !ok {
 				d.Holds[h] = src
 			}
@@ -1599,4 +1613,18 @@ func severityOrder(s string) int {
 		return 1
 	}
 	return 0
+}
+
+// updatesHoldRE is a package name or a pattern with * and ?, as the server
+// accepts it. Nothing in it ends a quoted string or a line of a
+// configuration file, or reads as an option of a tool.
+var updatesHoldRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+*?-]{0,127}$`)
+
+// updatesScheduleWellFormed reports whether a schedule can be written into
+// a timer unit.
+func updatesScheduleWellFormed(s *pb.UpdatesSchedule) bool {
+	if systemdunits.ValidateCalendar(s.GetOnCalendar()) != nil {
+		return false
+	}
+	return s.GetRandomizedDelay() == "" || systemdunits.ValidateTimeSpan(s.GetRandomizedDelay()) == nil
 }
