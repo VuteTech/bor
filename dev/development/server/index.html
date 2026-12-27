@@ -3818,11 +3818,11 @@ and where metrics and audit events go. For the bigger picture see
 </tr>
 <tr>
 <td><code>server/internal/pki</code></td>
-<td>Internal CA, CSR signing, ACME, PKCS#11</td>
+<td>Signing of agent and network certificates, CA trust of the agents. The CA itself, ACME and PKCS#11 are in the <code>pki</code> package of the platform module (<code>dev.vute.tech/Bor/platform</code>)</td>
 </tr>
 <tr>
 <td><code>server/internal/audit</code></td>
-<td>Audit sink interface, database and syslog sinks, CEF and OCSF formatters</td>
+<td>The audit actions of Bor and their severities. The outputs (syslog, CEF and OCSF) are in the <code>audit</code> package of the platform module</td>
 </tr>
 <tr>
 <td><code>server/internal/metrics</code></td>
@@ -4043,7 +4043,7 @@ IP and a typed payload (HTTP change, tamper event, ...).</p>
   not block and must not return errors to the caller.</li>
 <li><code>DatabaseSink</code> flattens the event into <code>models.AuditLog</code> and writes
   <code>audit_logs</code>.</li>
-<li><code>SyslogSink</code> (<code>server/internal/audit/syslog.go</code>) queues events in a
+<li><code>SyslogSink</code> (in the <code>audit</code> package of the platform module) queues events in a
   buffered channel and sends them over UDP, TCP or TLS with RFC 5424
   framing. The body is CEF (<code>FormatCEF</code>) or OCSF JSON (<code>FormatOCSF</code>). If the
   queue is full, events are dropped with a warning, so a slow SIEM never
