@@ -33,6 +33,7 @@ import {
   mfaSetupBegin,
   mfaSetupFinish,
 } from "../../apiClient/authApi";
+import { apiFetch } from "../../apiClient/apiFetch";
 
 interface MFASetupModalProps {
   isOpen: boolean;
@@ -84,7 +85,7 @@ export const MFASetupModal: React.FC<MFASetupModalProps> = ({
 
       // Fetch QR code image from server (generated server-side, no
       // third-party service involved).
-      const qrRes = await fetch("/api/v1/users/me/mfa/setup/qr", {
+      const qrRes = await apiFetch("/api/v1/users/me/mfa/setup/qr", {
         credentials: "same-origin",
       });
       if (qrRes.ok) {

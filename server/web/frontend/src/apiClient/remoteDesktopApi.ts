@@ -9,6 +9,7 @@
 
 import { authHeaders } from "./authApi";
 import { RemoteShellApiError, RemoteShellRequest, RemoteShellSession, RemoteShellStatus } from "./remoteShellApi";
+import { apiFetch } from "./apiFetch";
 
 export const STEP_UP_PURPOSE_REMOTE_DESKTOP = "remote_desktop";
 
@@ -26,7 +27,7 @@ export interface RemoteDesktopSettings {
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { credentials: "same-origin", ...init });
+  const res = await apiFetch(url, { credentials: "same-origin", ...init });
   if (!res.ok) {
     let detail = res.statusText;
     let code = "";

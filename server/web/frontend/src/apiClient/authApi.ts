@@ -2,14 +2,8 @@
 // Copyright (C) 2026 Vute Tech LTD
 // Copyright (C) 2026 Bor contributors
 
-import { notifySessionExpired } from "./session";
+import { apiFetch, csrfToken, tryRefresh } from "./apiFetch";
 import type { PermissionScope } from "./permissions";
-
-// csrfToken reads the bor_csrf cookie for double-submit CSRF protection.
-function csrfToken(): string {
-  const match = document.cookie.match(/(?:^|;\s*)bor_csrf=([^;]*)/);
-  return match ? match[1] : "";
-}
 
 // authHeaders returns headers for authenticated API requests.
 // Authentication is handled via httpOnly session cookies set by the server.
@@ -21,51 +15,9 @@ export function authHeaders(): Record<string, string> {
   return hdrs;
 }
 
-// tryRefresh attempts to refresh the access token using the refresh cookie.
-// Returns true if the refresh succeeded and a new session cookie was set.
-let refreshInFlight: Promise<boolean> | null = null;
-
-async function tryRefresh(): Promise<boolean> {
-  // Coalesce concurrent refresh attempts into a single request.
-  if (refreshInFlight) return refreshInFlight;
-  refreshInFlight = (async () => {
-    try {
-      const res = await fetch("/api/v1/auth/refresh", {
-        method: "POST",
-        credentials: "same-origin",
-      });
-      return res.ok;
-    } catch {
-      return false;
-    } finally {
-      refreshInFlight = null;
-    }
-  })();
-  return refreshInFlight;
-}
-
 async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
-  let res = await fetch(url, { credentials: "same-origin", ...init });
-  if (res.status === 401) {
-    const refreshed = await tryRefresh();
-    if (refreshed) {
-      // Re-read the CSRF token: the Refresh endpoint may have issued or
-      // refreshed the bor_csrf cookie (same value with reset MaxAge, or a
-      // brand-new token when the previous one had expired).  Using the fresh
-      // value ensures the retry header always matches the server-side cookie.
-      const freshCsrf = csrfToken();
-      const baseHeaders = (init?.headers ?? {}) as Record<string, string>;
-      const retryHeaders: Record<string, string> = freshCsrf
-        ? { ...baseHeaders, "X-CSRF-Token": freshCsrf }
-        : { ...baseHeaders };
-      res = await fetch(url, { credentials: "same-origin", ...init, headers: retryHeaders });
-    }
-  }
+  const res = await apiFetch(url, init);
   if (!res.ok) {
-    // A 401 that survived the refresh attempt means the session is truly dead.
-    // Signal the shell (which only acts on it when a user was logged in) so the
-    // user is returned to the login screen instead of seeing a raw error.
-    if (res.status === 401) notifySessionExpired();
     let detail = res.statusText;
     try {
       const b = await res.json();
@@ -213,7 +165,7 @@ export async function mfaSetupFinish(code: string): Promise<MFASetupFinishResult
 }
 
 export async function mfaDisable(password: string): Promise<void> {
-  const res = await fetch("/api/v1/users/me/mfa/disable", {
+  const res = await apiFetch("/api/v1/users/me/mfa/disable", {
     method: "POST",
     headers: authHeaders(),
     credentials: "same-origin",
@@ -246,7 +198,7 @@ export async function updateMFASettings(settings: MFASettings): Promise<MFASetti
 }
 
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  const res = await fetch("/api/v1/users/me/password", {
+  const res = await apiFetch("/api/v1/users/me/password", {
     method: "PUT",
     headers: authHeaders(),
     credentials: "same-origin",
@@ -283,7 +235,7 @@ export interface PublicConfig {
 }
 
 export async function getPublicConfig(): Promise<PublicConfig> {
-  const res = await fetch("/api/v1/config");
+  const res = await apiFetch("/api/v1/config");
   if (!res.ok) return { privacy_policy_url: "" };
   return res.json();
 }
@@ -291,7 +243,7 @@ export async function getPublicConfig(): Promise<PublicConfig> {
 /** Logs out. For single sign-on accounts the result names the URL that ends
  *  the identity provider session too (single logout). */
 export async function logout(): Promise<{ redirect_url?: string }> {
-  const res = await fetch("/api/v1/auth/logout", {
+  const res = await apiFetch("/api/v1/auth/logout", {
     method: "POST",
     credentials: "same-origin",
   });
@@ -345,7 +297,7 @@ export async function renameWebAuthnCredential(
   id: string,
   name: string
 ): Promise<void> {
-  const res = await fetch(`/api/v1/users/me/webauthn/credentials/${id}`, {
+  const res = await apiFetch(`/api/v1/users/me/webauthn/credentials/${id}`, {
     method: "PUT",
     headers: authHeaders(),
     credentials: "same-origin",
@@ -364,7 +316,7 @@ export async function renameWebAuthnCredential(
 }
 
 export async function deleteWebAuthnCredential(id: string): Promise<void> {
-  const res = await fetch(`/api/v1/users/me/webauthn/credentials/${id}`, {
+  const res = await apiFetch(`/api/v1/users/me/webauthn/credentials/${id}`, {
     method: "DELETE",
     headers: authHeaders(),
     credentials: "same-origin",

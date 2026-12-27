@@ -37,6 +37,7 @@ import ExclamationTriangleIcon from "@patternfly/react-icons/dist/esm/icons/excl
 
 import { LiveAlert } from "../../components/LiveAlert";
 import { SearchableSelect } from "../../components/SearchableSelect";
+import { apiFetch } from "../../apiClient/apiFetch";
 
 /* ── types ── */
 
@@ -207,7 +208,7 @@ async function fetchPPAInfo(owner: string, ppaname: string, suite: string): Prom
   // requests to Launchpad and the Ubuntu keyserver are not subject to browser CORS.
   let proxyData: { uri?: string; fingerprint?: string; gpgKeyData?: string; warning?: string } = {};
   try {
-    const resp = await fetch(
+    const resp = await apiFetch(
       `/api/v1/ppa-info?owner=${encodeURIComponent(owner)}&ppa=${encodeURIComponent(ppaname)}`,
       { headers: authHeaders() },
     );
@@ -847,7 +848,7 @@ const AddCOPRModal: React.FC<AddCOPRModalProps> = ({ isOpen, onClose, onAdd, tri
     setFetchState("fetching");
     setFetchError(null);
     try {
-      const resp = await fetch(
+      const resp = await apiFetch(
         `/api/v1/copr-info?owner=${encodeURIComponent(parsed.owner)}&project=${encodeURIComponent(parsed.project)}&chroot=${encodeURIComponent(effectiveChroot)}`,
         { headers: authHeaders() },
       );
@@ -1141,7 +1142,7 @@ export const PackagePolicyEditor: React.FC<PackagePolicyEditorProps> = ({
       // Drop Content-Type from authHeaders — the browser sets it automatically
       // with the correct multipart boundary when body is FormData.
       const { "Content-Type": _, ...csrfHeader } = authHeaders();
-      const resp = await fetch("/api/v1/ymp-import", { method: "POST", headers: csrfHeader, body: formData });
+      const resp = await apiFetch("/api/v1/ymp-import", { method: "POST", headers: csrfHeader, body: formData });
       if (!resp.ok) {
         const text = await resp.text();
         setYMPAlert({ variant: "danger", msg: `Import failed: ${text.trim()}` });

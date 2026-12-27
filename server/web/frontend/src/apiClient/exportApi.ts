@@ -6,6 +6,7 @@
 
 import { authHeaders } from "./authApi";
 import type { BindingConflict } from "./bindingsApi";
+import { apiFetch } from "./apiFetch";
 
 export interface ImportDocResult {
   doc: number;
@@ -43,7 +44,7 @@ export async function downloadPolicyExport(ids: string[], includeBindings: boole
   const params = new URLSearchParams();
   if (ids.length > 0) params.set("ids", ids.join(","));
   if (includeBindings) params.set("include_bindings", "true");
-  const res = await fetch(`/api/v1/policies/export?${params.toString()}`, {
+  const res = await apiFetch(`/api/v1/policies/export?${params.toString()}`, {
     credentials: "same-origin",
     headers: authHeaders(),
   });
@@ -79,7 +80,7 @@ export async function importPolicies(
   const params = new URLSearchParams();
   if (opts.dryRun) params.set("dry_run", "true");
   params.set("on_conflict", opts.onConflict);
-  const res = await fetch(`/api/v1/policies/import?${params.toString()}`, {
+  const res = await apiFetch(`/api/v1/policies/import?${params.toString()}`, {
     method: "POST",
     credentials: "same-origin",
     headers: { ...authHeaders(), "Content-Type": "application/yaml" },

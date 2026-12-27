@@ -3,9 +3,10 @@
 // Copyright (C) 2026 Bor contributors
 
 import { authHeaders } from "./authApi";
+import { apiFetch } from "./apiFetch";
 
 async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { credentials: "same-origin", ...init });
+  const res = await apiFetch(url, { credentials: "same-origin", ...init });
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -562,7 +563,7 @@ export async function deleteReport(id: string): Promise<void> {
 /** Download a report in one format (json, csv with a part, jws, or a renderer format) as a file. */
 export async function downloadReport(id: string, format: string, part?: string): Promise<string> {
   const query = buildQuery({ format, part });
-  const res = await fetch(`/api/v1/ext/reports/reports/${encodeURIComponent(id)}/download${query}`, {
+  const res = await apiFetch(`/api/v1/ext/reports/reports/${encodeURIComponent(id)}/download${query}`, {
     credentials: "same-origin",
     headers: authHeaders(),
   });
