@@ -346,6 +346,10 @@ func (h *AuthHandler) MFASetupBegin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp, err := h.mfaSvc.BeginSetup(r.Context(), claims.UserID, user.Username)
+	if errors.Is(err, services.ErrTOTPAlreadyEnabled) {
+		writeJSONError(w, http.StatusConflict, err.Error())
+		return
+	}
 	if err != nil {
 		log.Printf("MFA setup begin failed for user %s: %v", claims.UserID, err)
 		http.Error(w, `{"error":"failed to begin MFA setup"}`, http.StatusInternalServerError)
