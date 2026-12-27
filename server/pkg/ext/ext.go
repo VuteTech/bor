@@ -41,6 +41,11 @@ type Host interface {
 	// with the module's prefix, /api/v1/ext/<name>/. The handler does its own
 	// authentication (an IdP callback, a bearer token, ...).
 	HandlePublic(pattern string, h http.Handler) error
+	// HandleSignIn mounts an unauthenticated handler like HandlePublic, for
+	// a route that a browser calls while somebody signs in. The number of
+	// requests from one address is limited as for the server's own sign-in
+	// routes. Not for routes that a machine calls often.
+	HandleSignIn(pattern string, h http.Handler) error
 	// HandleAdmin mounts a handler that requires an authenticated session
 	// holding resource:action globally. Same prefix rule as HandlePublic.
 	// State-changing requests are recorded by the audit middleware.

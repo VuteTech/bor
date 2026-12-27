@@ -174,6 +174,19 @@ func (h *host) HandlePublic(pattern string, handler http.Handler) error {
 	return nil
 }
 
+// signInLimit is the number of requests a minute that one address may send
+// to the sign-in routes of all modules together.
+const signInLimit = 30
+
+// signInLimiter limits the routes of HandleSignIn, for all modules.
+var signInLimiter = sync.OnceValue(func() func(http.Handler) http.Handler {
+	return api.NewRateLimitMiddleware(signInLimit, time.Minute)
+})
+
+func (h *host) HandleSignIn(pattern string, handler http.Handler) error {
+	return h.HandlePublic(pattern, signInLimiter()(handler))
+}
+
 func (h *host) HandleAdmin(pattern, resource, action string, handler http.Handler) error {
 	if resource == "" || action == "" {
 		return errors.New("admin routes need a resource and an action")
