@@ -1391,6 +1391,10 @@ func Run(opts Options) {
 		Handler:           uiGrpcRouter,
 		TLSConfig:         uiTLSConfig,
 		ReadHeaderTimeout: 10 * time.Second,
+		// A connection nobody uses is closed. Reading and writing have no
+		// limit here: terminal and desktop sessions and uploads last long.
+		// The sign-in routes limit their own bodies.
+		IdleTimeout: 2 * time.Minute,
 	}
 
 	// The agent port is served by grpc-go itself, see newAgentGRPCServer.

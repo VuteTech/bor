@@ -7,6 +7,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"strings"
@@ -103,14 +104,14 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req models.LoginRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(authBody(w, r)).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
 		return
 	}
 
 	resp, err := h.authSvc.Login(r.Context(), &req)
 	if err != nil {
-		log.Printf("Login failed for user %s: %v", req.Username, err)
+		log.Printf("Login failed for user %q: %v", req.Username, err)
 		h.emitAuthAudit(r, "auth.login", req.Username, false, "")
 		http.Error(w, `{"error":"invalid username or password"}`, http.StatusUnauthorized)
 		return
@@ -136,14 +137,14 @@ func (h *AuthHandler) Begin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req models.AuthBeginRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(authBody(w, r)).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
 		return
 	}
 
 	resp, err := h.authSvc.AuthBegin(r.Context(), &req)
 	if err != nil {
-		log.Printf("AuthBegin failed for user %s: %v", req.Username, err)
+		log.Printf("AuthBegin failed for user %q: %v", req.Username, err)
 		http.Error(w, `{"error":"invalid username or password"}`, http.StatusUnauthorized)
 		return
 	}
@@ -162,20 +163,20 @@ func (h *AuthHandler) Step(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req models.AuthStepRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(authBody(w, r)).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
 		return
 	}
 
 	resp, err := h.authSvc.AuthStep(r.Context(), &req)
 	if errors.Is(err, services.ErrMFASetupRequired) {
-		h.emitAuthAudit(r, "auth.step."+req.Type, "", false, "step="+req.Type+" mfa_setup_required")
+		h.emitAuthAudit(r, "auth.step."+stepName(req.Type), "", false, "step="+stepName(req.Type)+" mfa_setup_required")
 		writeJSONError(w, http.StatusForbidden, "Two-factor authentication is required, but your account has none. Contact your administrator to set it up.")
 		return
 	}
 	if err != nil {
 		log.Printf("AuthStep failed: %v", err)
-		h.emitAuthAudit(r, "auth.step."+req.Type, "", false, "step="+req.Type)
+		h.emitAuthAudit(r, "auth.step."+stepName(req.Type), "", false, "step="+stepName(req.Type))
 		http.Error(w, `{"error":"authentication failed"}`, http.StatusUnauthorized)
 		return
 	}
@@ -419,7 +420,7 @@ func (h *AuthHandler) MFASetupFinish(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req models.MFASetupFinishRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(authBody(w, r)).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
 		return
 	}
@@ -496,7 +497,7 @@ func (h *AuthHandler) WebAuthnRegisterFinish(w http.ResponseWriter, r *http.Requ
 		Name       string          `json:"name"`
 		Credential json.RawMessage `json:"credential"`
 	}
-	err = json.NewDecoder(r.Body).Decode(&body)
+	err = json.NewDecoder(authBody(w, r)).Decode(&body)
 	if err != nil {
 		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
 		return
@@ -566,7 +567,7 @@ func (h *AuthHandler) WebAuthnRenameCredential(w http.ResponseWriter, r *http.Re
 		return
 	}
 	var req models.RenameWebAuthnCredentialRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(authBody(w, r)).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
 		return
 	}
@@ -635,7 +636,7 @@ func (h *AuthHandler) WebAuthnAuthBegin(w http.ResponseWriter, r *http.Request) 
 	var body struct {
 		SessionToken string `json:"session_token"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := json.NewDecoder(authBody(w, r)).Decode(&body); err != nil {
 		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
 		return
 	}
@@ -671,7 +672,7 @@ func (h *AuthHandler) WebAuthnAuthFinish(w http.ResponseWriter, r *http.Request)
 		SessionToken string          `json:"session_token"`
 		Credential   json.RawMessage `json:"credential"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := json.NewDecoder(authBody(w, r)).Decode(&body); err != nil {
 		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
 		return
 	}
@@ -850,7 +851,7 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req models.ChangePasswordRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(authBody(w, r)).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
 		return
 	}
@@ -940,7 +941,7 @@ func (h *AuthHandler) MFADisable(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req models.MFADisableRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(authBody(w, r)).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
 		return
 	}
@@ -993,5 +994,31 @@ func (h *AuthHandler) PublicConfig(w http.ResponseWriter, r *http.Request) {
 		"login_methods":      methods,
 	}); err != nil {
 		log.Printf("PublicConfig: encode error: %v", err)
+	}
+}
+
+// authBodyLimit bounds the body of a sign-in or credential request. The
+// largest ones, a WebAuthn registration, stay far below it.
+const authBodyLimit = 64 << 10
+
+// authBodyTime is how long such a body may take to arrive.
+const authBodyTime = 15 * time.Second
+
+// authBody is the body of a sign-in or credential request, bounded in size
+// and in time: most of these routes answer before anybody has signed in.
+func authBody(w http.ResponseWriter, r *http.Request) io.Reader {
+	// Not every connection has a deadline to set; the size limit holds anyway.
+	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(authBodyTime))
+	return http.MaxBytesReader(w, r.Body, authBodyLimit)
+}
+
+// stepName is the kind of a sign-in step for the audit log. The value comes
+// from a request nobody has signed yet, so only known kinds are named.
+func stepName(kind string) string {
+	switch kind {
+	case "totp", "password":
+		return kind
+	default:
+		return "unknown"
 	}
 }
