@@ -3846,6 +3846,11 @@ name (<code>^[a-z0-9][a-z0-9-]{0,31}$</code>, unique across modules), creates a 
 bound to that name and calls <code>Init</code> in order. Everything a module mounts,
 stores or logs goes through its <code>Host</code>, so the server keeps control of
 routing, authorization, sessions and auditing.</p>
+<p>A module that starts workers of its own in <code>Init</code> can also have a method
+<code>Stop(ctx context.Context)</code>. At shutdown, after the server stopped taking
+requests, it calls <code>Stop</code> of every module that has one, in the reverse of
+the <code>Init</code> order, and waits. <code>Stop</code> lets work in flight finish and returns
+when <code>ctx</code> ends at the latest; the modules share ten seconds.</p>
 <h3 id="what-a-module-can-register">What a module can register<a class="headerlink" href="#what-a-module-can-register" title="Permanent link">&para;</a></h3>
 <dl>
 <dt>Routes</dt>

@@ -5444,7 +5444,13 @@ part of the normal database backup.</p>
 <td><code>reports.timestamp_url</code></td>
 <td><code>BOR_REPORT_TIMESTAMP_URL</code></td>
 <td>(none)</td>
-<td>An RFC 3161 time-stamping authority that time-stamps the PDF signature. Leave it empty on air-gapped installations; a PDF that cannot be time-stamped is not produced.</td>
+<td>An RFC 3161 time-stamping authority that time-stamps the PDF signature. Leave it empty on air-gapped installations; a PDF that cannot be time-stamped is not produced. The answer of the authority is verified before it is used, so an <code>http</code> address is as safe as an <code>https</code> one.</td>
+</tr>
+<tr>
+<td><code>reports.timestamp_ca_file</code></td>
+<td><code>BOR_REPORT_TIMESTAMP_CA_FILE</code></td>
+<td>(none)</td>
+<td>A PEM file with the certificate authorities that the certificate of the time-stamping authority is checked against. Empty uses the authorities the system trusts, which is right for a public time-stamping service; set it for an authority of your own. A time stamp that is not signed by an authority under them, or whose certificate is not one for time stamping, is refused.</td>
 </tr>
 <tr>
 <td><code>reports.smtp.host</code></td>
