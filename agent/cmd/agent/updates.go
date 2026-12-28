@@ -505,7 +505,7 @@ func updatesActionInstall(ctx context.Context, client *policyclient.Client, cfg 
 	// the server that asked for it, it gets more time than one tool call,
 	// and when that is up the package manager is asked to stop instead of
 	// being killed in the middle of a transaction.
-	toolCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), updates.InstallRunTimeout(cfg.Updates.ToolTimeout))
+	toolCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), updates.InstallRunTimeout(cfg.Updates.InstallTimeout, cfg.Updates.ToolTimeout))
 	defer cancel()
 	start := time.Now()
 	if desired.Offline && p.DNF5 && p.DnfBin != "" {
