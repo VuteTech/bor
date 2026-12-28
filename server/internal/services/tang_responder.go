@@ -469,6 +469,13 @@ var ErrNodeNotLost = errors.New("the node is not marked as lost")
 // NewNodeLostService creates the service. tangSvc may be nil.
 func NewNodeLostService(repo *database.TangResponderRepository, enrollSvc *EnrollmentService, tangSvc *TangResponderService, auditSvc *AuditService) *NodeLostService {
 	enrollSvc.SetReenrollClaim(repo.ClaimReenrollment)
+	enrollSvc.SetReenrollOpen(func(ctx context.Context, nodeID string) (bool, error) {
+		lostAt, until, err := repo.NodeLostState(ctx, nodeID)
+		if err != nil {
+			return false, err
+		}
+		return lostAt == nil && until != nil && until.After(time.Now()), nil
+	})
 	return &NodeLostService{repo: repo, enrollSvc: enrollSvc, tangSvc: tangSvc, auditSvc: auditSvc}
 }
 

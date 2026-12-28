@@ -9,8 +9,10 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"fmt"
+	"net"
 	"os"
 	"strings"
+	"time"
 
 	"dev.vute.tech/Bor/platform/outboundtls"
 
@@ -305,6 +307,13 @@ func cnFromDN(dn string) string {
 	return dn
 }
 
+// How long the directory may take to accept a connection and to answer one
+// request.
+const (
+	ldapDialTimeout    = 10 * time.Second
+	ldapRequestTimeout = 20 * time.Second
+)
+
 // connect establishes a connection to the LDAP server, applying TLS settings.
 func (s *LDAPService) connect() (*ldap.Conn, error) {
 	addr := fmt.Sprintf("%s:%d", s.config.Host, s.config.Port)
@@ -314,16 +323,26 @@ func (s *LDAPService) connect() (*ldap.Conn, error) {
 		return nil, err
 	}
 
+	// A directory that accepts the connection and then does not answer
+	// would hold a sign-in, and the request behind it, without end: the
+	// library waits for an answer as long as it takes.
+	dialer := ldap.DialWithDialer(&net.Dialer{Timeout: ldapDialTimeout})
+
 	// LDAPS: full TLS from connection start.
 	if s.config.UseTLS {
-		return ldap.DialURL(fmt.Sprintf("ldaps://%s", addr),
-			ldap.DialWithTLSConfig(tlsCfg))
+		conn, dialErr := ldap.DialURL(fmt.Sprintf("ldaps://%s", addr), dialer, ldap.DialWithTLSConfig(tlsCfg))
+		if dialErr != nil {
+			return nil, dialErr
+		}
+		conn.SetTimeout(ldapRequestTimeout)
+		return conn, nil
 	}
 
-	conn, err := ldap.DialURL(fmt.Sprintf("ldap://%s", addr))
+	conn, err := ldap.DialURL(fmt.Sprintf("ldap://%s", addr), dialer)
 	if err != nil {
 		return nil, err
 	}
+	conn.SetTimeout(ldapRequestTimeout)
 
 	// StartTLS: upgrade a plain connection to TLS.
 	if s.config.StartTLS {

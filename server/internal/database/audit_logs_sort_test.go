@@ -14,13 +14,13 @@ func TestAuditLogOrderBy_AllowlistAndInjection(t *testing.T) {
 		field, order string
 		want         string
 	}{
-		{"created_at", "desc", "ORDER BY created_at DESC"},
-		{"username", "asc", "ORDER BY username ASC"},
-		{"action", "asc", "ORDER BY action ASC"},
-		{"resource_type", "desc", "ORDER BY resource_type DESC"},
-		{"", "asc", "ORDER BY created_at ASC"},
-		{"created_at; DROP TABLE audit_logs;--", "asc", "ORDER BY created_at ASC"},
-		{"username", "sideways", "ORDER BY username DESC"},
+		{"created_at", "desc", "ORDER BY created_at DESC, id DESC"},
+		{"username", "asc", "ORDER BY username ASC, id ASC"},
+		{"action", "asc", "ORDER BY action ASC, id ASC"},
+		{"resource_type", "desc", "ORDER BY resource_type DESC, id DESC"},
+		{"", "asc", "ORDER BY created_at ASC, id ASC"},
+		{"created_at; DROP TABLE audit_logs;--", "asc", "ORDER BY created_at ASC, id ASC"},
+		{"username", "sideways", "ORDER BY username DESC, id DESC"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.field+"/"+tt.order, func(t *testing.T) {
