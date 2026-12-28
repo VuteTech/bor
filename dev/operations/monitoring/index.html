@@ -4552,8 +4552,12 @@ other publicly trusted certificate, omit <code>--cacert</code> for the web port 
 <td>Retention job removed old audit entries</td>
 </tr>
 <tr>
-<td><code>WARNING: JWT_SECRET not set</code></td>
-<td>No JWT secret configured; sessions do not survive restarts</td>
+<td><code>JWT_SECRET not set - generated a secret and kept it in ...</code></td>
+<td>No JWT secret configured; the server made one and keeps it in that file. Include the file in backups</td>
+</tr>
+<tr>
+<td><code>WARNING: JWT_SECRET not set and the generated secret cannot be kept</code></td>
+<td>No JWT secret configured and the file cannot be written; sessions do not survive restarts</td>
 </tr>
 </tbody>
 </table>

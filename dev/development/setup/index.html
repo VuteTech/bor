@@ -3753,7 +3753,7 @@ alone.</p>
 <tr>
 <td><code>JWT_SECRET</code></td>
 <td><code>change-me-in-production</code></td>
-<td>The placeholder makes the server generate a random secret at startup, so sessions do not survive a restart. Set 32 or more random bytes to keep sessions across restarts</td>
+<td>The placeholder makes the server generate a random secret at its first start and keep it in <code>server-secret</code> beside the CA directory (<code>/var/lib/bor/pki/server-secret</code>), so sessions survive a restart. Set 32 or more random bytes to choose the secret yourself; several servers on one database must all be given the same one</td>
 </tr>
 <tr>
 <td><code>BOR_ADMIN_PASSWORD</code></td>

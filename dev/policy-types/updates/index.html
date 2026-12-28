@@ -4048,7 +4048,7 @@ node leaves every policy.</p>
 <tr>
 <td><code>updates.tool_timeout</code></td>
 <td><code>10m</code></td>
-<td>Maximum run time of one engine or package manager call.</td>
+<td>Maximum run time of one engine or package manager call. A run that installs packages (the <strong>Install updates</strong> action) gets six times as long, does not end when the connection to the server drops, and is asked to stop instead of being killed when its time is up.</td>
 </tr>
 <tr>
 <td><code>updates.allow_install</code></td>

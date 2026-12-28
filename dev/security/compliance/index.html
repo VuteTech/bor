@@ -4583,7 +4583,7 @@ not include PKCS#11 support</strong>. See
 </tr>
 <tr>
 <td>WebAuthn / FIDO2</td>
-<td>Enabled only when <code>webauthn.rpid</code> is set. User verification <code>preferred</code>; no attestation requested (the authenticator model is not verified); credential algorithms are the <code>go-webauthn</code> library defaults (ECDSA, RSA and EdDSA COSE algorithms); signature counter stored and checked; ceremony state held server-side for 5 minutes</td>
+<td>Enabled only when <code>webauthn.rpid</code> is set. User verification <code>preferred</code>: a key that verified its user (PIN or biometrics) completes the sign-in, one that did not is followed by the password, and directory (LDAP) accounts always enter the password; no attestation requested (the authenticator model is not verified); credential algorithms are the <code>go-webauthn</code> library defaults (ECDSA, RSA and EdDSA COSE algorithms); signature counter stored and checked; ceremony state held server-side for 5 minutes</td>
 <td><code>services</code></td>
 </tr>
 <tr>

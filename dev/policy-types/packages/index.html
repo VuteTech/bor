@@ -3937,7 +3937,7 @@ result.</p>
 <tr>
 <td>APT (Debian, Ubuntu)</td>
 <td><code>/etc/apt/sources.list.d/bor-&lt;id&gt;.sources</code> (deb822)</td>
-<td><code>/etc/apt/trusted.gpg.d/bor-&lt;id&gt;.gpg</code></td>
+<td><code>/etc/apt/keyrings/bor-&lt;id&gt;.gpg</code> (<code>.asc</code> for an armored key)</td>
 </tr>
 <tr>
 <td>DNF / YUM (Fedora, RHEL family)</td>
@@ -3953,6 +3953,11 @@ result.</p>
 </table>
 <p>Every repository file starts with
 <code># This file is managed by Bor. Do not edit manually.</code></p>
+<p>On APT the key is trusted for its own repository only: the repository
+file names it with <code>Signed-By</code>. Earlier agent versions wrote the key to
+<code>/etc/apt/trusted.gpg.d</code>, where APT trusts it for every repository of
+the node; the agent moves such a key at its first sync after the
+upgrade.</p>
 </li>
 <li>
 <p><strong>Packages</strong>: installed (<strong>Present</strong>), installed and upgraded to the newest
@@ -4221,15 +4226,14 @@ without <code>gpgKeyData</code>, and a version pin with a state other than <stro
 </code></pre></div>
 <p>The agent writes <code>/etc/apt/sources.list.d/bor-google-chrome.sources</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a># This file is managed by Bor. Do not edit manually.
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a># Generated: 2026-10-15T08:00:00Z
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>Types: deb
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>URIs: https://dl.google.com/linux/chrome/deb/
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>Suites: stable
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>Components: main
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>Architectures: amd64
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>Enabled: yes
-<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>Signed-By: /etc/apt/trusted.gpg.d/bor-google-chrome.gpg
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>Types: deb
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>URIs: https://dl.google.com/linux/chrome/deb/
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>Suites: stable
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>Components: main
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>Architectures: amd64
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>Enabled: yes
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>Signed-By: /etc/apt/keyrings/bor-google-chrome.asc
 </code></pre></div>
 <h3 id="example-internal-repository-on-fedorarhel-nodes">Example: internal repository on Fedora/RHEL nodes<a class="headerlink" href="#example-internal-repository-on-fedorarhel-nodes" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p">{</span>
@@ -4315,7 +4319,7 @@ item makes it <strong>Non-compliant</strong>, and only inapplicable items make i
 </tbody>
 </table>
 <h2 id="tamper-protection">Tamper protection<a class="headerlink" href="#tamper-protection" title="Permanent link">&para;</a></h2>
-<p>The <code>bor-*</code> files in <code>/etc/apt/sources.list.d</code>, <code>/etc/apt/trusted.gpg.d</code>,
+<p>The <code>bor-*</code> files in <code>/etc/apt/sources.list.d</code>, <code>/etc/apt/keyrings</code>,
 <code>/etc/yum.repos.d</code>, <code>/etc/zypp/repos.d</code> and <code>/etc/pki/rpm-gpg</code> are watched.
 If one is edited or deleted, the agent re-runs the package sync to restore
 it and records a <code>tamper_detected</code> event in the
@@ -4334,7 +4338,7 @@ all <code>bor-*</code> repository and key files are removed.</p>
 To remove software, release a policy with <strong>Absent</strong> entries first.</p>
 <h2 id="verify-on-the-endpoint">Verify on the endpoint<a class="headerlink" href="#verify-on-the-endpoint" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># Managed repository and key files</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>ls<span class="w"> </span>-l<span class="w"> </span>/etc/apt/sources.list.d/bor-*<span class="w"> </span>/etc/apt/trusted.gpg.d/bor-*<span class="w"> </span><span class="m">2</span>&gt;/dev/null
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>ls<span class="w"> </span>-l<span class="w"> </span>/etc/apt/sources.list.d/bor-*<span class="w"> </span>/etc/apt/keyrings/bor-*<span class="w"> </span><span class="m">2</span>&gt;/dev/null
 <a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>ls<span class="w"> </span>-l<span class="w"> </span>/etc/yum.repos.d/bor-*<span class="w"> </span>/etc/zypp/repos.d/bor-*<span class="w"> </span>/etc/pki/rpm-gpg/bor-*<span class="w"> </span><span class="m">2</span>&gt;/dev/null
 <a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>
 <a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="c1"># Package state, using PackageKit's CLI</span>

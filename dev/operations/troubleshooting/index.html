@@ -3930,9 +3930,9 @@ browser only sees a generic message:</p>
 <td>Switch the header on in the balancer (HAProxy: <code>send-proxy-v2</code>), or remove the address</td>
 </tr>
 <tr>
-<td>Everyone is signed out after every server restart; log shows <code>WARNING: JWT_SECRET not set</code></td>
-<td>No <code>jwt_secret</code> configured, so a random one is generated per start</td>
-<td>Set <code>jwt_secret</code> in <code>server.yaml</code> or <code>JWT_SECRET</code> in <code>server.env</code></td>
+<td>Everyone is signed out after every server restart; log shows <code>WARNING: JWT_SECRET not set and the generated secret cannot be kept</code></td>
+<td>No <code>jwt_secret</code> configured and the server cannot write <code>server-secret</code> beside its CA directory, so a random one is generated per start</td>
+<td>Set <code>jwt_secret</code> in <code>server.yaml</code> or <code>JWT_SECRET</code> in <code>server.env</code>, or make the directory writable</td>
 </tr>
 <tr>
 <td>Sign-in refused with "Two-factor authentication is required, but your account has none. Contact your administrator to set it up."</td>

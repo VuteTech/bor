@@ -3759,6 +3759,10 @@ issue or renew, and no other client is let in.</p>
 </tr>
 </tbody>
 </table>
+<p>What the servers tell each other carries the time it was written and is
+acted on once, within two minutes. Keep the clocks of the servers
+together (NTP or chrony): a server whose clock is off by more ignores the
+others, and its log says <code>ignoring a notification that is not from now</code>.</p>
 <p>The log says <code>cluster: other servers reach this one at ...</code>. <strong>Settings -&gt;
 Servers</strong> shows whether the server you use reaches the others. When it does
 not, policies still arrive everywhere; only actions and remote sessions on
@@ -3856,7 +3860,11 @@ connected to cannot be reached".</p>
 minute.</p>
 <p>Upgrade one server after the other. The first one that starts with a new
 version changes the database, so do not leave servers of different versions
-running longer than the upgrade takes, and read the release notes first.</p>
+running longer than the upgrade takes, and read the release notes first.
+A server of a version that does not write the time into what it tells the
+others is not heard by one that expects it: until all servers run the same
+version, a change made on one may reach the nodes of another only when they
+reconnect.</p>
 <h2 id="without-a-valid-license">Without a valid license<a class="headerlink" href="#without-a-valid-license" title="Permanent link">&para;</a></h2>
 <p>The license decides only whether a server may <strong>start next to others</strong>. It
 never stops a server that runs, and never separates servers. Agents keep
