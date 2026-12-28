@@ -74,7 +74,9 @@ manager, device certificate authorities, Flatpak and package repositories
 and, in Bor Enterprise, identity providers, the mail relay, report
 webhooks, the time stamp authority and the CA renewal service. For these
 it offers a post-quantum hybrid first and falls back to classical key
-exchange, because the other end is upgraded on its own schedule.
+exchange, because the other end is upgraded on its own schedule. When a
+service negotiates TLS 1.2, the server offers ECDHE with AES-GCM only: a
+service that knows only CBC cipher suites cannot be reached.
 
 The **Quantum Readiness** page lists what each of these services
 negotiated (see [Quantum readiness](../user-guide/cryptography.md#the-quantum-readiness-page)).
