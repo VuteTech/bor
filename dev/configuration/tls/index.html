@@ -4170,7 +4170,9 @@ manager, device certificate authorities, Flatpak and package repositories
 and, in Bor Enterprise, identity providers, the mail relay, report
 webhooks, the time stamp authority and the CA renewal service. For these
 it offers a post-quantum hybrid first and falls back to classical key
-exchange, because the other end is upgraded on its own schedule.</p>
+exchange, because the other end is upgraded on its own schedule. When a
+service negotiates TLS 1.2, the server offers ECDHE with AES-GCM only: a
+service that knows only CBC cipher suites cannot be reached.</p>
 <p>The <strong>Quantum Readiness</strong> page lists what each of these services
 negotiated (see <a href="../../user-guide/cryptography/#the-quantum-readiness-page">Quantum readiness</a>).
 Once every row is post-quantum, turn on strict mode for outbound
