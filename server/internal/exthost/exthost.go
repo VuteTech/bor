@@ -405,6 +405,9 @@ func (p *pkiHost) InstallCACertificate(_ context.Context, bundlePEM []byte) (ext
 		return ext.CAInstallResult{}, err
 	}
 	signing := res.Chain.Signing
+	for _, warning := range res.Warnings {
+		log.Printf("ext: CA certificate %q: %s", signing.Subject, warning)
+	}
 	log.Printf("ext: module %q installed the CA certificate %q issued by %q; it takes effect at the next restart",
 		p.module, signing.Subject, signing.Issuer)
 	return ext.CAInstallResult{
@@ -414,6 +417,7 @@ func (p *pkiHost) InstallCACertificate(_ context.Context, bundlePEM []byte) (ext
 		Issuers:      len(res.Chain.Issuers),
 		Replaced:     res.Replaced,
 		SameIdentity: res.SameIdentity,
+		Warnings:     res.Warnings,
 	}, nil
 }
 
