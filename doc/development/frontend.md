@@ -173,6 +173,21 @@ The UI uses PatternFly 6: `@patternfly/react-core`,
 
 ## Shared building blocks
 
+Part of the UI is shared with the other products built on the platform
+library and comes from the npm package `@vutetech/bor-platform-ui`: the
+primitives in the table below, `apiFetch` and the session, the clients and
+pages for sign-in, MFA, the account dialog, users, user groups, roles and
+extension panels. Its source is the folder `ui` of the platform repository
+(`dev.vute.tech/Bor/platform`).
+
+The files in `src/components`, `src/apiClient` and `src/views` that carry the
+same names only pass those parts on, so imports in Bor stay as they were. To
+change one of them, change the package, publish a new version and raise it in
+`package.json` here. `src/product.ts` tells the package what Bor is: its ID,
+name, logo and the node groups a role can be assigned for.
+
+The scope `@vutetech` is fetched from the registry named in `.npmrc`.
+
 There is one blessed way to do each common thing. Use the primitive before
 writing your own; reviewers will ask for it.
 

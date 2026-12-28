@@ -132,6 +132,7 @@ export const AgentNotificationsTab: React.FC = () => {
         <FormGroup label="Enable desktop notifications" fieldId="an-notify-users">
           <Switch
             id="an-notify-users"
+            aria-label="Enable desktop notifications"
             isChecked={notifyUsers}
             onChange={(_ev, v) => setNotifyUsers(v)}
           />

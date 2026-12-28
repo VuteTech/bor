@@ -367,81 +367,14 @@ export async function rotateRecoveryKey(volumeId: string): Promise<void> {
 
 export const STEP_UP_PURPOSE_REVEAL = "reveal_recovery_key";
 
-/**
- * Re-authenticates the current user for one privileged action and returns a
- * single-use token (5 minutes). A TOTP code is required when the user has
- * one enrolled, or when the server requires MFA for the purpose.
- */
-export async function issueStepUp(
-  purpose: string,
-  password: string,
-  totpCode?: string,
-): Promise<{ token: string; expires_in: number }> {
-  return apiRequest<{ token: string; expires_in: number }>("/api/v1/auth/step-up", {
-    method: "POST",
-    headers: authHeaders(),
-    body: JSON.stringify({ purpose, password, totp_code: totpCode || undefined }),
-  });
-}
-
-/**
- * Starts a security key re-authentication for purpose and returns the
- * WebAuthn request options for the browser.
- */
-export async function beginStepUp(purpose: string): Promise<{ publicKey: unknown }> {
-  return apiRequest<{ publicKey: unknown }>("/api/v1/auth/step-up/begin", {
-    method: "POST",
-    headers: authHeaders(),
-    body: JSON.stringify({ purpose }),
-  });
-}
-
-/**
- * Completes a security key re-authentication with the assertion the
- * browser produced for beginStepUp and returns a single-use token.
- */
-export async function issueStepUpWithKey(
-  purpose: string,
-  assertion: unknown,
-): Promise<{ token: string; expires_in: number }> {
-  return apiRequest<{ token: string; expires_in: number }>("/api/v1/auth/step-up", {
-    method: "POST",
-    headers: authHeaders(),
-    body: JSON.stringify({ purpose, assertion }),
-  });
-}
-
-export interface StepUpMethod {
-  /** "password": password (+ TOTP); "redirect": identity provider popup. */
-  method: "password" | "redirect";
-  url?: string;
-  /** A registered security key or passkey may replace the password. */
-  webauthn?: boolean;
-  /** The user has an authenticator app enrolled; a code goes with the password. */
-  totp?: boolean;
-  /** The server demands a second factor for re-authentication. */
-  mfa_required?: boolean;
-}
-
-/** Tells how the signed-in user re-authenticates for purpose. */
-export async function getStepUpMethod(purpose: string): Promise<StepUpMethod> {
-  return apiRequest<StepUpMethod>(`/api/v1/auth/step-up/method?purpose=${encodeURIComponent(purpose)}`, {
-    headers: authHeaders(),
-  });
-}
-
-/**
- * Collects the step-up token after a re-authentication at the identity
- * provider. Fails with the message "totp_required" when the user's TOTP
- * code is still needed; call again with it.
- */
-export async function collectStepUp(totpCode?: string): Promise<{ token: string; expires_in: number }> {
-  return apiRequest<{ token: string; expires_in: number }>("/api/v1/auth/step-up/collect", {
-    method: "POST",
-    headers: authHeaders(),
-    body: JSON.stringify({ totp_code: totpCode || undefined }),
-  });
-}
+export {
+  beginStepUp,
+  collectStepUp,
+  getStepUpMethod,
+  issueStepUp,
+  issueStepUpWithKey,
+} from "@vutetech/bor-platform-ui";
+export type { StepUpMethod } from "@vutetech/bor-platform-ui";
 
 /* ── Tang servers (Settings) ── */
 

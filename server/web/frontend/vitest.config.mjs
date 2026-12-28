@@ -12,5 +12,7 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/testSetup.ts"],
     css: false,
+    // The shared UI package is built for bundlers, like the source here.
+    server: { deps: { inline: [/@vutetech\/bor-platform-ui/] } },
   },
 });

@@ -4,6 +4,7 @@
 
 import "@patternfly/patternfly/patternfly.css";
 import "./bor-theme.css";
+import "./product";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
