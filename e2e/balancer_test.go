@@ -73,11 +73,14 @@ func TestClientAddressBehindBalancer(t *testing.T) {
 	})
 
 	t.Run("sign-in", func(t *testing.T) {
+		// The guesses are for a name without an account: ten wrong
+		// passwords for admin would close that account for every address,
+		// which is another limit than the one per address checked here.
 		var status string
 		for range 11 {
 			var err error
 			status, err = stack.RT.Exec(ctx, agent.Name, "curl", "-sk", "-o", "/dev/null", "-w", "%{http_code} %{http_version}",
-				"-H", "Content-Type: application/json", "-d", `{"username":"admin","password":"wrong"}`,
+				"-H", "Content-Type: application/json", "-d", `{"username":"somebody","password":"wrong"}`,
 				"https://"+lb.Server.Address+":8443/api/v1/auth/login")
 			if err != nil {
 				t.Fatalf("sign in from the node: %v\n%s", err, status)
