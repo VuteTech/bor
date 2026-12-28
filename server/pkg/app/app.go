@@ -52,6 +52,7 @@ import (
 	"github.com/VuteTech/Bor/server/pkg/cryptoinventory"
 	"github.com/VuteTech/Bor/server/pkg/edition"
 	"github.com/VuteTech/Bor/server/pkg/ext"
+	auditpb "github.com/VuteTech/Bor/server/pkg/grpc/audit"
 	enrollpb "github.com/VuteTech/Bor/server/pkg/grpc/enrollment"
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 	"github.com/VuteTech/Bor/server/pkg/tlsprofile"
@@ -59,6 +60,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/keepalive"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // agentMaxConnectionAge is how long a connection to the agent port may
@@ -412,13 +414,19 @@ func Run(opts Options) {
 		log.Println("WebAuthn disabled: set BOR_WEBAUTHN_RPID to enable")
 	}
 
+	// An account is closed for a while after too many wrong passwords or
+	// codes, on every server: the count is in the database.
+	loginGuard := services.NewLoginGuard(database.NewLoginAttemptRepository(db),
+		cfg.Security.LoginLockoutAttempts, cfg.Security.LoginLockoutWindow)
+
 	// Initialize auth service
 	authSvc := services.NewAuthServiceWithMFAAndWebAuthn(userRepo, roleRepo, userRoleBindingRepo, cfg.Security.JWTSecret, cfg.Security.JWTLifetime, cfg.Security.RefreshLifetime, ldapSvc, mfaSvc, webauthnSvc).
 		WithAdminPassword(cfg.Security.AdminPassword).
 		WithNodeGroupScopes(nodeGroupRepo, nodeGroupScopes).
 		WithDirectoryGroups(database.NewUserGroupRepository(db), database.NewUserGroupMemberRepository(db)).
 		WithDirectoryIdentities(externalIdentityRepo).
-		WithExternalLogins(extLogins.Resolve)
+		WithExternalLogins(extLogins.Resolve).
+		WithLoginGuard(loginGuard)
 
 	// Initialize policy service
 	// A secret that only the pending revision of a policy refers to is in
@@ -461,6 +469,16 @@ func Run(opts Options) {
 
 	// Initialize audit service
 	auditSvc := services.NewAuditService(auditLogRepo)
+	loginGuard.OnLock(func(ctx context.Context, account string, until time.Time) {
+		log.Printf("Sign-in for account %q closed until %s after too many failed attempts", account, until.UTC().Format(time.RFC3339))
+		auditSvc.Emit(ctx, &auditpb.AuditEvent{
+			OccurredAt: timestamppb.Now(),
+			Actor:      &auditpb.Actor{Username: account},
+			Action:     "auth.lockout",
+			Resource:   &auditpb.Resource{Type: "auth", Id: account},
+			Outcome:    auditpb.Outcome_OUTCOME_FAILURE,
+		})
+	})
 	secretStore.OnAudit(secretAudit(auditSvc))
 	migrateSealedPolicySecrets(context.Background(), secretRepo)
 
@@ -537,6 +555,7 @@ func Run(opts Options) {
 	authHandler := api.NewAuthHandler(authSvc, mfaSvc, webauthnSvc).
 		WithPrivacyPolicyURL(cfg.UI.PrivacyPolicyURL).
 		WithAuditService(auditSvc).
+		WithLockRetryAfter(int(cfg.Security.LoginLockoutWindow.Seconds())).
 		WithEdition(ed).
 		WithLoginMethods(extLogins.Methods).
 		WithExternalLogout(extLogins.ResolveLogout)

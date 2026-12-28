@@ -10,6 +10,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -31,6 +32,8 @@ type AuthHandler struct {
 	loginMethods     func() []models.LoginMethodInfo
 	// externalLogoutURL resolves single logout of federated accounts.
 	externalLogoutURL func(federationProvider string) (string, bool)
+	// lockRetryAfter is the Retry-After of a closed account, in seconds.
+	lockRetryAfter int
 }
 
 // WithLoginMethods lists external login methods (from server extensions) in
@@ -96,6 +99,22 @@ func (h *AuthHandler) emitAuthAudit(r *http.Request, action, username string, su
 	h.auditSvc.Emit(r.Context(), event)
 }
 
+// accountLocked answers a sign-in to an account that is closed after too
+// many wrong passwords or codes. The answer is the same for a name that has
+// no account.
+func (h *AuthHandler) accountLocked(w http.ResponseWriter, r *http.Request, username string) {
+	h.emitAuthAudit(r, "auth.login", username, false, "account_locked")
+	w.Header().Set("Retry-After", strconv.Itoa(h.lockRetryAfter))
+	writeJSONError(w, http.StatusTooManyRequests, "Too many failed sign-in attempts. Try again later.")
+}
+
+// WithLockRetryAfter sets the seconds that a closed account is told to
+// wait.
+func (h *AuthHandler) WithLockRetryAfter(seconds int) *AuthHandler {
+	h.lockRetryAfter = seconds
+	return h
+}
+
 // Login handles POST /api/v1/auth/login
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -110,6 +129,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp, err := h.authSvc.Login(r.Context(), &req)
+	if errors.Is(err, services.ErrAccountLocked) {
+		h.accountLocked(w, r, req.Username)
+		return
+	}
 	if err != nil {
 		log.Printf("Login failed for user %q: %v", req.Username, err)
 		h.emitAuthAudit(r, "auth.login", req.Username, false, "")
@@ -143,6 +166,10 @@ func (h *AuthHandler) Begin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp, err := h.authSvc.AuthBegin(r.Context(), &req)
+	if errors.Is(err, services.ErrAccountLocked) {
+		h.accountLocked(w, r, req.Username)
+		return
+	}
 	if err != nil {
 		log.Printf("AuthBegin failed for user %q: %v", req.Username, err)
 		http.Error(w, `{"error":"invalid username or password"}`, http.StatusUnauthorized)
@@ -175,6 +202,10 @@ func (h *AuthHandler) Step(w http.ResponseWriter, r *http.Request) {
 		if session, sessionErr := h.authSvc.ValidateSessionToken(req.SessionToken); sessionErr == nil {
 			stepUser = session.Username
 		}
+	}
+	if errors.Is(err, services.ErrAccountLocked) {
+		h.accountLocked(w, r, stepUser)
+		return
 	}
 	if errors.Is(err, services.ErrMFASetupRequired) {
 		h.emitAuthAudit(r, "auth.step."+stepName(req.Type), stepUser, false, "step="+stepName(req.Type)+" mfa_setup_required")

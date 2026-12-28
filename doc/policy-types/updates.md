@@ -95,7 +95,8 @@ node leaves every policy.
 | `updates.reconcile_interval` | `10m` | Interval of the pass that re-asserts the timer and the configuration while a policy applies; `0` disables it. |
 | `updates.inventory_interval` | `1h` | How often the node re-sends its update state while connected. |
 | `updates.reboot_check_interval` | `1m` | How often the reboot rule runs while a policy applies. |
-| `updates.tool_timeout` | `10m` | Maximum run time of one engine or package manager call. A run that installs packages (the **Install updates** action) gets six times as long, does not end when the connection to the server drops, and is asked to stop instead of being killed when its time is up. |
+| `updates.tool_timeout` | `10m` | Maximum run time of one engine or package manager call. A run that installs packages has its own limit, `updates.install_timeout`. |
+| `updates.install_timeout` | `0` | Maximum run time of a run that installs packages (the **Install updates** action). `0` means six times `updates.tool_timeout`, one hour by default. Such a run does not end when the connection to the server drops, and is asked to stop instead of being killed when its time is up. Raise it for machines that install many updates over a slow link. |
 | `updates.allow_install` | `true` | Let policies install the engine package. With `false` a missing engine reports inapplicable. |
 | `updates.allow_reboot` | `true` | Let policies reboot the node. With `false` reboot rules report inapplicable and the node never reboots on its own. |
 

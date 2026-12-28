@@ -61,10 +61,14 @@ func DefaultRunner(ctx context.Context, name string, args ...string) ([]byte, er
 	return run(exec.CommandContext(ctx, name, args...)) //nolint:gosec // G204: fixed argv built by this package
 }
 
-// InstallRunTimeout is how long a run that installs packages may take for
-// a given limit of one tool call: an installation of many updates is not
-// one short call, and ending it early is what must not happen.
-func InstallRunTimeout(toolTimeout time.Duration) time.Duration {
+// InstallRunTimeout is how long a run that installs packages may take: the
+// configured limit, or without one six times the limit of one tool call.
+// An installation of many updates is not one short call, and ending it
+// early is what must not happen.
+func InstallRunTimeout(installTimeout, toolTimeout time.Duration) time.Duration {
+	if installTimeout > 0 {
+		return installTimeout
+	}
 	return 6 * toolTimeout
 }
 

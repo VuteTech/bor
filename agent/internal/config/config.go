@@ -208,6 +208,7 @@ type UpdatesConfig struct {
 	InventoryInterval   time.Duration `yaml:"inventory_interval"`    // how often the update state is re-sent while connected (default 1h)
 	RebootCheckInterval time.Duration `yaml:"reboot_check_interval"` // how often the reboot rule runs while a policy applies (default 1m)
 	ToolTimeout         time.Duration `yaml:"tool_timeout"`          // maximum run time of one engine or package manager call (default 10m)
+	InstallTimeout      time.Duration `yaml:"install_timeout"`       // maximum run time of a run that installs packages; 0 means six times tool_timeout (default 0)
 	AllowInstall        bool          `yaml:"allow_install"`         // let policies install the engine package and unattended updates (default true)
 	AllowReboot         bool          `yaml:"allow_reboot"`          // let policies reboot the node (default true)
 }

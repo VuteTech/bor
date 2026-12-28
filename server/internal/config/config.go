@@ -298,6 +298,11 @@ type SecurityConfig struct {
 	// EnrollRateLimit caps Enroll, KerberosEnroll and CreateEnrollmentToken
 	// calls per client IP per minute. 0 disables the limit.
 	EnrollRateLimit int // BOR_ENROLL_RATE_LIMIT, default 60
+	// LoginLockoutAttempts closes an account after this many wrong
+	// passwords or codes inside LoginLockoutWindow, for the same time.
+	// 0 switches the lockout off.
+	LoginLockoutAttempts int           // BOR_LOGIN_LOCKOUT_ATTEMPTS, default 10
+	LoginLockoutWindow   time.Duration // BOR_LOGIN_LOCKOUT_WINDOW, default 15m
 	// PolicyRevisionSecondPerson makes the revision of a released policy
 	// need a second person: whoever saved it last cannot publish it.
 	PolicyRevisionSecondPerson bool // BOR_POLICY_REVISION_SECOND_PERSON - default false
@@ -471,6 +476,9 @@ type fileConfig struct {
 		AdminToken      string `yaml:"admin_token"`
 		AdminPassword   string `yaml:"admin_password"`
 		EnrollRateLimit *int   `yaml:"enroll_rate_limit"`
+		// LoginLockoutAttempts, LoginLockoutWindow: see SecurityConfig.
+		LoginLockoutAttempts *int   `yaml:"login_lockout_attempts"`
+		LoginLockoutWindow   string `yaml:"login_lockout_window"`
 		// PolicyRevisionSecondPerson: see SecurityConfig.
 		PolicyRevisionSecondPerson bool `yaml:"policy_revision_second_person"`
 		CryptoStrict               bool `yaml:"crypto_strict"`
@@ -788,6 +796,30 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("invalid BOR_ENROLL_RATE_LIMIT: must be >= 0")
 	}
 
+	lockoutAttempts := 10
+	if fc.Security.LoginLockoutAttempts != nil {
+		lockoutAttempts = *fc.Security.LoginLockoutAttempts
+	}
+	if env := os.Getenv("BOR_LOGIN_LOCKOUT_ATTEMPTS"); env != "" {
+		if lockoutAttempts, err = strconv.Atoi(env); err != nil {
+			return nil, fmt.Errorf("invalid BOR_LOGIN_LOCKOUT_ATTEMPTS: %w", err)
+		}
+	}
+	if lockoutAttempts < 0 {
+		return nil, fmt.Errorf("invalid BOR_LOGIN_LOCKOUT_ATTEMPTS: must be >= 0")
+	}
+	lockoutWindowStr := fc.Security.LoginLockoutWindow
+	if lockoutWindowStr == "" {
+		lockoutWindowStr = "15m"
+	}
+	lockoutWindow, err := time.ParseDuration(getEnv("BOR_LOGIN_LOCKOUT_WINDOW", lockoutWindowStr))
+	if err != nil {
+		return nil, fmt.Errorf("invalid BOR_LOGIN_LOCKOUT_WINDOW: %w", err)
+	}
+	if lockoutWindow < time.Minute {
+		return nil, fmt.Errorf("invalid BOR_LOGIN_LOCKOUT_WINDOW: must be at least 1m")
+	}
+
 	trustedProxyList := fc.Audit.TrustedProxies
 	if env := os.Getenv("BOR_TRUSTED_PROXIES"); env != "" {
 		trustedProxyList = splitComma(env)
@@ -923,6 +955,8 @@ func Load() (*Config, error) {
 			AdminToken:                 getEnv("BOR_ADMIN_TOKEN", fc.Security.AdminToken),
 			AdminPassword:              getEnv("BOR_ADMIN_PASSWORD", fc.Security.AdminPassword),
 			EnrollRateLimit:            enrollRateLimit,
+			LoginLockoutAttempts:       lockoutAttempts,
+			LoginLockoutWindow:         lockoutWindow,
 			PolicyRevisionSecondPerson: getEnvBool("BOR_POLICY_REVISION_SECOND_PERSON", fc.Security.PolicyRevisionSecondPerson),
 			CryptoStrict:               getEnvBool("BOR_CRYPTO_STRICT", fc.Security.CryptoStrict),
 			CryptoStrictOutbound:       getEnvBool("BOR_CRYPTO_STRICT_OUTBOUND", fc.Security.CryptoStrictOutbound),

@@ -51,7 +51,7 @@ func TestListSessions_Integration(t *testing.T) {
 	c := &CLI{run: func(args ...string) (string, error) {
 		switch args[0] {
 		case "list-sessions":
-			// The manager-class session must be filtered out before any show.
+			// The manager-class session is left out by its Class property.
 			return "772 1000 alice seat0 35654 user    tty2 yes 11min ago\n" +
 				"773 1000 alice -     35664 manager -    no  -\n" +
 				"780 1000 alice -     36000 user    -    no  -\n", nil
@@ -60,6 +60,8 @@ func TestListSessions_Integration(t *testing.T) {
 			switch args[1] {
 			case "772":
 				return "Id=772\nName=alice\nUser=1000\nSeat=seat0\nType=wayland\nClass=user\nActive=yes\nLockedHint=no\n", nil
+			case "773":
+				return "Id=773\nName=alice\nUser=1000\nSeat=\nType=unspecified\nClass=manager\nActive=no\nLockedHint=no\n", nil
 			case "780":
 				return "Id=780\nName=alice\nUser=1000\nSeat=\nType=tty\nClass=user\nActive=yes\nLockedHint=no\n", nil
 			}
@@ -70,10 +72,10 @@ func TestListSessions_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(shown, []string{"772", "780"}) {
-		t.Errorf("show-session ids = %v, want only user-class [772 780]", shown)
+	if !reflect.DeepEqual(shown, []string{"772", "773", "780"}) {
+		t.Errorf("show-session ids = %v, want [772 773 780]", shown)
 	}
-	if len(got) != 2 || got[0].ID != "772" || !got[0].Active || got[0].Type != "wayland" {
+	if len(got) != 2 || got[0].ID != "772" || got[1].ID != "780" || !got[0].Active || got[0].Type != "wayland" {
 		t.Fatalf("unexpected sessions: %#v", got)
 	}
 }
@@ -103,18 +105,30 @@ func TestListSessions_VanishedSessionIsSkipped(t *testing.T) {
 	}
 }
 
-func TestListUserSessionIDs_OldLoginctlWithoutClassColumn(t *testing.T) {
-	// Older loginctl prints SESSION UID USER SEAT TTY only — no CLASS to
-	// filter on, so every id is returned.
-	c := &CLI{run: func(_ ...string) (string, error) {
-		return "2 1000 alice seat0 tty2\n3 1000 alice - -\n", nil
-	}}
-	ids, err := c.listUserSessionIDs()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(ids, []string{"2", "3"}) {
-		t.Errorf("ids = %v, want [2 3]", ids)
+// The columns after the first differ between systemd versions. A sixth
+// column that is not "user" must not drop the session: in systemd 255 it is
+// the state of the session.
+func TestListSessions_ColumnLayouts(t *testing.T) {
+	for name, listing := range map[string]string{
+		"systemd 254": "2 1000 alice seat0 tty2\n3 1000 alice - -\n",
+		"systemd 255": "2 1000 alice seat0 tty2 active no -\n3 1000 alice - - online no -\n",
+		"systemd 256": "2 1000 alice seat0 3120 user tty2 no -\n3 1000 alice - 3180 user - no -\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := &CLI{run: func(args ...string) (string, error) {
+				if args[0] == "list-sessions" {
+					return listing, nil
+				}
+				return "Id=" + args[1] + "\nName=alice\nUser=1000\nClass=user\nActive=yes\n", nil
+			}}
+			got, err := c.ListSessions()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != 2 || got[0].ID != "2" || got[1].ID != "3" {
+				t.Errorf("sessions = %#v, want ids 2 and 3", got)
+			}
+		})
 	}
 }
 
