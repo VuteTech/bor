@@ -572,6 +572,25 @@ func (r *NodeRepository) UpdateStatus(ctx context.Context, id, status, reason st
 	return nil
 }
 
+// MarkAllOffline sets every node that is recorded as online to offline. A
+// server that starts has no agent connected yet; a node it was serving when
+// it stopped without closing the streams would otherwise stay "online"
+// until it connects again, which a node that is gone never does. Only for
+// a server that is the only one on its database. It returns how many nodes
+// changed.
+func (r *NodeRepository) MarkAllOffline(ctx context.Context) (int64, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE nodes SET status_cached = 'offline', status_reason = '', updated_at = $1 WHERE status_cached = 'online'`, time.Now())
+	if err != nil {
+		return 0, fmt.Errorf("failed to reset the status of the nodes: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("failed to reset the status of the nodes: %w", err)
+	}
+	return n, nil
+}
+
 // UpdateHeartbeat updates the last_seen timestamp and optionally facts
 func (r *NodeRepository) UpdateHeartbeat(ctx context.Context, id string, facts map[string]string) error {
 	setClauses := []string{"last_seen = $1", "updated_at = $1"}

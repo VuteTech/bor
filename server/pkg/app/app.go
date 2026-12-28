@@ -1152,6 +1152,13 @@ func Run(opts Options) {
 	}
 	if cluster.attached == nil {
 		remoteShellSvc.CloseStale(context.Background())
+		// No agent is connected yet. Nodes this server was serving when it
+		// last stopped, a crash included, are not online any more.
+		if n, resetErr := nodeRepo.MarkAllOffline(context.Background()); resetErr != nil {
+			log.Printf("Failed to reset the status of the nodes: %v", resetErr)
+		} else if n > 0 {
+			log.Printf("%d nodes were recorded as online from before the start; they are offline until they connect", n)
+		}
 	}
 	go remoteShellSvc.RunSweeper(context.Background(), time.Minute)
 	flatpakManager.Start(context.Background())
@@ -1473,10 +1480,17 @@ func Run(opts Options) {
 	health.Stopping()
 	flatpakManager.Stop()
 	diskEncSvc.StopJanitor()
+	// The policy streams of the agents never end by themselves, so waiting
+	// for them always takes all the time it is given. They get a short
+	// time of their own, and the requests of the web UI and the API a full
+	// one after it: before, the streams used up the one budget and every
+	// request in flight was cut off.
+	streamCtx, streamCancel := context.WithTimeout(context.Background(), 3*time.Second)
+	stopGRPC(streamCtx, enrollGrpcSrv)
+	stopGRPC(streamCtx, policyGrpcSrv)
+	streamCancel()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	stopGRPC(ctx, enrollGrpcSrv)
-	stopGRPC(ctx, policyGrpcSrv)
 	if err := uiServer.Shutdown(ctx); err != nil {
 		log.Printf("UI server shutdown error: %v", err)
 	}
