@@ -1,5 +1,3 @@
-1 server/web/frontend/src/Shell.tsx	#fff
-1 server/web/frontend/src/views/LoginPage.tsx	#f0ab00
 1 server/web/frontend/src/views/Policies/editors/kconfigModel.ts	#000000
 1 server/web/frontend/src/views/Policies/PolicyTreePanel.tsx	#2d6a4f
 3 server/web/frontend/src/views/Policies/PolicyTreePanel.tsx	#fff

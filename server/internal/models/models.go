@@ -8,6 +8,7 @@ package models
 import (
 	"time"
 
+	"dev.vute.tech/Bor/platform/auditlog"
 	"dev.vute.tech/Bor/platform/httpapi"
 	"dev.vute.tech/Bor/platform/identity"
 	"dev.vute.tech/Bor/platform/store"
@@ -386,38 +387,14 @@ type AgentNotificationSettings struct {
 	NotifyMessageEdge        string `json:"notify_message_edge"`
 }
 
-// AuditLog represents an audit log entry
-type AuditLog struct {
-	ID           string    `json:"id" db:"id"`
-	UserID       *string   `json:"user_id,omitempty" db:"user_id"`
-	Username     string    `json:"username" db:"username"`
-	Action       string    `json:"action" db:"action"`
-	ResourceType string    `json:"resource_type" db:"resource_type"`
-	ResourceID   string    `json:"resource_id" db:"resource_id"`
-	Details      string    `json:"details" db:"details"`
-	IPAddress    string    `json:"ip_address" db:"ip_address"`
-	CreatedAt    time.Time `json:"created_at" db:"created_at"`
-}
+// AuditLog is the type of the same name of the shared platform.
+type AuditLog = store.AuditLog
 
-// AuditLogListRequest represents query parameters for listing audit logs
-type AuditLogListRequest struct {
-	Page          int      `json:"page"`
-	PerPage       int      `json:"per_page"`
-	ResourceTypes []string `json:"resource_types,omitempty"`
-	Actions       []string `json:"actions,omitempty"`
-	Username      string   `json:"username,omitempty"`
-	SortField     string   `json:"sort_field,omitempty"`
-	SortOrder     string   `json:"sort_order,omitempty"` // "asc" | "desc"
-}
+// AuditLogListRequest is the type of the same name of the shared platform.
+type AuditLogListRequest = store.AuditLogListRequest
 
-// AuditLogListResponse represents a paginated list of audit logs
-type AuditLogListResponse struct {
-	Items      []*AuditLog `json:"items"`
-	Total      int         `json:"total"`
-	Page       int         `json:"page"`
-	PerPage    int         `json:"per_page"`
-	TotalPages int         `json:"total_pages"`
-}
+// AuditLogListResponse is the type of the same name of the shared platform.
+type AuditLogListResponse = auditlog.ListResponse
 
 // NodeListRequest represents query parameters for listing nodes (paginated).
 type NodeListRequest struct {
