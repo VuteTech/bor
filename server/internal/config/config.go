@@ -6,12 +6,14 @@
 package config
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
 	"log"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -911,7 +913,8 @@ func Load() (*Config, error) {
 			ProxyProtocolFrom: proxyProtocolFrom,
 		},
 		Security: SecurityConfig{
-			JWTSecret:                  resolveJWTSecret(getEnv("JWT_SECRET", fc.Security.JWTSecret)),
+			JWTSecret: resolveJWTSecret(getEnv("JWT_SECRET", fc.Security.JWTSecret),
+				filepath.Join(filepath.Dir(getEnv("BOR_CA_AUTOGEN_DIR", fc.CA.AutogenDir)), "server-secret")),
 			JWTLifetime:                jwtLifetime,
 			RefreshLifetime:            refreshLifetime,
 			TLSEnabled:                 getEnvBool("TLS_ENABLED", false),
@@ -1106,28 +1109,64 @@ func defaultFileConfig() fileConfig {
 
 const defaultJWTSecret = "change-me-in-production"
 
-// resolveJWTSecret validates the JWT secret and auto-generates one if the
-// default placeholder is still in use. A generated secret does not survive
-// server restarts (all sessions are invalidated on restart).
-func resolveJWTSecret(secret string) string {
+// resolveJWTSecret validates the JWT secret. When none is configured it
+// uses the one kept in secretFile and creates that file at the first
+// start: the secret signs the sessions, and it also protects what the
+// server stores encrypted without a key-encryption key (the secrets of
+// authenticator apps among them). A secret made anew at every start
+// signed everybody out and made those stored values unreadable.
+func resolveJWTSecret(secret, secretFile string) string {
 	if secret != defaultJWTSecret && len(secret) >= 32 {
 		return secret
 	}
-
-	if secret == defaultJWTSecret {
-		b := make([]byte, 32)
-		if _, err := rand.Read(b); err != nil {
-			// Extremely unlikely; crypto/rand should always succeed.
-			log.Fatalf("Failed to generate random JWT secret: %v", err)
-		}
-		generated := hex.EncodeToString(b)
-		log.Println("WARNING: JWT_SECRET not set — using auto-generated secret (sessions will not survive restarts)")
-		return generated
+	if secret != defaultJWTSecret {
+		// Secret was set explicitly but is too short.
+		log.Fatalf("JWT_SECRET is too short (%d bytes); minimum 32 bytes required", len(secret))
 	}
 
-	// Secret was set explicitly but is too short.
-	log.Fatalf("JWT_SECRET is too short (%d bytes); minimum 32 bytes required", len(secret))
-	return "" // unreachable
+	if kept, err := os.ReadFile(secretFile); err == nil { //nolint:gosec // G304: a path from the configuration of the server
+		if kept = bytes.TrimSpace(kept); len(kept) >= 32 {
+			log.Printf("JWT_SECRET not set - using the secret generated earlier in %s", secretFile)
+			return string(kept)
+		}
+		log.Printf("WARNING: %s holds no usable secret; it is replaced", secretFile)
+	}
+
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		// Extremely unlikely; crypto/rand should always succeed.
+		log.Fatalf("Failed to generate random JWT secret: %v", err)
+	}
+	generated := hex.EncodeToString(b)
+	if err := writeSecretFile(secretFile, generated); err != nil {
+		log.Printf("WARNING: JWT_SECRET not set and the generated secret cannot be kept (%v): sessions will not survive restarts, and authenticator apps set up now stop working at the next start unless a key-encryption key is configured", err)
+		return generated
+	}
+	log.Printf("JWT_SECRET not set - generated a secret and kept it in %s; include that file in backups, or set JWT_SECRET", secretFile)
+	return generated
+}
+
+// writeSecretFile creates the file for its owner alone and never replaces
+// one that another start of the server made meanwhile.
+func writeSecretFile(path, secret string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".server-secret-*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	if _, err = tmp.WriteString(secret + "\n"); err == nil {
+		err = tmp.Sync()
+	}
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 func firstNonEmpty(values ...string) string {
