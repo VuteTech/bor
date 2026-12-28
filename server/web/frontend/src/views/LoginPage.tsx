@@ -233,6 +233,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoggedIn }) => {
       const result = await webAuthnAuthFinish(sessionToken, assertion);
       if (result.token && result.user) {
         onLoggedIn(result.token, result.user as UserInfo);
+      } else if (result.session_token && result.next === "password") {
+        // The key did not ask for a PIN or fingerprint, or the account
+        // belongs to a directory: the password follows.
+        setSessionToken(result.session_token);
+        setPhase("password");
       } else {
         setErrorMsg("Unexpected response from server");
       }

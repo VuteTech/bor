@@ -696,14 +696,31 @@ func (h *AuthHandler) WebAuthnAuthFinish(w http.ResponseWriter, r *http.Request)
 		http.Error(w, `{"error":"invalid session token"}`, http.StatusUnauthorized)
 		return
 	}
-	err = h.webauthnSvc.FinishAuthentication(r.Context(), sessionClaims.UserID, body.Credential)
+	userVerified, err := h.webauthnSvc.FinishSignIn(r.Context(), sessionClaims.UserID, body.Credential)
 	if err != nil {
 		log.Printf("WebAuthn auth finish failed for user %s: %v", sessionClaims.UserID, err)
 		h.emitAuthAudit(r, "auth.login", sessionClaims.Username, false, "via=webauthn")
 		http.Error(w, `{"error":"WebAuthn authentication failed"}`, http.StatusUnauthorized)
 		return
 	}
-	// WebAuthn fully authenticates the user — issue the final JWT directly, no password needed.
+	// A key that verified its user (PIN or biometrics) is two factors and
+	// ends the sign-in. Without, it is one: the password follows. A
+	// directory account always goes on with the password, which is where
+	// the directory says whether the account still exists. A federated
+	// user signed in at the identity provider before.
+	if sessionClaims.Source != models.SourceFederated && (!userVerified || sessionClaims.Source == models.SourceLDAP) {
+		next, tokenErr := h.authSvc.PasswordStepAfterSecondFactor(sessionClaims)
+		if tokenErr != nil {
+			log.Printf("Failed to continue the sign-in after WebAuthn for user %s: %v", sessionClaims.UserID, tokenErr)
+			http.Error(w, `{"error":"failed to issue token"}`, http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if encErr := json.NewEncoder(w).Encode(models.AuthStepResponse{SessionToken: next, Next: "password"}); encErr != nil { //nolint:gosec // the session token of the next step belongs in this answer
+			log.Printf("Failed to encode WebAuthn auth finish response: %v", encErr)
+		}
+		return
+	}
 	loginResp, err := h.authSvc.IssueTokenByUserID(r.Context(), sessionClaims.UserID)
 	if err != nil {
 		log.Printf("Failed to issue token after WebAuthn for user %s: %v", sessionClaims.UserID, err)

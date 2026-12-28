@@ -386,6 +386,24 @@ func TestWebAuthnService_Ceremonies(t *testing.T) {
 		t.Errorf("sign count after second login = %d, want 3", rows[0].SignCount)
 	}
 
+	// The sign-in learns whether the key verified its user: only then
+	// does the key end it without the password.
+	for _, presenceOnly := range []bool{false, true} {
+		options, err = svc.BeginAuthentication(ctx, userID)
+		if err != nil {
+			t.Fatalf("BeginAuthentication: %v", err)
+		}
+		key.presenceOnly = presenceOnly
+		verified, signInErr := svc.FinishSignIn(ctx, userID, key.assert(t, options, userID))
+		if signInErr != nil {
+			t.Fatalf("FinishSignIn (presence only: %v): %v", presenceOnly, signInErr)
+		}
+		if verified == presenceOnly {
+			t.Errorf("FinishSignIn with presence only = %v reported user verified = %v", presenceOnly, verified)
+		}
+	}
+	key.presenceOnly = false
+
 	// Users without a key cannot start a login ceremony.
 	if _, err := svc.BeginAuthentication(ctx, "nobody"); err == nil {
 		t.Error("BeginAuthentication succeeded for a user without credentials")
