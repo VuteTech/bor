@@ -49,11 +49,11 @@ func TestSecretValuesAreCheckedEarly(t *testing.T) {
 	other := create("other", "https://example.org/other")
 	token := create("token", marker)
 	homepage := func(ref string) string { return fmt.Sprintf(`{"Homepage":{"URL":%q}}`, ref) }
-	repo.Policies = []database.SecretUser{
-		{PolicyID: "p1", Name: "Browser", Type: "Firefox", Content: homepage(secrets.Ref(home.ID))},
-		{PolicyID: "p2", Name: "Token", Type: "Chrome", Content: fmt.Sprintf(`{"CloudManagementEnrollmentToken":%q}`, secrets.Ref(token.ID))},
+	repo.Referring = []database.SecretUser{
+		{ID: "p1", Name: "Browser", Type: "Firefox", Content: homepage(secrets.Ref(home.ID))},
+		{ID: "p2", Name: "Token", Type: "Chrome", Content: fmt.Sprintf(`{"CloudManagementEnrollmentToken":%q}`, secrets.Ref(token.ID))},
 		// Fails the checks of its type on its own: not the secret's fault.
-		{PolicyID: "p3", Name: "Broken draft", Type: "Firefox", Content: fmt.Sprintf(`{"Homepage":{"URL":%q},"DNSOverHTTPS":{"ProviderURL":"ftp://x"}}`, secrets.Ref(other.ID))},
+		{ID: "p3", Name: "Broken draft", Type: "Firefox", Content: fmt.Sprintf(`{"Homepage":{"URL":%q},"DNSOverHTTPS":{"ProviderURL":"ftp://x"}}`, secrets.Ref(other.ID))},
 	}
 
 	t.Run("replace", func(t *testing.T) {

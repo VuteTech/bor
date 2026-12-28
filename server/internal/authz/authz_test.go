@@ -191,15 +191,15 @@ func TestScope_ReadAndWriteRules(t *testing.T) {
 }
 
 func TestScope_Filter(t *testing.T) {
-	if f := GlobalScope().Filter(); f != nil {
+	if f := Filter(GlobalScope()); f != nil {
 		t.Errorf("global Filter() = %+v, want nil", f)
 	}
-	f := GroupScope("b", "a").Filter()
+	f := Filter(GroupScope("b", "a"))
 	if f == nil || !reflect.DeepEqual(f.GroupIDs, []string{"a", "b"}) {
 		t.Errorf("scoped Filter() = %+v, want sorted [a b]", f)
 	}
 	// An empty scope filters to nothing rather than to everything.
-	if f := (Scope{}).Filter(); f == nil || len(f.GroupIDs) != 0 {
+	if f := Filter(Scope{}); f == nil || len(f.GroupIDs) != 0 {
 		t.Errorf("empty Filter() = %+v, want empty non-nil filter", f)
 	}
 }

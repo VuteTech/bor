@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"dev.vute.tech/Bor/platform/httpapi"
 	"github.com/VuteTech/Bor/server/internal/authz"
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
@@ -61,7 +62,7 @@ func canWritePolicy(scope authz.Scope, p *models.Policy, groupIDs []string, user
 // permission anywhere is enough for a draft, and binding it is checked
 // again.
 func capabilityCovers(r *http.Request, resource, action string, groupIDs []string) bool {
-	if authzFromRequest(r) == nil {
+	if !httpapi.PassedGate(r) {
 		// No gate in front of the handler: the caller of this function
 		// checked that the permission is held at all.
 		return true

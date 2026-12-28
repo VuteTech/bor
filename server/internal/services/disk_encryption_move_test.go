@@ -58,8 +58,11 @@ func newTestDatabase(t *testing.T, name string) *database.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
-	db := &database.DB{DB: conn}
-	if err := db.RunMigrations(); err != nil {
+	db, err := database.Wrap(conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.RunMigrations(db); err != nil {
 		t.Fatal(err)
 	}
 	return db

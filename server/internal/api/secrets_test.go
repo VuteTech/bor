@@ -136,7 +136,7 @@ func TestSecretsAPI_WriteOnly(t *testing.T) {
 	}
 
 	// In use: listed, and not deletable.
-	a.repo.Policies = []database.SecretUser{{PolicyID: "p1", Name: "Office Wi-Fi", Type: "Network", Content: `{"psk":"` + secrets.Ref(id) + `"}`}}
+	a.repo.Referring = []database.SecretUser{{ID: "p1", Name: "Office Wi-Fi", Type: "Network", Content: `{"psk":"` + secrets.Ref(id) + `"}`}}
 	code, out = a.call(secretAdmin, http.MethodGet, "/api/v1/secrets", "")
 	list, _ := out["secrets"].([]any)
 	if code != http.StatusOK || len(list) != 1 || list[0].(map[string]any)["used_count"] != float64(1) {
@@ -145,7 +145,7 @@ func TestSecretsAPI_WriteOnly(t *testing.T) {
 	if code, out = a.call(secretAdmin, http.MethodDelete, "/api/v1/secrets/"+id, ""); code != http.StatusConflict || !strings.Contains(out["error"].(string), "Office Wi-Fi") {
 		t.Errorf("delete while in use = %d %v", code, out)
 	}
-	a.repo.Policies = nil
+	a.repo.Referring = nil
 	if code, _ = a.call(secretAdmin, http.MethodPatch, "/api/v1/secrets/"+id, `{"description":"lobby"}`); code != http.StatusOK {
 		t.Errorf("patch = %d", code)
 	}

@@ -5,7 +5,7 @@ go 1.27.0
 toolchain go1.27.5
 
 require (
-	dev.vute.tech/Bor/platform v0.4.1
+	dev.vute.tech/Bor/platform v0.5.0
 	github.com/VuteTech/Bor/server v0.0.0
 	github.com/creack/pty v1.1.24
 	github.com/ebitengine/purego v0.11.3

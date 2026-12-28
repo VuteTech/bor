@@ -21,7 +21,7 @@ import (
 // secretResolver is the secrets manager as the delivery of policies
 // needs it (*secrets.Store implements it).
 type secretResolver interface {
-	ResolveForNode(ctx context.Context, id string, nodeGroupIDs []string) (secrets.Value, error)
+	ResolveForMember(ctx context.Context, id string, nodeGroupIDs []string) (secrets.Value, error)
 }
 
 // WithSecrets lets the server put the values of referenced secrets
@@ -43,7 +43,7 @@ func (s *PolicyServer) nodeLookup(ctx context.Context, node *models.Node) secret
 		if v, ok := cache[id]; ok {
 			return v, nil
 		}
-		v, err := s.secretStore.ResolveForNode(ctx, id, node.NodeGroupIDs)
+		v, err := s.secretStore.ResolveForMember(ctx, id, node.NodeGroupIDs)
 		if err != nil {
 			return secrets.Value{}, err
 		}

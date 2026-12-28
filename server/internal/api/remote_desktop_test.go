@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"dev.vute.tech/Bor/platform/httpapi"
 	"github.com/VuteTech/Bor/server/internal/authz"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/services"
@@ -51,7 +52,7 @@ func newDesktopTestHandler() (*RemoteDesktopHandler, *shellTestStore) {
 
 func desktopRequest(body string, grants map[string]authz.Scope) *http.Request {
 	r := systemdNodeRequest(http.MethodPost, "/api/v1/nodes/n1/remote-desktop/requests", body, grants)
-	return r.WithContext(context.WithValue(r.Context(), userContextKey, &services.Claims{UserID: "u1", Username: "u1"}))
+	return httpapi.WithUser(r, &services.Claims{UserID: "u1", Username: "u1"})
 }
 
 func TestRemoteDesktopHandler_Request(t *testing.T) {

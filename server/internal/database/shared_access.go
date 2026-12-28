@@ -17,10 +17,6 @@ import (
 	"github.com/VuteTech/Bor/server/pkg/ext"
 )
 
-// identityHash is what servers compare external identities by, so that they
-// do not have to tell each other whose they are.
-const identityHash = `encode(sha256(convert_to(i.provider || chr(10) || i.subject, 'UTF8')), 'hex')`
-
 // exportAccess adds the user groups with what they are allowed, and the
 // identities whose accounts are disabled here.
 func exportAccess(ctx context.Context, tx *sql.Tx, set *ext.SharedSet, groupIDs []string) error {

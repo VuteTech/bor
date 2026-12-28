@@ -78,9 +78,9 @@ func isInline(v string) bool { return strings.HasPrefix(v, Prefix) }
 // Manager is the secrets manager as policy content needs it
 // (*secrets.Store implements it).
 type Manager interface {
-	// CreateForPolicy stores a value the author of a policy entered
+	// CreateForReferrer stores a value the author of a policy entered
 	// and returns the id of the new secret.
-	CreateForPolicy(ctx context.Context, name, kind string, v secrets.Value) (string, error)
+	CreateForReferrer(ctx context.Context, name, kind string, v secrets.Value) (string, error)
 	// CheckContentRefs verifies the secrets the content refers to.
 	CheckContentRefs(ctx context.Context, content string) error
 }
@@ -269,7 +269,7 @@ func SealContent(ctx context.Context, policyType, policyName, content string) (s
 			}
 			*f.p = sealed
 		} else {
-			id, err := m.CreateForPolicy(ctx, strings.TrimSpace(policyName+": "+f.label), f.kind, secrets.NewValue(v))
+			id, err := m.CreateForReferrer(ctx, strings.TrimSpace(policyName+": "+f.label), f.kind, secrets.NewValue(v))
 			if err != nil {
 				return "", err
 			}
@@ -308,7 +308,7 @@ func MigrateContent(ctx context.Context, policyType, policyName, content string)
 		if err != nil {
 			return "", false, err
 		}
-		id, err := m.CreateForPolicy(ctx, strings.TrimSpace(policyName+": "+f.label), f.kind, secrets.NewValue(plain))
+		id, err := m.CreateForReferrer(ctx, strings.TrimSpace(policyName+": "+f.label), f.kind, secrets.NewValue(plain))
 		if err != nil {
 			return "", false, err
 		}

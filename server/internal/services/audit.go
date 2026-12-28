@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"time"
 
 	platformaudit "dev.vute.tech/Bor/platform/audit"
 	auditevent "github.com/VuteTech/Bor/server/internal/audit"
@@ -40,6 +41,19 @@ func (s *AuditService) Emit(ctx context.Context, event *auditpb.AuditEvent) {
 	converted := auditevent.Event(event)
 	for _, sink := range s.sinks {
 		sink.Emit(ctx, converted)
+	}
+}
+
+// EmitEvent gives an event of the shared REST API to all registered sinks.
+func (s *AuditService) EmitEvent(ctx context.Context, event *platformaudit.Event) {
+	if s == nil {
+		return
+	}
+	if event.OccurredAt.IsZero() {
+		event.OccurredAt = time.Now()
+	}
+	for _, sink := range s.sinks {
+		sink.Emit(ctx, event)
 	}
 }
 

@@ -187,7 +187,7 @@ type fakeManager struct {
 	refuse  bool
 }
 
-func (m *fakeManager) CreateForPolicy(_ context.Context, name, _ string, v secrets.Value) (string, error) {
+func (m *fakeManager) CreateForReferrer(_ context.Context, name, _ string, v secrets.Value) (string, error) {
 	id := fmt.Sprintf("00000000-0000-4000-8000-%012d", len(m.created)+1)
 	m.created[id] = name
 	m.values[id] = v.RevealString()

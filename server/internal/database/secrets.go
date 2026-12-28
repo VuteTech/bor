@@ -10,40 +10,20 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/lib/pq"
+
+	"dev.vute.tech/Bor/platform/secrets"
 )
 
 // ErrSecretNotFound is returned when a secret does not exist.
-var ErrSecretNotFound = errors.New("secret not found")
+var ErrSecretNotFound = secrets.ErrNotFound
 
 // ErrSecretNameTaken is returned when another secret has the name.
-var ErrSecretNameTaken = errors.New("another secret already has this name")
+var ErrSecretNameTaken = secrets.ErrNameTaken
 
-// SecretRow is a stored secret. The columns that hold the protected
-// value are not serialised.
-type SecretRow struct {
-	ID          string     `json:"id"`
-	Name        string     `json:"name"`
-	Kind        string     `json:"kind"`
-	Description string     `json:"description"`
-	Backend     string     `json:"backend"`
-	External    bool       `json:"external"`
-	ExternalRef string     `json:"external_ref,omitempty"`
-	Version     int        `json:"version"`
-	Scoped      bool       `json:"scoped"`
-	GroupIDs    []string   `json:"node_group_ids"`
-	CreatedBy   string     `json:"created_by"`
-	UpdatedBy   string     `json:"updated_by"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
-	LastUsedAt  *time.Time `json:"last_used_at,omitempty"`
-
-	WrappedDEK []byte `json:"-"`
-	Ciphertext []byte `json:"-"`
-	KEKID      string `json:"-"`
-}
+// SecretRow is a stored secret.
+type SecretRow = secrets.Record
 
 // SecretRepository stores secrets.
 type SecretRepository struct {
@@ -236,16 +216,11 @@ func (r *SecretRepository) Touch(ctx context.Context, id string) {
 }
 
 // SecretUser is a policy whose content refers to secrets.
-type SecretUser struct {
-	PolicyID string
-	Name     string
-	Type     string
-	Content  string
-}
+type SecretUser = secrets.Referrer
 
-// PoliciesWithReferences returns the policies whose content holds a
+// Referrers returns the policies whose content holds a
 // reference with the given prefix.
-func (r *SecretRepository) PoliciesWithReferences(ctx context.Context, prefix string) ([]SecretUser, error) {
+func (r *SecretRepository) Referrers(ctx context.Context, prefix string) ([]SecretUser, error) {
 	like := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(prefix) + "%"
 	rows, err := r.db.QueryContext(ctx, `SELECT id, name, type, content FROM policies WHERE content::text LIKE $1 ORDER BY lower(name)`, like)
 	if err != nil {
@@ -255,7 +230,7 @@ func (r *SecretRepository) PoliciesWithReferences(ctx context.Context, prefix st
 	var out []SecretUser
 	for rows.Next() {
 		var u SecretUser
-		if err := rows.Scan(&u.PolicyID, &u.Name, &u.Type, &u.Content); err != nil {
+		if err := rows.Scan(&u.ID, &u.Name, &u.Type, &u.Content); err != nil {
 			return nil, fmt.Errorf("secret users: %w", err)
 		}
 		out = append(out, u)
@@ -263,9 +238,9 @@ func (r *SecretRepository) PoliciesWithReferences(ctx context.Context, prefix st
 	return out, rows.Err()
 }
 
-// PolicyGroups returns the node groups a policy is bound to with an
+// ReferrerGroups returns the node groups a policy is bound to with an
 // enabled binding.
-func (r *SecretRepository) PolicyGroups(ctx context.Context, policyID string) ([]string, error) {
+func (r *SecretRepository) ReferrerGroups(ctx context.Context, policyID string) ([]string, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT DISTINCT group_id::text FROM policy_bindings WHERE policy_id = $1 AND state = 'enabled'`, policyID)
 	if err != nil {
 		return nil, fmt.Errorf("secret users: %w", err)

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"dev.vute.tech/Bor/platform/httpapi"
 	"github.com/coder/websocket"
 
 	"github.com/VuteTech/Bor/server/internal/authz"
@@ -162,7 +163,7 @@ func shellRequest(method, body, user string, grants map[string]authz.Scope) *htt
 	if user == "" {
 		return r
 	}
-	return r.WithContext(context.WithValue(r.Context(), userContextKey, &services.Claims{UserID: user, Username: user}))
+	return httpapi.WithUser(r, &services.Claims{UserID: user, Username: user})
 }
 
 func TestRemoteShellHandler_Start(t *testing.T) {
@@ -261,8 +262,8 @@ func TestRemoteShellHandler_Attach(t *testing.T) {
 	// the upgrade has to work through a wrapped response writer.
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		r.SetPathValue("sid", strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/s/"), "/attach"))
-		ctx := context.WithValue(r.Context(), userContextKey, &services.Claims{UserID: user, Username: user})
-		h.Attach(&statusRecorder{ResponseWriter: rw, statusCode: http.StatusOK}, r.WithContext(ctx))
+		ctx := httpapi.WithUser(r, &services.Claims{UserID: user, Username: user}).Context()
+		h.Attach(&statusRecorder{ResponseWriter: rw, Status: http.StatusOK}, r.WithContext(ctx))
 	}))
 	defer srv.Close()
 	url := "ws" + strings.TrimPrefix(srv.URL, "http") + "/s/" + session.ID + "/attach"

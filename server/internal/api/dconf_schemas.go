@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/VuteTech/Bor/server/internal/authz"
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/services"
@@ -169,7 +170,7 @@ func (h *ComplianceHandler) List(w http.ResponseWriter, r *http.Request) {
 		SortOrder: q.Get("sort_order"),
 		Page:      atoiDefault(q.Get("page"), 1),
 		PerPage:   atoiDefault(q.Get("per_page"), 25),
-		Scope:     requestScope(r, "compliance", "view").Filter(),
+		Scope:     authz.Filter(requestScope(r, "compliance", "view")),
 	}
 
 	results, err := h.dconfRepo.ListComplianceResultsPaged(r.Context(), req)

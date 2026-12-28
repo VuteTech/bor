@@ -122,7 +122,7 @@ func secretAudit(auditSvc *services.AuditService) func(ctx context.Context, e *s
 // migrateSealedPolicySecrets moves the values that an earlier version
 // sealed inside the content of policies into the secrets manager.
 func migrateSealedPolicySecrets(ctx context.Context, repo *database.SecretRepository) {
-	users, err := repo.PoliciesWithReferences(ctx, policysecret.Prefix)
+	users, err := repo.Referrers(ctx, policysecret.Prefix)
 	if err != nil {
 		log.Printf("WARNING: secrets: policies with values sealed in place could not be listed: %v", err)
 		return
@@ -131,14 +131,14 @@ func migrateSealedPolicySecrets(ctx context.Context, repo *database.SecretReposi
 		content, changed, merr := policysecret.MigrateContent(ctx, u.Type, u.Name, u.Content)
 		if merr != nil {
 			// The error is built next to the values: log why in fixed words.
-			log.Printf("WARNING: secrets: the secrets of policy %s stay sealed in place: %s", u.PolicyID, policysecret.Reason(merr))
+			log.Printf("WARNING: secrets: the secrets of policy %s stay sealed in place: %s", u.ID, policysecret.Reason(merr))
 			continue
 		}
 		if !changed {
 			continue
 		}
-		if serr := repo.SetPolicyContent(ctx, u.PolicyID, content); serr != nil {
-			log.Printf("WARNING: secrets: policy %s could not be updated: %v", u.PolicyID, serr)
+		if serr := repo.SetPolicyContent(ctx, u.ID, content); serr != nil {
+			log.Printf("WARNING: secrets: policy %s could not be updated: %v", u.ID, serr)
 			continue
 		}
 		log.Printf("Secrets manager: the secrets of policy %q moved into the secrets manager", u.Name)

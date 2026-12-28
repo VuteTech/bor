@@ -7,6 +7,8 @@ package models
 import (
 	"encoding/json"
 	"time"
+
+	"dev.vute.tech/Bor/platform/httpapi"
 )
 
 // Recovery key lifecycle states.
@@ -252,41 +254,14 @@ type TangServerListResponse struct {
 	Items []*TangServer `json:"items"`
 }
 
-// StepUpRequest is the body of POST /api/v1/auth/step-up.
-type StepUpRequest struct {
-	// Purpose scopes the token to one action, e.g. "reveal_recovery_key".
-	Purpose  string `json:"purpose"`
-	Password string `json:"password"`
-	TOTPCode string `json:"totp_code,omitempty"`
-	// Assertion is the security key response to the challenge of
-	// POST /api/v1/auth/step-up/begin; it replaces password and TOTP code.
-	Assertion json.RawMessage `json:"assertion,omitempty"`
-}
+// StepUpRequest is the type of the same name of the shared platform.
+type StepUpRequest = httpapi.StepUpRequest
 
-// StepUpBeginRequest is the body of POST /api/v1/auth/step-up/begin.
-type StepUpBeginRequest struct {
-	Purpose string `json:"purpose"`
-}
+// StepUpBeginRequest is the type of the same name of the shared platform.
+type StepUpBeginRequest = httpapi.StepUpBeginRequest
 
-// StepUpMethodResponse tells the web UI how the user re-authenticates:
-// "password", or "redirect" to URL (an identity provider, in a popup).
-type StepUpMethodResponse struct {
-	Method string `json:"method"`
-	URL    string `json:"url,omitempty"`
-	// WebAuthn reports that the user may use a registered security key or
-	// passkey instead of the password (method "password" only).
-	WebAuthn bool `json:"webauthn,omitempty"`
-	// TOTP reports that the user has an authenticator app enrolled, so a
-	// code is asked for with the password (method "password" only).
-	TOTP bool `json:"totp"`
-	// MFARequired reports that the deployment demands a second factor
-	// for re-authentication: a user with neither an authenticator app
-	// nor a security key has to enroll one first.
-	MFARequired bool `json:"mfa_required"`
-}
+// StepUpMethodResponse is the type of the same name of the shared platform.
+type StepUpMethodResponse = httpapi.StepUpMethodResponse
 
-// StepUpResponse carries the single-use step-up token.
-type StepUpResponse struct {
-	Token     string `json:"token"`
-	ExpiresIn int    `json:"expires_in"`
-}
+// StepUpResponse is the type of the same name of the shared platform.
+type StepUpResponse = httpapi.StepUpResponse

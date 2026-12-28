@@ -5,11 +5,11 @@
 package api
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"dev.vute.tech/Bor/platform/httpapi"
 	"github.com/VuteTech/Bor/server/internal/authz"
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
@@ -103,7 +103,7 @@ func policyIDs(ps []*models.Policy) []string {
 
 func withGrants(perms map[string]authz.Scope) *http.Request {
 	r := httptest.NewRequest(http.MethodPost, "/api/v1/policy-bindings", http.NoBody)
-	return r.WithContext(context.WithValue(r.Context(), authzContextKey{}, &authzState{userID: "me", grants: authz.NewGrants(perms)}))
+	return httpapi.WithGrants(r, "me", authz.NewGrants(perms))
 }
 
 // A permission that says what a policy may carry counts for the groups the

@@ -289,7 +289,7 @@ func Run(opts Options) {
 	}
 
 	// Run database migrations
-	err = db.RunMigrations()
+	err = database.RunMigrations(db)
 	if err != nil {
 		log.Fatalf("Failed to run database migrations: %v", err)
 	}
@@ -420,9 +420,10 @@ func Run(opts Options) {
 		cfg.Security.LoginLockoutAttempts, cfg.Security.LoginLockoutWindow)
 
 	// Initialize auth service
-	authSvc := services.NewAuthServiceWithMFAAndWebAuthn(userRepo, roleRepo, userRoleBindingRepo, cfg.Security.JWTSecret, cfg.Security.JWTLifetime, cfg.Security.RefreshLifetime, ldapSvc, mfaSvc, webauthnSvc).
+	authSvc := services.WithNodeGroupScopes(
+		services.NewAuthServiceWithMFAAndWebAuthn(userRepo, roleRepo, userRoleBindingRepo, cfg.Security.JWTSecret, cfg.Security.JWTLifetime, cfg.Security.RefreshLifetime, ldapSvc, mfaSvc, webauthnSvc),
+		nodeGroupRepo, nodeGroupScopes).
 		WithAdminPassword(cfg.Security.AdminPassword).
-		WithNodeGroupScopes(nodeGroupRepo, nodeGroupScopes).
 		WithDirectoryGroups(database.NewUserGroupRepository(db), database.NewUserGroupMemberRepository(db)).
 		WithDirectoryIdentities(externalIdentityRepo).
 		WithExternalLogins(extLogins.Resolve).
@@ -563,7 +564,7 @@ func Run(opts Options) {
 	roleHandler := api.NewRoleHandler(roleRepo, permRepo, userRoleBindingRepo)
 	bindingHandler := api.NewUserRoleBindingHandler(userRoleBindingRepo, roleRepo).
 		WithAuditService(auditSvc).
-		WithNodeGroupScopes(nodeGroupRepo, nodeGroupScopes)
+		WithGroupScopes(api.NodeGroupScopes(nodeGroupRepo), nodeGroupScopes)
 	policyHandler := api.NewPolicyHandler(policySvc).WithBindings(policyBindingSvc).WithExecGate(az, auditSvc)
 	webTLSHandshakes := metrics.NewWebTLSHandshakes()
 	nodeHandler := api.NewNodeHandler(nodeSvc, enrollSvc, policyHub).WithNodeFacts(factsRepo).
@@ -572,7 +573,7 @@ func Run(opts Options) {
 	nodeGroupMembersHandler := api.NewNodeGroupMembersHandler(nodeHandler, nodeGroupSvc)
 	userGroupHandler := api.NewUserGroupHandler(userGroupSvc, userGroupMemberRepo, userGroupRoleBindingRepo).
 		WithAuditService(auditSvc, roleRepo).
-		WithNodeGroupScopes(nodeGroupRepo, nodeGroupScopes)
+		WithGroupScopes(api.NodeGroupScopes(nodeGroupRepo), nodeGroupScopes)
 	policyBindingHandler := api.NewPolicyBindingHandler(policyBindingSvc).WithPolicies(policySvc)
 	auditLogHandler := api.NewAuditLogHandler(auditSvc)
 	settingsHandler := api.NewSettingsHandler(settingsSvc, mfaSvc)
