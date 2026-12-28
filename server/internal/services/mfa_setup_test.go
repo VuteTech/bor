@@ -49,6 +49,17 @@ func (m memoryMFAStore) SetEnabled(_ context.Context, userID string, enabled boo
 	return nil
 }
 
+// lastSteps keeps the claimed time steps of the fake, by user.
+var lastSteps = map[string]int64{}
+
+func (m memoryMFAStore) ClaimTOTPStep(_ context.Context, userID string, step int64) (bool, error) {
+	if step <= lastSteps[userID] {
+		return false, nil
+	}
+	lastSteps[userID] = step
+	return true, nil
+}
+
 // A session alone must not be enough to replace the authenticator app of
 // its user: starting a setup again used to switch the active one off.
 func TestBeginSetup_KeepsAnActiveAuthenticator(t *testing.T) {
@@ -82,5 +93,50 @@ func TestBeginSetup_KeepsAnActiveAuthenticator(t *testing.T) {
 	after := store["u1"]
 	if !after.TOTPEnabled || after.TOTPSecret != active.TOTPSecret || len(after.BackupCodes) != len(active.BackupCodes) {
 		t.Error("the active authenticator was changed")
+	}
+}
+
+// An authenticator code is accepted once: whoever saw it typed cannot sign
+// in with it during the rest of its minute and a half.
+func TestVerifyCode_AcceptsACodeOnce(t *testing.T) {
+	store := memoryMFAStore{}
+	svc := NewMFAService(nil, nil, "0123456789abcdef0123456789abcdef")
+	svc.mfaRepo = store
+	ctx := t.Context()
+	const user = "replay-user"
+
+	setup, err := svc.BeginSetup(ctx, user, "bob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	codeAt := func(at time.Time) string {
+		code, genErr := totp.GenerateCodeCustom(setup.Secret, at, totp.ValidateOpts{
+			Period: 30, Digits: otp.DigitsSix, Algorithm: otp.AlgorithmSHA256,
+		})
+		if genErr != nil {
+			t.Fatal(genErr)
+		}
+		return code
+	}
+	now := time.Now()
+	if _, err = svc.FinishSetup(ctx, user, codeAt(now)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err = svc.VerifyCode(ctx, user, codeAt(now)); err != nil {
+		t.Fatalf("first use: %v", err)
+	}
+	if err = svc.VerifyCode(ctx, user, codeAt(now)); !errors.Is(err, ErrTOTPCodeUsed) {
+		t.Errorf("second use of the same code: error = %v, want ErrTOTPCodeUsed", err)
+	}
+	// The code before it is over too, the next one is not.
+	if err = svc.VerifyCode(ctx, user, codeAt(now.Add(-30*time.Second))); !errors.Is(err, ErrTOTPCodeUsed) {
+		t.Errorf("an older code after a newer one: error = %v, want ErrTOTPCodeUsed", err)
+	}
+	if err = svc.VerifyCode(ctx, user, codeAt(now.Add(30*time.Second))); err != nil {
+		t.Errorf("the next code: %v", err)
+	}
+	if err = svc.VerifyCode(ctx, user, "000000"); err == nil || errors.Is(err, ErrTOTPCodeUsed) {
+		t.Errorf("a wrong code: error = %v", err)
 	}
 }

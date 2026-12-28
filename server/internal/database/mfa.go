@@ -84,6 +84,23 @@ func (r *MFARepository) Delete(ctx context.Context, userID string) error {
 	return err
 }
 
+// ClaimTOTPStep records that the authenticator code of time step step was
+// used, and reports whether this was its first use: false when that step or
+// a later one was claimed before. One statement, so two sign-ins with the
+// same code on any two servers cannot both get it.
+func (r *MFARepository) ClaimTOTPStep(ctx context.Context, userID string, step int64) (bool, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE user_mfa SET totp_last_step = $2 WHERE user_id = $1 AND totp_last_step < $2`, userID, step)
+	if err != nil {
+		return false, fmt.Errorf("claim the authenticator code: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("claim the authenticator code: %w", err)
+	}
+	return n == 1, nil
+}
+
 // SetEnabled sets the totp_enabled flag and clears/sets backup codes.
 func (r *MFARepository) SetEnabled(ctx context.Context, userID string, enabled bool, backupCodes []string) error {
 	_, err := r.db.ExecContext(ctx,
