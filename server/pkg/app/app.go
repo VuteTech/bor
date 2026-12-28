@@ -821,6 +821,9 @@ func Run(opts Options) {
 	mux.Handle("/api/v1/nodes/crypto-readiness", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.CryptoReadiness))))
 	mux.Handle("/api/v1/nodes/filter-options", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.FilterOptions))))
 	mux.Handle("/api/v1/nodes/", authMiddleware(nodePerms(auditMw(http.HandlerFunc(nodeHandler.ServeHTTP)))))
+	// Revoking the certificate of a node ends its access: the permission
+	// to delete nodes, which the handler checks for the groups of the node.
+	mux.Handle("POST /api/v1/nodes/{id}/revoke", authMiddleware(gate.RequireScoped("node", "delete")(auditMw(http.HandlerFunc(nodeHandler.ServeHTTP)))))
 	// A lost or stolen machine: its network unlock and its agent access
 	// end. The service writes the audit event.
 	nodeLostHandler := api.NewNodeLostHandler(nodeHandler, services.NewNodeLostService(database.NewTangResponderRepository(db), enrollSvc, tangResponderSvc, auditSvc), tangResponderSvc, cfg.Audit.AnonymizeIPs)
