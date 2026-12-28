@@ -146,6 +146,16 @@ type AuthService struct {
 	// externalLogin resolves where a federated account signs in (see
 	// WithExternalLogins); nil when no extension owns federated accounts.
 	externalLogin func(federationProvider, username string) (string, bool)
+	// guard closes an account after too many wrong passwords or codes;
+	// nil when that is switched off.
+	guard *LoginGuard
+}
+
+// WithLoginGuard closes an account for a while after too many wrong
+// passwords or codes. A nil guard switches that off.
+func (s *AuthService) WithLoginGuard(guard *LoginGuard) *AuthService {
+	s.guard = guard
+	return s
 }
 
 func init() {
@@ -309,6 +319,9 @@ func (s *AuthService) VerifyPassword(ctx context.Context, username, password str
 	if username == "" || password == "" {
 		return nil, fmt.Errorf("username and password are required")
 	}
+	if err := s.guard.Check(ctx, username); err != nil {
+		return nil, err
+	}
 	user, err := s.userRepo.GetByUsername(ctx, username)
 	if err != nil {
 		return nil, fmt.Errorf("failed to look up user: %w", err)
@@ -321,6 +334,7 @@ func (s *AuthService) VerifyPassword(ctx context.Context, username, password str
 			return nil, fmt.Errorf("user account is disabled")
 		}
 		if err := verifyPassword(user.PasswordHash, password); err != nil {
+			s.guard.Failed(ctx, username)
 			return nil, fmt.Errorf("invalid username or password")
 		}
 		s.upgradePasswordHash(ctx, user, password)
@@ -328,10 +342,12 @@ func (s *AuthService) VerifyPassword(ctx context.Context, username, password str
 	}
 	if s.ldapSvc != nil && s.ldapSvc.IsEnabled() {
 		if _, err := s.ldapSvc.Authenticate(username, password); err != nil {
+			s.guard.Failed(ctx, username)
 			return nil, fmt.Errorf("invalid username or password")
 		}
 		return user, nil
 	}
+	s.guard.Failed(ctx, username)
 	return nil, fmt.Errorf("invalid username or password")
 }
 
@@ -629,6 +645,17 @@ func (s *AuthService) Login(ctx context.Context, req *models.LoginRequest) (*mod
 	if req.Username == "" || req.Password == "" {
 		return nil, fmt.Errorf("username and password are required")
 	}
+	if err := s.guard.Check(ctx, req.Username); err != nil {
+		return nil, err
+	}
+	resp, err := s.login(ctx, req)
+	if err == nil {
+		s.guard.Succeeded(ctx, req.Username)
+	}
+	return resp, err
+}
+
+func (s *AuthService) login(ctx context.Context, req *models.LoginRequest) (*models.LoginResponse, error) {
 
 	// Try local authentication first
 	user, err := s.userRepo.GetByUsername(ctx, req.Username)
@@ -643,7 +670,7 @@ func (s *AuthService) Login(ctx context.Context, req *models.LoginRequest) (*mod
 		if mfaErr := s.requireSingleShotMFAAllowed(ctx, user.ID); mfaErr != nil {
 			return nil, mfaErr
 		}
-		return s.authenticateLocal(user, req.Password)
+		return s.authenticateLocal(ctx, user, req.Password)
 	}
 
 	// Try LDAP authentication if configured
@@ -661,6 +688,8 @@ func (s *AuthService) Login(ctx context.Context, req *models.LoginRequest) (*mod
 		return s.authenticateLDAP(ctx, req.Username, req.Password)
 	}
 
+	// No such account: counted like a wrong password of one that exists.
+	s.guard.Failed(ctx, req.Username)
 	return nil, fmt.Errorf("invalid username or password")
 }
 
@@ -678,15 +707,16 @@ func (s *AuthService) requireSingleShotMFAAllowed(ctx context.Context, userID st
 }
 
 // authenticateLocal verifies credentials against local database
-func (s *AuthService) authenticateLocal(user *models.User, password string) (*models.LoginResponse, error) {
+func (s *AuthService) authenticateLocal(ctx context.Context, user *models.User, password string) (*models.LoginResponse, error) {
 	if !user.Enabled {
 		return nil, fmt.Errorf("user account is disabled")
 	}
 
 	if err := verifyPassword(user.PasswordHash, password); err != nil {
+		s.guard.Failed(ctx, user.Username)
 		return nil, fmt.Errorf("invalid username or password")
 	}
-	s.upgradePasswordHash(context.Background(), user, password)
+	s.upgradePasswordHash(context.WithoutCancel(ctx), user, password)
 
 	token, err := s.generateToken(user)
 	if err != nil {
@@ -704,6 +734,7 @@ func (s *AuthService) authenticateLDAP(ctx context.Context, username, password s
 	ldapUser, err := s.ldapSvc.Authenticate(username, password)
 	if err != nil {
 		log.Printf("LDAP authentication failed for user %s: %v", username, err)
+		s.guard.Failed(ctx, username)
 		return nil, fmt.Errorf("invalid username or password")
 	}
 
@@ -1192,6 +1223,9 @@ func (s *AuthService) AuthBegin(ctx context.Context, req *models.AuthBeginReques
 	if req.Username == "" {
 		return nil, fmt.Errorf("username is required")
 	}
+	if err := s.guard.Check(ctx, req.Username); err != nil {
+		return nil, err
+	}
 
 	user, err := s.userRepo.GetByUsername(ctx, req.Username)
 	if err != nil {
@@ -1274,13 +1308,25 @@ func (s *AuthService) AuthStep(ctx context.Context, req *models.AuthStepRequest)
 	if err != nil {
 		return nil, fmt.Errorf("invalid session: %w", err)
 	}
+	if lockErr := s.guard.Check(ctx, sessionClaims.Username); lockErr != nil {
+		return nil, lockErr
+	}
+	resp, err := s.authStep(ctx, req, sessionClaims)
+	// The sign-in is complete when the session is issued.
+	if err == nil && resp.Token != "" && resp.User != nil {
+		s.guard.Succeeded(ctx, sessionClaims.Username)
+	}
+	return resp, err
+}
 
+func (s *AuthService) authStep(ctx context.Context, req *models.AuthStepRequest, sessionClaims *AuthSessionClaims) (*models.AuthStepResponse, error) {
 	switch req.Type {
 	case "totp":
 		if s.mfaSvc == nil {
 			return nil, fmt.Errorf("MFA not configured")
 		}
 		if err := s.mfaSvc.VerifyCode(ctx, sessionClaims.UserID, req.Credential); err != nil {
+			s.guard.Failed(ctx, sessionClaims.Username)
 			return nil, fmt.Errorf("invalid TOTP code")
 		}
 		// A federated user has already signed in at their identity
@@ -1362,7 +1408,7 @@ func (s *AuthService) AuthStep(ctx context.Context, req *models.AuthStepRequest)
 		if sessionClaims.Source == models.SourceLDAP {
 			loginResp, err = s.authenticateLDAP(ctx, user.Username, req.Credential)
 		} else {
-			loginResp, err = s.authenticateLocal(user, req.Credential)
+			loginResp, err = s.authenticateLocal(ctx, user, req.Credential)
 		}
 		if err != nil {
 			return nil, err
