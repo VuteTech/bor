@@ -174,6 +174,12 @@ bound to that name and calls `Init` in order. Everything a module mounts,
 stores or logs goes through its `Host`, so the server keeps control of
 routing, authorization, sessions and auditing.
 
+A module that starts workers of its own in `Init` can also have a method
+`Stop(ctx context.Context)`. At shutdown, after the server stopped taking
+requests, it calls `Stop` of every module that has one, in the reverse of
+the `Init` order, and waits. `Stop` lets work in flight finish and returns
+when `ctx` ends at the latest; the modules share ten seconds.
+
 ### What a module can register
 
 Routes

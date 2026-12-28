@@ -1522,6 +1522,11 @@ func Run(opts Options) {
 	if err := metricsServer.Shutdown(ctx); err != nil {
 		log.Printf("Metrics server shutdown error: %v", err)
 	}
+	// Modules end the work they started themselves, after the last
+	// request: what is in flight there gets a time of its own to finish.
+	stopCtx, stopCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	exthost.Stop(stopCtx, opts.Extensions)
+	stopCancel()
 	if cluster.attached != nil {
 		// The shutdown above may have used up its time.
 		leaveCtx, leaveCancel := context.WithTimeout(context.Background(), 5*time.Second)
