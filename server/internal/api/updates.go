@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/VuteTech/Bor/server/internal/authz"
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/services"
@@ -148,7 +149,7 @@ func (h *UpdatesNodeHandler) Summary(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
 		return
 	}
-	sm, err := h.store.FleetSummary(r.Context(), requestScope(r, "node", "view").Filter())
+	sm, err := h.store.FleetSummary(r.Context(), authz.Filter(requestScope(r, "node", "view")))
 	if err != nil {
 		log.Printf("Failed to load the updates fleet summary: %v", err)
 		http.Error(w, `{"error":"failed to load summary"}`, http.StatusInternalServerError)
@@ -320,7 +321,7 @@ func (h *UpdatesNodeHandler) Export(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, _ := strconv.Atoi(query.Get("limit"))
 	f := database.UpdatesExportFilter{
-		Scope:        requestScope(r, "node", "view").Filter(),
+		Scope:        authz.Filter(requestScope(r, "node", "view")),
 		GroupID:      strings.TrimSpace(query.Get("group")),
 		NodeID:       nodeID,
 		Query:        q,

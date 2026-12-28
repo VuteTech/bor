@@ -12,6 +12,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/secrets"
@@ -26,7 +27,7 @@ type SecretStore interface {
 	Update(ctx context.Context, acc secrets.Access, id string, in secrets.UpdateInput) (*database.SecretRow, error)
 	Replace(ctx context.Context, acc secrets.Access, id string, v secrets.Value) (*database.SecretRow, error)
 	Delete(ctx context.Context, acc secrets.Access, id string) error
-	UsedBy(ctx context.Context) (map[string][]secrets.PolicyRef, error)
+	UsedBy(ctx context.Context) (map[string][]secrets.UserRef, error)
 	Rewrap(ctx context.Context, acc secrets.Access) (changed, failed int, err error)
 	Health(ctx context.Context) map[string]string
 	Backends() []string
@@ -75,14 +76,36 @@ const maxSecretBody = 128 * 1024
 
 // secretView is a secret as the API shows it. There is no value field.
 type secretView struct {
-	*database.SecretRow
-	CanManage bool                `json:"can_manage"`
-	UsedBy    []secrets.PolicyRef `json:"used_by"`
-	UsedCount int                 `json:"used_count"`
+	ID           string            `json:"id"`
+	Name         string            `json:"name"`
+	Kind         string            `json:"kind"`
+	Description  string            `json:"description"`
+	Backend      string            `json:"backend"`
+	External     bool              `json:"external"`
+	ExternalRef  string            `json:"external_ref,omitempty"`
+	Version      int               `json:"version"`
+	Scoped       bool              `json:"scoped"`
+	NodeGroupIDs []string          `json:"node_group_ids"`
+	CreatedBy    string            `json:"created_by"`
+	UpdatedBy    string            `json:"updated_by"`
+	CreatedAt    time.Time         `json:"created_at"`
+	UpdatedAt    time.Time         `json:"updated_at"`
+	LastUsedAt   *time.Time        `json:"last_used_at,omitempty"`
+	CanManage    bool              `json:"can_manage"`
+	UsedBy       []secrets.UserRef `json:"used_by"`
+	UsedCount    int               `json:"used_count"`
 }
 
-func secretItemView(it secrets.Item, used []secrets.PolicyRef) secretView {
-	v := secretView{SecretRow: it.SecretRow, CanManage: it.CanManage, UsedCount: len(used), UsedBy: []secrets.PolicyRef{}}
+func secretItemView(it secrets.Item, used []secrets.UserRef) secretView {
+	rec := it.Record
+	v := secretView{
+		ID: rec.ID, Name: rec.Name, Kind: rec.Kind, Description: rec.Description,
+		Backend: rec.Backend, External: rec.External, ExternalRef: rec.ExternalRef,
+		Version: rec.Version, Scoped: rec.Scoped, NodeGroupIDs: rec.GroupIDs,
+		CreatedBy: rec.CreatedBy, UpdatedBy: rec.UpdatedBy,
+		CreatedAt: rec.CreatedAt, UpdatedAt: rec.UpdatedAt, LastUsedAt: rec.LastUsedAt,
+		CanManage: it.CanManage, UsedCount: len(used), UsedBy: []secrets.UserRef{},
+	}
 	// The policies of other node groups are named only to those who
 	// manage the secret.
 	if v.CanManage && used != nil {
@@ -94,7 +117,7 @@ func secretItemView(it secrets.Item, used []secrets.PolicyRef) secretView {
 // changedView shows a secret to the caller who just changed it, and so
 // manages it.
 func changedView(rec *database.SecretRow) secretView {
-	return secretItemView(secrets.Item{SecretRow: rec, CanManage: true}, nil)
+	return secretItemView(secrets.Item{Record: rec, CanManage: true}, nil)
 }
 
 func (h *SecretsHandler) fail(w http.ResponseWriter, r *http.Request, err error, id, what string) {
@@ -112,7 +135,8 @@ func (h *SecretsHandler) fail(w http.ResponseWriter, r *http.Request, err error,
 	case errors.Is(err, secrets.ErrNameTaken), errors.Is(err, secrets.ErrExternal):
 		writeJSONError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, secrets.ErrNoKey):
-		writeJSONError(w, http.StatusServiceUnavailable, err.Error())
+		writeJSONError(w, http.StatusServiceUnavailable, "the server has no key to encrypt secrets with: "+
+			"set BOR_MASTER_KEY_FILE (security.master_key_file) and restart the server")
 	case errors.Is(err, secrets.ErrVaultUnavailable):
 		log.Printf("secrets: %s: %v", what, err)
 		writeJSONError(w, http.StatusBadGateway, "the external secret store cannot be used right now")

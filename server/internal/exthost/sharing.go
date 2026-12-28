@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 
+	platform "dev.vute.tech/Bor/platform/exthost"
+
 	"github.com/VuteTech/Bor/server/internal/api"
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/policysecret"
@@ -21,11 +23,12 @@ import (
 )
 
 func (h *host) Sharing() ext.Sharing {
-	return &sharing{deps: h.deps, module: h.name, objects: database.NewSharedObjectRepository(h.deps.DB)}
+	return &sharing{base: h.Host, deps: h.deps, module: h.name, objects: database.NewSharedObjectRepository(h.deps.DB)}
 }
 
 // sharing implements ext.Sharing.
 type sharing struct {
+	base    *platform.Host
 	deps    *Deps
 	module  string
 	objects *database.SharedObjectRepository
@@ -208,5 +211,5 @@ func (s *sharing) resync(groupIDs []string) {
 }
 
 func (s *sharing) audit(ctx context.Context, action, resourceType, resourceID string, details map[string]string) {
-	(&identity{deps: s.deps, module: s.module}).auditChange(ctx, action, resourceType, resourceID, details)
+	s.base.AuditChange(ctx, action, resourceType, resourceID, details)
 }

@@ -156,10 +156,10 @@ func (h *AgentRepoHandler) ServeFiles(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 
 	// statusRecorder is shared with the audit middleware (audit_middleware.go).
-	rec := &statusRecorder{ResponseWriter: w, statusCode: http.StatusOK}
+	rec := &statusRecorder{ResponseWriter: w, Status: http.StatusOK}
 	http.ServeFileFS(rec, r, h.fsys, name) //nolint:gosec // G703: name is fs.ValidPath-checked and h.fsys is an os.Root-backed FS — traversal and symlink escapes are structurally impossible (proven by TestAgentRepoServeFiles)
 
-	if r.Method == http.MethodGet && rec.statusCode < 300 {
+	if r.Method == http.MethodGet && rec.Status < 300 {
 		if format, arch, ok := agentRepoPackageLabels(name); ok && h.downloads != nil {
 			h.downloads.WithLabelValues(format, arch).Inc()
 		}

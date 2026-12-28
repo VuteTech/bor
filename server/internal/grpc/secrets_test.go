@@ -108,7 +108,7 @@ func TestResolveSecretsPerNode(t *testing.T) {
 // answer.
 type downResolver struct{}
 
-func (downResolver) ResolveForNode(context.Context, string, []string) (secrets.Value, error) {
+func (downResolver) ResolveForMember(context.Context, string, []string) (secrets.Value, error) {
 	return secrets.Value{}, secrets.ErrVaultUnavailable
 }
 

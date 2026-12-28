@@ -62,7 +62,7 @@ type Moves struct {
 // NewMoves creates the part of the server that moves nodes to and from
 // other servers.
 func NewMoves(deps MoveDeps) *Moves {
-	return &Moves{deps: deps, store: (&host{deps: deps.Secrets, name: "node-moves"}).SecretStore()}
+	return &Moves{deps: deps, store: moduleSecretStore(deps.Secrets, "node-moves")}
 }
 
 func moveTokenHash(token string) string {

@@ -5,13 +5,12 @@
 package services
 
 import (
-	"errors"
-
+	"dev.vute.tech/Bor/platform/identity"
 	"github.com/VuteTech/Bor/server/internal/models"
 )
 
 // ErrManaged refuses a change of an object that comes from another server.
-var ErrManaged = errors.New("this is managed centrally and can only be changed at the central site")
+var ErrManaged = identity.ErrManaged
 
 // typeLoginTimes is the only type of which central policies replace the
 // others instead of going before them.

@@ -8,7 +8,9 @@ package models
 import (
 	"time"
 
-	"github.com/VuteTech/Bor/server/pkg/edition"
+	"dev.vute.tech/Bor/platform/httpapi"
+	"dev.vute.tech/Bor/platform/identity"
+	"dev.vute.tech/Bor/platform/store"
 )
 
 // Policy state constants (artifact lifecycle)
@@ -216,24 +218,8 @@ type ComplianceReport struct {
 	ReportedAt time.Time `json:"reported_at" db:"reported_at"`
 }
 
-// User represents a system user for authentication
-type User struct {
-	ID           string `json:"id" db:"id"`
-	Username     string `json:"username" db:"username"`
-	PasswordHash string `json:"-" db:"password_hash"`
-	Email        string `json:"email" db:"email"`
-	FullName     string `json:"full_name" db:"full_name"`
-	Source       string `json:"source" db:"source"` // "local", "ldap" or "federated"
-	// FederationProvider names the external login connection that owns a
-	// federated account; nil for local and LDAP users.
-	FederationProvider *string `json:"federation_provider,omitempty" db:"federation_provider"`
-	Enabled            bool    `json:"enabled" db:"enabled"`
-	// DisabledBy is set when the account is disabled because it is at the
-	// central server.
-	DisabledBy string    `json:"disabled_by,omitempty" db:"disabled_by"`
-	CreatedAt  time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at" db:"updated_at"`
-}
+// User is the type of the same name of the shared platform.
+type User = store.User
 
 // Legacy role constants (kept for backward compatibility during migration)
 const (
@@ -246,56 +232,25 @@ const (
 // node-group-scopable permissions, and only for objects belonging to that
 // group; see the authz package for which resources are scopable.
 const (
-	ScopeGlobal    = "global"
+	ScopeGlobal    = store.ScopeGlobal
 	ScopeNodeGroup = "node_group"
 )
 
-// Role represents an RBAC role
-type Role struct {
-	ID          string `json:"id" db:"id"`
-	Name        string `json:"name" db:"name"`
-	Description string `json:"description" db:"description"`
-	// ManagedBy names the extension that keeps the role up to date from
-	// another server; it cannot be changed here while it is set.
-	ManagedBy string    `json:"managed_by,omitempty" db:"managed_by"`
-	CreatedAt time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
-}
+// Role is the type of the same name of the shared platform.
+type Role = store.Role
 
-// Permission represents an RBAC permission (resource + action)
-type Permission struct {
-	ID       string `json:"id" db:"id"`
-	Resource string `json:"resource" db:"resource"`
-	Action   string `json:"action" db:"action"`
-}
+// Permission is the type of the same name of the shared platform.
+type Permission = store.Permission
 
-// UserRoleBinding represents a binding between a user, a role, and a scope
-type UserRoleBinding struct {
-	ID        string    `json:"id" db:"id"`
-	UserID    string    `json:"user_id" db:"user_id"`
-	RoleID    string    `json:"role_id" db:"role_id"`
-	ScopeType string    `json:"scope_type" db:"scope_type"`
-	ScopeID   *string   `json:"scope_id,omitempty" db:"scope_id"`
-	CreatedAt time.Time `json:"created_at" db:"created_at"`
-}
+// UserRoleBinding is the type of the same name of the shared platform.
+type UserRoleBinding = store.UserRoleBinding
 
-// EffectiveBinding is one role a user holds, with the scope it is held at,
-// whether bound directly or inherited through user-group membership.
-type EffectiveBinding struct {
-	RoleID    string
-	ScopeType string
-	ScopeID   *string
-	// Central says that another server has a say in it: the role or the
-	// user group is, or was, shared by it.
-	Central bool
-	// Restricted is a central binding while this server does not let those
-	// grant sensitive access.
-	Restricted bool
-}
+// EffectiveBinding is the type of the same name of the shared platform.
+type EffectiveBinding = store.EffectiveBinding
 
 // Default role name constants
 const (
-	RoleSuperAdmin       = "Super Admin"
+	RoleSuperAdmin       = identity.RoleSuperAdmin
 	RoleOrgAdmin         = "Org Admin"
 	RolePolicyEditor     = "Policy Editor"
 	RolePolicyReviewer   = "Policy Reviewer"
@@ -324,44 +279,21 @@ func IsBuiltInRole(name string) bool {
 
 // UserSource constants
 const (
-	SourceLocal = "local"
-	SourceLDAP  = "ldap"
+	SourceLocal = store.SourceLocal
+	SourceLDAP  = store.SourceLDAP
 	// SourceFederated accounts sign in only through an external identity
 	// provider (a server extension); they have no usable password.
-	SourceFederated = "federated"
+	SourceFederated = store.SourceFederated
 )
 
-// LoginRequest represents a login request
-type LoginRequest struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
-}
+// LoginRequest is the type of the same name of the shared platform.
+type LoginRequest = identity.LoginRequest
 
-// LoginResponse represents a login response
-type LoginResponse struct {
-	Token string `json:"token"`
-	User  User   `json:"user"`
-}
+// LoginResponse is the type of the same name of the shared platform.
+type LoginResponse = identity.LoginResponse
 
-// MeResponse represents the response for GET /api/v1/auth/me
-type MeResponse struct {
-	ID       string `json:"id"`
-	Username string `json:"username"`
-	Email    string `json:"email"`
-	FullName string `json:"full_name"`
-	// Permissions lists every "resource:action" the user holds anywhere.
-	Permissions []string `json:"permissions"`
-	// PermissionScopes says where each permission is held: globally or for
-	// specific node groups (delegated administration).
-	PermissionScopes map[string]PermissionScope `json:"permission_scopes"`
-	// Edition is the running edition, e.g. "community".
-	Edition string `json:"edition"`
-	// Features lists the optional features the edition currently enables.
-	Features []string `json:"features"`
-	// EditionNotice is the edition's message for administrators (only for
-	// users who hold settings:manage globally), e.g. an expiring license.
-	EditionNotice *edition.Notice `json:"edition_notice,omitempty"`
-}
+// MeResponse is the type of the same name of the shared platform.
+type MeResponse = httpapi.MeResponse
 
 // PermissionScope describes where a user holds one permission.
 type PermissionScope struct {
@@ -369,112 +301,47 @@ type PermissionScope struct {
 	NodeGroupIDs []string `json:"node_group_ids"`
 }
 
-// CreateUserRequest represents a request to create a user
-type CreateUserRequest struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
-	Email    string `json:"email"`
-	FullName string `json:"full_name"`
-	RoleName string `json:"role_name,omitempty"` // RBAC role name to assign (e.g. "Super Admin")
-}
+// CreateUserRequest is the type of the same name of the shared platform.
+type CreateUserRequest = identity.CreateUserRequest
 
-// UpdateUserRequest represents a request to update a user
-type UpdateUserRequest struct {
-	Email    *string `json:"email,omitempty"`
-	FullName *string `json:"full_name,omitempty"`
-	Enabled  *bool   `json:"enabled,omitempty"`
-}
+// UpdateUserRequest is the type of the same name of the shared platform.
+type UpdateUserRequest = store.UpdateUserRequest
 
-// ChangePasswordRequest is used by the authenticated user to change their own password.
-type ChangePasswordRequest struct {
-	CurrentPassword string `json:"current_password"`
-	NewPassword     string `json:"new_password"`
-}
+// ChangePasswordRequest is the type of the same name of the shared platform.
+type ChangePasswordRequest = httpapi.ChangePasswordRequest
 
-// AdminSetPasswordRequest lets an admin set a new password for any local user.
-type AdminSetPasswordRequest struct {
-	NewPassword string `json:"new_password"`
-}
+// AdminSetPasswordRequest is the type of the same name of the shared platform.
+type AdminSetPasswordRequest = httpapi.AdminSetPasswordRequest
 
-// CreateRoleRequest represents a request to create a role
-type CreateRoleRequest struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-}
+// CreateRoleRequest is the type of the same name of the shared platform.
+type CreateRoleRequest = httpapi.CreateRoleRequest
 
-// UpdateRoleRequest represents a request to update a role
-type UpdateRoleRequest struct {
-	Name        *string `json:"name,omitempty"`
-	Description *string `json:"description,omitempty"`
-}
+// UpdateRoleRequest is the type of the same name of the shared platform.
+type UpdateRoleRequest = store.UpdateRoleRequest
 
-// SetRolePermissionsRequest represents a request to set role permissions
-type SetRolePermissionsRequest struct {
-	PermissionIDs []string `json:"permission_ids"`
-}
+// SetRolePermissionsRequest is the type of the same name of the shared platform.
+type SetRolePermissionsRequest = httpapi.SetRolePermissionsRequest
 
-// UserGroup represents a logical grouping of users (identity domain)
-type UserGroup struct {
-	ID          string `json:"id" db:"id"`
-	Name        string `json:"name" db:"name"`
-	Description string `json:"description" db:"description"`
-	// ManagedBy names the server extension that owns the group's name and
-	// membership (e.g. "sso:scim/corp"); nil for groups managed in Bor.
-	ManagedBy *string `json:"managed_by,omitempty" db:"managed_by"`
-	// SharedBy names the extension that keeps the group, but not its
-	// members, up to date from another server.
-	SharedBy string `json:"shared_by,omitempty" db:"shared_by"`
-	// DirectoryGroups are groups of a directory whose members join at
-	// sign-in, when the connection allows that.
-	DirectoryGroups []string  `json:"directory_groups,omitempty" db:"directory_groups"`
-	CreatedAt       time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at" db:"updated_at"`
-}
+// UserGroup is the type of the same name of the shared platform.
+type UserGroup = store.UserGroup
 
-// CreateUserGroupRequest represents a request to create a user group
-type CreateUserGroupRequest struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-}
+// CreateUserGroupRequest is the type of the same name of the shared platform.
+type CreateUserGroupRequest = identity.CreateUserGroupRequest
 
-// UpdateUserGroupRequest represents a request to update a user group
-type UpdateUserGroupRequest struct {
-	Name        *string `json:"name,omitempty"`
-	Description *string `json:"description,omitempty"`
-	// DirectoryGroups replaces the list when it is not nil.
-	DirectoryGroups *[]string `json:"directory_groups,omitempty"`
-}
+// UpdateUserGroupRequest is the type of the same name of the shared platform.
+type UpdateUserGroupRequest = store.UpdateUserGroupRequest
 
-// UserGroupMember represents a user's membership in a user group (identity domain)
-type UserGroupMember struct {
-	ID        string    `json:"id" db:"id"`
-	GroupID   string    `json:"group_id" db:"group_id"`
-	UserID    string    `json:"user_id" db:"user_id"`
-	CreatedAt time.Time `json:"created_at" db:"created_at"`
-}
+// UserGroupMember is the type of the same name of the shared platform.
+type UserGroupMember = store.UserGroupMember
 
-// AddGroupMemberRequest represents a request to add a user to a group
-type AddGroupMemberRequest struct {
-	UserID string `json:"user_id"`
-}
+// AddGroupMemberRequest is the type of the same name of the shared platform.
+type AddGroupMemberRequest = httpapi.AddGroupMemberRequest
 
-// UserGroupRoleBinding represents a role binding for a user group (identity domain)
-type UserGroupRoleBinding struct {
-	ID        string    `json:"id" db:"id"`
-	GroupID   string    `json:"group_id" db:"group_id"`
-	RoleID    string    `json:"role_id" db:"role_id"`
-	ScopeType string    `json:"scope_type" db:"scope_type"`
-	ScopeID   *string   `json:"scope_id,omitempty" db:"scope_id"`
-	ManagedBy string    `json:"managed_by,omitempty" db:"managed_by"`
-	CreatedAt time.Time `json:"created_at" db:"created_at"`
-}
+// UserGroupRoleBinding is the type of the same name of the shared platform.
+type UserGroupRoleBinding = store.UserGroupRoleBinding
 
-// CreateGroupRoleBindingRequest represents a request to assign a role to a group
-type CreateGroupRoleBindingRequest struct {
-	RoleID    string  `json:"role_id"`
-	ScopeType string  `json:"scope_type"`
-	ScopeID   *string `json:"scope_id,omitempty"`
-}
+// CreateGroupRoleBindingRequest is the type of the same name of the shared platform.
+type CreateGroupRoleBindingRequest = httpapi.CreateGroupRoleBindingRequest
 
 // NodeGroup represents a logical grouping of nodes (infrastructure domain)
 type NodeGroup struct {
@@ -701,114 +568,49 @@ type NodeHeartbeatInfo struct {
 	Connection *ConnectionCrypto
 }
 
-// ─── MFA Models ───────────────────────────────────────────────────────────────
+// Second factors and sign-in in steps.
 
-// UserMFA holds the MFA state for a user.
-type UserMFA struct {
-	UserID        string `json:"user_id"`
-	TOTPEnabled   bool   `json:"totp_enabled"`
-	TOTPAlgorithm string `json:"totp_algorithm"`
-}
+// UserMFA is the type of the same name of the shared platform.
+type UserMFA = identity.UserMFA
 
-// MFAStatusResponse is returned by GET /api/v1/users/me/mfa
-type MFAStatusResponse struct {
-	Enabled     bool   `json:"enabled"`
-	Algorithm   string `json:"algorithm,omitempty"`
-	MFARequired bool   `json:"mfa_required"` // true when the admin has enforced MFA globally
-}
+// MFAStatusResponse is the type of the same name of the shared platform.
+type MFAStatusResponse = identity.MFAStatusResponse
 
-// MFASetupBeginResponse is returned by POST /api/v1/users/me/mfa/setup/begin
-type MFASetupBeginResponse struct {
-	Secret    string `json:"secret"` // base32 TOTP secret (manual entry)
-	Algorithm string `json:"algorithm"`
-}
+// MFASetupBeginResponse is the type of the same name of the shared platform.
+type MFASetupBeginResponse = identity.MFASetupBeginResponse
 
-// MFASetupFinishRequest is sent by POST /api/v1/users/me/mfa/setup/finish
-type MFASetupFinishRequest struct {
-	Code string `json:"code"` // 6-digit TOTP code for verification
-}
+// MFASetupFinishRequest is the type of the same name of the shared platform.
+type MFASetupFinishRequest = identity.MFASetupFinishRequest
 
-// MFASetupFinishResponse is returned on success
-type MFASetupFinishResponse struct {
-	BackupCodes []string `json:"backup_codes"`
-}
+// MFASetupFinishResponse is the type of the same name of the shared platform.
+type MFASetupFinishResponse = identity.MFASetupFinishResponse
 
-// MFADisableRequest is sent by DELETE /api/v1/users/me/mfa
-type MFADisableRequest struct {
-	Password string `json:"password"`
-}
+// MFADisableRequest is the type of the same name of the shared platform.
+type MFADisableRequest = identity.MFADisableRequest
 
-// MFASettings holds the global MFA configuration.
-type MFASettings struct {
-	MFARequired   bool   `json:"mfa_required"`
-	TOTPAlgorithm string `json:"totp_algorithm"` // "SHA256" or "SHA512"
-	// AllowSelfEnrollment lets a user without a second factor set one up
-	// while signing in when MFA is required (default true). nil on update
-	// keeps the current value.
-	AllowSelfEnrollment *bool `json:"allow_self_enrollment,omitempty"`
-}
+// MFASettings is the type of the same name of the shared platform.
+type MFASettings = identity.MFASettings
 
-// ─── Kanidm-style auth flow Models ────────────────────────────────────────────
+// AuthBeginRequest is the type of the same name of the shared platform.
+type AuthBeginRequest = identity.AuthBeginRequest
 
-// AuthBeginRequest is sent by POST /api/v1/auth/begin
-type AuthBeginRequest struct {
-	Username string `json:"username"`
-}
+// AuthBeginResponse is the type of the same name of the shared platform.
+type AuthBeginResponse = identity.AuthBeginResponse
 
-// AuthBeginResponse is returned by POST /api/v1/auth/begin
-type AuthBeginResponse struct {
-	SessionToken string   `json:"session_token"` // short-lived JWT for the auth state machine
-	Next         string   `json:"next"`          // "mfa", "password" or "redirect"
-	MFAMethods   []string `json:"mfa_methods"`   // e.g. ["webauthn","totp"] when next=="mfa"
-	// RedirectURL is set when next=="redirect": the account signs in through
-	// an external identity provider and the browser should go there.
-	RedirectURL string `json:"redirect_url,omitempty"`
-	// Username is set when an identity provider sign-in is resumed.
-	Username string `json:"username,omitempty"`
-}
+// LoginMethodInfo is the type of the same name of the shared platform.
+type LoginMethodInfo = identity.LoginMethodInfo
 
-// LoginMethodInfo is an external "Sign in with ..." option listed by
-// GET /api/v1/config.
-type LoginMethodInfo struct {
-	ID          string `json:"id"`
-	DisplayName string `json:"display_name"`
-	StartURL    string `json:"start_url"`
-}
+// AuthStepRequest is the type of the same name of the shared platform.
+type AuthStepRequest = identity.AuthStepRequest
 
-// AuthStepRequest is sent by POST /api/v1/auth/step
-type AuthStepRequest struct {
-	SessionToken string `json:"session_token"`
-	Type         string `json:"type"`       // "totp" or "password"
-	Credential   string `json:"credential"` // TOTP code or password
-}
+// AuthStepResponse is the type of the same name of the shared platform.
+type AuthStepResponse = identity.AuthStepResponse
 
-// AuthStepResponse is returned by POST /api/v1/auth/step
-// When next == "" the full token is populated; otherwise session_token continues the flow.
-type AuthStepResponse struct {
-	SessionToken string `json:"session_token,omitempty"` // non-empty means more steps
-	Next         string `json:"next,omitempty"`
-	Token        string `json:"token,omitempty"` // full JWT — populated on final step
-	User         *User  `json:"user,omitempty"`
-	// AuditDetail describes the completed login for the audit log.
-	AuditDetail string `json:"-"`
-}
+// WebAuthnCredential is the type of the same name of the shared platform.
+type WebAuthnCredential = identity.WebAuthnCredential
 
-// ─── WebAuthn Models ──────────────────────────────────────────────────────────
-
-// WebAuthnCredential is the API representation of a registered WebAuthn credential.
-type WebAuthnCredential struct {
-	ID         string     `json:"id"`
-	Name       string     `json:"name"`
-	AAGUID     string     `json:"aaguid,omitempty"`
-	Transports []string   `json:"transports,omitempty"`
-	CreatedAt  time.Time  `json:"created_at"`
-	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
-}
-
-// RenameWebAuthnCredentialRequest renames a credential.
-type RenameWebAuthnCredentialRequest struct {
-	Name string `json:"name"`
-}
+// RenameWebAuthnCredentialRequest is the type of the same name of the shared platform.
+type RenameWebAuthnCredentialRequest = identity.RenameWebAuthnCredentialRequest
 
 // ─── Flatpak catalog ─────────────────────────────────────────────────────────
 

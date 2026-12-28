@@ -46,11 +46,14 @@ func newSharedDB(t *testing.T) *sharedDB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
-	db := &DB{DB: conn}
+	db, err := Wrap(conn)
+	if err != nil {
+		t.Fatal(err)
+	}
 	d := &sharedDB{T: t, db: db, repo: NewSharedObjectRepository(db)}
 	d.exec(`DROP SCHEMA public CASCADE`)
 	d.exec(`CREATE SCHEMA public`)
-	if err := db.RunMigrations(); err != nil {
+	if err := RunMigrations(db); err != nil {
 		t.Fatal(err)
 	}
 	return d

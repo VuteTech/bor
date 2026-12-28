@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"dev.vute.tech/Bor/platform/httpapi"
 	"github.com/VuteTech/Bor/server/internal/authz"
 	"github.com/VuteTech/Bor/server/internal/database"
 	"github.com/VuteTech/Bor/server/internal/models"
@@ -58,8 +59,7 @@ func systemdNodeRequest(method, path, body string, grants map[string]authz.Scope
 		r = httptest.NewRequest(method, path, strings.NewReader(body))
 	}
 	r.SetPathValue("id", "n1")
-	st := &authzState{userID: "u1", grants: authz.NewGrants(grants)}
-	return r.WithContext(context.WithValue(r.Context(), authzContextKey{}, st))
+	return httpapi.WithGrants(r, "u1", authz.NewGrants(grants))
 }
 
 func TestSystemdNodeHandler_ListUnits(t *testing.T) {

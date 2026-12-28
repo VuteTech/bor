@@ -20,8 +20,15 @@ import (
 	"context"
 	"time"
 
+	"dev.vute.tech/Bor/platform/brand"
 	platformext "dev.vute.tech/Bor/platform/ext"
+
+	"github.com/VuteTech/Bor/server/internal/product"
 )
+
+// Brand returns the identity of the server, for a module that serves
+// several products and takes their names as parameters.
+func Brand() brand.Brand { return product.Brand }
 
 // Module is an optional server component.
 type Module = platformext.ModuleFor[Host]

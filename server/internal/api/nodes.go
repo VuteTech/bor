@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/VuteTech/Bor/server/internal/authz"
 	"github.com/VuteTech/Bor/server/internal/models"
 	"github.com/VuteTech/Bor/server/internal/services"
 	"github.com/VuteTech/Bor/server/pkg/cryptoinventory"
@@ -70,7 +71,7 @@ func (h *NodeHandler) List(w http.ResponseWriter, r *http.Request) {
 		SortOrder:    q.Get("sort_order"),
 		Page:         atoiDefault(q.Get("page"), 1),
 		PerPage:      atoiDefault(q.Get("per_page"), 25),
-		Scope:        requestScope(r, "node", "view").Filter(),
+		Scope:        authz.Filter(requestScope(r, "node", "view")),
 	}
 
 	resp, err := h.nodeSvc.ListNodesPaged(r.Context(), req)
@@ -197,7 +198,7 @@ func (h *NodeHandler) CountByStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	counts, err := h.nodeSvc.CountByStatus(r.Context(), requestScope(r, "node", "view").Filter())
+	counts, err := h.nodeSvc.CountByStatus(r.Context(), authz.Filter(requestScope(r, "node", "view")))
 	if err != nil {
 		log.Printf("Failed to count nodes by status: %v", err)
 		http.Error(w, `{"error":"failed to count nodes"}`, http.StatusInternalServerError)
@@ -217,7 +218,7 @@ func (h *NodeHandler) CryptoReadiness(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
 		return
 	}
-	sum, err := h.nodeSvc.CryptoReadinessSummary(r.Context(), requestScope(r, "node", "view").Filter())
+	sum, err := h.nodeSvc.CryptoReadinessSummary(r.Context(), authz.Filter(requestScope(r, "node", "view")))
 	if err != nil {
 		log.Printf("Failed to summarize node connection cryptography: %v", err)
 		http.Error(w, `{"error":"failed to summarize connection cryptography"}`, http.StatusInternalServerError)
@@ -236,7 +237,7 @@ func (h *NodeHandler) FilterOptions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	opts, err := h.nodeSvc.GetNodeFilterOptions(r.Context(), requestScope(r, "node", "view").Filter())
+	opts, err := h.nodeSvc.GetNodeFilterOptions(r.Context(), authz.Filter(requestScope(r, "node", "view")))
 	if err != nil {
 		log.Printf("Failed to load node filter options: %v", err)
 		http.Error(w, `{"error":"failed to load filter options"}`, http.StatusInternalServerError)
