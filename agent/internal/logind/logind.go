@@ -84,7 +84,7 @@ var sessionProps = []string{"Id", "Name", "User", "Seat", "Type", "Class", "Acti
 // and sessions churn constantly (every ssh/sudo/cron login is one), which
 // would otherwise open an enforcement gap on every transient session.
 func (c *CLI) ListSessions() ([]Session, error) {
-	ids, err := c.listUserSessionIDs()
+	ids, err := c.listSessionIDs()
 	if err != nil {
 		return nil, err
 	}
@@ -98,16 +98,20 @@ func (c *CLI) ListSessions() ([]Session, error) {
 		if err != nil {
 			continue // session ended between list and show
 		}
-		sessions = append(sessions, parseShowSession(out)...)
+		for _, session := range parseShowSession(out) {
+			if userClass(session.Class) {
+				sessions = append(sessions, session)
+			}
+		}
 	}
 	return sessions, nil
 }
 
-// listUserSessionIDs parses `loginctl list-sessions --no-legend` and returns
-// the ids of user-class sessions (skipping manager/greeter/background
-// sessions when the CLASS column is present; older loginctl without that
-// column yields every id).
-func (c *CLI) listUserSessionIDs() ([]string, error) {
+// listSessionIDs parses `loginctl list-sessions --no-legend` and returns the
+// id of every session. Only the first column is read: the others changed
+// between systemd versions (254 has no CLASS, 255 has STATE in its place),
+// so the class is taken from the properties of each session instead.
+func (c *CLI) listSessionIDs() ([]string, error) {
 	out, err := c.run("list-sessions", "--no-legend", "--no-pager")
 	if err != nil {
 		return nil, err
@@ -118,14 +122,17 @@ func (c *CLI) listUserSessionIDs() ([]string, error) {
 		if len(fields) == 0 {
 			continue
 		}
-		// Columns: SESSION UID USER SEAT LEADER CLASS TTY IDLE SINCE (systemd ≥ 256);
-		// older versions omit LEADER/CLASS.
-		if len(fields) >= 6 && fields[5] != "user" {
-			continue
-		}
 		ids = append(ids, fields[0])
 	}
 	return ids, nil
+}
+
+// userClass reports whether a session of this class belongs to a user who
+// signed in, as opposed to a manager, greeter, lock-screen or background
+// session. Empty is kept: a logind that does not say is treated as before
+// the class existed.
+func userClass(class string) bool {
+	return class == "user" || class == ""
 }
 
 // Lock locks the given session (screen locker engages; apps keep running).
