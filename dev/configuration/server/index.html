@@ -4386,6 +4386,18 @@ as <code>bor-server --reset-mfa</code> must run as the <code>bor</code> user.</p
 <td>Most <code>Enroll</code>, <code>KerberosEnroll</code> and <code>CreateEnrollmentToken</code> calls accepted per client IP address per minute on the enrollment port. Further calls fail with <code>ResourceExhausted</code> until the minute is over. Raise it when many machines enroll at once from behind one NAT address; <code>0</code> turns the limit off.</td>
 </tr>
 <tr>
+<td><code>security.login_lockout_attempts</code></td>
+<td><code>BOR_LOGIN_LOCKOUT_ATTEMPTS</code></td>
+<td><code>10</code></td>
+<td>Wrong passwords or authenticator codes after which sign-in to an account is closed. The failures are counted per account name inside <code>login_lockout_window</code>, on all servers together, and a completed sign-in clears them. While an account is closed, sign-in answers <code>429</code> even with the right password. The closing is written to the audit log as <code>auth.lockout</code>. <code>0</code> turns the lockout off.</td>
+</tr>
+<tr>
+<td><code>security.login_lockout_window</code></td>
+<td><code>BOR_LOGIN_LOCKOUT_WINDOW</code></td>
+<td><code>15m</code></td>
+<td>Time in which the failures are counted, and the time an account stays closed. At least <code>1m</code>.</td>
+</tr>
+<tr>
 <td><code>security.policy_revision_second_person</code></td>
 <td><code>BOR_POLICY_REVISION_SECOND_PERSON</code></td>
 <td><code>false</code></td>

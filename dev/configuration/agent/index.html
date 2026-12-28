@@ -4697,7 +4697,12 @@ which gives the desktop's screen sharing dialog the name
 <tr>
 <td><code>updates.tool_timeout</code></td>
 <td><code>10m</code></td>
-<td>Maximum run time of one engine or package manager call. A run that installs packages (the <strong>Install updates</strong> action) gets six times as long, does not end when the connection to the server drops, and is asked to stop instead of being killed when its time is up.</td>
+<td>Maximum run time of one engine or package manager call. A run that installs packages has its own limit, <code>updates.install_timeout</code>.</td>
+</tr>
+<tr>
+<td><code>updates.install_timeout</code></td>
+<td><code>0</code></td>
+<td>Maximum run time of a run that installs packages (the <strong>Install updates</strong> action). <code>0</code> means six times <code>updates.tool_timeout</code>, one hour by default. Such a run does not end when the connection to the server drops, and is asked to stop instead of being killed when its time is up. Raise it for machines that install many updates over a slow link.</td>
 </tr>
 <tr>
 <td><code>updates.allow_install</code></td>
