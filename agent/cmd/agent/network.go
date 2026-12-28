@@ -302,7 +302,13 @@ func startNetworkReconcilerLocked(ctx context.Context, client *policyclient.Clie
 		}
 		networkReconcileCancel()
 	}
-	tickCtx, cancel := context.WithCancel(ctx)
+	// The check runs syncs, and a sync that finds another interval gets
+	// here with the context of the check that started it. The new check
+	// must not hang on that context: it is cancelled two lines above, and
+	// the new check would end before its first run, for good. The checks
+	// end through stopNetworkReconciler.
+	base := context.WithoutCancel(ctx)
+	tickCtx, cancel := context.WithCancel(base)
 	networkReconcileCancel, networkReconcileEvery = cancel, every
 
 	// NetworkManager says when a profile changes; that catches changes
@@ -325,7 +331,9 @@ func startNetworkReconcilerLocked(ctx context.Context, client *policyclient.Clie
 			case <-tickCtx.Done():
 				return
 			case <-ticker.C:
-				triggerNetworkSync(tickCtx, client, cfg)
+				// With base: a sync that replaces this check finishes
+				// its reports.
+				triggerNetworkSync(base, client, cfg)
 			case <-signals:
 				// Wait for the burst to end, and for a sync that is
 				// running to finish, before looking.
@@ -339,7 +347,7 @@ func startNetworkReconcilerLocked(ctx context.Context, client *policyclient.Clie
 				default:
 				}
 				if networkDrifted(cfg) {
-					triggerNetworkSync(tickCtx, client, cfg)
+					triggerNetworkSync(base, client, cfg)
 				}
 			}
 		}

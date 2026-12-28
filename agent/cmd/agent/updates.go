@@ -501,7 +501,11 @@ func updatesActionInstall(ctx context.Context, client *policyclient.Client, cfg 
 	}
 	updatesSyncMu.Lock()
 	defer updatesSyncMu.Unlock()
-	toolCtx, cancel := context.WithTimeout(ctx, cfg.Updates.ToolTimeout)
+	// The run installs packages. It does not end with the connection to
+	// the server that asked for it, it gets more time than one tool call,
+	// and when that is up the package manager is asked to stop instead of
+	// being killed in the middle of a transaction.
+	toolCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), updates.InstallRunTimeout(cfg.Updates.ToolTimeout))
 	defer cancel()
 	start := time.Now()
 	if desired.Offline && p.DNF5 && p.DnfBin != "" {
@@ -510,7 +514,7 @@ func updatesActionInstall(ctx context.Context, client *policyclient.Client, cfg 
 		if st := updates.DnfOfflineStatus(toolCtx, updates.DefaultRunner, p); st.Staged {
 			return true, fmt.Sprintf("%d package(s) already staged for the next boot", st.Packages), ""
 		}
-		out, err := updates.DnfOfflineStage(toolCtx, updates.DefaultRunner, p, mode)
+		out, err := updates.DnfOfflineStage(toolCtx, updates.InstallRunner, p, mode)
 		text = tailString(string(out), updatesActionTextLimit)
 		if err != nil {
 			return false, fmt.Sprintf("storing the offline transaction failed after %s: %v", time.Since(start).Round(time.Second), err), text
@@ -522,7 +526,7 @@ func updatesActionInstall(ctx context.Context, client *policyclient.Client, cfg 
 		}
 		return true, fmt.Sprintf("%d package(s) staged for the next boot in %s", st.Packages, time.Since(start).Round(time.Second)), text
 	}
-	out, err := updates.DefaultRunner(toolCtx, bin, args...)
+	out, err := updates.InstallRunner(toolCtx, bin, args...)
 	text = tailString(string(out), updatesActionTextLimit)
 	elapsed := time.Since(start).Round(time.Second)
 	if err != nil {

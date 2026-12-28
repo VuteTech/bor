@@ -17,12 +17,18 @@ result.
 
     | Node package manager | Repository file | GPG key file |
     |---|---|---|
-    | APT (Debian, Ubuntu) | `/etc/apt/sources.list.d/bor-<id>.sources` (deb822) | `/etc/apt/trusted.gpg.d/bor-<id>.gpg` |
+    | APT (Debian, Ubuntu) | `/etc/apt/sources.list.d/bor-<id>.sources` (deb822) | `/etc/apt/keyrings/bor-<id>.gpg` (`.asc` for an armored key) |
     | DNF / YUM (Fedora, RHEL family) | `/etc/yum.repos.d/bor-<id>.repo` | `/etc/pki/rpm-gpg/bor-<id>.gpg` |
     | Zypper (openSUSE, SLE) | `/etc/zypp/repos.d/bor-<id>.repo` | `/etc/pki/rpm-gpg/bor-<id>.gpg` |
 
     Every repository file starts with
     `# This file is managed by Bor. Do not edit manually.`
+
+    On APT the key is trusted for its own repository only: the repository
+    file names it with `Signed-By`. Earlier agent versions wrote the key to
+    `/etc/apt/trusted.gpg.d`, where APT trusts it for every repository of
+    the node; the agent moves such a key at its first sync after the
+    upgrade.
 
 - **Packages**: installed (**Present**), installed and upgraded to the newest
   available version (**Latest**), or removed (**Absent**).
@@ -246,7 +252,6 @@ The agent writes `/etc/apt/sources.list.d/bor-google-chrome.sources`:
 
 ```text
 # This file is managed by Bor. Do not edit manually.
-# Generated: 2026-10-15T08:00:00Z
 
 Types: deb
 URIs: https://dl.google.com/linux/chrome/deb/
@@ -254,7 +259,7 @@ Suites: stable
 Components: main
 Architectures: amd64
 Enabled: yes
-Signed-By: /etc/apt/trusted.gpg.d/bor-google-chrome.gpg
+Signed-By: /etc/apt/keyrings/bor-google-chrome.asc
 ```
 
 ### Example: internal repository on Fedora/RHEL nodes
@@ -327,7 +332,7 @@ item makes it **Non-compliant**, and only inapplicable items make it
 
 ## Tamper protection
 
-The `bor-*` files in `/etc/apt/sources.list.d`, `/etc/apt/trusted.gpg.d`,
+The `bor-*` files in `/etc/apt/sources.list.d`, `/etc/apt/keyrings`,
 `/etc/yum.repos.d`, `/etc/zypp/repos.d` and `/etc/pki/rpm-gpg` are watched.
 If one is edited or deleted, the agent re-runs the package sync to restore
 it and records a `tamper_detected` event in the
@@ -351,7 +356,7 @@ To remove software, release a policy with **Absent** entries first.
 
 ```bash
 # Managed repository and key files
-ls -l /etc/apt/sources.list.d/bor-* /etc/apt/trusted.gpg.d/bor-* 2>/dev/null
+ls -l /etc/apt/sources.list.d/bor-* /etc/apt/keyrings/bor-* 2>/dev/null
 ls -l /etc/yum.repos.d/bor-* /etc/zypp/repos.d/bor-* /etc/pki/rpm-gpg/bor-* 2>/dev/null
 
 # Package state, using PackageKit's CLI

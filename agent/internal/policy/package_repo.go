@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	pb "github.com/VuteTech/Bor/server/pkg/grpc/policy"
 	"github.com/VuteTech/Bor/server/pkg/prioritymerge"
@@ -19,15 +18,24 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-const repoManagedComment = "# This file is managed by Bor. Do not edit manually.\n# Generated: %s\n\n"
+// The header carries no time: the same policy must always give the same
+// file, or the check after the write finds a difference whenever the clock
+// moved to the next second in between.
+const repoManagedComment = "# This file is managed by Bor. Do not edit manually.\n\n"
 
 // Repository directory paths.
 const (
-	aptSourcesDir  = "/etc/apt/sources.list.d"
-	aptGPGDir      = "/etc/apt/trusted.gpg.d"
-	dnfReposDir    = "/etc/yum.repos.d"
-	rpmGPGDir      = "/etc/pki/rpm-gpg"
-	zypperReposDir = "/etc/zypp/repos.d"
+	aptSourcesDir = "/etc/apt/sources.list.d"
+	// aptGPGDir holds the keys of the repositories. A key there is used
+	// for the repository whose Signed-By names it and for no other.
+	aptGPGDir = "/etc/apt/keyrings"
+	// aptLegacyGPGDir is where earlier versions put the keys. APT trusts
+	// a key in that directory for every repository of the system, so
+	// what is left there is removed.
+	aptLegacyGPGDir = "/etc/apt/trusted.gpg.d"
+	dnfReposDir     = "/etc/yum.repos.d"
+	rpmGPGDir       = "/etc/pki/rpm-gpg"
+	zypperReposDir  = "/etc/zypp/repos.d"
 )
 
 // ComplianceItem carries the result of a single repository or package check.
@@ -180,7 +188,7 @@ func ListBorManagedRepoFiles(format RepoFormat) ([]string, error) {
 	var dirs []string
 	switch format {
 	case RepoFormatAPT:
-		dirs = []string{aptSourcesDir, aptGPGDir}
+		dirs = []string{aptSourcesDir, aptGPGDir, aptLegacyGPGDir}
 	case RepoFormatDNF:
 		dirs = []string{dnfReposDir, rpmGPGDir}
 	case RepoFormatZypper:
@@ -235,8 +243,7 @@ func renderRepo(format RepoFormat, repo *pb.RepositoryEntry) (repoPath string, r
 	if vErr := validatePathIdentifier("repository id", id); vErr != nil {
 		return "", nil, "", nil, vErr
 	}
-	ts := time.Now().UTC().Format(time.RFC3339)
-	header := fmt.Sprintf(repoManagedComment, ts)
+	header := repoManagedComment
 
 	switch format {
 	case RepoFormatAPT:
@@ -297,7 +304,14 @@ func renderAPTDeb822(repo *pb.RepositoryEntry, header string) (content []byte, g
 		return nil, "", fmt.Errorf("apt_components is required")
 	}
 
-	gpgKeyPath = filepath.Join(aptGPGDir, "bor-"+repo.GetId()+".gpg")
+	// APT reads a key by the ending of its file: ".gpg" is the binary
+	// form, ".asc" the armored one. An armored key under ".gpg" is not
+	// read, and the repository fails to verify.
+	ext := ".gpg"
+	if bytes.HasPrefix(bytes.TrimSpace(repo.GetGpgKeyData()), []byte("-----BEGIN PGP")) {
+		ext = ".asc"
+	}
+	gpgKeyPath = filepath.Join(aptGPGDir, "bor-"+repo.GetId()+ext)
 
 	var buf bytes.Buffer
 	buf.WriteString(header)

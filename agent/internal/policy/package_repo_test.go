@@ -459,3 +459,40 @@ func TestListBorManagedRepoFiles_UnknownFormat(t *testing.T) {
 		t.Errorf("expected 0 paths for unknown format, got %d", len(paths))
 	}
 }
+
+// The key of an APT repository goes where it is trusted for that
+// repository alone, under the ending APT reads it by, and the same policy
+// always renders the same file.
+func TestRenderRepo_APTKey(t *testing.T) {
+	tests := []struct {
+		name    string
+		key     string
+		wantKey string
+	}{
+		{"binary key", "\x99\x01\x0d\x04", "/etc/apt/keyrings/bor-vendor.gpg"},
+		{"armored key", "\n-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmQEN\n-----END PGP PUBLIC KEY BLOCK-----\n", "/etc/apt/keyrings/bor-vendor.asc"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &pb.RepositoryEntry{Id: "vendor", AptUri: "https://example.org/apt", AptSuites: "stable",
+				AptComponents: "main", Enabled: true, GpgKeyData: []byte(tt.key)}
+			_, content, keyPath, _, err := renderRepo(RepoFormatAPT, repo)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if keyPath != tt.wantKey {
+				t.Errorf("key path = %q, want %q", keyPath, tt.wantKey)
+			}
+			if !strings.Contains(string(content), "Signed-By: "+tt.wantKey+"\n") {
+				t.Errorf("Signed-By does not name %s:\n%s", tt.wantKey, content)
+			}
+			if strings.Contains(string(content), "Generated") {
+				t.Errorf("the file carries a time:\n%s", content)
+			}
+			_, again, _, _, _ := renderRepo(RepoFormatAPT, repo)
+			if !bytes.Equal(content, again) {
+				t.Error("two renderings of one policy differ")
+			}
+		})
+	}
+}

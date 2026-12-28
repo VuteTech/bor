@@ -120,7 +120,7 @@ func RenewCertificate(serverAddr, caCertPath, certPath, keyPath, keyAlg string) 
 		return fmt.Errorf("RenewCertificate RPC failed: %w", err)
 	}
 
-	// Write new key + cert to disk (key first, then cert).
+	// Put the new key and certificate in place together.
 	newKeyDER, err := x509.MarshalPKCS8PrivateKey(newKey)
 	if err != nil {
 		return fmt.Errorf("failed to marshal new agent key: %w", err)
@@ -129,11 +129,8 @@ func RenewCertificate(serverAddr, caCertPath, certPath, keyPath, keyAlg string) 
 		Type:  "PRIVATE KEY",
 		Bytes: newKeyDER,
 	})
-	if err := writeFile(keyPath, newKeyPEM, 0o600); err != nil {
-		return fmt.Errorf("failed to save new agent key: %w", err)
-	}
-	if err := writeFile(certPath, resp.GetSignedCertPem(), 0o644); err != nil {
-		return fmt.Errorf("failed to save renewed cert: %w", err)
+	if err := replaceKeyAndCert(keyPath, certPath, newKeyPEM, resp.GetSignedCertPem()); err != nil {
+		return err
 	}
 
 	log.Printf("Certificate renewed successfully for node %s", nodeName)
