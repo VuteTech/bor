@@ -7,6 +7,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"net/http"
 
 	"github.com/VuteTech/Bor/server/internal/authz"
 	"github.com/VuteTech/Bor/server/internal/database"
@@ -49,6 +50,51 @@ func canWritePolicy(scope authz.Scope, p *models.Policy, groupIDs []string, user
 		return isPolicyOwner(p, userID)
 	}
 	return scope.AllowsAll(groupIDs)
+}
+
+// capabilityCovers reports whether the caller holds resource:action for
+// every node group in groupIDs. It is the reach rule for the permissions
+// that say what a policy may carry: commands that run as root
+// (systemd:exec) and custom SELinux or AppArmor text (mac:author). Held for
+// one group, such a permission must not put that content on the nodes of
+// another. A policy bound nowhere reaches no node yet: holding the
+// permission anywhere is enough for a draft, and binding it is checked
+// again.
+func capabilityCovers(r *http.Request, resource, action string, groupIDs []string) bool {
+	if authzFromRequest(r) == nil {
+		// No gate in front of the handler: the caller of this function
+		// checked that the permission is held at all.
+		return true
+	}
+	scope := requestScope(r, resource, action)
+	switch {
+	case scope.IsGlobal():
+		return true
+	case scope.IsEmpty():
+		return false
+	case len(groupIDs) == 0:
+		return true
+	}
+	return scope.AllowsAll(groupIDs)
+}
+
+// policyCapabilities reports which of those permissions the content of a
+// policy needs.
+func policyCapabilities(policyType, content string) (exec, author bool) {
+	return systemdExecRequired(policyType, content), macAuthorRequired(policyType, content)
+}
+
+// bindingReachDenied returns why the caller may not bind a policy of this
+// type and content to groupID, or "" when they may.
+func bindingReachDenied(r *http.Request, policyType, content, groupID string) (resource, action, reason string) {
+	exec, author := policyCapabilities(policyType, content)
+	switch {
+	case exec && !capabilityCovers(r, "systemd", "exec", []string{groupID}):
+		return "systemd", "exec", "this policy runs commands on nodes; the systemd:exec permission is required for the node group to bind it there"
+	case author && !capabilityCovers(r, "mac", "author", []string{groupID}):
+		return "mac", "author", "this policy carries custom SELinux or AppArmor policy text; the mac:author permission is required for the node group to bind it there"
+	}
+	return "", "", ""
 }
 
 // policyGroupSource resolves which node groups policies are bound to.

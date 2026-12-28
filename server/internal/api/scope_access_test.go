@@ -5,6 +5,9 @@
 package api
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/VuteTech/Bor/server/internal/authz"
@@ -96,4 +99,53 @@ func policyIDs(ps []*models.Policy) []string {
 		ids[i] = p.ID
 	}
 	return ids
+}
+
+func withGrants(perms map[string]authz.Scope) *http.Request {
+	r := httptest.NewRequest(http.MethodPost, "/api/v1/policy-bindings", http.NoBody)
+	return r.WithContext(context.WithValue(r.Context(), authzContextKey{}, &authzState{userID: "me", grants: authz.NewGrants(perms)}))
+}
+
+// A permission that says what a policy may carry counts for the groups the
+// policy reaches, not for any group the caller holds it for.
+func TestCapabilityCovers(t *testing.T) {
+	key := authz.PermKey("systemd", "exec")
+	tests := []struct {
+		name   string
+		held   authz.Scope
+		groups []string
+		want   bool
+	}{
+		{"held for everything", authz.GlobalScope(), []string{"paris"}, true},
+		{"held for the group of the policy", authz.GroupScope("berlin"), []string{"berlin"}, true},
+		{"held for another group", authz.GroupScope("berlin"), []string{"paris"}, false},
+		{"held for one of two groups", authz.GroupScope("berlin"), []string{"berlin", "paris"}, false},
+		{"a draft bound nowhere", authz.GroupScope("berlin"), nil, true},
+		{"not held", authz.Scope{}, nil, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := withGrants(map[string]authz.Scope{key: tt.held})
+			if got := capabilityCovers(r, "systemd", "exec", tt.groups); got != tt.want {
+				t.Errorf("capabilityCovers() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestBindingReachDenied(t *testing.T) {
+	const commands = `{"tasks":[{"name":"backup","script":"#!/bin/sh\ntrue\n"}]}`
+	if !systemdExecRequired("Systemd", commands) {
+		t.Skip("the sample policy is not seen as running commands")
+	}
+	held := withGrants(map[string]authz.Scope{authz.PermKey("systemd", "exec"): authz.GroupScope("berlin")})
+	if _, _, reason := bindingReachDenied(held, "Systemd", commands, "berlin"); reason != "" {
+		t.Errorf("binding to the group the permission is held for: %s", reason)
+	}
+	if resource, action, reason := bindingReachDenied(held, "Systemd", commands, "paris"); reason == "" || resource != "systemd" || action != "exec" {
+		t.Errorf("binding to another group = %q %q %q, want a refusal for systemd:exec", resource, action, reason)
+	}
+	if _, _, reason := bindingReachDenied(held, "Firefox", `{}`, "paris"); reason != "" {
+		t.Errorf("a policy without commands: %s", reason)
+	}
 }

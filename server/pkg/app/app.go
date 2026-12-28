@@ -1045,7 +1045,7 @@ func Run(opts Options) {
 	mux.Handle("/api/v1/systemd/units", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(systemdHandler.ListUnits))))
 	mux.Handle("/api/v1/systemd/calendar-preview", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(systemdHandler.CalendarPreview))))
 	// Helpers of the network policy editor; neither stores anything.
-	networkHandler := api.NewNetworkHandler().WithStore(networkRepo, policyHub.PublishResync)
+	networkHandler := api.NewNetworkHandler().WithStore(networkRepo, policyHub.PublishResync).WithPolicyAccess(policyHandler.MayUse)
 	networkPolicyPerms := gate.RequireScopedMethod([]api.MethodPermission{
 		{Method: http.MethodGet, Resource: "policy", Action: "view"},
 		{Method: http.MethodPost, Resource: "policy", Action: "edit"},
