@@ -8,6 +8,7 @@
 0b5d3f8e2e365799179f73234e7050c02a0cce8c:dev/user-guide/secrets/index.html:generic-api-key:4012
 14f7125dbd5f63fc6cdc7c61ee394367c81a8c46:dev/search/search_index.json:generic-api-key:1
 1a5d080fd8a25922d8031bff78e7246b123340b0:dev/search/search_index.json:generic-api-key:1
+21e58e8430c887014d8006d517a0c50872d5c0c8:server/internal/services/stored_format_test.go:generic-api-key:34
 2cee358180521581c1a4da850ab003b04c35456e:doc/user-guide/secrets.md:generic-api-key:222
 2cee358180521581c1a4da850ab003b04c35456e:doc/user-guide/secrets.md:generic-api-key:241
 346044445d202876e96fbfbebe3ecfe26120e201:server/internal/config/config.go:generic-api-key:87
