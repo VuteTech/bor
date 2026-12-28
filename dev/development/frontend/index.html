@@ -4033,6 +4033,18 @@ a convenience only: the server enforces every permission again.</p>
   the pull request. Do not pull in a different UI library.</li>
 </ul>
 <h2 id="shared-building-blocks">Shared building blocks<a class="headerlink" href="#shared-building-blocks" title="Permanent link">&para;</a></h2>
+<p>Part of the UI is shared with the other products built on the platform
+library and comes from the npm package <code>@vutetech/bor-platform-ui</code>: the
+primitives in the table below, <code>apiFetch</code> and the session, the clients and
+pages for sign-in, MFA, the account dialog, users, user groups, roles and
+extension panels. Its source is the folder <code>ui</code> of the platform repository
+(<code>dev.vute.tech/Bor/platform</code>).</p>
+<p>The files in <code>src/components</code>, <code>src/apiClient</code> and <code>src/views</code> that carry the
+same names only pass those parts on, so imports in Bor stay as they were. To
+change one of them, change the package, publish a new version and raise it in
+<code>package.json</code> here. <code>src/product.ts</code> tells the package what Bor is: its ID,
+name, logo and the node groups a role can be assigned for.</p>
+<p>The scope <code>@vutetech</code> is fetched from the registry named in <code>.npmrc</code>.</p>
 <p>There is one blessed way to do each common thing. Use the primitive before
 writing your own; reviewers will ask for it.</p>
 <table>
