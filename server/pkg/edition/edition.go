@@ -9,8 +9,10 @@
 // backed by an expiring license can switch a feature off without a restart.
 package edition
 
+import platformedition "dev.vute.tech/Bor/platform/edition"
+
 // Feature identifies an optional capability.
-type Feature string
+type Feature = platformedition.Feature
 
 const (
 	// NodeGroupScopedRBAC lets role bindings be scoped to a single node
@@ -28,49 +30,22 @@ const (
 var AllFeatures = []Feature{NodeGroupScopedRBAC, ComplianceReports}
 
 // Edition reports the running edition and its enabled features.
-type Edition interface {
-	// Name is a short, human-readable edition name such as "community".
-	Name() string
-	// Enabled reports whether the feature is available right now.
-	Enabled(f Feature) bool
-}
+type Edition = platformedition.Edition
 
 // Community is the default edition: no optional features.
-type Community struct{}
-
-// Name returns "community".
-func (Community) Name() string { return "community" }
-
-// Enabled always returns false.
-func (Community) Enabled(Feature) bool { return false }
+type Community = platformedition.Community
 
 // EnabledFeatures returns the features e currently enables, in AllFeatures
 // order.
 func EnabledFeatures(e Edition) []Feature {
-	var out []Feature
-	for _, f := range AllFeatures {
-		if e.Enabled(f) {
-			out = append(out, f)
-		}
-	}
-	return out
+	return platformedition.EnabledFeatures(e, AllFeatures)
 }
 
 // Notice is a message about the edition itself that administrators should
 // act on, such as a license about to expire.
-type Notice struct {
-	// Severity is "info", "warning" or "danger".
-	Severity string `json:"severity"`
-	Message  string `json:"message"`
-	// Link optionally points to the web UI page where it is resolved (a
-	// path such as "/settings?tab=ext-license"), shown as LinkText.
-	Link     string `json:"link,omitempty"`
-	LinkText string `json:"link_text,omitempty"`
-}
+type Notice = platformedition.Notice
 
 // Notifier is optionally implemented by an Edition that has something to
 // tell administrators. The web UI shows the notice to users who hold
 // settings:manage; nil means there is nothing to show.
-type Notifier interface {
-	Notice() *Notice
-}
+type Notifier = platformedition.Notifier

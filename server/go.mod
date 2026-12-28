@@ -5,7 +5,7 @@ go 1.27.0
 toolchain go1.27.5
 
 require (
-	dev.vute.tech/Bor/platform v0.2.1
+	dev.vute.tech/Bor/platform v0.3.0
 	github.com/boombuler/barcode v1.2.0
 	github.com/coder/websocket v1.8.16
 	github.com/eclipse-keypont/crypto11 v1.6.8
