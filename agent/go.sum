@@ -1,5 +1,5 @@
-dev.vute.tech/Bor/platform v0.2.1 h1:h2qoTvFwDKjsh5esOK2J148MHebpiqg1mvpw2HtNgbI=
-dev.vute.tech/Bor/platform v0.2.1/go.mod h1:u0/mJ/ZkQ3mi5L6hnzrimIbzofO/wbu/KXEwgvXACmA=
+dev.vute.tech/Bor/platform v0.3.0 h1:HYumJpFyiw1XKbAU/FLcUC72+fNPV4ORpPWn8K+6Mr4=
+dev.vute.tech/Bor/platform v0.3.0/go.mod h1:5r9kJU0yEZBEBbU7kYsA/wElBGG/ds9agIrpbu7yfJI=
 github.com/creack/pty v1.1.24 h1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=
 github.com/creack/pty v1.1.24/go.mod h1:08sCNb52WyoAwi2QDyzUCTgcvVFhUzewun7wtTfvcwE=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=

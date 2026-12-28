@@ -1,5 +1,5 @@
-dev.vute.tech/Bor/platform v0.2.1 h1:h2qoTvFwDKjsh5esOK2J148MHebpiqg1mvpw2HtNgbI=
-dev.vute.tech/Bor/platform v0.2.1/go.mod h1:u0/mJ/ZkQ3mi5L6hnzrimIbzofO/wbu/KXEwgvXACmA=
+dev.vute.tech/Bor/platform v0.3.0 h1:HYumJpFyiw1XKbAU/FLcUC72+fNPV4ORpPWn8K+6Mr4=
+dev.vute.tech/Bor/platform v0.3.0/go.mod h1:5r9kJU0yEZBEBbU7kYsA/wElBGG/ds9agIrpbu7yfJI=
 github.com/Azure/go-ntlmssp v0.1.1 h1:l+FM/EEMb0U9QZE7mKNEDw5Mu3mFiaa2GKOoTSsNDPw=
 github.com/Azure/go-ntlmssp v0.1.1/go.mod h1:NYqdhxd/8aAct/s4qSYZEerdPuH1liG2/X9DiVTbhpk=
 github.com/alexbrainman/sspi v0.0.0-20250919150558-7d374ff0d59e h1:4dAU9FXIyQktpoUAgOJK3OTFc/xug0PCXYCqU0FgDKI=

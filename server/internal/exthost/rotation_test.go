@@ -17,7 +17,7 @@ import (
 )
 
 // newRotationHost is a server running with a fresh self-generated CA.
-func newRotationHost(t *testing.T) (ext.CARotator, *Deps, *int) {
+func newRotationHost(t *testing.T) (rotator ext.CARotator, deps *Deps, restarts *int) {
 	t.Helper()
 	certPath, keyPath, err := platformpki.EnsureCA(product.Brand, t.TempDir())
 	if err != nil {
@@ -27,7 +27,7 @@ func newRotationHost(t *testing.T) (ext.CARotator, *Deps, *int) {
 }
 
 // rotationHostFor starts (or restarts) a server on the CA in store.
-func rotationHostFor(t *testing.T, store platformpki.CAStore) (ext.CARotator, *Deps, *int) {
+func rotationHostFor(t *testing.T, store platformpki.CAStore) (rotator ext.CARotator, deps *Deps, restarts *int) {
 	t.Helper()
 	chain, err := platformpki.LoadCAChain(store.CertPath)
 	if err != nil {
@@ -42,7 +42,7 @@ func rotationHostFor(t *testing.T, store platformpki.CAStore) (ext.CARotator, *D
 		t.Fatalf("NewTrustState() error = %v", err)
 	}
 	asked := new(int)
-	deps := &Deps{
+	deps = &Deps{
 		CACert: chain.Signing, CAKey: key, CATrust: trust,
 		CAManager: &platformpki.CAManager{Store: store, Key: key},
 		CATrustStats: func(_ context.Context, bundleSHA string, issuers []string) (*database.CATrustStats, error) {

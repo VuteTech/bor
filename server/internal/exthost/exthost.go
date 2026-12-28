@@ -247,7 +247,7 @@ func (h *host) HandleUser(pattern string, handler http.Handler) error {
 
 func (h *host) Authorize(w http.ResponseWriter, r *http.Request, resource, action string, scoped bool) (ext.Scope, bool) {
 	held, ok := api.Authorize(w, r, resource, action, scoped)
-	return ext.Scope{Global: held.IsGlobal(), NodeGroupIDs: held.GroupIDs()}, ok
+	return ext.Scope{Global: held.IsGlobal(), GroupIDs: held.GroupIDs()}, ok
 }
 
 func (h *host) Allowed(r *http.Request, resource, action string) bool {

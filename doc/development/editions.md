@@ -147,6 +147,14 @@ bindings already exist; those stay visible and removable, labeled
 
 ## Extensions: `pkg/ext`
 
+Most of the extension API is shared with the other products built on the
+platform library and lives there, in `dev.vute.tech/Bor/platform/ext` and
+`dev.vute.tech/Bor/platform/edition`. `pkg/ext` and `pkg/edition` name those
+types, so a module keeps importing the two Bor packages. `pkg/ext` adds what
+a server that manages nodes has: `Agents`, `Sharing`, `Moves`, the cluster
+and the compliance listener. The groups of a `Scope` are in its field
+`GroupIDs`; in Bor they are node groups.
+
 An extension is a Go value that implements `ext.Module`:
 
 ```go
