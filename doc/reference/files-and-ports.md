@@ -160,7 +160,7 @@ or the file deleted.
 | Software updates | `/var/lib/bor/agent/updates-state.json` and `/var/lib/bor/agent/updates-backups/` | Yes | `updates.state_path`, `updates.backup_dir` |
 | Services & timers | Drop-ins `/etc/systemd/user/<unit>.d/90-bor.conf`, task units `/etc/systemd/user/bor-<task>.service` and `.timer`, and the enablement symlinks and masks of entries scoped to all users | Yes (files Bor writes) | `systemd.user_dir` |
 | Services & timers | `/etc/systemd/user-preset/10-bor.preset` (optional, policies with the preset switch and units scoped to all users) | Yes | `systemd.user_preset_dir` |
-| Package (apt) | `/etc/apt/sources.list.d/bor-<id>.sources`, `/etc/apt/trusted.gpg.d/bor-<id>.gpg` | Yes | - |
+| Package (apt) | `/etc/apt/sources.list.d/bor-<id>.sources`, `/etc/apt/keyrings/bor-<id>.gpg` or `.asc` | Yes | - |
 | Package (dnf) | `/etc/yum.repos.d/bor-<id>.repo`, `/etc/pki/rpm-gpg/bor-<id>.gpg` | Yes | - |
 | Package (zypper) | `/etc/zypp/repos.d/bor-<id>.repo`, `/etc/pki/rpm-gpg/bor-<id>.gpg` | Yes | - |
 | Flatpak apps | `/etc/bor/flatpak/*.flatpakrepo`, `*.filter`, `*.gpg` | Yes | `flatpak.state_dir` |

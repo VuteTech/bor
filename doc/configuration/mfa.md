@@ -89,10 +89,14 @@ The sign-in page asks for the second factor **before** the password:
 3. After an authenticator code, enter your **Password** and click **Log
    in**.
 
-A security key completes the sign-in on its own: no password is asked
-after it. For LDAP accounts this also means the directory is not contacted,
-so group-to-role synchronization runs only at sign-ins that use the
-password.
+A security key that verified you, with its PIN or a fingerprint, completes
+the sign-in on its own: no password is asked after it. A key that only
+asked for a touch is followed by the password, because holding the key
+alone is one factor. Set a PIN on the key to sign in without the password.
+
+LDAP accounts always enter the password after the key: that is where the
+directory confirms that the account still exists, and where its groups are
+synchronized to roles.
 
 Users without a second factor go straight from the user name to the
 password.

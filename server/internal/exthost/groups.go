@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -87,14 +88,15 @@ func (i *identity) LinkAccountByEmail(ctx context.Context, connection, provider,
 		}
 	}
 	previous := u.Source
+	// Both or neither: an account made federated without its identity
+	// has no password and no way in.
+	if err := i.deps.Identities.LinkAndConvert(ctx, provider, subject, u.ID, connection); err != nil {
+		return nil, err
+	}
+	// The sessions of the password sign-in end. The account is linked
+	// either way; a failure here leaves them to run out.
 	if err := i.deps.Auth.InvalidateUserTokens(ctx, u.ID); err != nil {
-		return nil, err
-	}
-	if err := i.deps.Users.ConvertToFederated(ctx, u.ID, connection); err != nil {
-		return nil, err
-	}
-	if err := i.deps.Identities.Link(ctx, provider, subject, u.ID); err != nil {
-		return nil, err
+		log.Printf("Failed to end the sessions of user %s after linking the account: %v", u.ID, err)
 	}
 	i.auditChange(ctx, "user.link_identity", "users", u.ID, map[string]string{
 		"username": u.Username, "provider": provider, "connection": connection, "via": "email",

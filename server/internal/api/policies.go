@@ -70,6 +70,29 @@ func macAuthorRequired(policyType, content string) bool {
 	return services.MacContentHasCustom(policyType, content)
 }
 
+// MayUse reports whether the caller may see policy id and, when writeAction
+// is set, change it with policy:writeAction. It answers the refusal itself.
+// Other handlers that serve something of one policy use it.
+func (h *PolicyHandler) MayUse(w http.ResponseWriter, r *http.Request, id, writeAction string) bool {
+	_, ok := h.loadPolicy(w, r, id, writeAction)
+	return ok
+}
+
+// groupsOf returns the node groups policyID is bound to. A policy that does
+// not exist yet has none. When they cannot be resolved the answer is a
+// group nobody holds anything for, so that the check fails closed.
+func (h *PolicyHandler) groupsOf(r *http.Request, policyID string) []string {
+	if policyID == "" || h.bindings == nil {
+		return nil
+	}
+	groupIDs, err := h.bindings.GetGroupIDsForPolicy(r.Context(), policyID)
+	if err != nil {
+		log.Printf("Failed to resolve groups of policy %s: %v", policyID, err) //nolint:gosec // the ID comes from the URL path
+		return []string{"unresolved"}
+	}
+	return groupIDs
+}
+
 // allowMacAuthor answers whether the caller may create, save, release or
 // import a policy that carries custom SELinux or AppArmor policy text. On
 // refusal it writes the 403 response and records an access_denied audit
@@ -82,7 +105,8 @@ func (h *PolicyHandler) allowMacAuthor(w http.ResponseWriter, r *http.Request, p
 		if err != nil {
 			log.Printf("Failed to check mac:author for %s: %v", claims.Username, err)
 		}
-		allowed = ok && err == nil
+		// Held for the node groups the policy reaches, not for any group.
+		allowed = ok && err == nil && capabilityCovers(r, "mac", "author", h.groupsOf(r, policyID))
 	}
 	if allowed {
 		return true
@@ -104,7 +128,8 @@ func (h *PolicyHandler) allowSystemdExec(w http.ResponseWriter, r *http.Request,
 		if err != nil {
 			log.Printf("Failed to check systemd:exec for %s: %v", claims.Username, err)
 		}
-		allowed = ok && err == nil
+		// Held for the node groups the policy reaches, not for any group.
+		allowed = ok && err == nil && capabilityCovers(r, "systemd", "exec", h.groupsOf(r, policyID))
 	}
 	if allowed {
 		return true

@@ -11,9 +11,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/VuteTech/Bor/agent/internal/config"
@@ -142,7 +140,8 @@ func luksAdopt(ctx context.Context, cfg *config.Config, lcfg *luks.Config, devic
 	}
 	defer func() { _ = client.Close() }()
 
-	unlock, err := lockLuksRun(lcfg)
+	// The daemon takes the same lock for its own keyslot work.
+	unlock, err := luks.Lock(ctx, lcfg, 2*time.Minute)
 	if err != nil {
 		return fmt.Errorf("another Bor LUKS operation is running: %w", err)
 	}
@@ -232,25 +231,4 @@ func askPassword(ctx context.Context, prompt string) ([]byte, error) {
 		return nil, fmt.Errorf("empty passphrase")
 	}
 	return []byte(pass), nil
-}
-
-// lockLuksRun takes an exclusive flock on <run_dir>/luks.lock, shared with
-// the daemon's own operations.
-func lockLuksRun(lcfg *luks.Config) (func(), error) {
-	if err := os.MkdirAll(lcfg.RunDirPath(), 0o700); err != nil {
-		return nil, err
-	}
-	lockPath := filepath.Join(lcfg.RunDirPath(), "luks.lock")
-	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o600) //nolint:gosec // fixed run-dir path
-	if err != nil {
-		return nil, err
-	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		_ = f.Close()
-		return nil, fmt.Errorf("lock %s: %w", lockPath, err)
-	}
-	return func() {
-		_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
-		_ = f.Close()
-	}, nil
 }

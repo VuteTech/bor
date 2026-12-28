@@ -62,7 +62,7 @@ The variables you will most likely touch:
 | `BOR_ENROLLMENT_PORT` | `8443` | Web UI, REST API and enrollment gRPC |
 | `BOR_POLICY_PORT` | `8444` | mTLS policy stream for agents |
 | `BOR_HOSTNAMES` | unset | Extra SANs for the auto-generated TLS certificate (it always contains `localhost`, `127.0.0.1` and `::1`) |
-| `JWT_SECRET` | `change-me-in-production` | The placeholder makes the server generate a random secret at startup, so sessions do not survive a restart. Set 32 or more random bytes to keep sessions across restarts |
+| `JWT_SECRET` | `change-me-in-production` | The placeholder makes the server generate a random secret at its first start and keep it in `server-secret` beside the CA directory (`/var/lib/bor/pki/server-secret`), so sessions survive a restart. Set 32 or more random bytes to choose the secret yourself; several servers on one database must all be given the same one |
 | `BOR_ADMIN_PASSWORD` | unset | Initial password for the `admin` user, used only when the database has no users |
 | `BOR_TLS_AUTOGEN_DIR`, `BOR_CA_AUTOGEN_DIR` | `/var/lib/bor/pki/ui`, `/var/lib/bor/pki/ca` | Where the auto-generated server certificate and internal CA are stored |
 | `LDAP_ENABLED` | `false` | LDAP integration, see [LDAP and Active Directory](../configuration/ldap.md) |

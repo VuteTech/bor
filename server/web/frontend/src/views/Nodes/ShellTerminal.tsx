@@ -32,6 +32,7 @@ interface Props {
 export const ShellTerminal: React.FC<Props> = ({ sessionId, closeRequested, onState }) => {
   const holder = useRef<HTMLDivElement>(null);
   const socket = useRef<WebSocket | null>(null);
+  const closeWanted = useRef(false);
   const onStateRef = useRef(onState);
   onStateRef.current = onState;
   const [loading, setLoading] = useState(true);
@@ -70,7 +71,10 @@ export const ShellTerminal: React.FC<Props> = ({ sessionId, closeRequested, onSt
         }
       };
 
-      ws.onopen = sendSize;
+      ws.onopen = () => {
+        sendSize();
+        if (closeWanted.current) ws.send(JSON.stringify({ type: "close" }));
+      };
       ws.onmessage = (m: MessageEvent) => {
         if (typeof m.data !== "string") {
           term.write(new Uint8Array(m.data as ArrayBuffer));
@@ -118,10 +122,13 @@ export const ShellTerminal: React.FC<Props> = ({ sessionId, closeRequested, onSt
   }, [sessionId]);
 
   useEffect(() => {
+    closeWanted.current = closeRequested;
     const ws = socket.current;
     if (closeRequested && ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: "close" }));
     }
+    // Before the connection is open the request waits in closeWanted and
+    // is sent when it opens, where it used to be dropped.
   }, [closeRequested]);
 
   return (

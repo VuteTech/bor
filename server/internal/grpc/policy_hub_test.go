@@ -6,6 +6,7 @@ package grpc
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -690,5 +691,52 @@ func TestPolicyHub_IsCurrent(t *testing.T) {
 	cancelNew()
 	if hub.IsCurrent("node-a", replacement) {
 		t.Error("an ended stream is current")
+	}
+}
+
+// An agent that reads slowly must not end up with policies that are out of
+// date: what does not fit into its queue is made up by a fresh snapshot.
+func TestPolicyHub_SlowSubscriberGetsASnapshot(t *testing.T) {
+	hub := NewPolicyHub()
+	ch, unsub := hub.Subscribe(t.Context(), "slow-node")
+	defer unsub()
+
+	// A request to the node waits in the queue, then more policy changes
+	// than the queue holds.
+	if !hub.DeliverLocal("slow-node", &pb.PolicyUpdate{Type: pb.PolicyUpdate_REMOTE_SHELL_ACCESS}) {
+		t.Fatal("the request to the node was not queued")
+	}
+	for i := range cap(ch) + 10 {
+		hub.Publish(pb.PolicyUpdate_UPDATED, makeTestPolicy("p", fmt.Sprintf("version %d", i)))
+	}
+
+	var resyncs, requests, contents int
+	for {
+		select {
+		case ev := <-ch:
+			switch {
+			case IsResyncSignal(ev.update):
+				resyncs++
+				if len(ev.affectedGroupIDs) != 0 || isNodeResync(ev) {
+					t.Error("the snapshot request is limited to some groups")
+				}
+			case ev.update.GetType() == pb.PolicyUpdate_REMOTE_SHELL_ACCESS:
+				requests++
+			default:
+				contents++
+			}
+			continue
+		default:
+		}
+		break
+	}
+	if resyncs == 0 {
+		t.Error("no fresh snapshot was requested for the events that were dropped")
+	}
+	if requests != 1 {
+		t.Errorf("%d requests to the node are left, want the 1 that waited", requests)
+	}
+	if resyncs+contents > cap(ch) {
+		t.Errorf("%d events for a queue of %d", resyncs+contents, cap(ch))
 	}
 }

@@ -204,6 +204,7 @@ func resumeRotation(ctx context.Context, cfg *Config, client EscrowClient, vol *
 	if err := UpsertBorEscrowToken(ctx, cfg, vol.DevicePath, oldToken, vs.EscrowID, vs.NewSlot, ""); err != nil {
 		log.Printf("luks: update bor-escrow token on %s: %v", vol.DevicePath, err)
 	}
+	noteStaleSlots(ctx, cfg, vol, vs, vs.OldSlots, header, vs.NewSlot, vs.Fingerprint)
 	vs.ClearRotation()
 	_ = state.Save(cfg)
 	return nil
@@ -233,7 +234,81 @@ func finishRotation(ctx context.Context, cfg *Config, vol *Volume, header *Heade
 	if err := UpsertBorEscrowToken(ctx, cfg, vol.DevicePath, oldToken, vs.EscrowID, vs.NewSlot, serverName); err != nil {
 		log.Printf("luks: update bor-escrow token on %s: %v", vol.DevicePath, err)
 	}
+	noteStaleSlots(ctx, cfg, vol, vs, vs.OldSlots, header, vs.NewSlot, vs.Fingerprint)
 	vs.ClearRotation()
+}
+
+// noteStaleSlots records the old recovery slots a finished rotation could
+// not wipe, with the slot it confirmed. The key of such a slot still opens
+// the volume, also one that was shown to an administrator and rotated for
+// that reason, so later syncs try again. Fingerprints tell these slots
+// from others that get the same number later.
+func noteStaleSlots(ctx context.Context, cfg *Config, vol *Volume, vs *VolumeState, oldSlots []int, before *Header, confirmedSlot int, confirmedFingerprint string) {
+	vs.StaleSlots = nil
+	after, err := DumpHeader(ctx, cfg.CryptsetupBinary(), vol.DevicePath, vol.LuksUUID)
+	if err != nil {
+		log.Printf("luks: cannot check the old recovery slots on %s: %v", vol.DevicePath, err)
+		after = before
+	}
+	for _, old := range oldSlots {
+		ks := after.FindSlot(old)
+		if ks == nil || old == confirmedSlot {
+			continue
+		}
+		vs.StaleSlots = append(vs.StaleSlots, StaleSlot{Index: old, Fingerprint: ks.Fingerprint})
+	}
+	if len(vs.StaleSlots) > 0 {
+		vs.StaleKeptSlot, vs.StaleKeptFingerprint = confirmedSlot, confirmedFingerprint
+	}
+}
+
+// staleSlotsToWipe returns the recorded stale slots that are still in the
+// header as they were, and those that are gone or belong to something
+// else now. It returns nothing to wipe when the slot the rotation
+// confirmed is not there unchanged.
+func staleSlotsToWipe(header *Header, vs *VolumeState) (wipe []StaleSlot) {
+	kept := header.FindSlot(vs.StaleKeptSlot)
+	if kept == nil || kept.Fingerprint != vs.StaleKeptFingerprint {
+		return nil
+	}
+	for _, st := range vs.StaleSlots {
+		if ks := header.FindSlot(st.Index); ks != nil && ks.Fingerprint == st.Fingerprint && st.Index != vs.StaleKeptSlot {
+			wipe = append(wipe, st)
+		}
+	}
+	return wipe
+}
+
+// retireStaleRecoverySlots tries again to wipe the old recovery slots an
+// earlier rotation left, without a credential and under the same rules as
+// a rotation. It returns the numbers of the ones that are still there.
+func retireStaleRecoverySlots(ctx context.Context, cfg *Config, vol *Volume, header *Header, vs *VolumeState, state *State) []int {
+	if len(vs.StaleSlots) == 0 || vs.Step != "" {
+		return nil
+	}
+	var left []int
+	var remaining []StaleSlot
+	for _, st := range staleSlotsToWipe(header, vs) {
+		err := CanWipeSlot(header, st.Index, vs.StaleKeptSlot)
+		if err == nil {
+			err = KillSlot(ctx, cfg, vol.DevicePath, st.Index)
+		}
+		if err != nil {
+			log.Printf("luks: old recovery slot %d on %s stays: %v", st.Index, vol.DevicePath, err)
+			left = append(left, st.Index)
+			remaining = append(remaining, st)
+			continue
+		}
+		log.Printf("luks: wiped old recovery slot %d on %s, left over from an earlier rotation", st.Index, vol.DevicePath)
+	}
+	vs.StaleSlots = remaining
+	if len(remaining) == 0 {
+		vs.StaleKeptSlot, vs.StaleKeptFingerprint = 0, ""
+	}
+	if err := state.Save(cfg); err != nil {
+		log.Printf("luks: persist rotation state: %v", err)
+	}
+	return left
 }
 
 // cleanupOrphanSlot wipes a slot whose escrow expired before confirmation.

@@ -559,7 +559,8 @@ Useful lines to look for:
 | `Client <node> entering watch mode at revision <n>` | An agent finished its initial sync and is streaming |
 | `LDAP authentication failed for user <name>: <reason>` | Failed LDAP login, with the LDAP error |
 | `Audit log retention: purged <n> records older than <d> days` | Retention job removed old audit entries |
-| `WARNING: JWT_SECRET not set` | No JWT secret configured; sessions do not survive restarts |
+| `JWT_SECRET not set - generated a secret and kept it in ...` | No JWT secret configured; the server made one and keeps it in that file. Include the file in backups |
+| `WARNING: JWT_SECRET not set and the generated secret cannot be kept` | No JWT secret configured and the file cannot be written; sessions do not survive restarts |
 
 ### Agent
 

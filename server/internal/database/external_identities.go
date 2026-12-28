@@ -93,6 +93,45 @@ func (r *ExternalIdentityRepository) LinkFirst(ctx context.Context, provider, su
 	return nil
 }
 
+// LinkAndConvert links (provider, subject) to a local or directory account
+// and makes that account a federated one of connection, in one transaction.
+// Done one after the other, a failure of the second step left an account
+// whose password was gone and that no identity led to: its owner was
+// locked out.
+func (r *ExternalIdentityRepository) LinkAndConvert(ctx context.Context, provider, subject, userID, connection string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to link external identity: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.ExecContext(ctx,
+		`INSERT INTO user_external_identities (provider, subject, user_id) VALUES ($1, $2, $3)
+		 ON CONFLICT (provider, subject) DO UPDATE SET user_id = EXCLUDED.user_id
+		 WHERE user_external_identities.user_id = EXCLUDED.user_id`,
+		provider, subject, userID)
+	if err != nil {
+		return fmt.Errorf("failed to link external identity: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("external identity is already linked to another user")
+	}
+	res, err = tx.ExecContext(ctx, `
+		UPDATE users SET source = 'federated', federation_provider = $2, password_hash = '',
+		       sso_link_allowed_until = NULL, updated_at = NOW()
+		WHERE id = $1 AND source IN ('local', 'ldap')`, userID, connection)
+	if err != nil {
+		return fmt.Errorf("failed to convert user: %w", err)
+	}
+	if n, rowsErr := res.RowsAffected(); rowsErr != nil || n == 0 {
+		return fmt.Errorf("user not found or already federated")
+	}
+	if err = tx.Commit(); err != nil {
+		return fmt.Errorf("failed to link external identity: %w", err)
+	}
+	return nil
+}
+
 // Link records that (provider, subject) is userID. Linking an identity that
 // is already linked to a different user fails.
 func (r *ExternalIdentityRepository) Link(ctx context.Context, provider, subject, userID string) error {

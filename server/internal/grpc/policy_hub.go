@@ -199,7 +199,57 @@ func fanOut(subs []chan *hubEvent, ev *hubEvent) {
 		select {
 		case ch <- ev:
 		default:
-			log.Printf("policy_hub: dropping event for slow subscriber")
+			makeUp(ch, ev)
+		}
+	}
+}
+
+// policyContent reports whether an event tells of the policies themselves.
+// A fresh snapshot makes up for any number of those; the others are single
+// requests to a node.
+func policyContent(ev *hubEvent) bool {
+	switch ev.update.GetType() {
+	case pb.PolicyUpdate_CREATED, pb.PolicyUpdate_UPDATED, pb.PolicyUpdate_DELETED, pb.PolicyUpdate_SNAPSHOT:
+		return true
+	default:
+		return false
+	}
+}
+
+// makeUp is for a subscriber whose queue is full, so that ev cannot be
+// added. Dropping it would leave that agent with policies that are out of
+// date until something else changes. The policy events that wait in the
+// queue are replaced by one request for a fresh snapshot, which covers them
+// and ev; the requests to the node that wait there are kept.
+func makeUp(ch chan *hubEvent, ev *hubEvent) {
+	log.Printf("policy_hub: a subscriber is slow; its waiting policy events become one fresh snapshot")
+	kept := make([]*hubEvent, 0, cap(ch))
+	lost := policyContent(ev)
+	if !lost {
+		kept = append(kept, ev)
+	}
+drain:
+	for {
+		select {
+		case queued := <-ch:
+			if policyContent(queued) {
+				lost = true
+			} else {
+				kept = append(kept, queued)
+			}
+		default:
+			break drain
+		}
+	}
+	if lost {
+		// For every group: this subscriber missed events of any of them.
+		kept = append([]*hubEvent{{update: &pb.PolicyUpdate{Type: pb.PolicyUpdate_SNAPSHOT}}}, kept...)
+	}
+	for _, e := range kept {
+		select {
+		case ch <- e:
+		default:
+			log.Printf("policy_hub: dropping a request to a node whose queue is full")
 		}
 	}
 }

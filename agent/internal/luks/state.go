@@ -37,8 +37,19 @@ type VolumeState struct {
 	// RemovedSlots are wiped passphrase slots the server has not been told
 	// about yet.
 	RemovedSlots []int `json:"removed_slots,omitempty"`
+	// StaleSlots are old recovery slots a finished rotation could not
+	// wipe; StaleKeptSlot is the slot that rotation confirmed.
+	StaleSlots           []StaleSlot `json:"stale_slots,omitempty"`
+	StaleKeptSlot        int         `json:"stale_kept_slot,omitempty"`
+	StaleKeptFingerprint string      `json:"stale_kept_fingerprint,omitempty"`
 	// LastReseal rate-limits TPM auto-reseal to once per boot.
 	LastResealBoot string `json:"last_reseal_boot,omitempty"`
+}
+
+// StaleSlot is a keyslot by number and fingerprint.
+type StaleSlot struct {
+	Index       int    `json:"index"`
+	Fingerprint string `json:"fingerprint"`
 }
 
 // State is the content of luks-state.json.

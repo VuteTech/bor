@@ -84,6 +84,10 @@ func redactValue(v interface{}) {
 	}
 }
 
+// auditBodyCap is how much of a request body is recorded. A larger body
+// is recorded as a note only.
+const auditBodyCap = 512 * 1024
+
 // captureDetails reads the request body (restoring it for the actual handler),
 // parses it as JSON, redacts sensitive fields, and returns the result as a
 // JSON string suitable for storing in the audit log Details field.
@@ -93,12 +97,21 @@ func captureDetails(r *http.Request) string {
 		return ""
 	}
 
-	bodyBytes, err := io.ReadAll(io.LimitReader(r.Body, 512*1024)) // 512 KB cap
+	// One byte more than is kept, to see that there is more.
+	bodyBytes, err := io.ReadAll(io.LimitReader(r.Body, auditBodyCap+1))
+	// The handler reads the whole body, whatever was read here: a larger
+	// one must not reach it cut off.
+	rest := r.Body
+	r.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(bodyBytes), rest), rest}
 	if err != nil {
 		return ""
 	}
-	// Restore body so the actual handler can read it.
-	r.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
+	if len(bodyBytes) > auditBodyCap {
+		return `{"note":"request body too large to record"}`
+	}
 
 	var m map[string]interface{}
 	if unmarshalErr := json.Unmarshal(bodyBytes, &m); unmarshalErr != nil {

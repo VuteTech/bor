@@ -141,6 +141,16 @@ func (s *EnrollmentServer) Enroll(ctx context.Context, req *pb.EnrollRequest) (*
 		return nil, status.Error(codes.FailedPrecondition, err.Error())
 	}
 
+	// A name that is taken is refused before the token is used up: the
+	// administrator renames or removes the other node and the same token
+	// still works. A node that moves here from another server may own the
+	// name already; its token decides.
+	if s.moves == nil {
+		if err := s.enrollSvc.CheckNodeName(ctx, nodeName); err != nil {
+			return nil, status.Error(codes.AlreadyExists, err.Error())
+		}
+	}
+
 	moveID, groupIDs, err := s.consumeToken(ctx, req.GetEnrollmentToken(), nodeName)
 	if err != nil {
 		return nil, status.Errorf(codes.Unauthenticated, "enrollment failed: %v", err)

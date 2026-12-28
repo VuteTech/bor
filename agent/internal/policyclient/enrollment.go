@@ -366,13 +366,6 @@ func EnrollWithKerberos(serverAddr, keytabPath, servicePrincipal, kdc, machinePr
 	return nil
 }
 
-func writeFile(path string, data []byte, perm os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	return os.WriteFile(path, data, perm)
-}
-
 // realmFromPrincipal extracts the realm from a Kerberos principal string of
 // the form "service/host@REALM" or "user@REALM".  Returns "" if not found.
 func realmFromPrincipal(principal string) string {

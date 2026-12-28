@@ -22,6 +22,16 @@ import (
 type NetworkHandler struct {
 	store  NetworkStore
 	resync func(groupIDs ...string)
+	// mayUse answers whether the caller may see the policy and, with a
+	// write action, change it; it writes the refusal itself.
+	mayUse func(w http.ResponseWriter, r *http.Request, policyID, writeAction string) bool
+}
+
+// WithPolicyAccess makes the routes of one policy follow the node-group
+// scope of the caller, like the policy itself does.
+func (h *NetworkHandler) WithPolicyAccess(mayUse func(w http.ResponseWriter, r *http.Request, policyID, writeAction string) bool) *NetworkHandler {
+	h.mayUse = mayUse
+	return h
 }
 
 // NewNetworkHandler creates the handler.
@@ -56,6 +66,18 @@ func (h *NetworkHandler) Policy(w http.ResponseWriter, r *http.Request) {
 	if h.store == nil || !networkPolicyIDRE.MatchString(id) {
 		writeJSONError(w, http.StatusNotFound, "not found")
 		return
+	}
+	// The keys and addresses of the nodes of a policy, and its rollout,
+	// are for those who may see the policy; resuming a rollout changes
+	// what its nodes get.
+	if h.mayUse != nil {
+		writeAction := ""
+		if r.Method != http.MethodGet {
+			writeAction = "edit"
+		}
+		if !h.mayUse(w, r, id, writeAction) {
+			return
+		}
 	}
 	switch {
 	case action == "wireguard-peers" && r.Method == http.MethodGet:

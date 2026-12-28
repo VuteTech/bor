@@ -402,6 +402,11 @@ func cleanRunDir(cfg *Config) {
 		return
 	}
 	for _, e := range entries {
+		// The lock is held through its file: removing the file would let
+		// a second run lock a new one beside the first.
+		if e.Name() == lockFileName {
+			continue
+		}
 		_ = os.RemoveAll(cfg.RunDirPath() + "/" + e.Name())
 	}
 }

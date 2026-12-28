@@ -69,7 +69,9 @@ func auditLogOrderBy(field, order string) string {
 	if strings.EqualFold(order, "asc") {
 		dir = "ASC"
 	}
-	return fmt.Sprintf("ORDER BY %s %s", col, dir)
+	// The id settles the order of rows that are equal in the column, so
+	// that pages do not repeat or skip them.
+	return fmt.Sprintf("ORDER BY %s %s, id %s", col, dir, dir)
 }
 
 // List retrieves audit logs with pagination, filters, and sorting.
@@ -117,6 +119,38 @@ func (r *AuditLogRepository) List(ctx context.Context, req *models.AuditLogListR
 	return logs, rows.Err()
 }
 
+// Each calls fn for every audit log that matches the filters of req, in its
+// order, reading them from one query: an export sees the log as it was at
+// one moment and keeps a single row in memory, where pages by offset repeat
+// or skip rows when events are written meanwhile. The paging fields of req
+// are not used. An error of fn ends the reading and is returned.
+func (r *AuditLogRepository) Each(ctx context.Context, req *models.AuditLogListRequest, fn func(*models.AuditLog) error) error {
+	where, args := buildAuditLogFilter(req)
+	query := fmt.Sprintf(`SELECT id, user_id, username, action, resource_type, resource_id, details, ip_address, created_at
+		FROM audit_logs %s %s`, where, auditLogOrderBy(req.SortField, req.SortOrder))
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to list audit logs: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		entry := &models.AuditLog{}
+		if err := rows.Scan(
+			&entry.ID, &entry.UserID, &entry.Username, &entry.Action,
+			&entry.ResourceType, &entry.ResourceID, &entry.Details,
+			&entry.IPAddress, &entry.CreatedAt,
+		); err != nil {
+			return fmt.Errorf("failed to scan audit log: %w", err)
+		}
+		if err := fn(entry); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
 // Count returns the total number of audit logs matching filters
 func (r *AuditLogRepository) Count(ctx context.Context, req *models.AuditLogListRequest) (int, error) {
 	where, args := buildAuditLogFilter(req)
@@ -150,6 +184,37 @@ func (r *AuditLogRepository) CountByAction(ctx context.Context) (map[string]int,
 		counts[action] = count
 	}
 	return counts, rows.Err()
+}
+
+// FilterValues returns the actions and resource types that occur in the
+// audit log, sorted: what a filter can offer. A fixed list in the web
+// interface misses every kind of event that was added after it was
+// written.
+func (r *AuditLogRepository) FilterValues(ctx context.Context) (actions, resourceTypes []string, err error) {
+	for _, q := range []struct {
+		column string
+		into   *[]string
+	}{{"action", &actions}, {"resource_type", &resourceTypes}} {
+		// The column names are the two literals above.
+		rows, qErr := r.db.QueryContext(ctx, `SELECT DISTINCT `+q.column+` FROM audit_logs WHERE `+q.column+` <> '' ORDER BY 1 LIMIT 500`) //nolint:gosec // G202: fixed column names
+		if qErr != nil {
+			return nil, nil, fmt.Errorf("failed to list audit log %s values: %w", q.column, qErr)
+		}
+		for rows.Next() {
+			var v string
+			if scanErr := rows.Scan(&v); scanErr != nil {
+				_ = rows.Close()
+				return nil, nil, fmt.Errorf("failed to scan audit log %s value: %w", q.column, scanErr)
+			}
+			*q.into = append(*q.into, v)
+		}
+		rowsErr := rows.Err()
+		_ = rows.Close()
+		if rowsErr != nil {
+			return nil, nil, fmt.Errorf("failed to list audit log %s values: %w", q.column, rowsErr)
+		}
+	}
+	return actions, resourceTypes, nil
 }
 
 func buildAuditLogFilter(req *models.AuditLogListRequest) (clause string, args []interface{}) {

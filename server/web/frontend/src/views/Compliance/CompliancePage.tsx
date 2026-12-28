@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Vute Tech LTD
 // Copyright (C) 2026 Bor contributors
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router";
 import {
   PageSection,
@@ -249,9 +249,14 @@ export const CompliancePage: React.FC = () => {
   // Overall per-status distribution (server-computed over the search-filtered set).
   const [counts, setCounts] = useState<Record<string, number>>({});
 
+  const loadedOnce = useRef(false);
   const load = useCallback(async (silent = false) => {
     try {
-      if (!silent) setLoading(true);
+      // Only the first load replaces the page by a spinner. A later one
+      // (typing in the search, a filter, another page) keeps the table and
+      // the search field mounted, or the field loses the focus at every
+      // keystroke.
+      if (!silent && !loadedOnce.current) setLoading(true);
       else setRefreshing(true);
       setError(null);
       const [resp, schemaData] = await Promise.all([
@@ -265,6 +270,7 @@ export const CompliancePage: React.FC = () => {
         }),
         fetchDConfSchemas().catch(() => [] as DConfSchema[]),
       ]);
+      loadedOnce.current = true;
       setResults(resp.items);
       setTotal(resp.total);
       setCounts(resp.status_counts ?? {});

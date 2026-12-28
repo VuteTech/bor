@@ -386,7 +386,7 @@ func (h *UserGroupHandler) handleRoleBindings(w http.ResponseWriter, r *http.Req
 
 	switch r.Method {
 	case http.MethodDelete:
-		h.RemoveGroupRoleBinding(w, r, bindingID)
+		h.RemoveGroupRoleBinding(w, r, groupID, bindingID)
 	default:
 		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
 	}
@@ -468,13 +468,20 @@ func (h *UserGroupHandler) AddGroupRoleBinding(w http.ResponseWriter, r *http.Re
 }
 
 // RemoveGroupRoleBinding handles DELETE /api/v1/user-groups/{id}/role-bindings/{binding_id}
-func (h *UserGroupHandler) RemoveGroupRoleBinding(w http.ResponseWriter, r *http.Request, bindingID string) {
+func (h *UserGroupHandler) RemoveGroupRoleBinding(w http.ResponseWriter, r *http.Request, groupID, bindingID string) {
 	// Fetch first so the audit event can name the affected group and role;
 	// after the delete only the UUID would remain.
 	binding, err := h.bindingRepo.GetByID(r.Context(), bindingID)
 	if err != nil {
 		log.Printf("Failed to load group role binding before delete: %v", err)
 		http.Error(w, `{"error":"failed to delete role binding"}`, http.StatusInternalServerError)
+		return
+	}
+
+	// The binding has to be one of the group in the path: the request, its
+	// audit record and what the caller sees all name that group.
+	if binding != nil && binding.GroupID != groupID {
+		writeJSONError(w, http.StatusNotFound, "role binding not found")
 		return
 	}
 

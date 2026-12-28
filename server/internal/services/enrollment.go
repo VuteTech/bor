@@ -34,7 +34,10 @@ type EnrollmentTokenStore interface {
 // EnrollmentService manages enrollment tokens and agent certificate signing.
 type EnrollmentService struct {
 	reenrollClaim func(ctx context.Context, nodeName string) (string, bool, error)
-	tokenStore    EnrollmentTokenStore
+	// reenrollOpen answers whether the node may enroll again into its
+	// record, without using that up.
+	reenrollOpen func(ctx context.Context, nodeID string) (bool, error)
+	tokenStore   EnrollmentTokenStore
 
 	caCert *x509.Certificate
 	caKey  crypto.Signer
@@ -293,10 +296,44 @@ func (s *EnrollmentService) CreateNodeOnEnroll(ctx context.Context, nodeName, no
 	}
 	if nodeGroupID != "" {
 		if err := s.nodeSvc.AddNodeToGroup(ctx, node.ID, nodeGroupID); err != nil {
+			// Without its group the record would hold the name: the next
+			// enrollment of this machine would be refused as a duplicate.
+			if delErr := s.nodeSvc.DeleteNode(context.WithoutCancel(ctx), node.ID); delErr != nil {
+				log.Printf("Failed to remove the record of node %s after its enrollment failed: %v", node.ID, delErr)
+			}
 			return "", fmt.Errorf("failed to assign node to group: %w", err)
 		}
 	}
 	return node.ID, nil
+}
+
+// CheckNodeName answers whether a node may enroll under nodeName: the name
+// is free, or it belongs to a restored node that may enroll again. It
+// changes nothing, so that it can run before the enrollment token is used
+// up; CreateNodeOnEnroll decides.
+func (s *EnrollmentService) CheckNodeName(ctx context.Context, nodeName string) error {
+	if s.nodeSvc == nil {
+		return nil
+	}
+	existing, err := s.nodeSvc.GetNodeByName(ctx, nodeName)
+	if err != nil {
+		return fmt.Errorf("failed to check for existing node: %w", err)
+	}
+	if existing == nil {
+		return nil
+	}
+	if s.reenrollOpen != nil {
+		if open, openErr := s.reenrollOpen(ctx, existing.ID); openErr == nil && open {
+			return nil
+		}
+	}
+	return fmt.Errorf("a node named %q already exists; delete it before re-enrolling", nodeName)
+}
+
+// SetReenrollOpen sets the check behind CheckNodeName. Call it before the
+// service handles requests.
+func (s *EnrollmentService) SetReenrollOpen(open func(ctx context.Context, nodeID string) (bool, error)) {
+	s.reenrollOpen = open
 }
 
 // AddNodeToGroups puts a node into further node groups.

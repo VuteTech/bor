@@ -142,6 +142,16 @@ func syncAllDiskEncryption(ctx context.Context, client *policyclient.Client, cfg
 		return
 	}
 
+	// An administrator may be running `bor-agent luks adopt` or another
+	// keyslot command right now. This sync waits for it; when that takes
+	// too long it is left to the next one, with nothing reported.
+	unlockLuks, lockErr := luks.Lock(ctx, lcfg, 2*time.Minute)
+	if lockErr != nil {
+		log.Printf("disk encryption: sync skipped: %v", lockErr)
+		return
+	}
+	defer unlockLuks()
+
 	// ── Phase A: inventory + read-only checks (fast) ────────────────────
 	inv, err := luks.BuildInventory(ctx, lcfg)
 	if err != nil {

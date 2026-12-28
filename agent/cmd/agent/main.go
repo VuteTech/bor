@@ -412,10 +412,16 @@ func main() {
 	// existing certificates so that re-enrollment proceeds cleanly. This
 	// covers intentional re-enrollment (moving a node to a different group,
 	// CA rotation, etc.).
+	policyclient.RecoverCredentials(paths)
+	// The old credentials are set aside, not deleted: they come back when
+	// the new enrollment fails, so that a refused token or a server that
+	// cannot be reached does not leave a working agent without any.
+	restoreOldCreds, discardOldCreds := func() {}, func() {}
 	if resolvedToken != "" && policyclient.IsEnrolled(paths) {
-		log.Println("Enrollment token provided for an already-enrolled agent - removing old certificates for re-enrollment")
-		if removeErr := policyclient.RemoveEnrollmentCerts(paths); removeErr != nil {
-			log.Fatalf("Failed to remove old enrollment certificates: %v", removeErr)
+		log.Println("Enrollment token provided for an already-enrolled agent - setting the old certificates aside for re-enrollment")
+		var asideErr error
+		if restoreOldCreds, discardOldCreds, asideErr = policyclient.SetAsideEnrollmentCerts(paths); asideErr != nil {
+			log.Fatalf("Failed to set the old enrollment certificates aside: %v", asideErr)
 		}
 	}
 
@@ -464,6 +470,7 @@ func main() {
 				cfg.Server.InsecureSkipVerify,
 				paths,
 			); enrollErr != nil {
+				restoreOldCreds()
 				log.Fatalf("Enrollment failed: %v", enrollErr)
 			}
 		}
@@ -486,6 +493,7 @@ To follow the agent logs:
 `, cfg.Enrollment.DataDir)
 		os.Exit(0)
 	}
+	discardOldCreds()
 	log.Println("Agent is enrolled - using mTLS credentials")
 
 	agentAddr := cfg.Server.PolicyAddr()
@@ -2416,11 +2424,37 @@ func syncAllDConf(ctx context.Context, client *policyclient.Client, cfg *config.
 		dbName = "local"
 	}
 
-	dbDir := filepath.Join(policy.DConfDBDir, dbName+".d")
-	keyfilePath := filepath.Join(dbDir, "00-bor")
-	locksPath := filepath.Join(dbDir, "locks", "bor")
-	suppressManagedWrites(cfg, keyfilePath, locksPath)
+	keyfilePath, locksPath := policy.DConfFilePaths(dbName)
+	involved := []string{keyfilePath, locksPath, policy.DConfProfilePath}
+	for _, db := range policy.ListBorDConfDatabases() {
+		k, l := policy.DConfFilePaths(db)
+		involved = append(involved, k, l)
+	}
+	suppressManagedWrites(cfg, involved...)
 	defer updateWatcher(cfg)
+
+	// Files of a database no policy names any more: the settings and
+	// locks in them would stay in force.
+	keep := dbName
+	if len(entries) == 0 {
+		keep = ""
+	}
+	removed, rmErr := policy.RemoveBorDConfFiles(keep)
+	if rmErr != nil {
+		log.Printf("Error removing old dconf files: %v", rmErr)
+	}
+	if len(entries) == 0 {
+		// No policy: nothing is written. What was removed takes effect
+		// once the databases are compiled.
+		if removed {
+			if err := policy.DConfUpdate(); err != nil {
+				log.Printf("Error after removing the dconf files: %v", err)
+			} else {
+				log.Printf("dconf policies removed")
+			}
+		}
+		return
+	}
 
 	if err := policy.SyncDConfFiles(dbName, keyfile, locksfile); err != nil {
 		log.Printf("Error syncing dconf files: %v", err)
@@ -3003,6 +3037,7 @@ func isBorManagedRepoPath(path string) bool {
 	dir := filepath.Dir(path)
 	switch dir {
 	case "/etc/apt/sources.list.d",
+		"/etc/apt/keyrings",
 		"/etc/apt/trusted.gpg.d",
 		"/etc/yum.repos.d",
 		"/etc/zypp/repos.d",
@@ -3128,11 +3163,12 @@ func getManagedPaths(cfg *config.Config) []string {
 		dconfDBs[db] = true
 	}
 	for db := range dconfDBs {
-		dbDir := filepath.Join(policy.DConfDBDir, db+".d")
-		paths = append(paths,
-			filepath.Join(dbDir, "00-bor"),
-			filepath.Join(dbDir, "locks", "bor"),
-		)
+		keyfile, locks := policy.DConfFilePaths(db)
+		paths = append(paths, keyfile, locks)
+	}
+	if len(dconfDBs) > 0 {
+		// Without its line in the profile the database is not read.
+		paths = append(paths, policy.DConfProfilePath)
 	}
 
 	// Polkit: all bor-managed rules files under /etc/polkit-1/rules.d/.
@@ -3264,7 +3300,9 @@ func onTamperedFile(ctx context.Context, client *policyclient.Client, cfg *confi
 		syncAllFirefox(ctx, client, cfg)
 	case path == cfg.Thunderbird.PoliciesPath || path == cfg.Thunderbird.FlatpakPoliciesPath:
 		syncAllThunderbird(ctx, client, cfg)
-	case strings.HasPrefix(path, "/etc/dconf/"):
+	case strings.HasPrefix(path, "/etc/dconf/") && !isPortalsManagedPath(cfg, path):
+		// The lockdown files of the desktop portals type are under the
+		// same directory and belong to its own sync, below.
 		syncAllDConf(ctx, client, cfg)
 	case strings.HasPrefix(path, policy.PolkitRulesDir+string(filepath.Separator)):
 		syncAllPolkit(ctx, client, cfg)

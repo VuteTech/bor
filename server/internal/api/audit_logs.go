@@ -66,6 +66,31 @@ func (h *AuditLogHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// FilterValues handles GET /api/v1/audit-logs/filter-values: the actions
+// and resource types that occur in the log.
+func (h *AuditLogHandler) FilterValues(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+		return
+	}
+	actions, resourceTypes, err := h.auditSvc.FilterValues(r.Context())
+	if err != nil {
+		log.Printf("Failed to list audit log filter values: %v", err)
+		http.Error(w, `{"error":"failed to list filter values"}`, http.StatusInternalServerError)
+		return
+	}
+	if actions == nil {
+		actions = []string{}
+	}
+	if resourceTypes == nil {
+		resourceTypes = []string{}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(map[string][]string{"actions": actions, "resource_types": resourceTypes}); err != nil {
+		log.Printf("Failed to encode audit log filter values: %v", err)
+	}
+}
+
 // Export handles GET /api/v1/audit-logs/export?format=csv|json
 func (h *AuditLogHandler) Export(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {

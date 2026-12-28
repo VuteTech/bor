@@ -1259,6 +1259,15 @@ func (s *AuthService) AuthBegin(ctx context.Context, req *models.AuthBeginReques
 	}, nil
 }
 
+// PasswordStepAfterSecondFactor returns the session token for the password
+// step of a sign-in whose second factor is done. A security key that did
+// not verify its user proves possession only, and the account of a
+// directory is checked there with the password: for both the sign-in goes
+// on with the password instead of ending with the key.
+func (s *AuthService) PasswordStepAfterSecondFactor(claims *AuthSessionClaims) (string, error) {
+	return s.generateSessionToken(claims.UserID, claims.Username, claims.Source, true)
+}
+
 // AuthStep advances the multi-step authentication flow.
 func (s *AuthService) AuthStep(ctx context.Context, req *models.AuthStepRequest) (*models.AuthStepResponse, error) {
 	sessionClaims, err := s.validateSessionToken(req.SessionToken)

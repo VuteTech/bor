@@ -452,7 +452,9 @@ func (h *NodeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // It revokes the node's mTLS certificates, preventing it from connecting to
 // the policy gRPC server until it is enrolled again.
 func (h *NodeHandler) RevokeNodeCertificate(w http.ResponseWriter, r *http.Request, nodeID string) {
-	node, ok := h.loadWritableNode(w, r, nodeID, "create")
+	// Revoking ends the access of the node like deleting it does: it
+	// needs the same permission, not the one that enrolls nodes.
+	node, ok := h.loadWritableNode(w, r, nodeID, "delete")
 	if !ok {
 		return
 	}

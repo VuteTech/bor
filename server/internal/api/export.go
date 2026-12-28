@@ -427,6 +427,11 @@ func (s scopedBindingStore) CreateBinding(ctx context.Context, req *models.Creat
 	if !requestScope(s.r, "binding", "create").Allows(req.GroupID) {
 		return nil, errOutOfScope
 	}
+	if bound, err := s.h.policySvc.GetPolicy(ctx, req.PolicyID); err == nil && bound != nil {
+		if _, _, reason := bindingReachDenied(s.r, bound.Type, bound.Content, req.GroupID); reason != "" {
+			return nil, errors.New(reason)
+		}
+	}
 	policyScope := requestScope(s.r, "policy", "view")
 	if !policyScope.IsGlobal() {
 		policy, err := s.h.policySvc.GetPolicy(ctx, req.PolicyID)

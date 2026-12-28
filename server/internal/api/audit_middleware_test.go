@@ -5,6 +5,8 @@
 package api
 
 import (
+	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -201,5 +203,47 @@ func TestPolicyRevisionAction(t *testing.T) {
 		if got := policyRevisionAction(tt.method, tt.path); got != tt.want {
 			t.Errorf("policyRevisionAction(%s, %s) = %q, want %q", tt.method, tt.path, got, tt.want)
 		}
+	}
+}
+
+// A body larger than what is recorded must still reach the handler whole.
+func TestCaptureDetailsPassesALargeBodyOn(t *testing.T) {
+	large := `{"catalog":"` + strings.Repeat("x", auditBodyCap+1000) + `"}`
+	tests := []struct {
+		name, body, want string
+	}{
+		{name: "small", body: `{"name":"a"}`, want: `{"name":"a"}`},
+		{name: "larger than the record", body: large, want: `{"note":"request body too large to record"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodPost, "/api/v1/x", strings.NewReader(tt.body))
+			if got := captureDetails(r); got != tt.want {
+				t.Errorf("details = %.80q, want %q", got, tt.want)
+			}
+			seen, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(seen) != tt.body {
+				t.Errorf("the handler got %d bytes of %d", len(seen), len(tt.body))
+			}
+		})
+	}
+}
+
+func TestStepName(t *testing.T) {
+	for in, want := range map[string]string{"totp": "totp", "password": "password", "": "unknown", "x\nauth.login": "unknown"} {
+		if got := stepName(in); got != want {
+			t.Errorf("stepName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestAuthBodyIsBounded(t *testing.T) {
+	r := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{"username":"`+strings.Repeat("a", authBodyLimit)+`"}`))
+	var req struct{ Username string }
+	if err := json.NewDecoder(authBody(httptest.NewRecorder(), r)).Decode(&req); err == nil {
+		t.Error("a body over the limit was decoded")
 	}
 }

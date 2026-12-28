@@ -82,6 +82,11 @@ issue or renew, and no other client is let in.
 | `cluster.listen` | `:8446` | The port is taken, or only one network interface should be used. |
 | `cluster.advertise_address` | the address of the interface with the default route | The host has several networks, or the others reach it under another address. A host name, an IP address, or either with a port. |
 
+What the servers tell each other carries the time it was written and is
+acted on once, within two minutes. Keep the clocks of the servers
+together (NTP or chrony): a server whose clock is off by more ignores the
+others, and its log says `ignoring a notification that is not from now`.
+
 The log says `cluster: other servers reach this one at ...`. **Settings ->
 Servers** shows whether the server you use reaches the others. When it does
 not, policies still arrive everywhere; only actions and remote sessions on
@@ -179,6 +184,10 @@ minute.
 Upgrade one server after the other. The first one that starts with a new
 version changes the database, so do not leave servers of different versions
 running longer than the upgrade takes, and read the release notes first.
+A server of a version that does not write the time into what it tells the
+others is not heard by one that expects it: until all servers run the same
+version, a change made on one may reach the nodes of another only when they
+reconnect.
 
 ## Without a valid license
 

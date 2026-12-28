@@ -21,6 +21,66 @@ import (
 // DConfDBDir is the base directory for dconf database keyfiles.
 const DConfDBDir = "/etc/dconf/db"
 
+// DConfProfilePath is the profile that names the databases every session
+// reads. A database that is not listed there is not enforced.
+const DConfProfilePath = "/etc/dconf/profile/user"
+
+// dconfDBDir is DConfDBDir; tests point it elsewhere.
+var dconfDBDir = DConfDBDir
+
+// ListBorDConfDatabases returns the names of the databases that hold a key
+// file this agent wrote.
+func ListBorDConfDatabases() []string {
+	matches, _ := filepath.Glob(filepath.Join(dconfDBDir, "*.d", "00-bor"))
+	var names []string
+	for _, m := range matches {
+		data, err := os.ReadFile(m) //nolint:gosec // G304: path from a glob under the dconf directory
+		if err != nil || !strings.HasPrefix(string(data), dconfManagedHeader) {
+			continue // not a file of this agent
+		}
+		names = append(names, strings.TrimSuffix(filepath.Base(filepath.Dir(m)), ".d"))
+	}
+	return names
+}
+
+// DConfFilePaths returns the key file and the locks file of a database.
+func DConfFilePaths(dbName string) (keyfile, locks string) {
+	dbDir := filepath.Join(dconfDBDir, dbName+".d")
+	return filepath.Join(dbDir, "00-bor"), filepath.Join(dbDir, "locks", "bor")
+}
+
+// RemoveBorDConfFiles removes the files of this agent from every database
+// but keep ("" keeps none) and reports whether it removed any. The caller
+// compiles the databases afterwards. Without this the settings and locks
+// of a policy stayed in force after the policy was removed, or after its
+// database name changed.
+func RemoveBorDConfFiles(keep string) (removed bool, err error) {
+	for _, name := range ListBorDConfDatabases() {
+		if name == keep {
+			continue
+		}
+		keyfile, locks := DConfFilePaths(name)
+		for _, p := range []string{keyfile, locks} {
+			if rmErr := os.Remove(p); rmErr != nil && !os.IsNotExist(rmErr) {
+				if err == nil {
+					err = fmt.Errorf("dconf: remove %s: %w", p, rmErr)
+				}
+				continue
+			}
+			removed = true
+		}
+	}
+	return removed, err
+}
+
+// DConfUpdate compiles the databases from their directories.
+func DConfUpdate() error {
+	if out, err := exec.Command("dconf", "update").CombinedOutput(); err != nil {
+		return fmt.Errorf("dconf update failed: %w\noutput: %s", err, out)
+	}
+	return nil
+}
+
 // dconfManagedHeader is prepended to every dconf keyfile written by Bor.
 const dconfManagedHeader = "# This file is managed by Bor. Do not edit manually.\n# Changes will be overwritten by policy enforcement.\n\n"
 
@@ -219,7 +279,7 @@ func SyncDConfFiles(dbName string, keyfile, locksfile []byte) error {
 // "system-db:<dbName>".  Existing content is preserved.
 // Uses atomic write (temp file + rename) to avoid corruption on crash.
 func ensureDConfProfile(dbName string) error {
-	profilePath := "/etc/dconf/profile/user"
+	profilePath := DConfProfilePath
 	desired := "system-db:" + dbName
 
 	data, err := os.ReadFile(profilePath) //nolint:gosec // G304: fixed system path

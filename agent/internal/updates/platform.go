@@ -18,6 +18,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 )
 
 // Engine identifies the update mechanism of a node.
@@ -56,7 +58,30 @@ type Runner func(ctx context.Context, name string, args ...string) ([]byte, erro
 // locale warnings otherwise) and returns stdout; stderr is appended on
 // failure so the error carries the tool's message.
 func DefaultRunner(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return run(exec.CommandContext(ctx, name, args...)) //nolint:gosec // G204: fixed argv built by this package
+}
+
+// InstallRunTimeout is how long a run that installs packages may take for
+// a given limit of one tool call: an installation of many updates is not
+// one short call, and ending it early is what must not happen.
+func InstallRunTimeout(toolTimeout time.Duration) time.Duration {
+	return 6 * toolTimeout
+}
+
+// InstallRunner is the Runner for a run that installs packages. A package
+// manager that is killed in the middle of a transaction leaves the package
+// database to be repaired by hand. When the time of ctx is up this runner
+// asks the tool to stop (SIGTERM), which package managers answer by
+// finishing or undoing the step they are in, and kills it only when it is
+// still there minutes later.
+func InstallRunner(ctx context.Context, name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // G204: fixed argv built by this package
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+	cmd.WaitDelay = 5 * time.Minute
+	return run(cmd)
+}
+
+func run(cmd *exec.Cmd) ([]byte, error) {
 	cmd.Env = append(os.Environ(), "LANG=C.UTF-8", "LC_ALL=C.UTF-8", "DEBIAN_FRONTEND=noninteractive")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

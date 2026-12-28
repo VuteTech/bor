@@ -256,9 +256,25 @@ export const PolicyBindingsPage: React.FC = () => {
     try {
       setFormSaving(true);
       setFormError(null);
-      await createBinding({ policy_id: formPolicyId, group_id: formGroupId, priority: formPriority });
+      const created = await createBinding({ policy_id: formPolicyId, group_id: formGroupId, priority: formPriority });
+      // The server creates every binding disabled. The form offers the
+      // state, so a binding asked for as enabled is enabled right after.
+      if (formState === "enabled") {
+        try {
+          await updateBinding(created.id, { state: "enabled", priority: formPriority });
+        } catch (err) {
+          setIsFormOpen(false);
+          addToast({
+            variant: "warning",
+            title: "Binding created, but it is still disabled",
+            detail: err instanceof Error ? err.message : "Enabling it failed.",
+          });
+          loadBindings();
+          return;
+        }
+      }
       setIsFormOpen(false);
-      addToast({ variant: "success", title: "Binding created" });
+      addToast({ variant: "success", title: formState === "enabled" ? "Binding created and enabled" : "Binding created" });
       loadBindings();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Failed to save");

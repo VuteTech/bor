@@ -9,6 +9,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -158,6 +159,30 @@ type mfaStore interface {
 	UpdateSecret(ctx context.Context, userID, encSecret string) error
 	Delete(ctx context.Context, userID string) error
 	SetEnabled(ctx context.Context, userID string, enabled bool, backupCodes []string) error
+	ClaimTOTPStep(ctx context.Context, userID string, step int64) (bool, error)
+}
+
+// ErrTOTPCodeUsed is returned for an authenticator code that was accepted
+// before.
+var ErrTOTPCodeUsed = errors.New("this code was used already: wait for the next one")
+
+// totpPeriod is the length of a time step in seconds.
+const totpPeriod = 30
+
+// totpStep returns the time step code belongs to, among the current one and
+// its two neighbours.
+func totpStep(code, secret string, algorithm otp.Algorithm, now time.Time) (int64, bool) {
+	code = strings.TrimSpace(code)
+	current := now.Unix() / totpPeriod
+	for _, step := range []int64{current, current - 1, current + 1} {
+		want, err := totp.GenerateCodeCustom(secret, time.Unix(step*totpPeriod, 0), totp.ValidateOpts{
+			Period: totpPeriod, Digits: otp.DigitsSix, Algorithm: algorithm,
+		})
+		if err == nil && subtle.ConstantTimeCompare([]byte(want), []byte(code)) == 1 {
+			return step, true
+		}
+	}
+	return 0, false
 }
 
 // ErrTOTPAlreadyEnabled is returned when a setup is started for a user whose
@@ -410,14 +435,17 @@ func (s *MFAService) VerifyCode(ctx context.Context, userID, code string) error 
 		return err
 	}
 
-	algorithm := stringToOTPAlgorithm(row.TOTPAlgorithm)
-	valid, err := totp.ValidateCustom(code, secret, time.Now(), totp.ValidateOpts{
-		Period:    30,
-		Skew:      1,
-		Digits:    otp.DigitsSix,
-		Algorithm: algorithm,
-	})
-	if err == nil && valid {
+	if step, ok := totpStep(code, secret, stringToOTPAlgorithm(row.TOTPAlgorithm), time.Now()); ok {
+		// A code is good for three time steps. Used once, it and every
+		// older one are over: somebody who saw it typed, or caught it on
+		// the way, cannot sign in with it.
+		first, claimErr := s.mfaRepo.ClaimTOTPStep(ctx, userID, step)
+		if claimErr != nil {
+			return claimErr
+		}
+		if !first {
+			return ErrTOTPCodeUsed
+		}
 		return nil
 	}
 

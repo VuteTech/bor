@@ -14,6 +14,7 @@ import {
 } from "@patternfly/react-core";
 import { MFAEnrollmentTab } from "./MFAEnrollmentTab";
 import { PasswordTab } from "./PasswordTab";
+import { MyDataTab } from "./MyDataTab";
 
 interface AccountModalProps {
   isOpen: boolean;
@@ -49,6 +50,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({ isOpen, onClose, use
               </div>
             </Tab>
           )}
+          <Tab eventKey="data" title={<TabTitleText>My Data</TabTitleText>}>
+            <div style={{ paddingTop: 16 }}>
+              <MyDataTab />
+            </div>
+          </Tab>
         </Tabs>
       </ModalBody>
     </Modal>

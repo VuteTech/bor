@@ -257,6 +257,14 @@ func (s *WebAuthnService) BeginAuthentication(ctx context.Context, userID string
 
 // FinishAuthentication completes the WebAuthn authentication ceremony.
 func (s *WebAuthnService) FinishAuthentication(ctx context.Context, userID string, responseJSON []byte) error {
+	_, err := s.finishAssertion(ctx, userID, sessionAuthentication, responseJSON, false)
+	return err
+}
+
+// FinishSignIn is FinishAuthentication, which also reports whether the
+// authenticator verified the user (PIN or biometrics). Only then is the
+// assertion two factors; without, it proves that somebody holds the key.
+func (s *WebAuthnService) FinishSignIn(ctx context.Context, userID string, responseJSON []byte) (userVerified bool, err error) {
 	return s.finishAssertion(ctx, userID, sessionAuthentication, responseJSON, false)
 }
 
@@ -271,7 +279,8 @@ func (s *WebAuthnService) BeginStepUp(ctx context.Context, userID, purpose strin
 // FinishStepUp completes the ceremony BeginStepUp started for purpose. The
 // challenge is consumed: the same assertion does not verify twice.
 func (s *WebAuthnService) FinishStepUp(ctx context.Context, userID, purpose string, responseJSON []byte) error {
-	return s.finishAssertion(ctx, userID, stepUpSession(purpose), responseJSON, true)
+	_, err := s.finishAssertion(ctx, userID, stepUpSession(purpose), responseJSON, true)
+	return err
 }
 
 // assertionUser loads the user with the credentials an assertion may use.
@@ -356,40 +365,40 @@ func (s *WebAuthnService) beginAssertion(ctx context.Context, userID, sessionTyp
 // finishAssertion completes the assertion ceremony stored under sessionType.
 // With consumeFirst the challenge is spent before the response is checked,
 // so every attempt needs a fresh challenge.
-func (s *WebAuthnService) finishAssertion(ctx context.Context, userID, sessionType string, responseJSON []byte, consumeFirst bool) error {
+func (s *WebAuthnService) finishAssertion(ctx context.Context, userID, sessionType string, responseJSON []byte, consumeFirst bool) (userVerified bool, err error) {
 	sessionRow, err := s.repo.GetSession(ctx, userID, sessionType)
 	if err != nil {
-		return fmt.Errorf("get webauthn session: %w", err)
+		return false, fmt.Errorf("get webauthn session: %w", err)
 	}
 	if sessionRow == nil {
-		return fmt.Errorf("no active authentication session")
+		return false, fmt.Errorf("no active authentication session")
 	}
 
 	if consumeFirst {
 		if delErr := s.repo.DeleteSession(ctx, userID, sessionType); delErr != nil {
-			return fmt.Errorf("consume webauthn session: %w", delErr)
+			return false, fmt.Errorf("consume webauthn session: %w", delErr)
 		}
 	}
 
 	var sessionData webauthn.SessionData
 	err = json.Unmarshal([]byte(sessionRow.SessionData), &sessionData)
 	if err != nil {
-		return fmt.Errorf("unmarshal webauthn session data: %w", err)
+		return false, fmt.Errorf("unmarshal webauthn session data: %w", err)
 	}
 
 	user, err := s.assertionUser(ctx, userID)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	parsedResponse, err := protocol.ParseCredentialRequestResponseBody(bytes.NewReader(responseJSON))
 	if err != nil {
-		return fmt.Errorf("parse credential request response: %w", err)
+		return false, fmt.Errorf("parse credential request response: %w", err)
 	}
 
 	credential, err := s.wa.ValidateLogin(user, sessionData, parsedResponse)
 	if err != nil {
-		return fmt.Errorf("finish webauthn login: %w", err)
+		return false, fmt.Errorf("finish webauthn login: %w", err)
 	}
 
 	// Delete the used session.
@@ -397,11 +406,13 @@ func (s *WebAuthnService) finishAssertion(ctx context.Context, userID, sessionTy
 
 	// Update sign count and backup state in DB.
 	credentialID := base64.RawURLEncoding.EncodeToString(credential.ID)
-	if err := s.repo.UpdateAfterLogin(ctx, credentialID, credential.Authenticator.SignCount, credential.Flags.BackupState); err != nil {
-		return fmt.Errorf("update credential after login: %w", err)
+	if err = s.repo.UpdateAfterLogin(ctx, credentialID, credential.Authenticator.SignCount, credential.Flags.BackupState); err != nil {
+		return false, fmt.Errorf("update credential after login: %w", err)
 	}
 
-	return nil
+	// The flags are part of what the key signed, and the signature was
+	// verified above.
+	return parsedResponse.Response.AuthenticatorData.Flags.HasUserVerified(), nil
 }
 
 // ListCredentials returns the WebAuthn credentials for a user.

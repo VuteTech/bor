@@ -139,6 +139,19 @@ func (h *PolicyBindingHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// What the policy carries needs its own permission for this group:
+	// commands that run as root, custom SELinux or AppArmor text.
+	if h.policySvc != nil {
+		policy, policyErr := h.policySvc.GetPolicy(r.Context(), req.PolicyID)
+		if policyErr == nil && policy != nil {
+			if resource, action, reason := bindingReachDenied(r, policy.Type, policy.Content, req.GroupID); reason != "" {
+				auditDenial(r, resource, action, req.PolicyID, reason)
+				writeJSONError(w, http.StatusForbidden, reason)
+				return
+			}
+		}
+	}
+
 	binding, err := h.bindingSvc.CreateBinding(r.Context(), &req)
 	if err != nil {
 		log.Printf("Failed to create policy binding: %v", err)

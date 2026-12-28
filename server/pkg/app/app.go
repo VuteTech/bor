@@ -821,6 +821,9 @@ func Run(opts Options) {
 	mux.Handle("/api/v1/nodes/crypto-readiness", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.CryptoReadiness))))
 	mux.Handle("/api/v1/nodes/filter-options", authMiddleware(gate.RequireScoped("node", "view")(http.HandlerFunc(nodeHandler.FilterOptions))))
 	mux.Handle("/api/v1/nodes/", authMiddleware(nodePerms(auditMw(http.HandlerFunc(nodeHandler.ServeHTTP)))))
+	// Revoking the certificate of a node ends its access: the permission
+	// to delete nodes, which the handler checks for the groups of the node.
+	mux.Handle("POST /api/v1/nodes/{id}/revoke", authMiddleware(gate.RequireScoped("node", "delete")(auditMw(http.HandlerFunc(nodeHandler.ServeHTTP)))))
 	// A lost or stolen machine: its network unlock and its agent access
 	// end. The service writes the audit event.
 	nodeLostHandler := api.NewNodeLostHandler(nodeHandler, services.NewNodeLostService(database.NewTangResponderRepository(db), enrollSvc, tangResponderSvc, auditSvc), tangResponderSvc, cfg.Audit.AnonymizeIPs)
@@ -937,6 +940,7 @@ func Run(opts Options) {
 
 	// Audit log routes
 	mux.Handle("/api/v1/audit-logs", authMiddleware(gate.Require("audit_log", "view")(http.HandlerFunc(auditLogHandler.List))))
+	mux.Handle("/api/v1/audit-logs/filter-values", authMiddleware(gate.Require("audit_log", "view")(http.HandlerFunc(auditLogHandler.FilterValues))))
 	mux.Handle("/api/v1/audit-logs/export", authMiddleware(gate.Require("audit_log", "export")(http.HandlerFunc(auditLogHandler.Export))))
 
 	// Settings routes
@@ -1042,7 +1046,7 @@ func Run(opts Options) {
 	mux.Handle("/api/v1/systemd/units", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(systemdHandler.ListUnits))))
 	mux.Handle("/api/v1/systemd/calendar-preview", authMiddleware(gate.RequireScoped("policy", "view")(http.HandlerFunc(systemdHandler.CalendarPreview))))
 	// Helpers of the network policy editor; neither stores anything.
-	networkHandler := api.NewNetworkHandler().WithStore(networkRepo, policyHub.PublishResync)
+	networkHandler := api.NewNetworkHandler().WithStore(networkRepo, policyHub.PublishResync).WithPolicyAccess(policyHandler.MayUse)
 	networkPolicyPerms := gate.RequireScopedMethod([]api.MethodPermission{
 		{Method: http.MethodGet, Resource: "policy", Action: "view"},
 		{Method: http.MethodPost, Resource: "policy", Action: "edit"},
@@ -1149,6 +1153,13 @@ func Run(opts Options) {
 	}
 	if cluster.attached == nil {
 		remoteShellSvc.CloseStale(context.Background())
+		// No agent is connected yet. Nodes this server was serving when it
+		// last stopped, a crash included, are not online any more.
+		if n, resetErr := nodeRepo.MarkAllOffline(context.Background()); resetErr != nil {
+			log.Printf("Failed to reset the status of the nodes: %v", resetErr)
+		} else if n > 0 {
+			log.Printf("%d nodes were recorded as online from before the start; they are offline until they connect", n)
+		}
 	}
 	go remoteShellSvc.RunSweeper(context.Background(), time.Minute)
 	flatpakManager.Start(context.Background())
@@ -1388,6 +1399,10 @@ func Run(opts Options) {
 		Handler:           uiGrpcRouter,
 		TLSConfig:         uiTLSConfig,
 		ReadHeaderTimeout: 10 * time.Second,
+		// A connection nobody uses is closed. Reading and writing have no
+		// limit here: terminal and desktop sessions and uploads last long.
+		// The sign-in routes limit their own bodies.
+		IdleTimeout: 2 * time.Minute,
 	}
 
 	// The agent port is served by grpc-go itself, see newAgentGRPCServer.
@@ -1466,10 +1481,17 @@ func Run(opts Options) {
 	health.Stopping()
 	flatpakManager.Stop()
 	diskEncSvc.StopJanitor()
+	// The policy streams of the agents never end by themselves, so waiting
+	// for them always takes all the time it is given. They get a short
+	// time of their own, and the requests of the web UI and the API a full
+	// one after it: before, the streams used up the one budget and every
+	// request in flight was cut off.
+	streamCtx, streamCancel := context.WithTimeout(context.Background(), 3*time.Second)
+	stopGRPC(streamCtx, enrollGrpcSrv)
+	stopGRPC(streamCtx, policyGrpcSrv)
+	streamCancel()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	stopGRPC(ctx, enrollGrpcSrv)
-	stopGRPC(ctx, policyGrpcSrv)
 	if err := uiServer.Shutdown(ctx); err != nil {
 		log.Printf("UI server shutdown error: %v", err)
 	}

@@ -307,6 +307,27 @@ func enforceVolume(ctx context.Context, cfg *Config, client EscrowClient, pol *p
 		}
 	}
 
+	// An old recovery slot that a rotation could not wipe is tried again
+	// on every sync. While it is there the rotation is not done: its key
+	// still opens the volume.
+	if wantRecovery {
+		hadStale := len(state.Volume(vi.LuksUUID).StaleSlots) > 0
+		if left := retireStaleRecoverySlots(ctx, cfg, vi.Volume, header, state.Volume(vi.LuksUUID), state); len(left) > 0 {
+			for i := range items {
+				if items[i].SchemaID == "luks:recovery" && items[i].Key == vi.LuksUUID &&
+					items[i].Status == pb.ComplianceStatus_COMPLIANCE_STATUS_COMPLIANT {
+					items[i].Status = pb.ComplianceStatus_COMPLIANCE_STATUS_NON_COMPLIANT
+					items[i].Message = fmt.Sprintf("recovery key escrowed, but the old recovery key is still enrolled (keyslots %v could not be wiped); the agent tries again at every sync", left)
+				}
+			}
+		} else if hadStale {
+			if fresh, err := DumpHeader(ctx, cfg.CryptsetupBinary(), vi.DevicePath, vi.LuksUUID); err == nil {
+				header = fresh
+				vi.Header = fresh
+			}
+		}
+	}
+
 	// ── TPM2 and Tang ────────────────────────────────────────────
 	switch {
 	case CombinedWanted(pol):
