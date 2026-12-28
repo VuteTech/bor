@@ -439,3 +439,26 @@ func TestHost_SignInRoutesAreLimitedPerAddress(t *testing.T) {
 		t.Errorf("the handler ran %d times, want %d", served, signInLimit+1)
 	}
 }
+
+// stoppingModule records when it is told to stop.
+type stoppingModule struct {
+	stubModule
+	stopped *[]string
+}
+
+func (m stoppingModule) Stop(context.Context) { *m.stopped = append(*m.stopped, m.name) }
+
+// Modules are stopped in the reverse of the order they were started in;
+// one without work of its own is passed over.
+func TestStopCallsModulesInReverse(t *testing.T) {
+	var stopped []string
+	modules := []ext.Module{
+		stoppingModule{stubModule{name: "first"}, &stopped},
+		stubModule{name: "plain"},
+		stoppingModule{stubModule{name: "last"}, &stopped},
+	}
+	Stop(context.Background(), modules)
+	if len(stopped) != 2 || stopped[0] != "last" || stopped[1] != "first" {
+		t.Errorf("stopped = %v, want [last first]", stopped)
+	}
+}

@@ -140,6 +140,22 @@ func Init(ctx context.Context, deps *Deps, reg *Registry, modules []ext.Module) 
 	return nil
 }
 
+// Stop tells every module that has work of its own to end it, in the
+// reverse of the order they were started in, and waits for each. It
+// returns when ctx ends at the latest: a module holds its Stop to that.
+func Stop(ctx context.Context, modules []ext.Module) {
+	for i := len(modules) - 1; i >= 0; i-- {
+		stopper, ok := modules[i].(interface{ Stop(ctx context.Context) })
+		if !ok {
+			continue
+		}
+		stopper.Stop(ctx)
+		if ctx.Err() != nil {
+			log.Printf("Extension module %q did not stop in time", modules[i].Name())
+		}
+	}
+}
+
 // host is the Host of one module.
 type host struct {
 	name string
