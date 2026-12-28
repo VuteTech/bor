@@ -43,6 +43,7 @@ import { hasPermission } from "../../apiClient/permissions";
 import { LiveAlert } from "../../components/LiveAlert";
 import {
   fetchAuditLogs,
+  fetchAuditLogFilterValues,
   exportAuditLogs,
   AuditLog,
   AuditLogListParams,
@@ -564,7 +565,25 @@ export const AuditLogsPage: React.FC = () => {
     if (v) { addFilter("username", v); setUsernameInput(""); }
   };
 
+  // The filters offer what the log holds, with the common values first, so
+  // that kinds of events added later (sign-ins, recovery keys, remote
+  // sessions, those of extensions) can be chosen too.
+  const [actionOptions, setActionOptions] = useState<string[]>(KNOWN_ACTIONS);
+  const [resourceTypeOptions, setResourceTypeOptions] = useState<string[]>(KNOWN_RESOURCE_TYPES);
+  useEffect(() => {
+    fetchAuditLogFilterValues()
+      .then((v) => {
+        setActionOptions([...KNOWN_ACTIONS, ...v.actions.filter((a) => !KNOWN_ACTIONS.includes(a))]);
+        setResourceTypeOptions([...KNOWN_RESOURCE_TYPES, ...v.resource_types.filter((t) => !KNOWN_RESOURCE_TYPES.includes(t))]);
+      })
+      .catch(() => { /* the fixed lists stay */ });
+  }, []);
+
+  // Answers can arrive out of order; only the newest request may set the
+  // table, or an older page replaces the one that was asked for last.
+  const requestSeq = useRef(0);
   const reload = useCallback(() => {
+    const seq = ++requestSeq.current;
     setLoading(true);
     setError(null);
     const params: AuditLogListParams = { page, per_page: perPage };
@@ -576,9 +595,9 @@ export const AuditLogsPage: React.FC = () => {
       params.sort_order = sortDir;
     }
     fetchAuditLogs(params)
-      .then((resp) => { setLogs(resp.items || []); setTotal(resp.total); })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+      .then((resp) => { if (seq === requestSeq.current) { setLogs(resp.items || []); setTotal(resp.total); } })
+      .catch((e) => { if (seq === requestSeq.current) setError(e.message); })
+      .finally(() => { if (seq === requestSeq.current) setLoading(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, perPage, filters, sortIndex, sortDir]);
 
@@ -621,10 +640,10 @@ export const AuditLogsPage: React.FC = () => {
               <Toolbar clearAllFilters={filters.length > 0 ? clearAllFilters : undefined}>
                 <ToolbarContent>
                   <ToolbarItem>
-                    <FilterDropdown label="Action" options={KNOWN_ACTIONS} activeValues={activeActions} onAdd={(v) => addFilter("action", v)} />
+                    <FilterDropdown label="Action" options={actionOptions} activeValues={activeActions} onAdd={(v) => addFilter("action", v)} />
                   </ToolbarItem>
                   <ToolbarItem>
-                    <FilterDropdown label="Resource Type" options={KNOWN_RESOURCE_TYPES} activeValues={activeResourceTypes} onAdd={(v) => addFilter("resource_type", v)} />
+                    <FilterDropdown label="Resource Type" options={resourceTypeOptions} activeValues={activeResourceTypes} onAdd={(v) => addFilter("resource_type", v)} />
                   </ToolbarItem>
                   <ToolbarItem>
                     <Flex spaceItems={{ default: "spaceItemsSm" }}>

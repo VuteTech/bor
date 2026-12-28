@@ -90,6 +90,12 @@ func (s *AuditService) List(ctx context.Context, req *models.AuditLogListRequest
 	}, nil
 }
 
+// FilterValues returns the actions and resource types that occur in the
+// audit log.
+func (s *AuditService) FilterValues(ctx context.Context) (actions, resourceTypes []string, err error) {
+	return s.repo.FilterValues(ctx)
+}
+
 // ExportCSV writes audit logs as CSV to the given writer. The rows come
 // from one query and are written as they are read.
 func (s *AuditService) ExportCSV(ctx context.Context, req *models.AuditLogListRequest, w io.Writer) error {

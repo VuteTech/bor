@@ -197,6 +197,30 @@ export async function updateMFASettings(settings: MFASettings): Promise<MFASetti
   });
 }
 
+/** Downloads the personal data the server holds about the signed-in user. */
+export async function downloadMyData(): Promise<void> {
+  const res = await apiFetch("/api/v1/users/me/export", { credentials: "same-origin" });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const b = await res.json();
+      if (b.error) detail = b.error;
+    } catch {
+      /* not JSON */
+    }
+    throw new Error(detail);
+  }
+  const blob = await res.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "bor-data-export.json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+}
+
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
   const res = await apiFetch("/api/v1/users/me/password", {
     method: "PUT",

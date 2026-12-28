@@ -457,14 +457,18 @@ const EditUserModal: React.FC<{
               <ProfileTab user={user} onSaved={onSaved} />
             </div>
           </Tab>
-          <Tab
-            eventKey="roles"
-            title={<TabTitleText>Role Assignments</TabTitleText>}
-          >
-            <div style={{ padding: "16px 0" }}>
-              <RoleAssignmentsTab userId={user.id} />
-            </div>
-          </Tab>
+          {/* Role assignments are read and changed with user:manage; without
+              it the tab would only show "forbidden". */}
+          {hasPermission("user:manage") && (
+            <Tab
+              eventKey="roles"
+              title={<TabTitleText>Role Assignments</TabTitleText>}
+            >
+              <div style={{ padding: "16px 0" }}>
+                <RoleAssignmentsTab userId={user.id} />
+              </div>
+            </Tab>
+          )}
           {user.source === "local" && (
             <Tab
               eventKey="password"
@@ -587,12 +591,23 @@ const RoleAssignmentsTab: React.FC<{ userId: string }> = ({ userId }) => {
     return r ? r.name : roleId;
   };
 
-  const handleRemove = async (bindingId: string) => {
+  // Removing a role takes access away at once, so it is confirmed.
+  const [removing, setRemoving] = useState<UserRoleBinding | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+
+  const handleRemove = async () => {
+    if (!removing) return;
+    setRemoveBusy(true);
+    setRemoveError(null);
     try {
-      await deleteBinding(bindingId);
+      await deleteBinding(removing.id);
+      setRemoving(null);
       reload();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to remove binding");
+      setRemoveError(e instanceof Error ? e.message : "Failed to remove binding");
+    } finally {
+      setRemoveBusy(false);
     }
   };
 
@@ -654,8 +669,8 @@ const RoleAssignmentsTab: React.FC<{ userId: string }> = ({ userId }) => {
                 <Button
                   variant="plain"
                   isDanger
-                  aria-label="Remove"
-                  onClick={() => handleRemove(b.id)}
+                  aria-label={`Remove the role ${roleName(b.role_id)}`}
+                  onClick={() => { setRemoveError(null); setRemoving(b); }}
                 >
                   <TrashIcon />
                 </Button>
@@ -669,6 +684,21 @@ const RoleAssignmentsTab: React.FC<{ userId: string }> = ({ userId }) => {
           )}
         </Tbody>
       </Table>
+      <ConfirmModal
+        isOpen={removing !== null}
+        title="Remove role assignment"
+        confirmLabel="Remove"
+        isDanger
+        confirmPhrase={removing ? roleName(removing.role_id) : undefined}
+        confirmPhraseLabel="Type the name of the role to confirm"
+        isBusy={removeBusy}
+        error={removeError}
+        onConfirm={handleRemove}
+        onCancel={() => setRemoving(null)}
+      >
+        The user loses what the role <strong>{removing ? roleName(removing.role_id) : ""}</strong> allows
+        as soon as it is removed.
+      </ConfirmModal>
 
       {showAdd && (
         <Modal

@@ -71,6 +71,16 @@ export async function fetchAuditLogs(
   return apiRequest<AuditLogListResponse>(url, { headers: authHeaders() });
 }
 
+export interface AuditLogFilterValues {
+  actions: string[];
+  resource_types: string[];
+}
+
+/** The actions and resource types that occur in the audit log. */
+export async function fetchAuditLogFilterValues(): Promise<AuditLogFilterValues> {
+  return apiRequest<AuditLogFilterValues>("/api/v1/audit-logs/filter-values", { headers: authHeaders() });
+}
+
 export async function exportAuditLogs(
   format: "csv" | "json",
   params?: AuditLogListParams

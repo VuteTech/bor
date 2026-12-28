@@ -417,7 +417,16 @@ const DeployAgentModal: React.FC<{
                     <SearchableSelect
                       options={groups.map((g) => ({ value: g.id, label: g.name }))}
                       selected={groupId}
-                      onSelect={setGroupId}
+                      onSelect={(id) => {
+                        // The token belongs to the group it was made for: with
+                        // another group chosen, the script must not go on
+                        // enrolling into the old one.
+                        if (id !== groupId) {
+                          setToken(null);
+                          setTokenError("");
+                        }
+                        setGroupId(id);
+                      }}
                       ariaLabel="Node group for enrollment"
                       placeholder="Enroll into node group…"
                     />

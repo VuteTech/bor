@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Vute Tech LTD
 // Copyright (C) 2026 Bor contributors
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useToast } from "../../components/ToastHost";
 import { BorToolbar } from "../../components/BorToolbar";
@@ -219,18 +219,24 @@ export const NodesPage: React.FC = () => {
   );
 
   /* ── Load a page of data (all filtering/sorting is server-side) ── */
+  // Answers can arrive out of order; only the newest request may set the
+  // table, or the answer to an older filter replaces the one asked last.
+  const loadSeq = useRef(0);
   const loadNodes = useCallback(
     async (showSpinner = true) => {
+      const seq = ++loadSeq.current;
       try {
         if (showSpinner) setLoading(true);
         setError(null);
         const result = await fetchNodesPaged({ page, per_page: perPage, ...nodeQuery() });
+        if (seq !== loadSeq.current) return;
         setNodes(result.items);
         setTotal(result.total);
       } catch (err) {
+        if (seq !== loadSeq.current) return;
         setError(err instanceof Error ? err.message : "Failed to load nodes");
       } finally {
-        setLoading(false);
+        if (seq === loadSeq.current) setLoading(false);
       }
     },
     [page, perPage, nodeQuery],
@@ -320,10 +326,16 @@ export const NodesPage: React.FC = () => {
     } else {
       const all: Node[] = [];
       const query = nodeQuery();
-      for (let p = 1; ; p++) {
-        const res = await fetchNodesPaged({ page: p, per_page: 100, ...query });
-        all.push(...res.items);
-        if (res.items.length === 0 || p >= res.total_pages) break;
+      try {
+        for (let p = 1; ; p++) {
+          const res = await fetchNodesPaged({ page: p, per_page: 100, ...query });
+          all.push(...res.items);
+          if (res.items.length === 0 || p >= res.total_pages) break;
+        }
+      } catch (err) {
+        // A part of the list is not an export: nothing is downloaded.
+        setError(`The export failed: ${err instanceof Error ? err.message : "the nodes could not be loaded"}`);
+        return;
       }
       rows = all;
     }

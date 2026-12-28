@@ -940,6 +940,7 @@ func Run(opts Options) {
 
 	// Audit log routes
 	mux.Handle("/api/v1/audit-logs", authMiddleware(gate.Require("audit_log", "view")(http.HandlerFunc(auditLogHandler.List))))
+	mux.Handle("/api/v1/audit-logs/filter-values", authMiddleware(gate.Require("audit_log", "view")(http.HandlerFunc(auditLogHandler.FilterValues))))
 	mux.Handle("/api/v1/audit-logs/export", authMiddleware(gate.Require("audit_log", "export")(http.HandlerFunc(auditLogHandler.Export))))
 
 	// Settings routes

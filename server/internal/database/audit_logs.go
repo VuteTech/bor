@@ -186,6 +186,37 @@ func (r *AuditLogRepository) CountByAction(ctx context.Context) (map[string]int,
 	return counts, rows.Err()
 }
 
+// FilterValues returns the actions and resource types that occur in the
+// audit log, sorted: what a filter can offer. A fixed list in the web
+// interface misses every kind of event that was added after it was
+// written.
+func (r *AuditLogRepository) FilterValues(ctx context.Context) (actions, resourceTypes []string, err error) {
+	for _, q := range []struct {
+		column string
+		into   *[]string
+	}{{"action", &actions}, {"resource_type", &resourceTypes}} {
+		// The column names are the two literals above.
+		rows, qErr := r.db.QueryContext(ctx, `SELECT DISTINCT `+q.column+` FROM audit_logs WHERE `+q.column+` <> '' ORDER BY 1 LIMIT 500`) //nolint:gosec // G202: fixed column names
+		if qErr != nil {
+			return nil, nil, fmt.Errorf("failed to list audit log %s values: %w", q.column, qErr)
+		}
+		for rows.Next() {
+			var v string
+			if scanErr := rows.Scan(&v); scanErr != nil {
+				_ = rows.Close()
+				return nil, nil, fmt.Errorf("failed to scan audit log %s value: %w", q.column, scanErr)
+			}
+			*q.into = append(*q.into, v)
+		}
+		rowsErr := rows.Err()
+		_ = rows.Close()
+		if rowsErr != nil {
+			return nil, nil, fmt.Errorf("failed to list audit log %s values: %w", q.column, rowsErr)
+		}
+	}
+	return actions, resourceTypes, nil
+}
+
 func buildAuditLogFilter(req *models.AuditLogListRequest) (clause string, args []interface{}) {
 	var conditions []string
 	argIdx := 1
