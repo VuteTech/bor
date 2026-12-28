@@ -3824,6 +3824,13 @@ scope picker and scope column of role bindings are hidden unless scoped
 bindings already exist; those stay visible and removable, labeled
 "(inactive in this edition)" (<code>components/RoleScopeFields.tsx</code>).</p>
 <h2 id="extensions-pkgext">Extensions: <code>pkg/ext</code><a class="headerlink" href="#extensions-pkgext" title="Permanent link">&para;</a></h2>
+<p>Most of the extension API is shared with the other products built on the
+platform library and lives there, in <code>dev.vute.tech/Bor/platform/ext</code> and
+<code>dev.vute.tech/Bor/platform/edition</code>. <code>pkg/ext</code> and <code>pkg/edition</code> name those
+types, so a module keeps importing the two Bor packages. <code>pkg/ext</code> adds what
+a server that manages nodes has: <code>Agents</code>, <code>Sharing</code>, <code>Moves</code>, the cluster
+and the compliance listener. The groups of a <code>Scope</code> are in its field
+<code>GroupIDs</code>; in Bor they are node groups.</p>
 <p>An extension is a Go value that implements <code>ext.Module</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kd">type</span><span class="w"> </span><span class="nx">Module</span><span class="w"> </span><span class="kd">interface</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="c1">// Name is a short, stable identifier ([a-z0-9-]+). It scopes the</span>
