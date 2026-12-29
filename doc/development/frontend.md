@@ -18,8 +18,8 @@ server/web/frontend/
   src/
     main.tsx             entry point: BrowserRouter, ErrorBoundary, ToastProvider, Shell
     main.html            HTML template (html-webpack-plugin)
-    Shell.tsx            login gate, masthead, sidebar navigation, routes
-    bor-theme.css        design-token source: brand colors, focus rings, themes
+    Shell.tsx            the pages, navigation and routes, given to the shared shell
+    bor-theme.css        what Bor adds to the shared theme
     apiClient/           one module per REST resource (policiesApi.ts, nodesApi.ts, ...)
     components/          shared primitives (BorToolbar, LiveAlert, ConfirmModal, ...)
     views/               one directory per screen (Policies, Nodes, Settings, ...)
@@ -65,7 +65,9 @@ The main directories:
 ## Routing
 
 `main.tsx` mounts `<Shell />` inside a `BrowserRouter` from
-`react-router`. `Shell.tsx` checks the session (`GET /api/v1/auth/me`),
+`react-router`. `Shell.tsx` gives the pages, the navigation and the routes
+to `AppShell` of the shared UI package (`@vutetech/bor-platform-ui`), which
+checks the session (`GET /api/v1/auth/me`),
 shows `LoginPage` when there is none, loads the user's permissions and
 edition features, and renders the PatternFly `Page` with masthead and
 sidebar. The routes are declared in one place:
@@ -158,9 +160,10 @@ The UI uses PatternFly 6: `@patternfly/react-core`,
   `var(--pf-t--global--text--color--subtle)`. The legacy PatternFly 5
   variables (`--pf-v5-...`) do not resolve in PatternFly 6 and are banned.
 - Colors in component code always come from a `--pf-t--` token or from a
-  semantic property defined in `bor-theme.css` (`--bor--masthead--...`,
-  `--bor--sidebar--...`). Raw hex values belong only in `bor-theme.css`,
-  which is where the brand colors and focus rings are defined. See
+  semantic property of the shared theme (`--bor--masthead--...`,
+  `--bor--sidebar--...`). Raw hex values belong only in the theme: the
+  brand colors and focus rings are defined in `theme.css` of the shared UI
+  package, and `bor-theme.css` holds what only Bor needs. See
   [Tokens, not hex](#tokens-not-hex).
 - Prefer a PatternFly component to a hand-rolled one. When
   `@patternfly/react-core` has no component for a need, the project
@@ -206,7 +209,7 @@ writing your own; reviewers will ask for it.
 | Editing a policy's content | `PolicyContentEditor` | `views/Policies/editors/PolicyContentEditor.tsx` |
 | Anything about a policy type | the registry | `policyTypes/registry.tsx` |
 | Policy-type icon, or icon with label | `PolicyTypeIcon`, `PolicyTypeLabel` | `components/` |
-| De-emphasized text | `.bor-text-secondary` class | `bor-theme.css` |
+| De-emphasized text | `.bor-text-secondary` class | shared `theme.css` |
 
 ### BorToolbar
 
@@ -400,7 +403,7 @@ The web UI targets **WCAG 2.2 Level AA**. Every change must keep it there.
 | Focus returns after dialogs | PatternFly `<Modal>` restores focus to the trigger on close; do not pass `disableFocusTrap`. Only hand-rolled overlays need a manual `ref.current?.focus()` |
 | Acronyms are expanded | Wrap the first use per page in `<abbr title="Multi-Factor Authentication">MFA</abbr>` |
 | Color is never the only signal | Pair every colored status with text or an icon |
-| Focus is visible | Never remove or weaken focus rings; `bor-theme.css` provides rings of at least 2 px and 3:1 contrast in all themes |
+| Focus is visible | Never remove or weaken focus rings; the shared theme provides rings of at least 2 px and 3:1 contrast in all themes |
 | Tables have a name | `aria-label` on every `Table` |
 
 `Shell` and `bor-theme.css` already provide the skip link (**Skip to main

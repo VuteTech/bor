@@ -3,6 +3,7 @@
 // Copyright (C) 2026 Bor contributors
 
 import "@patternfly/patternfly/patternfly.css";
+import "@vutetech/bor-platform-ui/theme.css";
 import "./bor-theme.css";
 import "./product";
 import React from "react";
