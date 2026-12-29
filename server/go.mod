@@ -6,7 +6,7 @@ toolchain go1.27.5
 
 require (
 	dev.vute.tech/Bor/platform v0.7.0
-	github.com/coder/websocket v1.8.16
+	github.com/coder/websocket v1.8.17
 	github.com/google/uuid v1.6.0
 	github.com/jcmturner/gokrb5/v8 v8.4.4
 	github.com/lib/pq v1.12.3
