@@ -4091,8 +4091,7 @@ certificate. Use it when a machine is retired, reinstalled or replaced.</p>
   certificate can never be used again, even if someone copies it from the
   machine.</li>
 <li>Revocations are checked on every request an agent makes, so further
-  requests with the old certificate are refused (<code>certificate has been
-  revoked</code>). To manage the machine again, re-enroll it.</li>
+  requests with the old certificate are refused (<code>certificate has been revoked</code>). To manage the machine again, re-enroll it.</li>
 </ul>
 <p>Decommissioning requires <code>node:delete</code>.</p>
 <h2 id="revoke-a-certificate">Revoke a certificate<a class="headerlink" href="#revoke-a-certificate" title="Permanent link">&para;</a></h2>
@@ -4109,8 +4108,7 @@ bring the machine back, <a href="#re-enroll-a-node">re-enroll</a> it.</p>
 reinstall, after its certificate was revoked or expired, or after the
 server's CA changed.</p>
 <p>The node name must be unique. If a node record with the same name still
-exists, the server rejects the enrollment with <code>a node named "..." already
-exists; delete it before re-enrolling</code>. So:</p>
+exists, the server rejects the enrollment with <code>a node named "..." already exists; delete it before re-enrolling</code>. So:</p>
 <ol>
 <li><a href="#decommission-a-node">Decommission</a> the old node record if it still
    exists.</li>

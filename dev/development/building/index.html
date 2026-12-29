@@ -3912,8 +3912,7 @@ architecture also needs a C cross-compiler for that target.</p>
 from the C compiler and the C library of the build host. A binary linked
 with cgo inherits the x86-64 level of the host's C startup files: built on a
 host whose C library targets x86-64-v2 or later, it is refused by older CPUs
-and by virtual machines with a basic CPU model with <code>CPU ISA level is lower
-than required</code>. It also needs at least the glibc version of the build host.
+and by virtual machines with a basic CPU model with <code>CPU ISA level is lower than required</code>. It also needs at least the glibc version of the build host.
 Without cgo neither applies, and the packages of all architectures are built
 the same way. <code>make packages-agent</code> and <code>make packages-server</code> check the
 amd64 binary with <code>readelf</code> and stop if it asks for more than the x86-64

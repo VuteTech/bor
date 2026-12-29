@@ -4258,8 +4258,7 @@ without it.</p>
 </code></pre></div>
 <ul>
 <li>Connections from these addresses <strong>must</strong> begin with the header and are
-  closed otherwise, with the log line <code>PROXY protocol: closed a connection
-  from ...</code>. Change the server and the balancer together.</li>
+  closed otherwise, with the log line <code>PROXY protocol: closed a connection from ...</code>. Change the server and the balancer together.</li>
 <li>Clients at any other address connect directly as before. A header they
   send is not believed.</li>
 <li>List only the balancers. Whoever connects from a listed address can claim

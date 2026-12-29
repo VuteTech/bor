@@ -3670,8 +3670,7 @@ success page opens this form with the policy already selected.</p>
 <li><strong>Enabling</strong> a binding delivers the policy to every node in the group.
   When the group has nodes, Bor asks first (<strong>Enable this binding?</strong>) and
   shows how many nodes are affected; select <strong>Enable</strong>. The policy must be
-  <strong>released</strong>; otherwise the server refuses with <code>binding can only be
-  enabled when policy is released</code>.</li>
+  <strong>released</strong>; otherwise the server refuses with <code>binding can only be enabled when policy is released</code>.</li>
 <li><strong>Disabling</strong> a binding stops delivering the policy to the group. Nodes
   that get the policy through no other enabled binding remove its
   settings.</li>
@@ -3681,8 +3680,7 @@ and node group of an existing binding cannot be changed; delete and
 recreate the binding instead), then select <strong>Save</strong>.</p>
 <p>Enabling, disabling, editing and deleting bindings require <code>binding:toggle</code>.</p>
 <h2 id="delete-a-binding">Delete a binding<a class="headerlink" href="#delete-a-binding" title="Permanent link">&para;</a></h2>
-<p>Select <strong>Delete</strong>, type the confirmation text shown in the dialog (<code>&lt;policy
-name&gt; to &lt;group name&gt;</code>, or <code>Yes</code> for several bindings) and select
+<p>Select <strong>Delete</strong>, type the confirmation text shown in the dialog (<code>&lt;policy name&gt; to &lt;group name&gt;</code>, or <code>Yes</code> for several bindings) and select
 <strong>Delete</strong>. Deleting an enabled binding has the same effect on nodes as
 disabling it.</p>
 <p>Bindings are also removed automatically when their policy or their node
@@ -3720,8 +3718,7 @@ is used for that policy on that node.</p>
   priority wins.</li>
 <li>When policies of the <strong>same</strong> priority set the same setting to different
   values, nothing is applied for that setting. Both policies report an
-  <strong>Error</strong> on the Compliance page: <code>conflicting values from policies "A"
-  and "B" at the same priority N; raise one binding's priority</code>.</li>
+  <strong>Error</strong> on the Compliance page: <code>conflicting values from policies "A" and "B" at the same priority N; raise one binding's priority</code>.</li>
 <li>Lists (browser extensions, firewall services, package holds and similar)
   are combined from all policies and cannot conflict.</li>
 </ul>

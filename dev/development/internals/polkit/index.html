@@ -3862,8 +3862,7 @@ per rule, in the order of the policy's rules:</p>
   <code>action_prefixes</code>. Several alternatives are wrapped in parentheses and
   joined with <code>||</code>.</li>
 <li><strong>Subject filter (all of)</strong> - <code>subject.isInGroup("&lt;group&gt;")</code> (or
-  <code>!subject.isInGroup(...)</code> with <code>negate_group</code>), <code>subject.user ===
-  "&lt;user&gt;"</code>, <code>subject.local === true</code>, <code>subject.active === true</code>,
+  <code>!subject.isInGroup(...)</code> with <code>negate_group</code>), <code>subject.user === "&lt;user&gt;"</code>, <code>subject.local === true</code>, <code>subject.active === true</code>,
   <code>subject.system_unit === "&lt;unit&gt;"</code>, for each field that is set.</li>
 <li>The action match and the subject conditions are joined with <code>&amp;&amp;</code>.</li>
 <li><strong>Action conditions</strong> - inside the <code>if</code>, each <code>action_conditions</code> entry
@@ -3981,8 +3980,7 @@ nothing.</p>
 </tr>
 </tbody>
 </table>
-<p>Response: a JSON array of <code>{action_id, description, message, vendor,
-default_any, default_inactive, default_active}</code>. The handler is
+<p>Response: a JSON array of <code>{action_id, description, message, vendor, default_any, default_inactive, default_active}</code>. The handler is
 <code>PolkitHandler.ListActions</code> in <code>server/internal/api/polkit_actions.go</code>; the
 editor loads it through <code>fetchPolkitActions</code> in
 <code>server/web/frontend/src/apiClient/polkitApi.ts</code>, which also contains the

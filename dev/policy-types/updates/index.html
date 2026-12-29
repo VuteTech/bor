@@ -4003,8 +4003,7 @@ node leaves every policy.</p>
 <li><strong>systemd</strong> reachable on the system bus, for the timer and the drop-in.</li>
 <li><strong>A reboot signal.</strong> The agent compares the running kernel with the
   newest installed one everywhere, and asks <code>needs-restarting</code> (dnf),
-  <code>needrestart</code> and <code>/run/reboot-required</code> (Debian, Ubuntu), <code>zypper
-  needs-rebooting</code> (SUSE) or the staged deployment (rpm-ostree). The
+  <code>needrestart</code> and <code>/run/reboot-required</code> (Debian, Ubuntu), <code>zypper needs-rebooting</code> (SUSE) or the staged deployment (rpm-ostree). The
   agent's deb package depends on <code>needrestart</code>; the rpm package recommends
   the dnf plugins.</li>
 <li><strong>loginctl</strong> for the logged-in users rule, and a desktop session with
@@ -4342,8 +4341,7 @@ both report, each against its own.</p>
 </tr>
 </tbody>
 </table>
-<p>Every file Bor writes starts with the line <code>Managed by Bor - changes are
-overwritten</code> (after the comment marker of its syntax).</p>
+<p>Every file Bor writes starts with the line <code>Managed by Bor - changes are overwritten</code> (after the comment marker of its syntax).</p>
 <h2 id="the-reboot">The reboot<a class="headerlink" href="#the-reboot" title="Permanent link">&para;</a></h2>
 <p>A reboot is <strong>pending</strong> when any signal says so: a newer kernel than the
 running one, <code>needs-restarting</code> or <code>needrestart</code>, <code>/run/reboot-required</code>,
@@ -4405,8 +4403,7 @@ are named.</p>
 <p>Every action is audit-logged as <code>updates.action</code> with the kind, the
 outcome and the agent's message; a reboot also records a tamper-style
 event with the resource <code>updates:reboot</code>. The agent refuses installs with
-<code>updates.allow_install: false</code> and reboots with <code>updates.allow_reboot:
-false</code>.</p>
+<code>updates.allow_install: false</code> and reboots with <code>updates.allow_reboot: false</code>.</p>
 <p>The nodes list has an <strong>Updates</strong> column (security updates pending, a
 reboot pending, no engine, up to date) and a filter with the same values
 plus <em>Not reported</em>. <strong>Export pending updates</strong> and <strong>Security only</strong>

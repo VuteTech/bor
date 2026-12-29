@@ -3926,8 +3926,7 @@ sandboxing, make sure <code>/etc/bor</code> is still readable.</p>
 <li><strong>Active Directory and Samba AD</strong>: the keytab contains <code>host/...</code>
   entries, but those are service names that cannot request a
   ticket-granting ticket. Use the computer account, <code>WS042$</code> (upper case,
-  with the dollar sign). List the entries with <code>sudo klist -kte
-  /etc/krb5.keytab</code>.</li>
+  with the dollar sign). List the entries with <code>sudo klist -kte /etc/krb5.keytab</code>.</li>
 </ul>
 <p>The endpoint must trust the Bor server certificate on the web port when
 <code>insecure_skip_verify</code> is <code>false</code>, exactly as for token enrollment. See
@@ -3948,8 +3947,7 @@ exits:</p>
 <p>The node appears in <strong>Nodes</strong>, in the default node group, named after the
 agent's <code>agent.client_id</code> (by default the host name).</p>
 <p>For mass rollout, push the same <code>config.yaml</code> with your configuration
-management tool and run <code>bor-agent</code> once followed by <code>systemctl enable
---now bor-agent</code>.</p>
+management tool and run <code>bor-agent</code> once followed by <code>systemctl enable --now bor-agent</code>.</p>
 <h2 id="order-of-enrollment-methods">Order of enrollment methods<a class="headerlink" href="#order-of-enrollment-methods" title="Permanent link">&para;</a></h2>
 <p>When the agent starts and is not enrolled:</p>
 <ol>
@@ -3957,8 +3955,7 @@ management tool and run <code>bor-agent</code> once followed by <code>systemctl 
    keytab file exists, it tries Kerberos enrollment.</li>
 <li>If that fails (or is skipped), it falls back to token enrollment with
    the token from <code>--token-file</code>, <code>BOR_ENROLLMENT_TOKEN</code> or <code>--token</code>.</li>
-<li>Without a token, it stops with <code>Agent is not enrolled and no
-   enrollment token was provided</code>.</li>
+<li>Without a token, it stops with <code>Agent is not enrolled and no enrollment token was provided</code>.</li>
 </ol>
 <p>Kerberos is attempted first even when you pass a token. To enroll a
 Kerberos-enabled host into a different node group with a token, set
@@ -3966,8 +3963,7 @@ Kerberos-enabled host into a different node group with a token, set
 simply move the node to the right group in the web UI after Kerberos
 enrollment.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
-<p>Agent errors appear in the output of <code>sudo bor-agent</code> as <code>Kerberos
-enrollment failed: &lt;reason&gt; - falling back to token-based enrollment</code>.
+<p>Agent errors appear in the output of <code>sudo bor-agent</code> as <code>Kerberos enrollment failed: &lt;reason&gt; - falling back to token-based enrollment</code>.
 Server errors appear in <code>journalctl -u bor-server</code>.</p>
 <table>
 <thead>

@@ -3992,8 +3992,7 @@ rest (the menu shows how many are eligible), plus <strong>Edit</strong> (one pol
 </table>
 <p><strong>Release</strong> and <strong>Archive</strong> ask for confirmation. When an action is blocked
 by enabled bindings, the row menu shows it greyed out with a tooltip such
-as <code>Cannot unpublish: 2 enabled bindings exist. Disable the bindings
-first.</code> Disable the bindings on the <a href="../bindings/">Policy Bindings</a> page,
+as <code>Cannot unpublish: 2 enabled bindings exist. Disable the bindings first.</code> Disable the bindings on the <a href="../bindings/">Policy Bindings</a> page,
 then retry.</p>
 <p>Changing the state of a policy notifies all agents in node groups with an
 enabled binding to that policy, so they pick up the change immediately.</p>
@@ -4023,8 +4022,7 @@ values, so that whoever publishes can see what will change on the nodes.</p>
 <p>If publishing would put the policy in conflict with another policy of the
 same priority on the same nodes, the console warns before it publishes,
 as it does on <strong>Release</strong>.</p>
-<p><strong>Require a second person.</strong> With <code>security.policy_revision_second_person:
-true</code> in the server configuration (or
+<p><strong>Require a second person.</strong> With <code>security.policy_revision_second_person: true</code> in the server configuration (or
 <code>BOR_POLICY_REVISION_SECOND_PERSON=true</code>), the person who saved a revision
 last cannot publish it: someone else with <code>policy:edit</code> on the policy has
 to. The server refuses the publish with <code>403</code> otherwise, and the editor

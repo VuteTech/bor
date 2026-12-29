@@ -3895,8 +3895,7 @@ type prefix for every integer type except <code>int32</code>: <code>uint32 300</
 <code>uint16 5042</code>. Before comparing, <code>NormalizeGVariant</code> strips a leading
 <code>uint16</code>, <code>uint32</code>, <code>uint64</code>, <code>int16</code>, <code>int32</code>, <code>int64</code>, <code>byte</code> or
 <code>handle</code> word from both sides, so <code>uint16 5042</code> and <code>5042</code> compare equal.</p>
-<p>The values still have to be written with the right prefix for <code>dconf
-update</code> to store the right type. The editor does this through
+<p>The values still have to be written with the right prefix for <code>dconf update</code> to store the right type. The editor does this through
 <code>GVARIANT_INT_PREFIX</code> in <code>DConfPolicyEditor.tsx</code>:</p>
 <table>
 <thead>

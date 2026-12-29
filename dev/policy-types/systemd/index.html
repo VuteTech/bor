@@ -3948,11 +3948,9 @@ can carry <strong>raw directives</strong> for any <code>[Unit]</code>, <code>[Se
 </ul>
 <p>Every unit entry and every task has a <strong>scope</strong>: <strong>System</strong> (the default)
 manages the system manager, the units of <code>/etc/systemd/system</code>; <strong>All
-users</strong> manages the user managers, the units every user's <code>systemd
---user</code> instance runs from <code>/etc/systemd/user</code> (<code>pipewire.service</code>,
+users</strong> manages the user managers, the units every user's <code>systemd --user</code> instance runs from <code>/etc/systemd/user</code> (<code>pipewire.service</code>,
 <code>xdg-desktop-portal.service</code>, a per-user sync client, a login-time
-script). In the user scope, enablement is applied the way <code>systemctl
---global</code> does it, activity in the manager of every logged-in user, and a
+script). In the user scope, enablement is applied the way <code>systemctl --global</code> does it, activity in the manager of every logged-in user, and a
 task runs as that user. See <a href="#units-of-all-users">Units of all users</a>.</p>
 <p>Beyond policies, the <a href="../../user-guide/nodes/#node-details">node details</a>
 show the units a node reported, with the sandboxing exposure of every
@@ -4154,8 +4152,7 @@ anyway</strong>. Units on the protected list are refused outright.</p>
 <p>If the chosen node reports a unit as <code>static</code> (no <code>[Install]</code> section), the
 editor reminds you that it cannot be enabled or disabled and that you
 should set an activity instead. For a service the state line also shows
-the <strong>sandboxing exposure</strong> the node computed with <code>systemd-analyze
-security</code> (<code>sandboxing exposure 9.6 UNSAFE</code>): 0 is fully sandboxed, 10 is
+the <strong>sandboxing exposure</strong> the node computed with <code>systemd-analyze security</code> (<code>sandboxing exposure 9.6 UNSAFE</code>): 0 is fully sandboxed, 10 is
 unrestricted, and the predicate is one of <code>SAFE</code>, <code>OK</code>, <code>MEDIUM</code>,
 <code>EXPOSED</code> and <code>UNSAFE</code>. It is a hint for the service settings below, not
 a compliance check.</p>
@@ -4792,8 +4789,7 @@ current state. Two policies that ask for the same value are both compliant.</p>
   the reload the agent reads every unit whose drop-in changed back; a unit
   that systemd now reports as <code>bad-setting</code> or <code>error</code> has its drop-in
   removed again, systemd is reloaded once more and the unit is reported
-  as <strong>error</strong> (<code>systemd rejected the drop-in (load state bad-setting); it
-  was removed</code>).</p>
+  as <strong>error</strong> (<code>systemd rejected the drop-in (load state bad-setting); it was removed</code>).</p>
 </li>
 <li>
 <p>For a task: <code>bor-&lt;task&gt;.timer</code> is enabled and started (restarted when
@@ -4857,8 +4853,7 @@ are not reported as events; they show in the compliance message
 manager, the <code>systemd --user</code> instance each login session runs. The
 agent, which runs as root, works at two levels:</p>
 <ul>
-<li><strong>Enablement</strong> is applied on the file system, exactly as <code>systemctl
-  --global</code> does: enabling creates the symlinks the unit's <code>[Install]</code>
+<li><strong>Enablement</strong> is applied on the file system, exactly as <code>systemctl --global</code> does: enabling creates the symlinks the unit's <code>[Install]</code>
   section names under <code>/etc/systemd/user</code> (<code>default.target.wants/</code>,
   <code>timers.target.wants/</code>, aliases), disabling removes them, masking links
   <code>/etc/systemd/user/&lt;unit&gt;</code> to <code>/dev/null</code>. The unit file itself is
@@ -4911,13 +4906,11 @@ runs the job on the system manager, reports the job result and the unit's
 state afterwards (the row updates), and the server records a
 <code>systemd.unit_action</code> audit event with the outcome. Nothing is queued: a
 node that is not connected answers <code>agent not connected</code>, and an agent
-that does not answer within the job timeout answers <code>the agent did not
-answer</code>, in which case the action may still complete on the node and the
+that does not answer within the job timeout answers <code>the agent did not answer</code>, in which case the action may still complete on the node and the
 unit list shows its state. Protected units and targets are refused, a
 risky unit asks for a confirmation, and a unit that a bound policy keeps
 in another state is put back by the policy's next pass; the result says
-so (<code>policy "Desktop baseline" keeps this unit stopped; the next
-reconcile pass stops it again</code>). Each node can refuse actions with
+so (<code>policy "Desktop baseline" keeps this unit stopped; the next reconcile pass stops it again</code>). Each node can refuse actions with
 <code>systemd.allow_actions: false</code>.</p>
 <p>Nodes report their unit inventory when the agent connects, after every
 sync that changed a unit, after an action, and on <strong>Update metadata</strong>.
@@ -4987,33 +4980,25 @@ ends with the unit's current state in the form
 </tbody>
 </table>
 <p>A unit of all users is keyed <code>global/&lt;unit&gt;</code>; its message gives the
-global enablement and the activity per logged-in user (<code>enabled for all
-users; active (running) for alice, bob; started for bob</code>) and is
+global enablement and the activity per logged-in user (<code>enabled for all users; active (running) for alice, bob; started for bob</code>) and is
 <strong>non-compliant</strong> when any user's manager has the unit in another state
 (<code>bob: expected running, unit is inactive (dead)</code>). A user whose manager
 cannot be reached makes the item an <strong>error</strong> naming the user.</p>
 <p>Tasks are reported as <strong>Scheduled task</strong> items, keyed by the task name;
-the message starts with the state of the trigger unit (<code>timer enabled,
-active (waiting), next Sun 2026-10-19 02:17, last Sat 2026-10-18 02:09
-(success)</code>) followed by the last result of the service (<code>last result
-success</code>). A task is <strong>non-compliant</strong> when a unit file or the script
+the message starts with the state of the trigger unit (<code>timer enabled, active (waiting), next Sun 2026-10-19 02:17, last Sat 2026-10-18 02:09 (success)</code>) followed by the last result of the service (<code>last result success</code>). A task is <strong>non-compliant</strong> when a unit file or the script
 differs from the policy, when the timer is not enabled and active (or,
 for a boot trigger, the service is not enabled), or when <strong>Last run must
-have succeeded</strong> is on and the last run failed: <code>last run failed
-(exit-code, exit status 1); journal: ...</code> with the last lines the task
+have succeeded</strong> is on and the last run failed: <code>last run failed (exit-code, exit status 1); journal: ...</code> with the last lines the task
 logged (at most 2 KiB). It is <strong>error</strong> when the node does not allow
-tasks, when <code>systemd-analyze</code> or systemd rejected a unit file (<code>the task
-files were removed</code>), or when a job failed; <strong>inapplicable</strong> when a
+tasks, when <code>systemd-analyze</code> or systemd rejected a unit file (<code>the task files were removed</code>), or when a job failed; <strong>inapplicable</strong> when a
 higher-priority policy defines the same task name.</p>
 <p>A task of all users reports its trigger's global enablement and, per
 logged-in user, the timer's activity and the service's last result
-(<code>bor-cache-clean.timer enabled for all users; alice: timer active
-(waiting), next ..., last result success</code>).</p>
+(<code>bor-cache-clean.timer enabled for all users; alice: timer active (waiting), next ..., last result success</code>).</p>
 <p>The preset file is one <strong>Preset file</strong> item (<code>10-bor.preset</code>; a second
 item <code>user/10-bor.preset</code> covers the user managers' file when the policy
 has user units with an enablement):
-<strong>compliant</strong> when the file matches (<code>3 preset lines in
-/etc/systemd/system-preset/10-bor.preset</code>), <strong>non-compliant</strong> when it is
+<strong>compliant</strong> when the file matches (<code>3 preset lines in /etc/systemd/system-preset/10-bor.preset</code>), <strong>non-compliant</strong> when it is
 missing or differs, <strong>inapplicable</strong> when no unit carries an enablement.</p>
 <p>The policy's status is the roll-up of its items: any error gives
 <strong>Error</strong>, otherwise any non-compliant item gives <strong>Non-compliant</strong>,
@@ -5063,8 +5048,7 @@ with the message <code>Deployed</code>.</p>
 </code></pre></div>
 <p>The agent logs every start, stop, restart and restore it performs with the
 job result (<code>systemd: stop bluetooth.service: done</code>,
-<code>systemd: restored bluetooth.service to its original state (enabled,
-active=true)</code>), and each sync's resulting compliance status.</p>
+<code>systemd: restored bluetooth.service to its original state (enabled, active=true)</code>), and each sync's resulting compliance status.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

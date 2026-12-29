@@ -3864,8 +3864,8 @@ the accessibility requirements and the build.</p>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>  src/
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    main.tsx             entry point: BrowserRouter, ErrorBoundary, ToastProvider, Shell
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    main.html            HTML template (html-webpack-plugin)
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    Shell.tsx            login gate, masthead, sidebar navigation, routes
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    bor-theme.css        design-token source: brand colors, focus rings, themes
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    Shell.tsx            the pages, navigation and routes, given to the shared shell
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    bor-theme.css        what Bor adds to the shared theme
 <a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    apiClient/           one module per REST resource (policiesApi.ts, nodesApi.ts, ...)
 <a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    components/          shared primitives (BorToolbar, LiveAlert, ConfirmModal, ...)
 <a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    views/               one directory per screen (Policies, Nodes, Settings, ...)
@@ -3905,7 +3905,9 @@ The directory is excluded from linting and from the token check.</dd>
 </dl>
 <h2 id="routing">Routing<a class="headerlink" href="#routing" title="Permanent link">&para;</a></h2>
 <p><code>main.tsx</code> mounts <code>&lt;Shell /&gt;</code> inside a <code>BrowserRouter</code> from
-<code>react-router</code>. <code>Shell.tsx</code> checks the session (<code>GET /api/v1/auth/me</code>),
+<code>react-router</code>. <code>Shell.tsx</code> gives the pages, the navigation and the routes
+to <code>AppShell</code> of the shared UI package (<code>@vutetech/bor-platform-ui</code>), which
+checks the session (<code>GET /api/v1/auth/me</code>),
 shows <code>LoginPage</code> when there is none, loads the user's permissions and
 edition features, and renders the PatternFly <code>Page</code> with masthead and
 sidebar. The routes are declared in one place:</p>
@@ -4019,9 +4021,10 @@ a convenience only: the server enforces every permission again.</p>
   <code>var(--pf-t--global--text--color--subtle)</code>. The legacy PatternFly 5
   variables (<code>--pf-v5-...</code>) do not resolve in PatternFly 6 and are banned.</li>
 <li>Colors in component code always come from a <code>--pf-t--</code> token or from a
-  semantic property defined in <code>bor-theme.css</code> (<code>--bor--masthead--...</code>,
-  <code>--bor--sidebar--...</code>). Raw hex values belong only in <code>bor-theme.css</code>,
-  which is where the brand colors and focus rings are defined. See
+  semantic property of the shared theme (<code>--bor--masthead--...</code>,
+  <code>--bor--sidebar--...</code>). Raw hex values belong only in the theme: the
+  brand colors and focus rings are defined in <code>theme.css</code> of the shared UI
+  package, and <code>bor-theme.css</code> holds what only Bor needs. See
   <a href="#tokens-not-hex">Tokens, not hex</a>.</li>
 <li>Prefer a PatternFly component to a hand-rolled one. When
   <code>@patternfly/react-core</code> has no component for a need, the project
@@ -4124,7 +4127,7 @@ writing your own; reviewers will ask for it.</p>
 <tr>
 <td>De-emphasized text</td>
 <td><code>.bor-text-secondary</code> class</td>
-<td><code>bor-theme.css</code></td>
+<td>shared <code>theme.css</code></td>
 </tr>
 </tbody>
 </table>
@@ -4309,7 +4312,7 @@ them by wrapping them in an element that sets a token, never with hex.</p>
 </tr>
 <tr>
 <td>Focus is visible</td>
-<td>Never remove or weaken focus rings; <code>bor-theme.css</code> provides rings of at least 2 px and 3:1 contrast in all themes</td>
+<td>Never remove or weaken focus rings; the shared theme provides rings of at least 2 px and 3:1 contrast in all themes</td>
 </tr>
 <tr>
 <td>Tables have a name</td>

@@ -4369,8 +4369,7 @@ intermediate CA of your organization), set both files:</p>
 </code></pre></div>
 <p>The key may be ECDSA or RSA, in PKCS#8 or traditional PEM form. Both files
 must be readable by the <code>bor</code> user. Setting only one of the two stops the
-server with <code>both BOR_CA_CERT_FILE and BOR_CA_KEY_FILE must be set, or
-neither</code>. Switching CA on a running deployment has the same effect as
+server with <code>both BOR_CA_CERT_FILE and BOR_CA_KEY_FILE must be set, or neither</code>. Switching CA on a running deployment has the same effect as
 losing the CA: agents enrolled under the old CA must re-enroll.</p>
 <p>At startup the server checks the CA and stops with a message that names the
 cause when:</p>
@@ -4897,8 +4896,7 @@ only a certificate signing request. The server:</p>
 it runs. When the certificate expires within <strong>30 days</strong>, the agent
 generates a new key pair of the same type, requests a new certificate over mutual TLS on
 port 8444, and replaces the files on disk. No token and no administrator
-action are needed. If renewal fails, the agent logs <code>certificate renewal
-failed</code> and tries again at the next check.</p>
+action are needed. If renewal fails, the agent logs <code>certificate renewal failed</code> and tries again at the next check.</p>
 <p>The agent uses the new certificate from its next connection on. The server
 closes every agent connection after at most 24 hours (open streams get a
 minute to finish), so a renewed certificate is in use within a day, and an
@@ -5004,8 +5002,7 @@ the public CA certificate is written to disk.</p>
 <p>PKCS#11 support is compiled in only when the server is built with the
 <code>pkcs11</code> build tag (CGO). The <code>bor-server</code> packages on GitHub releases
 and getbor.dev are built without it. With a package build, configuring
-<code>ca.pkcs11</code> stops the server with <code>PKCS#11 HSM support is not compiled
-in</code>. You need a server binary built with PKCS#11 support to use this
+<code>ca.pkcs11</code> stops the server with <code>PKCS#11 HSM support is not compiled in</code>. You need a server binary built with PKCS#11 support to use this
 feature.</p>
 </div>
 <p>Configuration (with a PKCS#11-enabled binary):</p>

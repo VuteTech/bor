@@ -4360,8 +4360,7 @@ Open <strong>Settings</strong> and select the <strong>Flatpak Repositories</stro
 its URL, key and subset into the policy, so agents never contact the Bor
 server's catalog and exported policies carry everything they need.</p>
 <h3 id="air-gapped-servers">Air-gapped servers<a class="headerlink" href="#air-gapped-servers" title="Permanent link">&para;</a></h3>
-<p>Set <code>BOR_FLATPAK_CATALOG_REFRESH=false</code> (or <code>flatpak_catalog.refresh_enabled:
-false</code> in <code>/etc/bor/server.yaml</code>) to disable all outbound catalog downloads.
+<p>Set <code>BOR_FLATPAK_CATALOG_REFRESH=false</code> (or <code>flatpak_catalog.refresh_enabled: false</code> in <code>/etc/bor/server.yaml</code>) to disable all outbound catalog downloads.
 The tab then shows a notice, and you import catalogs by hand:</p>
 <ol>
 <li>On a machine with internet access, download

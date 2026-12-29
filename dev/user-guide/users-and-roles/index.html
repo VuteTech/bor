@@ -4111,8 +4111,7 @@ and removing them requires <code>user_group:delete</code>.</p>
 <p>You can only hand out permissions you hold yourself:</p>
 <ul>
 <li><strong>Assigning a role</strong> to a user or a user group is refused if the role
-  contains any permission you do not hold (<code>cannot assign a role that
-  grants permissions you do not hold at this scope</code>).</li>
+  contains any permission you do not hold (<code>cannot assign a role that grants permissions you do not hold at this scope</code>).</li>
 <li><strong>Adding a member to a user group</strong> is refused unless you could assign
   every role the group carries yourself; otherwise anyone who can edit
   groups could join a group with more rights.</li>

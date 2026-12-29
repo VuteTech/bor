@@ -4441,8 +4441,7 @@ last policy is unbound the agent removes the environment entry and
 revokes the directory; Flatpak records the revocation as a negative
 <code>filesystems=!/etc/bor/xdg</code> entry, which is harmless and disappears the
 next time the override is granted. Running Flatpak applications pick the
-change up after a restart. Disable this with <code>kconfig.flatpak_override:
-false</code> in the agent configuration. Group-scoped settings do not reach
+change up after a restart. Disable this with <code>kconfig.flatpak_override: false</code> in the agent configuration. Group-scoped settings do not reach
 Flatpak applications.</p>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
 <h3 id="disable-terminal-access-and-krunner">Disable terminal access and KRunner<a class="headerlink" href="#disable-terminal-access-and-krunner" title="Permanent link">&para;</a></h3>
@@ -4653,8 +4652,7 @@ whose effective value differs from the policy value is reported
 <strong>Non-compliant</strong> with both values: that happens when a user's own
 configuration overrides a setting that is not enforced. The agent also
 checks that the running Plasma session has the managed directory in
-<code>XDG_CONFIG_DIRS</code> and reports a <strong>Non-compliant</strong> <code>session /
-XDG_CONFIG_DIRS</code> item until the user logs in again. The probe is off by
+<code>XDG_CONFIG_DIRS</code> and reports a <strong>Non-compliant</strong> <code>session / XDG_CONFIG_DIRS</code> item until the user logs in again. The probe is off by
 default; it runs read-only commands as the session user and skips nodes
 without a graphical session.</p>
 <h2 id="verify-on-the-node">Verify on the node<a class="headerlink" href="#verify-on-the-node" title="Permanent link">&para;</a></h2>

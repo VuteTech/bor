@@ -4273,8 +4273,7 @@ undo its effects. Test the empty-cache path explicitly: it must remove
 every managed file and revert any other change (services, PAM, remotes)
 the type made.</p>
 <h3 id="compliance-reporting">Compliance reporting<a class="headerlink" href="#compliance-reporting" title="Permanent link">&para;</a></h3>
-<p>Report through <code>client.ReportComplianceWithStatus(ctx, policyID, status,
-message, items)</code> once per policy after every sync, including after a
+<p>Report through <code>client.ReportComplianceWithStatus(ctx, policyID, status, message, items)</code> once per policy after every sync, including after a
 tamper restore. <code>status</code> is one of <code>COMPLIANCE_STATUS_COMPLIANT</code>,
 <code>NON_COMPLIANT</code>, <code>INAPPLICABLE</code>, <code>ERROR</code> (or <code>UNKNOWN</code>). <code>items</code> is an
 optional list of <code>ComplianceItemResult{SchemaId, Key, Status, Message}</code>

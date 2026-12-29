@@ -3815,8 +3815,7 @@ network (for example <code>2001:db8:1::</code>).</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># /etc/bor/server.env</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nv">BOR_AUDIT_ANONYMIZE_IPS</span><span class="o">=</span><span class="nb">true</span>
 </code></pre></div>
-<p>Restart the server after changing it (<code>sudo systemctl restart
-bor-server</code>). It affects new records only, including sign-in and sign-out
+<p>Restart the server after changing it (<code>sudo systemctl restart bor-server</code>). It affects new records only, including sign-in and sign-out
 events.</p>
 <p>The recorded address is the TCP peer of the request. Behind a reverse
 proxy, list the proxy in <code>audit.trusted_proxies</code> (<code>BOR_TRUSTED_PROXIES</code>, see
@@ -3915,8 +3914,7 @@ carries the unit in <code>cs1</code> (labelled <code>resource</code>) instead of
 <a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="nt">facility</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">16</span>
 <a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="nt">tls_ca</span><span class="p">:</span><span class="w"> </span><span class="s">"/etc/bor/siem-ca.pem"</span>
 </code></pre></div>
-<p>Restart the server after changing the configuration. The log shows <code>Audit
-syslog sink enabled</code> with the transport, address and format.</p>
+<p>Restart the server after changing the configuration. The log shows <code>Audit syslog sink enabled</code> with the transport, address and format.</p>
 <p>Transport notes:</p>
 <ul>
 <li><code>udp</code> has no delivery guarantee. Use it only on trusted networks.</li>

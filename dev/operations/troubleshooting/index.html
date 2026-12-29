@@ -3961,8 +3961,7 @@ from <code>server.env</code> first if your database settings are there.</p>
 <p>The user can then sign in with their password. If MFA is required for all
 users, they are asked to enroll again (when self-enrollment is allowed). The
 reset is recorded in the Bor audit log as <code>auth.mfa.reset</code>; if that record
-cannot be written, the command fails with <code>write audit record (MFA not
-reset)</code> and nothing changes.</p>
+cannot be written, the command fails with <code>write audit record (MFA not reset)</code> and nothing changes.</p>
 <p>If <strong>every</strong> user's TOTP codes stopped working at the same time, the secret
 that encrypts TOTP data changed: <code>BOR_MFA_SECRET</code>, or <code>jwt_secret</code> when
 <code>BOR_MFA_SECRET</code> is not set. Restore the previous value from your backup

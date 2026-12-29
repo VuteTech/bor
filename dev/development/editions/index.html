@@ -3946,8 +3946,7 @@ secret, for encrypting small values such as client secrets at rest.
 route.</dd>
 <dt>Permissions for user routes</dt>
 <dd><code>HandleUser(pattern, h)</code> mounts a handler for any signed-in user; the
-handler checks each operation with <code>Authorize(w, r, resource, action,
-scoped)</code>, which returns where the user holds the permission (globally,
+handler checks each operation with <code>Authorize(w, r, resource, action, scoped)</code>, which returns where the user holds the permission (globally,
 or the node groups of a scoped role binding) and answers 403 with an
 audited denial otherwise. <code>Allowed(r, resource, action)</code> only says
 whether the user holds a permission, for leaving out buttons that would

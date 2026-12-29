@@ -4051,8 +4051,7 @@ sign in to the web UI with a directory account. The user appears under
   checks apply.</li>
 <li><code>tls_skip_verify: true</code> disables all checks. Anyone on the network path
   could then capture user passwords; do not use it in production. As a
-  safeguard the server stops at startup with <code>LDAP_TLS_SKIP_VERIFY=true
-  requires BOR_DEV_MODE=true or BOR_ALLOW_INSECURE_LDAP=true</code> unless you
+  safeguard the server stops at startup with <code>LDAP_TLS_SKIP_VERIFY=true requires BOR_DEV_MODE=true or BOR_ALLOW_INSECURE_LDAP=true</code> unless you
   also put <code>BOR_ALLOW_INSECURE_LDAP=true</code> in <code>/etc/bor/server.env</code>.</li>
 </ul>
 <h2 id="group-membership">Group membership<a class="headerlink" href="#group-membership" title="Permanent link">&para;</a></h2>
@@ -4205,8 +4204,7 @@ shows <code>invalid username or password</code>.</p>
 <ul>
 <li><strong>Roles are not assigned.</strong> Check that the startup log lists your
   mappings (<code>LDAP group "..." ... Bor role "..."</code>), compare the group CN letter by letter with the
-  <code>memberOf</code> output of <code>ldapsearch</code>, and look for <code>syncLDAPRoles: role ...
-  not found</code> in the log.</li>
+  <code>memberOf</code> output of <code>ldapsearch</code>, and look for <code>syncLDAPRoles: role ... not found</code> in the log.</li>
 <li><strong>A directory user cannot sign in although <code>ldapsearch</code> works.</strong> A local
   Bor user with the same name exists. Local accounts always take
   precedence; rename or delete the local account.</li>
