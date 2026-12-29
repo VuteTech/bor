@@ -28,4 +28,10 @@ configureProduct({
       "assignment.",
     loadGroups: fetchNodeGroups,
   },
+  secrets: {
+    groupsField: "node_group_ids",
+    loadGroups: fetchNodeGroups,
+    terms: { group: "node group", groups: "node groups", member: "node", members: "nodes", referrer: "policy", referrers: "policies" },
+    referrerPath: (id) => `/policies/${id}/edit`,
+  },
 });
